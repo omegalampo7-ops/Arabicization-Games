@@ -68,11 +68,31 @@ mkdir -p build/test-game/localized/pulled-evidence
 
 # The pinned game is armeabi-v7a-only (Unity 2019 Mono). Every x86_64
 # emulator image available to CI rejects 32-bit ARM (verified: NO_MATCHING_ABIS
-# on API 35 run 46092000904 and API 33 run 46095596352), so the game is NOT
-# installed; the test analyzes the APK from /sdcard instead. Install/launch
-# of ARM32-only Mono games is permanently out of scope for x86_64 CI.
-adb shell mkdir -p /sdcard/Android/data/com.omega.arabify/files
-adb push build/test-game/carrunner.apk /sdcard/Android/data/com.omega.arabify/files/carrunner-original.apk || { push_rc=$?; note_failure "adb push of pinned Car Runner APK failed (exit $push_rc)"; exit $push_rc; }
+# on API 35 run 46092000904 and API 33 run 46095596352), so the game itself is
+# NOT installed; only ARABIFY is installed so Android creates its app-specific
+# external-files directory before the source APK is pushed there.
+APP_APK="app/build/outputs/apk/debug/app-debug.apk"
+APP_FILES_DIR="/sdcard/Android/data/com.omega.arabify/files"
+if [[ ! -s "$APP_APK" ]]; then
+  note_failure "ARABIFY debug APK missing before preparing the Car Runner input"
+  exit 1
+fi
+if ! adb_with_reconnect install -r "$APP_APK"; then
+  note_failure "could not install ARABIFY debug APK before preparing its external-files directory"
+  exit 1
+fi
+if ! adb_with_reconnect shell mkdir -p "$APP_FILES_DIR"; then
+  note_failure "could not create ARABIFY app-specific external-files directory on the emulator"
+  exit 1
+fi
+if ! adb_with_reconnect shell test -d "$APP_FILES_DIR"; then
+  note_failure "ARABIFY external-files directory is still absent after install and mkdir"
+  exit 1
+fi
+if ! adb_with_reconnect push build/test-game/carrunner.apk "$APP_FILES_DIR/carrunner-original.apk"; then
+  note_failure "adb push of pinned Car Runner APK failed after ARABIFY installation (exit $?)"
+  exit 1
+fi
 
 test_status=0
 run_connected_test com.omega.arabify.UnityMonoRealPlayerInstrumentedTest || test_status=$?
