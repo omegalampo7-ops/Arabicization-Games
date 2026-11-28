@@ -161,6 +161,88 @@ internal object UnityTestFixtures {
         return out.toByteArray()
     }
 
+    data class FontSpec(val pathId: Long, val name: String, val fontData: ByteArray)
+
+    private fun fontPayload(name: String, fontData: ByteArray, absoluteStart: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        val nameBytes = name.toByteArray(Charsets.UTF_8)
+        out.write(le(nameBytes.size))
+        out.write(nameBytes)
+        var pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+        repeat(pad) { out.write(0) }
+        out.write(le(fontData.size))
+        out.write(fontData)
+        pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+        repeat(pad) { out.write(0) }
+        return out.toByteArray()
+    }
+
+    /** Builds a SerializedFile v17 with one classID-128 Font object per spec. */
+    fun serializedFontFileV17(fonts: List<FontSpec>): ByteArray {
+        val metadata = ByteArrayOutputStream()
+        metadata.write("2021.3.45f1".toByteArray(Charsets.US_ASCII))
+        metadata.write(0)
+        metadata.write(le(13))
+        metadata.write(1)
+        metadata.write(le(1))
+        metadata.write(le(128)) // classId: Font
+        metadata.write(0)
+        metadata.write(leShort(-1))
+        metadata.write(ByteArray(16))
+        metadata.write(typeTreeBlob())
+
+        val headerSize = 20
+        fun buildTable(byteStarts: List<Long>, byteSizes: List<Long>): ByteArray {
+            val table = ByteArrayOutputStream()
+            table.write(le(byteStarts.size))
+            byteStarts.forEachIndexed { index, byteStart ->
+                val pad = ((4L - ((headerSize + metadata.size() + table.size()) % 4L)) % 4L).toInt()
+                repeat(pad) { table.write(0) }
+                table.write(leLong(fonts[index].pathId))
+                table.write(le(byteStart.toInt()))
+                table.write(le(byteSizes[index].toInt()))
+                table.write(le(0))
+            }
+            return table.toByteArray()
+        }
+        val zeroes = fonts.map { 0L }
+        val provisionalTable = buildTable(zeroes, zeroes)
+        val trailingBytes = 9
+        val rawDataOffset = headerSize + metadata.size() + provisionalTable.size.toLong() + trailingBytes
+        val dataOffset = (rawDataOffset + 3L) / 4L * 4L
+
+        val payloads = mutableListOf<ByteArray>()
+        var cursor = dataOffset
+        fonts.forEach { spec ->
+            val payload = fontPayload(spec.name, spec.fontData, cursor)
+            payloads.add(payload)
+            cursor += payload.size
+        }
+        val starts = mutableListOf<Long>()
+        var offset = 0L
+        payloads.forEach { starts.add(offset); offset += it.size }
+        val tableBytes = buildTable(starts, payloads.map { it.size.toLong() })
+        require(tableBytes.size == provisionalTable.size) { "fixture table size drifted" }
+        metadata.write(tableBytes)
+        metadata.write(le(0)) // script references
+        metadata.write(le(0)) // externals
+        metadata.write(0) // userInformation: empty cstring
+        repeat((dataOffset - headerSize - metadata.size()).toInt()) { metadata.write(0) }
+
+        val metadataBytes = metadata.toByteArray()
+        val fileSize = dataOffset + offset
+        val out = ByteArrayOutputStream()
+        out.write(be32(metadataBytes.size.toLong()))
+        out.write(be32(fileSize))
+        out.write(be32(17))
+        out.write(be32(dataOffset))
+        out.write(0)
+        out.write(byteArrayOf(0, 0, 0))
+        out.write(metadataBytes)
+        payloads.forEach { out.write(it) }
+        return out.toByteArray()
+    }
+
     /** 32-byte TypeTree node (format >= 19): same fields plus a u64 refTypeHash. */
     private fun typeNode32(level: Int, flags: Int, type: String, name: String, byteSize: Int, index: Int, meta: Int): ByteArray {
         val out = ByteArrayOutputStream()
