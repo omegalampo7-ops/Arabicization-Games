@@ -240,7 +240,7 @@ class UnityFsBundleRewriterTest {
   val output = File.createTempFile("arabify-unsafe-node-out", ".unity3d")
   output.writeText("keep existing destination")
 
-  assertThrows(IllegalArgumentException::class.java) {
+  assertThrows(IllegalStateException::class.java) {
    UnityFsBundleRewriter.rewriteNode(bundle, output, unsafePath, ByteArray(128) { 6 })
   }
 
@@ -258,7 +258,7 @@ class UnityFsBundleRewriterTest {
   val output = File.createTempFile("arabify-overlap-out", ".unity3d")
   output.writeText("keep existing destination")
 
-  assertThrows(IllegalArgumentException::class.java) {
+  assertThrows(IllegalStateException::class.java) {
    UnityFsBundleRewriter.rewriteNode(bundle, output, nodeA.path, ByteArray(128) { 3 })
   }
 

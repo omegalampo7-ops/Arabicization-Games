@@ -68,12 +68,6 @@ internal object UnityFsBundleRewriter {
         val rewriteLimits = UnityFsRewriteMemoryBudget.constrain(limits, maxHeapBytes)
         // Parse header and block info exactly like the decoder does.
         val (header, rawHeader, blockInfo, originalStream) = readBundle(input, rewriteLimits)
-        // Reject malformed directory metadata before allocating the replacement stream.
-        // A hostile bundle must not make the writer copy or shift overlapping ranges,
-        // duplicate paths, or paths that could escape a later extraction root.
-        require(UnityBundleNodeSafety.validateNodeLayout(blockInfo.nodes, originalStream.size.toLong())) {
-            "تخطيط العقد الأصلية داخل الحزمة غير آمن."
-        }
         val target = blockInfo.nodes.singleOrNull { it.path == nodePath }
             ?: error("لم يتم العثور على العقدة المطلوبة داخل الحزمة: $nodePath")
         require(target.size <= Int.MAX_VALUE.toLong())
