@@ -158,12 +158,10 @@ internal class OfflineArabicTranslator(context: Context) {
 
  suspend fun translateEnglishToArabic(text: String): String {
   require(text.isNotBlank()) { "النص فارغ." }
-  val hit = translationMemory.lookup(text)
+  // Fuzzy matches are suggestions only. Reusing one automatically can
+  // silently substitute a different game instruction or item name.
+  val hit = translationMemory.lookupExact(text)
   if (hit.kind == TranslationMemory.MatchKind.EXACT) return hit.translation
-  if (hit.kind == TranslationMemory.MatchKind.FUZZY &&
-      translationMemory.placeholderSignature(text) == translationMemory.placeholderSignature(hit.source)) {
-   return hit.translation
-  }
   val result = translateWithBestAvailableEngine(text)
   translationMemory.add(text, result)
   return result

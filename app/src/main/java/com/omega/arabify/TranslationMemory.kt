@@ -6,14 +6,15 @@ package com.omega.arabify
  * "Delete this world?") resolve locally instead of hitting the translator.
  *
  * Two tiers:
- *  - exact after normalization (diacritics, alef variants, whitespace, case)
- *  - fuzzy: Levenshtein similarity >= [fuzzyThreshold] returns the best
- *    candidate, but callers must treat it as a suggestion - a fuzzy match can
- *    still be wrong in context, so the report counts fuzzy uses separately.
+ *  - exact after normalization (diacritics, alef variants, whitespace, case),
+ *    exposed by [lookupExact] for safe automatic reuse
+ *  - fuzzy: Levenshtein similarity >= [fuzzyThreshold] returns a suggestion
+ *    from [lookup]. Near-identical strings can still have different meanings,
+ *    so fuzzy suggestions must never be silently written into a game.
  *
- * Placeholder-bearing sources are matched with their placeholders intact;
- * the caller is responsible for re-validating placeholder compatibility
- * (PlaceholderProtector) before accepting a hit.
+ * Placeholder-bearing fuzzy suggestions retain their original tokens. A
+ * future review UI must still revalidate placeholder compatibility before
+ * accepting one.
  */
 class TranslationMemory(
     private val fuzzyThreshold: Double = 0.85,
@@ -26,6 +27,13 @@ class TranslationMemory(
     private data class Entry(val source: String, val translation: String)
 
     private val entries = LinkedHashMap<String, Entry>()
+
+    init {
+        require(fuzzyThreshold.isFinite() && fuzzyThreshold in 0.0..1.0) {
+            "fuzzyThreshold must be a finite value between 0 and 1"
+        }
+        require(maxEntries > 0) { "maxEntries must be greater than zero" }
+    }
 
     var exactHits = 0; private set
     var fuzzyHits = 0; private set
@@ -43,13 +51,26 @@ class TranslationMemory(
         entries[key] = Entry(source, translation)
     }
 
+    /**
+     * Reuses only a normalized exact match. This is the safe lookup for the
+     * production localization pipeline; it never performs an approximate
+     * substitution that could silently change a game's meaning.
+     */
+    fun lookupExact(source: String): Match {
+        val key = normalize(source)
+        exactMatch(key, source)?.let { return it }
+        misses++
+        return Match(MatchKind.NONE, source, "", 0.0)
+    }
+
+    /**
+     * Returns an exact match or the best fuzzy suggestion. Do not use this
+     * method for automatic localization write-back.
+     */
     fun lookup(source: String): Match {
         val key = normalize(source)
+        exactMatch(key, source)?.let { return it }
         if (key.isEmpty()) { misses++; return Match(MatchKind.NONE, source, "", 0.0) }
-        entries[key]?.let {
-            exactHits++
-            return Match(MatchKind.EXACT, it.source, it.translation, 1.0)
-        }
         var best: Entry? = null
         var bestSim = 0.0
         for (entry in entries.values) {
@@ -64,6 +85,13 @@ class TranslationMemory(
         }
         misses++
         return Match(MatchKind.NONE, source, "", 0.0)
+    }
+
+    private fun exactMatch(key: String, source: String): Match? {
+        if (key.isEmpty()) return null
+        val entry = entries[key] ?: return null
+        exactHits++
+        return Match(MatchKind.EXACT, entry.source, entry.translation, 1.0)
     }
 
     /**

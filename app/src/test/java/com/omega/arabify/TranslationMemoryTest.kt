@@ -34,6 +34,31 @@ class TranslationMemoryTest {
     }
 
     @Test
+    fun exactOnlyLookupDoesNotReuseAContextuallyDifferentFuzzySuggestion() {
+        val tm = TranslationMemory(fuzzyThreshold = 0.85)
+        tm.add("Open door", "افتح الباب")
+
+        val suggestion = tm.lookup("Open doors")
+        assertEquals(TranslationMemory.MatchKind.FUZZY, suggestion.kind)
+        assertEquals("افتح الباب", suggestion.translation)
+
+        val productionLookup = tm.lookupExact("Open doors")
+        assertEquals(TranslationMemory.MatchKind.NONE, productionLookup.kind)
+        assertEquals(1, tm.fuzzyHits)
+        assertEquals(1, tm.misses)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonFiniteFuzzyThreshold() {
+        TranslationMemory(fuzzyThreshold = Double.NaN)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZeroEntryCapacity() {
+        TranslationMemory(maxEntries = 0)
+    }
+
+    @Test
     fun unrelatedStringsMiss() {
         val tm = TranslationMemory()
         tm.add("Start campaign", "ابدأ الحملة")
