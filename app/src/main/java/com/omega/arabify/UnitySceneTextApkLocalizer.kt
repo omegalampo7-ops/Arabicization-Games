@@ -62,6 +62,7 @@ internal object UnitySceneTextApkLocalizer {
             val sceneParts = sortedMapOf<String, SortedMap<Int, String>>()
             var managersParts: SortedMap<Int, String>? = null
             var entryCount = 0
+            val seenEntryNames = HashSet<String>()
             ZipFile(inputApk).use { zip ->
                 val all = zip.entries()
                 while (all.hasMoreElements()) {
@@ -69,6 +70,7 @@ internal object UnitySceneTextApkLocalizer {
                     if (entry.isDirectory) continue
                     require(++entryCount <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK يتجاوز الحد الآمن." }
                     val name = entry.name
+                    require(seenEntryNames.add(name)) { "عنصر ZIP مكرر داخل APK: " + name }
                     if (!name.startsWith(DATA_PREFIX)) continue
                     val relative = name.removePrefix(DATA_PREFIX)
                     when {
@@ -87,6 +89,11 @@ internal object UnitySceneTextApkLocalizer {
                         }
                     }
                 }
+                // Reject ambiguous layouts before any entry is mapped or
+                // rewritten: a container must be either whole or split into
+                // contiguous .split0..N parts, never mixed or gapped.
+                sceneParts.forEach { (base, parts) -> validateSplitLayout(parts, base) }
+                managersParts?.let { validateSplitLayout(it, "globalgamemanagers.assets") }
                 if (sceneParts.isEmpty()) return null
                 val managers = managersParts ?: return null
 
@@ -319,6 +326,26 @@ internal object UnitySceneTextApkLocalizer {
             return target
         } finally {
             if (!complete) target.delete()
+        }
+    }
+
+    /**
+     * One logical container must be either a single unsplit entry (key -1 in
+     * the grouping maps) or split parts with contiguous indices 0..N. A mixed
+     * unsplit-plus-split layout or a gap in the indices makes assembly order
+     * unprovable, so it is rejected loudly instead of concatenating garbage.
+     */
+    internal fun validateSplitLayout(parts: SortedMap<Int, String>, label: String) {
+        val hasUnsplit = parts.containsKey(-1)
+        val splitIndices = parts.keys.filter { it >= 0 }.sorted()
+        require(!(hasUnsplit && splitIndices.isNotEmpty())) {
+            "ملف " + label + " موجود بصيغة كاملة ومقسمة معًا؛ أُوقفت العملية."
+        }
+        if (splitIndices.isNotEmpty()) {
+            val expected = (0..splitIndices.last()).toList()
+            require(splitIndices == expected) {
+                "فهارس أجزاء " + label + " غير متجاورة؛ أُوقفت العملية."
+            }
         }
     }
 

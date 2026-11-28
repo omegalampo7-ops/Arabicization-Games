@@ -245,4 +245,102 @@ class UnitySceneTextApkLocalizerTest {
         assertEquals(ArabicShaper.toVisual("انتهت اللعبة"), readTextAt(assembled, 1L, 64))
         dir.deleteRecursively()
     }
+
+    @Test fun rejectsMixedUnsplitAndSplitSceneLayout() {
+        val dir = createTempDir("arabify-scene-stage")
+        val apk = buildApk(
+            dir,
+            mapOf(
+                "assets/bin/Data/level0" to sceneBytes(),
+                "assets/bin/Data/level0.split0" to ByteArray(16) { 3 },
+            ),
+        )
+        val output = File(dir, "out.apk")
+        try {
+            runBlocking {
+                UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, output, File(dir, "work"), translate)
+            }
+            throw AssertionError("A scene present both whole and split must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: mixed layout makes assembly order unprovable.
+        }
+        dir.deleteRecursively()
+    }
+
+    @Test fun rejectsGappedSplitIndices() {
+        val dir = createTempDir("arabify-scene-stage")
+        val apk = buildApk(
+            dir,
+            mapOf(
+                "assets/bin/Data/level0.split0" to ByteArray(16) { 3 },
+                "assets/bin/Data/level0.split2" to ByteArray(16) { 4 },
+            ),
+        )
+        val output = File(dir, "out.apk")
+        try {
+            runBlocking {
+                UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, output, File(dir, "work"), translate)
+            }
+            throw AssertionError("Non-contiguous split indices must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: split1 is missing, so part order cannot be proven.
+        }
+        dir.deleteRecursively()
+    }
+
+    @Test fun rejectsDuplicateZipEntryNames() {
+        val dir = createTempDir("arabify-scene-stage")
+        val apk = buildDuplicateEntryApk(dir)
+        val output = File(dir, "out.apk")
+        try {
+            runBlocking {
+                UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, output, File(dir, "work"), translate)
+            }
+            throw AssertionError("Duplicate ZIP entry names must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: the same entry name appears twice in the archive.
+        }
+        dir.deleteRecursively()
+    }
+
+    /** Hand-builds a minimal stored ZIP whose single name appears twice;
+     * ZipOutputStream refuses duplicates, so the bytes are written manually. */
+    private fun buildDuplicateEntryApk(dir: File): File {
+        fun le16(v: Int) = byteArrayOf((v and 0xFF).toByte(), ((v ushr 8) and 0xFF).toByte())
+        fun le32(v: Long) = byteArrayOf(
+            (v and 0xFF).toByte(), ((v ushr 8) and 0xFF).toByte(),
+            ((v ushr 16) and 0xFF).toByte(), ((v ushr 24) and 0xFF).toByte(),
+        )
+        val name = "assets/bin/Data/level0".toByteArray(Charsets.UTF_8)
+        val data = byteArrayOf(9, 9, 9, 9)
+        val crc = java.util.zip.CRC32().apply { update(data) }.value
+        val body = java.io.ByteArrayOutputStream()
+        val central = java.io.ByteArrayOutputStream()
+        var offset = 0
+        repeat(2) {
+            body.write(le32(0x04034b50L)); body.write(le16(20)); body.write(le16(0))
+            body.write(le16(0)); body.write(le16(0)); body.write(le16(0))
+            body.write(le32(crc)); body.write(le32(data.size.toLong()))
+            body.write(le32(data.size.toLong())); body.write(le16(name.size)); body.write(le16(0))
+            body.write(name); body.write(data)
+            central.write(le32(0x02014b50L)); central.write(le16(20)); central.write(le16(20))
+            central.write(le16(0)); central.write(le16(0)); central.write(le16(0))
+            central.write(le16(0)); central.write(le32(crc))
+            central.write(le32(data.size.toLong())); central.write(le32(data.size.toLong()))
+            central.write(le16(name.size)); central.write(le16(0)); central.write(le16(0))
+            central.write(le16(0)); central.write(le16(0)); central.write(le32(0))
+            central.write(le32(offset.toLong())); central.write(name)
+            offset = body.size()
+        }
+        val centralBytes = central.toByteArray()
+        body.write(centralBytes)
+        val centralOffset = body.size() - centralBytes.size
+        body.write(le32(0x06054b50L)); body.write(le16(0)); body.write(le16(0))
+        body.write(le16(2)); body.write(le16(2))
+        body.write(le32(centralBytes.size.toLong()))
+        body.write(le32(centralOffset.toLong())); body.write(le16(0))
+        val apk = File(dir, "dup.apk")
+        apk.writeBytes(body.toByteArray())
+        return apk
+    }
 }

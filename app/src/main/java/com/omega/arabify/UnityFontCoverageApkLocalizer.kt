@@ -73,6 +73,7 @@ internal object UnityFontCoverageApkLocalizer {
         try {
             val containerParts = java.util.TreeMap<String, SortedMap<Int, String>>()
             var entryCount = 0
+            val seenEntryNames = HashSet<String>()
             ZipFile(inputApk).use { zip ->
                 val all = zip.entries()
                 while (all.hasMoreElements()) {
@@ -80,6 +81,7 @@ internal object UnityFontCoverageApkLocalizer {
                     if (entry.isDirectory) continue
                     require(++entryCount <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK يتجاوز الحد الآمن." }
                     val name = entry.name
+                    require(seenEntryNames.add(name)) { "عنصر ZIP مكرر داخل APK: " + name }
                     if (!name.startsWith(DATA_PREFIX)) continue
                     val relative = name.removePrefix(DATA_PREFIX)
                     when {
@@ -91,6 +93,11 @@ internal object UnityFontCoverageApkLocalizer {
                                 match.groupValues[2].toInt()] = name
                         }
                     }
+                }
+                // Same layout contract as the scene stage: whole or
+                // contiguously split, never mixed or gapped.
+                containerParts.forEach { (base, parts) ->
+                    UnitySceneTextApkLocalizer.validateSplitLayout(parts, base)
                 }
                 if (containerParts.isEmpty()) return null
 

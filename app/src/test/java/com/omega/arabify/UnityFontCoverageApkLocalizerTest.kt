@@ -112,6 +112,27 @@ class UnityFontCoverageApkLocalizerTest {
     }
 
     @Test
+    fun rejectsMixedUnsplitAndSplitContainerLayout() {
+        val container = fontContainer(
+            listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))
+        )
+        val apk = buildApk(
+            mapOf(
+                "assets/bin/Data/unity default resources" to container,
+                "assets/bin/Data/unity default resources.split0" to ByteArray(8) { 1 },
+            )
+        )
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+                apk, out,
+                File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+                catalog("amiri-regular"),
+            )
+        }
+    }
+
+    @Test
     fun rejectsNonArabicCatalogFont() {
         val container = fontContainer(
             listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))
