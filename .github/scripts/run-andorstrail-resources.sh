@@ -2,6 +2,8 @@
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 
+source .github/scripts/adb-device-recovery.sh
+
 # Surface failures as GitHub check-run annotations so they are readable
 # without Actions log access (annotations are public on public repos).
 note_failure() {
@@ -51,6 +53,12 @@ PYX
   return "$status"
 }
 
+if ! wait_for_adb_device 30; then
+  note_failure "Android emulator ADB transport was not ready before installing AndorsTrail."
+  exit 1
+fi
+adb devices -l > build/test-game/localized/adb-devices-before-test.txt 2>&1 || true
+
 mkdir -p build/test-game/localized
 adb install build/test-game/andorstrail.apk || { install_rc=$?; note_failure "adb install of pinned AndorsTrail APK failed (exit $install_rc)"; exit $install_rc; }
 
@@ -59,8 +67,15 @@ run_connected_test com.omega.arabify.AndorsTrailResourceInstrumentedTest || test
 
 OUTPUT_DIR="build/test-game/localized/pulled-evidence"
 mkdir -p "$OUTPUT_DIR"
-adb pull /sdcard/Download/ARABIFY/andorstrail-arabic.apk "$OUTPUT_DIR/andorstrail-arabic.apk" || true
-adb pull /sdcard/Download/ARABIFY/andorstrail-report.txt "$OUTPUT_DIR/andorstrail-report.txt" || true
+if wait_for_adb_device 45; then
+  adb devices -l > "$OUTPUT_DIR/adb-devices-after-test.txt" 2>&1 || true
+  adb pull /sdcard/Download/ARABIFY/andorstrail-arabic.apk "$OUTPUT_DIR/andorstrail-arabic.apk" || true
+  adb pull /sdcard/Download/ARABIFY/andorstrail-report.txt "$OUTPUT_DIR/andorstrail-report.txt" || true
+else
+  adb devices -l > "$OUTPUT_DIR/adb-devices-after-test.txt" 2>&1 || true
+  note_failure "Android emulator ADB transport remained offline after the passing instrumentation test; generated APK evidence could not be pulled."
+  test_status=1
+fi
 
 GENERATED_APK="$OUTPUT_DIR/andorstrail-arabic.apk"
 launch_status=0
