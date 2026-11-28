@@ -95,16 +95,51 @@ class UnityMonoRealPlayerInstrumentedTest {
                     "identity engine echoes must be counted as skips, never written",
                     2, report.stringsSkipped,
                 )
+                // Font coverage: Car Runner's UI uses Unity's built-in font
+                // (Latin-only Liberation Sans subset embedded in "unity
+                // default resources"). The font stage must merge Arabic
+                // outlines into it so translated text can actually render.
+                assertEquals(
+                    "the built-in Latin-only font must gain Arabic glyphs",
+                    1, report.fontFontsPatched,
+                )
+                assertTrue(
+                    "glyphs must actually be added to the game font",
+                    (report.fontGlyphsAdded ?: 0) > 0,
+                )
                 assertTrue("a localized APK must be produced", signed.isFile)
                 val localizedVerification = ApkVerifier.Builder(signed).build().verify()
                 assertTrue(
                     "localized Car Runner failed verification: ${localizedVerification.errors}",
                     localizedVerification.isVerified,
                 )
+                // The signed APK's embedded font must re-scan with Arabic
+                // core and the Presentation Forms-B our shaper emits.
+                val udrBytes = java.util.zip.ZipFile(signed).use { zip ->
+                    zip.getInputStream(zip.getEntry("assets/bin/Data/unity default resources")).use {
+                        it.readBytes()
+                    }
+                }
+                val udrFile = File(context.cacheDir, "carrunner-udr-assets.bin")
+                udrFile.writeBytes(udrBytes)
+                val udrInspection = udrFile.inputStream().use {
+                    UnitySerializedFileInspector.inspect(it, udrFile.length())
+                }!!
+                val fonts = UnitySerializedFontPatcher.scanEmbeddedFonts(
+                    udrFile, udrInspection.header, udrInspection.typeTable!!,
+                    udrInspection.objectTable!!,
+                )
+                assertEquals("Car Runner ships exactly one embedded font", 1, fonts.size)
+                assertTrue("embedded font must cover Arabic core", fonts[0].profile.hasArabicCore)
+                assertTrue(
+                    "embedded font must cover Presentation Forms-B",
+                    fonts[0].profile.presentationFormsB >= 100,
+                )
                 Log.i(
                     "UnityMonoReal",
                     "real translation verified: scenes=${report.sceneFilesTranslated} " +
                         "strings=${report.sceneStringsTranslated} skipped=${report.stringsSkipped} " +
+                        "fonts=${report.fontFontsPatched} glyphs=${report.fontGlyphsAdded} " +
                         "engine=${translator.lastEngine}",
                 )
             } finally {
