@@ -52,6 +52,9 @@ internal object UnitySceneTextApkLocalizer {
         translate: suspend (String) -> String,
     ): UnitySceneTextReport? {
         require(inputApk.isFile) { "ملف APK غير موجود." }
+        require(inputApk.canonicalFile != outputApk.canonicalFile) {
+            "لا يمكن الكتابة فوق ملف APK الأصلي نفسه، حتى عبر مسار بديل."
+        }
         val operationDir = File(workingDir, "scenes-${System.nanoTime()}")
         require(operationDir.mkdirs() || operationDir.isDirectory) { "تعذر تجهيز مجلد العمل." }
         var temporaryApk: File? = null
@@ -87,12 +90,17 @@ internal object UnitySceneTextApkLocalizer {
                 if (sceneParts.isEmpty()) return null
                 val managers = managersParts ?: return null
 
-                val managersFile = assembleEntry(zip, managers.values.toList(), File(operationDir, "gga"))
-                    ?: return null
-                val managersInspection = managersFile.inputStream().use {
-                    UnitySerializedFileInspector.inspect(it, managersFile.length())
-                } ?: return null
-                val scriptIndex = UnityMonoBehaviourSceneText.indexMonoScriptClasses(managersFile, managersInspection)
+                val managersFile = assembleEntryBounded(
+                    zip, managers.values.toList(), File(operationDir, "gga"), MAX_SINGLE_REBUILT_ENTRY_BYTES
+                ) ?: return null
+                val scriptIndex = try {
+                    val managersInspection = managersFile.inputStream().use {
+                        UnitySerializedFileInspector.inspect(it, managersFile.length())
+                    } ?: return null
+                    UnityMonoBehaviourSceneText.indexMonoScriptClasses(managersFile, managersInspection)
+                } finally {
+                    managersFile.delete()
+                }
                 if (scriptIndex.isEmpty()) return null
 
                 // Translate every scanned entry once, keyed by pathId per scene.
@@ -108,12 +116,17 @@ internal object UnitySceneTextApkLocalizer {
                 var translated = 0
                 var skipped = 0
                 sceneParts.forEach { (base, parts) ->
-                    val sceneFile = assembleEntry(zip, parts.values.toList(), File(operationDir, base))
-                        ?: return@forEach
-                    val inspection = sceneFile.inputStream().use {
-                        UnitySerializedFileInspector.inspect(it, sceneFile.length())
-                    } ?: return@forEach
-                    val entries = UnityMonoBehaviourSceneText.scanSceneText(sceneFile, inspection, scriptIndex)
+                    val sceneFile = assembleEntryBounded(
+                        zip, parts.values.toList(), File(operationDir, base), MAX_SINGLE_REBUILT_ENTRY_BYTES
+                    ) ?: return@forEach
+                    val entries = try {
+                        val inspection = sceneFile.inputStream().use {
+                            UnitySerializedFileInspector.inspect(it, sceneFile.length())
+                        } ?: return@forEach
+                        UnityMonoBehaviourSceneText.scanSceneText(sceneFile, inspection, scriptIndex)
+                    } finally {
+                        sceneFile.delete()
+                    }
                     if (entries.isEmpty()) return@forEach
                     val replacements = linkedMapOf<Long, String>()
                     entries.forEach { entry ->
@@ -145,8 +158,9 @@ internal object UnitySceneTextApkLocalizer {
                 // always reflected in the entry the writer verifies.
                 val replacements = mutableMapOf<String, File>()
                 plans.forEachIndexed { planIndex, plan ->
-                    var current = assembleEntry(zip, plan.partNames, File(operationDir, "scene-$planIndex"))
-                        ?: error("تعذر تجميع ملف المشهد من أجزائه.")
+                    var current = assembleEntryBounded(
+                        zip, plan.partNames, File(operationDir, "scene-$planIndex"), MAX_SINGLE_REBUILT_ENTRY_BYTES
+                    ) ?: error("تعذر تجميع ملف المشهد من أجزائه.")
                     var step = 0
                     plan.replacements.forEach { (pathId, shaped) ->
                         val inspection = current.inputStream().use {
@@ -160,7 +174,7 @@ internal object UnitySceneTextApkLocalizer {
                             current, next, inspection.header, inspection.typeTable!!,
                             inspection.objectTable!!, fresh, shaped,
                         )
-                        if (current.name.contains("-step-")) current.delete()
+                        current.delete()
                         current = next
                     }
                     // Final verification: every planned replacement must read back
@@ -180,6 +194,7 @@ internal object UnitySceneTextApkLocalizer {
                     // Re-split: every part but the last keeps its original size;
                     // the last part absorbs the growth.
                     val partFiles = resplit(current, plan.partNames.map { partEntrySize(zip, it) }, operationDir, planIndex)
+                    current.delete()
                     plan.partNames.forEachIndexed { index, partName ->
                         replacements[partName] = partFiles[index]
                     }
@@ -254,18 +269,57 @@ internal object UnitySceneTextApkLocalizer {
         }
     }
 
-    /** Concatenates one logical file's ZIP entries into [target]; null on read failure. */
-    private fun assembleEntry(zip: ZipFile, entryNames: List<String>, target: File): File? {
+    /**
+     * Concatenates split ZIP entries without allowing an archive to expand
+     * beyond the per-file working-set budget. Central-directory sizes are
+     * preflighted, then actual decompressed bytes are bounded independently.
+     * A failed or cancelled assembly never leaves a partial file behind.
+     */
+    internal fun assembleEntryBounded(
+        zip: ZipFile,
+        entryNames: List<String>,
+        target: File,
+        maxBytes: Long,
+    ): File? {
         if (entryNames.isEmpty()) return null
-        return runCatching {
-            target.outputStream().use { out ->
-                entryNames.forEach { name ->
-                    val entry = zip.getEntry(name) ?: error("عنصر مفقود: $name")
-                    zip.getInputStream(entry).use { it.copyTo(out) }
+        require(maxBytes >= 0L) { "حد حجم التجميع غير صالح." }
+
+        val entries = entryNames.map { name ->
+            zip.getEntry(name) ?: error("عنصر مفقود: " + name)
+        }
+        var declaredTotal = 0L
+        entries.forEach { entry ->
+            require(!entry.isDirectory) { "لا يمكن تجميع مجلد ZIP كجزء من ملف." }
+            require(entry.size >= 0L) { "حجم عنصر ZIP غير معروف؛ أُوقفت العملية حفاظًا على المساحة." }
+            declaredTotal = Math.addExact(declaredTotal, entry.size)
+            require(declaredTotal <= maxBytes) {
+                "حجم ملف Unity المجمع يتجاوز الحد الآمن (" + maxBytes + " بايت)."
+            }
+        }
+
+        var complete = false
+        try {
+            target.outputStream().buffered().use { out ->
+                var copiedTotal = 0L
+                entries.forEach { entry ->
+                    val remaining = maxBytes - copiedTotal
+                    val copied = zip.getInputStream(entry).use { input ->
+                        BoundedArchiveInput.copy(input, out, remaining)
+                    }
+                    require(copied == entry.size) {
+                        "حجم عنصر ZIP الفعلي لا يطابق بياناته: " + entry.name
+                    }
+                    copiedTotal = Math.addExact(copiedTotal, copied)
+                }
+                require(copiedTotal == declaredTotal) {
+                    "حجم ملف Unity المجمع لا يطابق مجموع أجزائه."
                 }
             }
-            target
-        }.getOrNull()
+            complete = true
+            return target
+        } finally {
+            if (!complete) target.delete()
+        }
     }
 
     private fun partEntrySize(zip: ZipFile, name: String): Long =

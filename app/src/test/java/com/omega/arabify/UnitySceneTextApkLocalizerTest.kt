@@ -7,7 +7,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -83,6 +85,57 @@ class UnitySceneTextApkLocalizerTest {
             "Game Over" -> "انتهت اللعبة"
             "Quit" -> "خروج"
             else -> value
+        }
+    }
+
+    @Test fun refusesToOverwriteTheOriginalApkEvenWhenItContainsTranslatableScenes() {
+        val dir = createTempDir("arabify-scene-stage")
+        val apk = buildApk(dir, mapOf("assets/bin/Data/level1" to sceneBytes()))
+        val originalBytes = apk.readBytes()
+
+        try {
+            runBlocking {
+                UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, apk, File(dir, "work"), translate)
+            }
+            throw AssertionError("The localizer must refuse to overwrite its source APK")
+        } catch (_: IllegalArgumentException) {
+            // Expected: canonical source and destination paths are identical.
+        }
+
+        assertArrayEquals(originalBytes, apk.readBytes())
+        dir.deleteRecursively()
+    }
+
+    @Test fun boundedAssemblyRejectsOversizedCombinedSplitBeforeWriting() {
+        val dir = createTempDir("arabify-scene-stage")
+        val first = ByteArray(300) { 1 }
+        val second = ByteArray(300) { 2 }
+        val apk = buildApk(
+            dir,
+            mapOf(
+                "assets/bin/Data/level1.split0" to first,
+                "assets/bin/Data/level1.split1" to second,
+            ),
+        )
+        val target = File(dir, "assembled-scene")
+
+        try {
+            ZipFile(apk).use { zip ->
+                try {
+                    UnitySceneTextApkLocalizer.assembleEntryBounded(
+                        zip,
+                        listOf("assets/bin/Data/level1.split0", "assets/bin/Data/level1.split1"),
+                        target,
+                        512L,
+                    )
+                    throw AssertionError("Combined scene size must be rejected above the configured limit")
+                } catch (_: IllegalArgumentException) {
+                    // Expected: the declared split sizes already exceed the budget.
+                }
+            }
+            assertFalse("An over-budget scene must not leave a partial file", target.exists())
+        } finally {
+            dir.deleteRecursively()
         }
     }
 
