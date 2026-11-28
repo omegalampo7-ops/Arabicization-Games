@@ -46,7 +46,7 @@ internal object UnityMonoPackageDetector {
  */
 internal object UnityMonoLocalizer {
     const val supportedScope =
-        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). لا يغيّر Assembly-CSharp.dll ولا يدعم ألعاب IL2CPP."
+        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (UnityEngine.UI.Text ومكوّنات TextMeshProUGUI/TextMeshPro؛ نصوص TextMeshPro التي تحمل وسوم Rich Text تُتخطّى بأمان)، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources والخطوط المصدر لأصول خطوط TextMeshPro الديناميكية) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). أطالس TextMeshPro الثابتة غير مدعومة بعد. لا يغيّر Assembly-CSharp.dll ولا يدعم ألعاب IL2CPP."
 
     suspend fun localize(
         context: Context,

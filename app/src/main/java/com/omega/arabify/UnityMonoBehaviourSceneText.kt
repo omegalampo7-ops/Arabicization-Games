@@ -26,11 +26,20 @@ import java.nio.ByteOrder
  */
 internal object UnityMonoBehaviourSceneText {
 
-    /** Script classes whose MonoBehaviour carries user-visible text in m_Text. */
-    // Only legacy UnityEngine.UI.Text has a bounded field layout covered by
-    // the current reader/writer. TMP components remain untouched until their
-    // version-specific string schema is parsed instead of guessed.
-    private val UI_TEXT_SCRIPT_CLASSES = setOf("Text")
+    /** Script classes whose MonoBehaviour carries user-visible text in m_Text / m_text. */
+    // Legacy UnityEngine.UI.Text (m_Text) and TextMeshPro components
+    // (TextMeshProUGUI / TextMeshPro, m_text) both serialize their display
+    // string as the single user-facing string after the MonoBehaviour base
+    // strings, which the single-candidate scan below locates without a
+    // version-specific field walk. (In the TMP 2.0.x field order the Graphic
+    // and MaskableGraphic base fields carry no strings, and m_text is the
+    // first TMP_Text field.) TMP markup-bearing values are still skipped
+    // (see below); any extra serialized string makes the component ambiguous
+    // and it is skipped by the existing single-candidate rule.
+    private val UI_TEXT_SCRIPT_CLASSES = setOf("Text", "TextMeshProUGUI", "TextMeshPro")
+
+    /** TMP classes parse rich-text markup ("<b>..</b>") at render time. */
+    private val TMP_TEXT_SCRIPT_CLASSES = setOf("TextMeshProUGUI", "TextMeshPro")
 
     private const val MONO_BEHAVIOUR_CLASS_ID = 114
     private const val MONO_SCRIPT_CLASS_ID = 115
@@ -139,6 +148,11 @@ internal object UnityMonoBehaviourSceneText {
             // so preserve it rather than rewriting the wrong string.
             if (candidates.size != 1) return@forEach
             val textField = candidates.single()
+            // TMP components interpret "<...>" as rich-text markup. Rewriting a
+            // tagged string without tag-aware translation could mangle the
+            // markup, so skip those entries honestly instead. Legacy UI.Text
+            // renders "<" literally, so no gate applies there.
+            if (scriptClass in TMP_TEXT_SCRIPT_CLASSES && textField.second.contains('<')) return@forEach
             entries += SceneTextEntry(
                 pathId = info.pathId,
                 byteStart = info.byteStart,

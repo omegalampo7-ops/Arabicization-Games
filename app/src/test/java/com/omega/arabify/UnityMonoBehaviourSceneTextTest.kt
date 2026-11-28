@@ -75,6 +75,72 @@ class UnityMonoBehaviourSceneTextTest {
         fixture.file.delete()
     }
 
+    @Test fun scanFindsTmpUguiAnd3dTextComponents() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(100L, "Text"),
+                UnityTestFixtures.MonoScriptSpec(102L, "TextMeshProUGUI"),
+                UnityTestFixtures.MonoScriptSpec(103L, "TextMeshPro"),
+            ),
+            behaviours = listOf(
+                UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over"),
+                UnityTestFixtures.MonoBehaviourSpec(4L, 102L, "Play"),
+                UnityTestFixtures.MonoBehaviourSpec(5L, 103L, "Score"),
+            ),
+        )
+        assertEquals(
+            listOf("Text", "TextMeshProUGUI", "TextMeshPro"),
+            fixture.entries.map { it.scriptClass },
+        )
+        assertEquals(listOf("Game Over", "Play", "Score"), fixture.entries.map { it.value })
+        assertEquals(listOf(1L, 4L, 5L), fixture.entries.map { it.pathId })
+        fixture.file.delete()
+    }
+
+    @Test fun scanSkipsTmpRichTextMarkupButKeepsLegacyAngleBrackets() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(100L, "Text"),
+                UnityTestFixtures.MonoScriptSpec(102L, "TextMeshProUGUI"),
+            ),
+            behaviours = listOf(
+                UnityTestFixtures.MonoBehaviourSpec(4L, 102L, "<b>Play</b>"),
+                UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Score < 10"),
+            ),
+        )
+        // The tagged TMP string is skipped honestly (tag-aware translation is
+        // not implemented); the legacy Text value with '<' is literal text and
+        // stays in scope.
+        assertEquals(listOf("Score < 10"), fixture.entries.map { it.value })
+        assertEquals(listOf("Text"), fixture.entries.map { it.scriptClass })
+        fixture.file.delete()
+    }
+
+    @Test fun patchTmpComponentTextRoundTrips() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(102L, "TextMeshProUGUI"),
+                UnityTestFixtures.MonoScriptSpec(100L, "Text"),
+            ),
+            behaviours = listOf(
+                UnityTestFixtures.MonoBehaviourSpec(4L, 102L, "Play"),
+                UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Quit"),
+            ),
+        )
+        val output = File.createTempFile("arabify-scene-tmp-patched", ".assets")
+        val target = fixture.entries.single { it.pathId == 4L }
+        val replacement = "العب"
+        UnityMonoBehaviourSceneTextWriter.patchText(
+            fixture.file, output, fixture.header, fixture.typeTable, fixture.objectTable,
+            target, replacement,
+        )
+        assertEquals(replacement, readTextAt(output, 4L, target.textFieldOffset))
+        val patched = rescan(output)
+        assertEquals(listOf("Quit"), patched.map { it.value })
+        fixture.file.delete()
+        output.delete()
+    }
+
     @Test fun scannerSkipsBaseIdentityStringsAndWriterPreservesThem() {
         val fixture = buildFixture()
         val target = fixture.entries.single { it.pathId == 1L }
