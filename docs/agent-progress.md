@@ -969,3 +969,12 @@ repackage + run-as).
 - Added a JVM regression that proves exact/fuzzy/miss counters reset and a previous game's entry is no longer returned after clearing.
 - Validation gate: exact-head Android JUnit/lint/build and emulator workflows must complete before this change is treated as validated. No local Gradle or device result is claimed.
 - Remaining high-priority backlog: file-backed bounded UnityFS rewrite; real Unity Mono text-bearing MonoBehaviour/scene fixtures and post-localization launch; complete Split APK-set safety and Android plurals/arrays; model update/recovery plus physical ARM64 memory/thermal validation; semantic translation review and per-runtime RTL/font layout proof. IL2CPP and Unreal remain unsupported.
+
+
+## Entry 88 — Preserve UnityFS start padding when block info is at the end (2026-11-28)
+
+- Static review of the existing UnityFS writer/decoder contract found a format-specific gap: the decoder aligns the storage-data start for the 0x200 padding flag even when the block-info directory is stored at the end. The writer applied that padding only for block-info-at-start bundles. Version-6 bundles with an unaligned header and block-info-at-end could therefore be refused during decode-back verification despite being valid input.
+- Updated the block-info-at-end writer path to insert the same 16-byte start padding before storage data. Original inputs and destination-preservation behavior remain unchanged.
+- Extended the UnityFS fixture builder to model format version, engine revision, end-positioned block info, and 0x200 padding; added a regression using UnityFS v6 / Unity 2020.3.35f1 with block info at end.
+- Validation gate: exact-head Android JUnit and Unity Mono workflows must complete. No local Gradle run or Unity player launch is claimed.
+- Follow-up: file-backed streaming rewrite remains the major memory-risk item; this patch fixes layout compatibility but does not reduce the writer's multi-copy heap footprint.

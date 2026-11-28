@@ -180,6 +180,13 @@ internal object UnityFsBundleRewriter {
         compressedBlocks.forEach { dataRegion.write(it) }
         val padDataStart = (header.flags and UnityFsBundleDecoder.FLAG_BLOCK_INFO_NEEDS_PADDING_AT_START) != 0L
         if (header.blocksInfoAtEnd) {
+            // The decoder aligns the data start even when block info is at the
+            // end. Version-6 bundles can have an unaligned header, so preserve
+            // the 0x200 padding flag in this layout as well.
+            if (padDataStart) {
+                val padding = (16L - (fileOut.size() % 16L)) % 16L
+                repeat(padding.toInt()) { fileOut.write(0) }
+            }
             fileOut.write(dataRegion.toByteArray())
             fileOut.write(compressedInfo)
         } else {

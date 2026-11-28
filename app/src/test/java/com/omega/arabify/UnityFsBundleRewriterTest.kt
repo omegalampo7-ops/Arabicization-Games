@@ -28,7 +28,14 @@ class UnityFsBundleRewriterTest {
  private data class FixtureNode(val path: String, val flags: Long, val data: ByteArray)
 
  /** Builds a minimal UnityFS v7 bundle: LZ4 block info, two storage blocks (raw + LZ4). */
- private fun buildBundle(nodes: List<FixtureNode>, infoCodecFlags: Long = 0x2L): File {
+ private fun buildBundle(
+  nodes: List<FixtureNode>,
+  infoCodecFlags: Long = 0x2L,
+  formatVersion: Int = 7,
+  engineVersion: String = "2019.4.40f1",
+  blocksInfoAtEnd: Boolean = false,
+  padDataStart: Boolean = false
+ ): File {
   val stream = ByteArrayOutputStream()
   nodes.forEach { stream.write(it.data) }
   val streamBytes = stream.toByteArray()
@@ -71,10 +78,10 @@ class UnityFsBundleRewriterTest {
   val header = ByteArrayOutputStream()
   header.write("UnityFS".toByteArray(Charsets.US_ASCII))
   header.write(0)
-  header.write(be32(7))
+  header.write(be32(formatVersion.toLong()))
   header.write("5.x".toByteArray(Charsets.US_ASCII))
   header.write(0)
-  header.write("2019.4.40f1".toByteArray(Charsets.US_ASCII))
+  header.write(engineVersion.toByteArray(Charsets.US_ASCII))
   header.write(0)
   val headerSize = header.size() + 20
 
@@ -82,16 +89,27 @@ class UnityFsBundleRewriterTest {
   dataRegion.write(chunk1)
   dataRegion.write(chunk2Compressed)
 
-  val alignedHeaderEnd = (headerSize + 15) / 16 * 16
-  val declaredSize = alignedHeaderEnd + compressedInfo.size + dataRegion.size()
+  val alignedHeaderEnd = if (formatVersion >= 7) (headerSize + 15) / 16 * 16 else headerSize
+  val afterInfo = if (blocksInfoAtEnd) alignedHeaderEnd else alignedHeaderEnd + compressedInfo.size
+  val dataStart = if (padDataStart) (afterInfo + 15) / 16 * 16 else afterInfo
+  val flags = infoCodecFlags or
+   (if (blocksInfoAtEnd) 0x80L else 0L) or
+   (if (padDataStart) 0x200L else 0L)
+  val infoOffset = if (blocksInfoAtEnd) dataStart + dataRegion.size() else alignedHeaderEnd
+  val declaredSize = if (blocksInfoAtEnd) infoOffset + compressedInfo.size else dataStart + dataRegion.size()
 
   header.write(be64(declaredSize.toLong()))
   header.write(be32(compressedInfo.size.toLong()))
   header.write(be32(infoBytes.size.toLong()))
-  header.write(be32(infoCodecFlags))
+  header.write(be32(flags))
   repeat(alignedHeaderEnd - headerSize) { header.write(0) }
-  header.write(compressedInfo)
-  header.write(dataRegion.toByteArray())
+
+  val fileBytes = ByteArrayOutputStream()
+  fileBytes.write(header.toByteArray())
+  if (!blocksInfoAtEnd) fileBytes.write(compressedInfo)
+  repeat((dataStart - fileBytes.size()).coerceAtLeast(0)) { fileBytes.write(0) }
+  fileBytes.write(dataRegion.toByteArray())
+  if (blocksInfoAtEnd) fileBytes.write(compressedInfo)
 
   val file = File.createTempFile("arabify-bundle", ".unity3d")
   file.writeBytes(header.toByteArray())
@@ -177,6 +195,39 @@ class UnityFsBundleRewriterTest {
   }
   bundle.delete()
   file.delete()
+ }
+
+ @Test fun rewriteBlockInfoAtEndPreservesRequiredStartPadding() {
+  val nodeA = FixtureNode("CAB-end-info", 4, ByteArray(3000) { (it % 31).toByte() })
+  val nodeB = FixtureNode("resources.assets", 0, ByteArray(1700) { (it % 47).toByte() })
+  // Version 6 with a 2020.3 engine revision leaves the header unaligned;
+  // the 0x200 flag therefore requires explicit padding before storage data.
+  val bundle = buildBundle(
+   listOf(nodeA, nodeB),
+   formatVersion = 6,
+   engineVersion = "2020.3.35f1",
+   blocksInfoAtEnd = true,
+   padDataStart = true
+  )
+  val output = File.createTempFile("arabify-end-info-out", ".unity3d")
+  val replacement = ByteArray(2300) { (it % 19).toByte() }
+
+  val report = UnityFsBundleRewriter.rewriteNode(bundle, output, nodeA.path, replacement)
+
+  assertEquals(1, report.shiftedNodeCount)
+  val streamOut = ByteArrayOutputStream()
+  val decoded = UnityFsBundleDecoder.decode(output, streamOut)
+  assertTrue(decoded != null)
+  assertTrue(decoded!!.header.blocksInfoAtEnd)
+  assertTrue((decoded.header.flags and 0x200L) != 0L)
+  val stream = streamOut.toByteArray()
+  assertTrue(stream.copyOfRange(0, replacement.size).contentEquals(replacement))
+  val shifted = decoded.blockInfo.nodes.single { it.path == nodeB.path }
+  assertEquals(replacement.size.toLong(), shifted.offset)
+  assertTrue(stream.copyOfRange(shifted.offset.toInt(), (shifted.offset + shifted.size).toInt()).contentEquals(nodeB.data))
+
+  bundle.delete()
+  output.delete()
  }
 
  @Test fun rewriteLargeDirectoryPreservesAllNodesAndShiftedPayloads() {
