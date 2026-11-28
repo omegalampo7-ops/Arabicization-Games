@@ -34,6 +34,28 @@ class TranslationMemoryTest {
     }
 
     @Test
+    fun clearStartsFreshMemoryForTheNextGame() {
+        val tm = TranslationMemory()
+        tm.add("Open door", "افتح الباب")
+
+        assertEquals(TranslationMemory.MatchKind.EXACT, tm.lookupExact("Open door").kind)
+        assertEquals(TranslationMemory.MatchKind.FUZZY, tm.lookup("Open doors").kind)
+        assertEquals(TranslationMemory.MatchKind.NONE, tm.lookupExact("Unrelated label").kind)
+        assertEquals(1, tm.exactHits)
+        assertEquals(1, tm.fuzzyHits)
+        assertEquals(1, tm.misses)
+
+        tm.clear()
+
+        assertEquals(0, tm.size)
+        assertEquals(0, tm.exactHits)
+        assertEquals(0, tm.fuzzyHits)
+        assertEquals(0, tm.misses)
+        assertEquals(TranslationMemory.MatchKind.NONE, tm.lookupExact("Open door").kind)
+        assertEquals(1, tm.misses)
+    }
+
+    @Test
     fun exactOnlyLookupDoesNotReuseAContextuallyDifferentFuzzySuggestion() {
         val tm = TranslationMemory(fuzzyThreshold = 0.85)
         tm.add("Open door", "افتح الباب")

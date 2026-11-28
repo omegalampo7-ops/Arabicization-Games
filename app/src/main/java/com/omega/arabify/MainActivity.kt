@@ -310,6 +310,10 @@ private fun ArabifyApp(context: Context) {
    showLocalizationChoice=false
    return
   }
+  // The translator is Activity-scoped and survives selecting another APK.
+  // Keep reuse within this game only; identical labels across games can differ
+  // in context and must not inherit an earlier project's Arabic translation.
+  offlineTranslator.beginLocalizationSession()
   showLocalizationChoice=false
   generatedApk=null
   localizationReport=null

@@ -102,6 +102,12 @@ internal class OfflineArabicTranslator(context: Context) {
  // Checked once per process: RemoteModelManager is too slow to consult per string.
  private val mlKitAvailability = MlKitModelAvailability()
 
+ /** Begin a new game/project localization scope without recreating the model engines. */
+ fun beginLocalizationSession() {
+  translationMemory.clear()
+  lastEngine = null
+ }
+
  /** Translation-memory counters for the activity report. */
  val translationMemoryStats: String
   get() = with(translationMemory) { "TM exact=$exactHits fuzzy=$fuzzyHits miss=$misses size=$size" }

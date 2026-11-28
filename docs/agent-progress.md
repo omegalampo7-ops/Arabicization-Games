@@ -958,3 +958,14 @@ repackage + run-as).
 - Two failures were separated from product regressions: Andors Trail's instrumentation itself passed 1/1, then the runner's ADB transport was `device offline` while pulling the generated APK; Bergamot's dedicated offline job failed before instrumentation because Maven Central returned HTTP 429, leaving `instrumentationRecords=[]` and `offlineVerified=false`. Its model-package audit and both JNI builds succeeded. Do not call that failed dedicated run an offline pass; the separate Android first-install test did pass.
 - This batch adds a bounded ADB reconnect helper and mocked shell tests so Andors Trail retries a transient offline transport and still fails clearly if the emulator is genuinely unavailable. It does not alter app localization behavior.
 - Backlog remains: file-backed UnityFS rewrite (the current writer retains multiple whole-stream copies), MonoBehaviour/scene string discovery and write-back, UnityFS LZMA block-info write support, split APK completeness, Android plurals/arrays, physical ARM64 model memory/thermal validation, and semantic translation-quality review.
+
+
+## Entry 87 — Isolate translation memory per game (2026-11-28)
+
+- Baseline: exact branch head `b3cc1e63af3e14de97b6a5f03e0ab5bcd59c67c9`.
+- Self-review found that `OfflineArabicTranslator` is retained for the lifetime of the Compose activity, while users can select and localize multiple APKs in that same activity. The exact-only translation-memory fix still allowed a translation learned from one game to be reused in another game when the English source text matched after normalization. Short labels such as `Open`, `Play`, and `Charge` can be context-dependent.
+- Added `TranslationMemory.clear()` to discard entries and reset counters, plus `OfflineArabicTranslator.beginLocalizationSession()` to clear the per-run cache and stale engine attribution without recreating ML Kit/Bergamot sessions.
+- `MainActivity.startSelectedLocalization` now starts a fresh memory scope before each Android-resource, Split-set, Unity Mono, or generic asset localization path. Reuse remains available for repeated strings within one game run.
+- Added a JVM regression that proves exact/fuzzy/miss counters reset and a previous game's entry is no longer returned after clearing.
+- Validation gate: exact-head Android JUnit/lint/build and emulator workflows must complete before this change is treated as validated. No local Gradle or device result is claimed.
+- Remaining high-priority backlog: file-backed bounded UnityFS rewrite; real Unity Mono text-bearing MonoBehaviour/scene fixtures and post-localization launch; complete Split APK-set safety and Android plurals/arrays; model update/recovery plus physical ARM64 memory/thermal validation; semantic translation review and per-runtime RTL/font layout proof. IL2CPP and Unreal remain unsupported.

@@ -41,6 +41,18 @@ class TranslationMemory(
 
     val size: Int get() = entries.size
 
+    /**
+     * Starts a clean translation-memory scope for a different game/project.
+     * Entries and counters are intentionally kept only within one localization
+     * run so an identical label from another game cannot leak into this one.
+     */
+    fun clear() {
+        entries.clear()
+        exactHits = 0
+        fuzzyHits = 0
+        misses = 0
+    }
+
     fun add(source: String, translation: String) {
         if (source.isBlank() || translation.isBlank()) return
         val key = normalize(source)
