@@ -985,3 +985,8 @@ repackage + run-as).
 - Immediate self-review of the new v6/end-positioned-block-info regression caught a test-fixture assembly mistake before accepting any CI result: the generalized builder created the new layout in `fileBytes` but its final write still emitted the old header-only buffer.
 - Corrected the fixture to write the assembled header, optional block-info prefix, required padding, storage data, and optional trailing block-info bytes. Updated the fixture comment to reflect its supported layouts.
 - The preceding commit's regression is not considered validated; exact-head CI on this correction is required.
+
+## 2026-11-28 16:45 UTC+2
+- Scene-text production stage wired (34bb4a9): UnitySceneTextApkLocalizer as Mono Stage 1.5; real Car Runner APK proof (level1 Game Over -> shaped Arabic, all else byte-identical); suite 451/451.
+- Earlier: Unciv visual GREEN confirmed on CI (run 46150818777, third runtime pixel-proven); scene-text read/write landed (08ebdd5).
+- Unciv CI on 1893798 failed at BUILD step (infra flake, Android CI green same SHA); 34bb4a9 push retriggers.
