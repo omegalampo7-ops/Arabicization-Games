@@ -272,6 +272,128 @@ internal object UnityTestFixtures {
         return out.toByteArray()
     }
 
+    // ---- Serialized scene with MonoScript + MonoBehaviour (v17) ----
+
+    data class MonoScriptSpec(val pathId: Long, val className: String)
+    data class MonoBehaviourSpec(
+        val pathId: Long,
+        val scriptPathId: Long,
+        val text: String,
+        /** Zero bytes appended after the m_Text field (stand-ins for color/rect/etc.). */
+        val trailingBytes: Int = 16
+    )
+
+    private fun monoScriptPayload(className: String, absoluteStart: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        val bytes = className.toByteArray(Charsets.UTF_8)
+        out.write(le(bytes.size))
+        out.write(bytes)
+        val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+        repeat(pad) { out.write(0) }
+        return out.toByteArray()
+    }
+
+    private fun monoBehaviourPayload(scriptPathId: Long, text: String, trailingBytes: Int, absoluteStart: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(le(0))            // m_GameObject fileID
+        out.write(leLong(1))        // m_GameObject pathID
+        out.write(1)                // m_Enabled
+        out.write(ByteArray(3))     // align
+        out.write(le(0))            // m_Script fileID (in-file)
+        out.write(leLong(scriptPathId))
+        out.write(le(0))            // m_Name: empty string
+        repeat((64 - out.size()) / 4) { out.write(le(0)) } // filler fields up to offset 64
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        out.write(le(bytes.size))   // m_Text
+        out.write(bytes)
+        val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+        repeat(pad) { out.write(0) }
+        out.write(ByteArray(trailingBytes))
+        return out.toByteArray()
+    }
+
+    /**
+     * Builds a SerializedFile v17 holding MonoScript objects (classId 115) and
+     * MonoBehaviour objects (classId 114) whose m_Script pointers reference the
+     * scripts in-file (fileID 0). Type records carry the shared placeholder tree;
+     * MonoBehaviour payloads are layout-built, matching release games where 114
+     * has no embedded TypeTree.
+     */
+    fun serializedSceneV17(scripts: List<MonoScriptSpec>, behaviours: List<MonoBehaviourSpec>): ByteArray {
+        val metadata = ByteArrayOutputStream()
+        metadata.write("2019.4.40f1".toByteArray(Charsets.US_ASCII))
+        metadata.write(0)
+        metadata.write(le(13))
+        metadata.write(1)
+        metadata.write(le(2))            // two type records
+        metadata.write(le(114))          // classId: MonoBehaviour
+        metadata.write(0)
+        metadata.write(leShort(-1))
+        metadata.write(ByteArray(16))    // scriptId (classId 114 carries one for format >= 16)
+        metadata.write(ByteArray(16))    // oldTypeHash
+        metadata.write(typeTreeBlob())
+        metadata.write(le(115))          // classId: MonoScript
+        metadata.write(0)
+        metadata.write(leShort(-1))
+        metadata.write(ByteArray(16))    // oldTypeHash
+        metadata.write(typeTreeBlob())
+
+        data class Obj(val pathId: Long, val typeId: Int, val payload: (Long) -> ByteArray)
+        val objects = behaviours.map { Obj(it.pathId, 0) { start -> monoBehaviourPayload(it.scriptPathId, it.text, it.trailingBytes, start) } } +
+            scripts.map { Obj(it.pathId, 1) { start -> monoScriptPayload(it.className, start) } }
+
+        val headerSize = 20
+        fun buildTable(byteStarts: List<Long>, byteSizes: List<Long>): ByteArray {
+            val table = ByteArrayOutputStream()
+            table.write(le(byteStarts.size))
+            byteStarts.forEachIndexed { index, byteStart ->
+                val pad = ((4L - ((headerSize + metadata.size() + table.size()) % 4L)) % 4L).toInt()
+                repeat(pad) { table.write(0) }
+                table.write(leLong(objects[index].pathId))
+                table.write(le(byteStart.toInt()))
+                table.write(le(byteSizes[index].toInt()))
+                table.write(le(objects[index].typeId))
+            }
+            return table.toByteArray()
+        }
+        val zeroes = objects.map { 0L }
+        val provisionalTable = buildTable(zeroes, zeroes)
+        val trailingBytes = 9
+        val rawDataOffset = headerSize + metadata.size() + provisionalTable.size.toLong() + trailingBytes
+        val dataOffset = (rawDataOffset + 3L) / 4L * 4L
+
+        val payloads = mutableListOf<ByteArray>()
+        var cursor = dataOffset
+        objects.forEach { obj ->
+            val payload = obj.payload(cursor)
+            payloads.add(payload)
+            cursor += payload.size
+        }
+        val starts = mutableListOf<Long>()
+        var offset = 0L
+        payloads.forEach { starts.add(offset); offset += it.size }
+        val tableBytes = buildTable(starts, payloads.map { it.size.toLong() })
+        require(tableBytes.size == provisionalTable.size) { "fixture table size drifted" }
+        metadata.write(tableBytes)
+        metadata.write(le(0)) // script references
+        metadata.write(le(0)) // externals
+        metadata.write(0) // userInformation: empty cstring
+        repeat((dataOffset - headerSize - metadata.size()).toInt()) { metadata.write(0) }
+
+        val metadataBytes = metadata.toByteArray()
+        val fileSize = dataOffset + offset
+        val out = ByteArrayOutputStream()
+        out.write(be32(metadataBytes.size.toLong()))
+        out.write(be32(fileSize))
+        out.write(be32(17))
+        out.write(be32(dataOffset))
+        out.write(0)
+        out.write(byteArrayOf(0, 0, 0))
+        out.write(metadataBytes)
+        payloads.forEach { out.write(it) }
+        return out.toByteArray()
+    }
+
     // ---- UnityFS v7 ----
 
     /** Builds a UnityFS v7 bundle: LZ4 block info, raw + LZ4 storage blocks. */

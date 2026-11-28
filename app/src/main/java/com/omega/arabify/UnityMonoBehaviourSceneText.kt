@@ -1,0 +1,190 @@
+package com.omega.arabify
+
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Read-side inventory of user-visible UI text inside raw SerializedFile scene
+ * assets (level0, level1, ...), the format where every real Unity Mono game
+ * surveyed so far keeps its UI strings (UnityEngine.UI.Text / TMP m_Text in
+ * MonoBehaviour objects), which is why the TextAsset-only Mono lane honestly
+ * refuses them.
+ *
+ * MonoBehaviour field layouts are not self-describing in release builds (no
+ * embedded type trees for classId 114), so targeting resolves each object's
+ * m_Script pointer through the file's externals table to its MonoScript's
+ * class name (indexed from globalgamemanagers.assets, classId 115). Only
+ * objects whose script class is a known UI text component are reported, and
+ * only their m_Text string - neighbouring strings such as Button state
+ * triggers ("Normal"), input axes ("Horizontal") or audio names are never
+ * text to translate.
+ *
+ * Split scenes (level0.split0..N) are a single logical SerializedFile and
+ * must be concatenated in order before inspection (see [assembleSplitFile]).
+ */
+internal object UnityMonoBehaviourSceneText {
+
+    /** Script classes whose MonoBehaviour carries user-visible text in m_Text. */
+    private val UI_TEXT_SCRIPT_CLASSES = setOf(
+        "Text",
+        "TextMeshProUGUI",
+        "TextMeshPro",
+        "TMP_Text",
+    )
+
+    private const val MONO_BEHAVIOUR_CLASS_ID = 114
+    private const val MONO_SCRIPT_CLASS_ID = 115
+    private const val MAX_OBJECT_PAYLOAD_BYTES = 4L * 1024L * 1024L
+    private const val MAX_CANDIDATE_STRING_BYTES = 64 * 1024
+
+    data class SceneTextEntry(
+        val pathId: Long,
+        val byteStart: Long,
+        val byteSize: Long,
+        val absoluteDataOffset: Long,
+        val scriptClass: String,
+        /** Offset of the m_Text length prefix inside the object payload. */
+        val textFieldOffset: Int,
+        val value: String,
+    )
+
+    /**
+     * Concatenates `base.split0..splitN` (in numeric order) into [target].
+     * Returns false when no split parts exist for [base].
+     */
+    fun assembleSplitFile(parts: List<File>, target: File): Boolean {
+        if (parts.isEmpty()) return false
+        val indexed = parts.map { p -> p to (p.name.substringAfterLast(".split").toIntOrNull() ?: return false) }
+        val ordered = indexed.sortedBy { it.second }.map { it.first }
+        target.outputStream().use { out -> ordered.forEach { it.inputStream().use { p -> p.copyTo(out) } } }
+        return true
+    }
+
+    /** Indexes MonoScript pathId to script class name (e.g. "Text", "AudioManager"). */
+    fun indexMonoScriptClasses(
+        managersAssets: File,
+        inspection: UnitySerializedFileInspection,
+    ): Map<Long, String> {
+        val table = inspection.objectTable ?: return emptyMap()
+        val types = inspection.typeTable ?: return emptyMap()
+        val order = byteOrderOf(inspection.header)
+        val index = mutableMapOf<Long, String>()
+        table.objects.forEach { info ->
+            val classId = UnityTextAssetReader.findTypeRecord(inspection.header, types, info)?.classId
+                ?: info.classId ?: return@forEach
+            if (classId != MONO_SCRIPT_CLASS_ID || info.byteSize !in 8..MAX_OBJECT_PAYLOAD_BYTES) return@forEach
+            val payload = readPayload(managersAssets, info) ?: return@forEach
+            val strings = scanLengthPrefixedStrings(payload, order, minLength = 1)
+            // MonoScript layout starts with m_Name; for scripts that equals the class name.
+            if (strings.isNotEmpty()) index[info.pathId] = strings.first().second
+        }
+        return index
+    }
+
+    /**
+     * Lists the UI text entries of one parsed scene file. [monoScriptClasses]
+     * maps MonoScript pathIds in referenced manager/shared files to class
+     * names (see [indexMonoScriptClasses]). Objects whose script cannot be
+     * resolved are skipped (never guessed into scope).
+     */
+    fun scanSceneText(
+        sceneFile: File,
+        inspection: UnitySerializedFileInspection,
+        monoScriptClasses: Map<Long, String>,
+    ): List<SceneTextEntry> {
+        val table = inspection.objectTable ?: return emptyList()
+        val types = inspection.typeTable ?: return emptyList()
+        val externals = inspection.trailingMetadata?.externals ?: emptyList()
+        val longIds = inspection.header.formatVersion >= 14
+        val order = byteOrderOf(inspection.header)
+        val entries = mutableListOf<SceneTextEntry>()
+        table.objects.forEach { info ->
+            val classId = UnityTextAssetReader.findTypeRecord(inspection.header, types, info)?.classId
+                ?: info.classId ?: return@forEach
+            if (classId != MONO_BEHAVIOUR_CLASS_ID || info.byteSize !in 24..MAX_OBJECT_PAYLOAD_BYTES) return@forEach
+            val payload = readPayload(sceneFile, info) ?: return@forEach
+            val buffer = ByteBuffer.wrap(payload).order(order)
+            // MonoBehaviour base layout: m_GameObject PPtr (12B), m_Enabled u8 (+3 align), m_Script PPtr.
+            val scriptFileId = buffer.getInt(16)
+            val scriptPathId = if (longIds) buffer.getLong(20) else buffer.getInt(20).toLong()
+            val inScope = when {
+                scriptFileId == 0 -> monoScriptClasses.containsKey(scriptPathId)
+                scriptFileId - 1 in externals.indices ->
+                    externals[scriptFileId - 1].path.contains("globalgamemanagers.assets") &&
+                        monoScriptClasses.containsKey(scriptPathId)
+                else -> false
+            }
+            if (!inScope) return@forEach
+            val scriptClass = monoScriptClasses.getValue(scriptPathId)
+            if (scriptClass !in UI_TEXT_SCRIPT_CLASSES) return@forEach
+            val strings = scanLengthPrefixedStrings(payload, order, minLength = 0)
+            // The UI text field is the first length-prefixed string after the
+            // (usually empty) m_Name of the MonoBehaviour base layout.
+            val textField = strings.firstOrNull { it.second.isNotEmpty() } ?: return@forEach
+            entries += SceneTextEntry(
+                pathId = info.pathId,
+                byteStart = info.byteStart,
+                byteSize = info.byteSize,
+                absoluteDataOffset = info.absoluteDataOffset,
+                scriptClass = scriptClass,
+                textFieldOffset = textField.first,
+                value = textField.second,
+            )
+        }
+        return entries
+    }
+
+    /**
+     * Scans a MonoBehaviour payload for length-prefixed UTF-8 strings
+     * (int32 byte length, bytes, 4-byte alignment). Conservative: printable
+     * ASCII with at least one letter only; positions advance past accepted
+     * strings, one dword otherwise.
+     */
+    internal fun scanLengthPrefixedStrings(
+        payload: ByteArray,
+        order: ByteOrder,
+        minLength: Int,
+    ): List<Pair<Int, String>> {
+        val out = mutableListOf<Pair<Int, String>>()
+        var pos = 0
+        while (pos + 4 <= payload.size) {
+            val len = ByteBuffer.wrap(payload, pos, 4).order(order).int
+            if (len in minLength..MAX_CANDIDATE_STRING_BYTES && pos + 4 + len <= payload.size) {
+                val bytes = payload.copyOfRange(pos + 4, pos + 4 + len)
+                if (len == 0) {
+                    out.add(pos to "")
+                    pos += 4
+                    continue
+                }
+                if (bytes.all { it in 0x20.toByte()..0x7E.toByte() } &&
+                    bytes.any { it in 'A'.code.toByte()..'z'.code.toByte() }
+                ) {
+                    out.add(pos to String(bytes, Charsets.UTF_8))
+                    pos += 4 + len
+                    continue
+                }
+            }
+            pos += 4
+        }
+        return out
+    }
+
+    private fun readPayload(file: File, info: UnitySerializedObjectInfo): ByteArray? {
+        if (info.byteSize !in 1..MAX_OBJECT_PAYLOAD_BYTES) return null
+        return runCatching {
+            val data = ByteArray(info.byteSize.toInt())
+            RandomAccessFile(file, "r").use { source ->
+                source.seek(info.absoluteDataOffset)
+                source.readFully(data)
+            }
+            data
+        }.getOrNull()
+    }
+
+    private fun byteOrderOf(header: UnitySerializedHeader): ByteOrder = when (header.endian) {
+        "little" -> ByteOrder.LITTLE_ENDIAN
+        else -> ByteOrder.BIG_ENDIAN
+    }
+}

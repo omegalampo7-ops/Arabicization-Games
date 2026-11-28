@@ -46,7 +46,7 @@ internal object UnityTextAssetSerializedPatcher {
         val fieldEnd: Int
     )
 
-    private data class EntryFields(
+    internal data class EntryFields(
         val pathId: Long,
         val byteStart: Long,
         val byteSize: Long,
@@ -206,7 +206,7 @@ internal object UnityTextAssetSerializedPatcher {
     }
 
     /** Mirrors the object-table layout to find the byte positions of each entry's fields. */
-    private fun locateObjectEntryFields(
+    internal fun locateObjectEntryFields(
         header: UnitySerializedHeader,
         typeTable: UnitySerializedTypeTable,
         metadata: ByteArray,
@@ -259,7 +259,7 @@ internal object UnityTextAssetSerializedPatcher {
         return entries
     }
 
-    private fun patchObjectTable(
+    internal fun patchObjectTable(
         metadata: ByteArray,
         entries: List<EntryFields>,
         target: UnitySerializedObjectInfo,
@@ -289,7 +289,7 @@ internal object UnityTextAssetSerializedPatcher {
         return patched
     }
 
-    private fun writePatchedFile(
+    internal fun writePatchedFile(
         input: File,
         output: File,
         header: UnitySerializedHeader,
@@ -325,7 +325,7 @@ internal object UnityTextAssetSerializedPatcher {
         }
     }
 
-    private fun copyRange(source: RandomAccessFile, target: RandomAccessFile, from: Long, to: Long) {
+    internal fun copyRange(source: RandomAccessFile, target: RandomAccessFile, from: Long, to: Long) {
         var remaining = to - from
         require(remaining >= 0L)
         source.seek(from)
