@@ -21,6 +21,8 @@ internal data class AssetLocalizationReport(
  val outputApk: File,
  val bundleFilesTranslated: Int? = null,
  val bundleStringsTranslated: Int? = null,
+ val sceneFilesTranslated: Int? = null,
+ val sceneStringsTranslated: Int? = null,
  val fitWarnings: Int = 0,
  val fitWarningSamples: List<String> = emptyList(),
  val stringsRepaired: Int = 0,

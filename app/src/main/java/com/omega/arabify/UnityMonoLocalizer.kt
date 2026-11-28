@@ -46,7 +46,7 @@ internal object UnityMonoPackageDetector {
  */
 internal object UnityMonoLocalizer {
     const val supportedScope =
-        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، إضافة إلى نصوص TextAsset داخل حزم UnityFS في StreamingAssets. لا يغيّر Assembly-CSharp.dll أو resources.assets ولا يدعم ألعاب IL2CPP."
+        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، ونصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (مع التحقق الكامل من سلامة باقي الكائنات). لا يغيّر Assembly-CSharp.dll أو resources.assets ولا يدعم ألعاب IL2CPP."
 
     suspend fun localize(
         context: Context,
@@ -82,7 +82,26 @@ internal object UnityMonoLocalizer {
         } finally {
             bundleWorkDir.deleteRecursively()
         }
-        val looseInput = if (bundleReport != null) bundleStageApk else inputApk
+        val looseInput0 = if (bundleReport != null) bundleStageApk else inputApk
+        // Stage 1.5: raw SerializedFile scenes (MonoBehaviour UI text).
+        // Same tolerant contract: no provable scene text just skips the stage.
+        val sceneStageApk = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-scenes.apk"
+        )
+        val sceneWorkDir = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-scenework"
+        )
+        val sceneReport = try {
+            UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(
+                looseInput0, sceneStageApk, sceneWorkDir,
+                translator::translateEnglishToArabic
+            )
+        } finally {
+            sceneWorkDir.deleteRecursively()
+        }
+        val looseInput = if (sceneReport != null) sceneStageApk else looseInput0
 
         // Stage 2: loose text files (existing pipeline, signs at the end).
         val report = try {
@@ -99,35 +118,40 @@ internal object UnityMonoLocalizer {
             // When only the bundle stage produced translations, sign that
             // stage's APK directly instead of failing on missing loose text.
             val noLooseText = failure.message?.startsWith("لم يتم العثور على نصوص قابلة للترجمة") == true
-            if (bundleReport == null || !noLooseText) throw failure
+            if ((bundleReport == null && sceneReport == null) || !noLooseText) throw failure
             try {
-                ApkSigningService.signAndVerify(context, bundleStageApk, signedApk)
+                ApkSigningService.signAndVerify(context, looseInput, signedApk)
             } finally {
-                bundleStageApk.delete()
+                if (bundleReport != null) bundleStageApk.delete()
+                if (sceneReport != null) sceneStageApk.delete()
             }
             return AssetLocalizationReport(
                 null,
-                bundleReport.bundlesProcessed,
-                bundleReport.textAssetsTranslated,
-                bundleReport.stringsTranslated,
-                bundleReport.stringsSkipped,
+                (bundleReport?.bundlesProcessed ?: 0) + (sceneReport?.scenesProcessed ?: 0),
+                (bundleReport?.textAssetsTranslated ?: 0) + (sceneReport?.entriesTranslated ?: 0),
+                (bundleReport?.stringsTranslated ?: 0) + (sceneReport?.entriesTranslated ?: 0),
+                (bundleReport?.stringsSkipped ?: 0) + (sceneReport?.entriesSkipped ?: 0),
                 signedApk,
-                bundleFilesTranslated = bundleReport.textAssetsTranslated,
-                bundleStringsTranslated = bundleReport.stringsTranslated
+                bundleFilesTranslated = bundleReport?.textAssetsTranslated,
+                bundleStringsTranslated = bundleReport?.stringsTranslated,
+                sceneFilesTranslated = sceneReport?.scenesProcessed,
+                sceneStringsTranslated = sceneReport?.entriesTranslated
             )
         }
-        val merged = if (bundleReport != null) {
-            report.copy(
-                filesDiscovered = report.filesDiscovered + bundleReport.bundlesProcessed,
-                filesTranslated = report.filesTranslated + bundleReport.textAssetsTranslated,
-                stringsTranslated = report.stringsTranslated + bundleReport.stringsTranslated,
-                stringsSkipped = report.stringsSkipped + bundleReport.stringsSkipped,
-                bundleFilesTranslated = bundleReport.textAssetsTranslated,
-                bundleStringsTranslated = bundleReport.stringsTranslated
-            )
-        } else {
-            report
-        }
+        val merged = report.copy(
+            filesDiscovered = report.filesDiscovered +
+                (bundleReport?.bundlesProcessed ?: 0) + (sceneReport?.scenesProcessed ?: 0),
+            filesTranslated = report.filesTranslated +
+                (bundleReport?.textAssetsTranslated ?: 0) + (sceneReport?.entriesTranslated ?: 0),
+            stringsTranslated = report.stringsTranslated +
+                (bundleReport?.stringsTranslated ?: 0) + (sceneReport?.entriesTranslated ?: 0),
+            stringsSkipped = report.stringsSkipped +
+                (bundleReport?.stringsSkipped ?: 0) + (sceneReport?.entriesSkipped ?: 0),
+            bundleFilesTranslated = bundleReport?.textAssetsTranslated,
+            bundleStringsTranslated = bundleReport?.stringsTranslated,
+            sceneFilesTranslated = sceneReport?.scenesProcessed,
+            sceneStringsTranslated = sceneReport?.entriesTranslated
+        )
         // Stage 2 (loose text) must leave every protected Unity binary
         // untouched; compare against the bundle stage's output when it ran,
         // since that stage legitimately rewrote the localized bundles. The
@@ -137,6 +161,7 @@ internal object UnityMonoLocalizer {
             UnityAssetIntegrityVerifier.verifyUnchanged(looseInput, merged.outputApk)
         } finally {
             if (bundleReport != null) bundleStageApk.delete()
+            if (sceneReport != null) sceneStageApk.delete()
         }
         return merged
     }
