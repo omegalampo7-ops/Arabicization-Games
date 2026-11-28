@@ -990,3 +990,21 @@ repackage + run-as).
 - Scene-text production stage wired (34bb4a9): UnitySceneTextApkLocalizer as Mono Stage 1.5; real Car Runner APK proof (level1 Game Over -> shaped Arabic, all else byte-identical); suite 451/451.
 - Earlier: Unciv visual GREEN confirmed on CI (run 46150818777, third runtime pixel-proven); scene-text read/write landed (08ebdd5).
 - Unciv CI on 1893798 failed at BUILD step (infra flake, Android CI green same SHA); 34bb4a9 push retriggers.
+
+
+## Entry 90 — Bound Unity Mono scene extraction and forbid source overwrite (2026-11-28)
+
+- Baseline: branch `feat/unity-mono-streamingassets`, exact parent `514151a14dbf10400c29c98e789151d79866e1e6`. The previous run had just fixed the CI input staging (install ARABIFY before creating its app-specific external-files directory); its Unity Mono emulator leg had not yet completed.
+- Self-review found two safety gaps in the new real Unity Mono scene-text stage: it could concatenate split scene/manager ZIP entries with unbounded `copyTo`, and unlike the UnityFS APK stage it did not reject an output path resolving to the original APK.
+- Commit `402d19b46986fae6b5651d2f83730c198c0245c5` adds a canonical source/destination guard; a bounded split assembler that preflights declared sizes, independently caps actual decompressed bytes at 512 MiB per logical file, checks exact copied sizes, and deletes partial output on failure/cancellation; and earlier cleanup of temporary manager/scene copies during scanning and patching.
+- Added two JVM regressions: same-file output is refused without changing the source APK, and a two-part scene whose combined declared size exceeds the configured budget is rejected before a partial file is created. Existing valid split-scene translation coverage remains in place.
+- Self-review of the diff: the script index and scanned scene entries are value-only structures, so deleting their temporary source files immediately after scanning is safe; each writer input is deleted only after its replacement file has been produced; the final assembled scene is deleted only after re-splitting. The code still needs exact-head CI confirmation.
+- Exact-head Actions audit for `402d19b`: Android CI run 719 (`46179803412`) was in the JVM unit-test step; Unity Mono real-player run 27 (`46179803257`) was still building the x86_64 Bergamot JNI; Andors Trail run (`46179803290`) had passed its JVM test step and was in its emulator leg; CodeQL/Gitleaks push and PR runs (`46179803283`, `46179807887`) were still building/analyzing; UnityDataTools Format Oracle (`46179803288`) completed successfully. Firebase Test Lab was skipped. These are status snapshots, not completed test results; no exact-head test count or APK artifact is claimed here.
+- This execution environment has no Gradle executable or Android SDK, so no local Gradle build or device test was run. No Debug/Release APK from this new SHA had yet been produced or independently inspected at the time of this entry.
+- Backlog (next priorities):
+  1. Reject duplicate ZIP entry names and validate contiguous split indices / reject mixed unsplit-plus-split scene layouts before mapping or rewriting entries.
+  2. Finish the file-backed UnityFS writer to remove multi-copy heap pressure; keep strict decoded/aggregate/working-set budgets.
+  3. Complete exact-head Car Runner CI and obtain ARM32-capable install/launch evidence where a suitable device/emulator exists. Current x86_64 CI cannot install this armeabi-v7a-only game; the current real-game test processes and signs its APK but does not install/launch the game.
+  4. Add a legally redistributable Unity Mono TMP fixture and only then expand beyond legacy `UnityEngine.UI.Text`; prove Arabic glyph coverage and visual shaping before claiming in-game RTL/font support.
+  5. Complete Split APK-set validation/rebuild/sign/install, Android plurals/arrays, offline model recovery and physical ARM64 memory/thermal checks.
+  6. IL2CPP and Unreal remain unsupported; research/inspection work must not be represented as localization support.
