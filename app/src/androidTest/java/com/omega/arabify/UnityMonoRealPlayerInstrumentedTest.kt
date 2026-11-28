@@ -83,9 +83,17 @@ class UnityMonoRealPlayerInstrumentedTest {
                     "Car Runner ships UI text in exactly 3 scenes",
                     3, report.sceneFilesTranslated,
                 )
+                // 22 UI strings are scanned; the bundled engine echoes 2
+                // untranslatable placeholder strings back unchanged, and the
+                // stage honestly skips identity echoes instead of writing
+                // no-op "translations".
                 assertEquals(
-                    "every scanned UI string must translate",
-                    22, report.sceneStringsTranslated,
+                    "every translatable scanned UI string must translate",
+                    20, report.sceneStringsTranslated,
+                )
+                assertEquals(
+                    "identity engine echoes must be counted as skips, never written",
+                    2, report.stringsSkipped,
                 )
                 assertTrue("a localized APK must be produced", signed.isFile)
                 val localizedVerification = ApkVerifier.Builder(signed).build().verify()
@@ -96,7 +104,8 @@ class UnityMonoRealPlayerInstrumentedTest {
                 Log.i(
                     "UnityMonoReal",
                     "real translation verified: scenes=${report.sceneFilesTranslated} " +
-                        "strings=${report.sceneStringsTranslated} engine=${translator.lastEngine}",
+                        "strings=${report.sceneStringsTranslated} skipped=${report.stringsSkipped} " +
+                        "engine=${translator.lastEngine}",
                 )
             } finally {
                 translator.close()
