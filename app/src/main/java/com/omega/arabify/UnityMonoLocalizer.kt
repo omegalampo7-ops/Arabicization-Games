@@ -46,7 +46,7 @@ internal object UnityMonoPackageDetector {
  */
 internal object UnityMonoLocalizer {
     const val supportedScope =
-        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، ونصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (مع التحقق الكامل من سلامة باقي الكائنات). لا يغيّر Assembly-CSharp.dll أو resources.assets ولا يدعم ألعاب IL2CPP."
+        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). لا يغيّر Assembly-CSharp.dll ولا يدعم ألعاب IL2CPP."
 
     suspend fun localize(
         context: Context,
@@ -101,7 +101,29 @@ internal object UnityMonoLocalizer {
         } finally {
             sceneWorkDir.deleteRecursively()
         }
-        val looseInput = if (sceneReport != null) sceneStageApk else looseInput0
+        val fontInput = if (sceneReport != null) sceneStageApk else looseInput0
+        // Stage 1.6: embedded Font objects (Arabic glyph coverage). Unity's
+        // built-in font and game-shipped Font objects carry no Arabic glyphs;
+        // without this stage translated scene text renders as empty boxes.
+        // Same tolerant contract: no mergeable font just skips the stage.
+        val fontStageApk = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-fonts.apk"
+        )
+        val fontWorkDir = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-fontwork"
+        )
+        val fontReport = try {
+            val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
+            val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
+            UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+                fontInput, fontStageApk, fontWorkDir, catalogBytes
+            )
+        } finally {
+            fontWorkDir.deleteRecursively()
+        }
+        val looseInput = if (fontReport != null) fontStageApk else fontInput
 
         // Stage 2: loose text files (existing pipeline, signs at the end).
         val report = try {
@@ -118,12 +140,13 @@ internal object UnityMonoLocalizer {
             // When only the bundle stage produced translations, sign that
             // stage's APK directly instead of failing on missing loose text.
             val noLooseText = failure.message?.startsWith("لم يتم العثور على نصوص قابلة للترجمة") == true
-            if ((bundleReport == null && sceneReport == null) || !noLooseText) throw failure
+            if ((bundleReport == null && sceneReport == null && fontReport == null) || !noLooseText) throw failure
             try {
                 ApkSigningService.signAndVerify(context, looseInput, signedApk)
             } finally {
                 if (bundleReport != null) bundleStageApk.delete()
                 if (sceneReport != null) sceneStageApk.delete()
+                if (fontReport != null) fontStageApk.delete()
             }
             return AssetLocalizationReport(
                 null,
@@ -135,7 +158,10 @@ internal object UnityMonoLocalizer {
                 bundleFilesTranslated = bundleReport?.textAssetsTranslated,
                 bundleStringsTranslated = bundleReport?.stringsTranslated,
                 sceneFilesTranslated = sceneReport?.scenesProcessed,
-                sceneStringsTranslated = sceneReport?.entriesTranslated
+                sceneStringsTranslated = sceneReport?.entriesTranslated,
+                fontFilesPatched = fontReport?.filesScanned,
+                fontFontsPatched = fontReport?.fontsPatched,
+                fontGlyphsAdded = fontReport?.glyphsAdded
             )
         }
         val merged = report.copy(
@@ -150,7 +176,10 @@ internal object UnityMonoLocalizer {
             bundleFilesTranslated = bundleReport?.textAssetsTranslated,
             bundleStringsTranslated = bundleReport?.stringsTranslated,
             sceneFilesTranslated = sceneReport?.scenesProcessed,
-            sceneStringsTranslated = sceneReport?.entriesTranslated
+            sceneStringsTranslated = sceneReport?.entriesTranslated,
+            fontFilesPatched = fontReport?.filesScanned,
+            fontFontsPatched = fontReport?.fontsPatched,
+            fontGlyphsAdded = fontReport?.glyphsAdded
         )
         // Stage 2 (loose text) must leave every protected Unity binary
         // untouched; compare against the bundle stage's output when it ran,
@@ -162,6 +191,7 @@ internal object UnityMonoLocalizer {
         } finally {
             if (bundleReport != null) bundleStageApk.delete()
             if (sceneReport != null) sceneStageApk.delete()
+            if (fontReport != null) fontStageApk.delete()
         }
         return merged
     }

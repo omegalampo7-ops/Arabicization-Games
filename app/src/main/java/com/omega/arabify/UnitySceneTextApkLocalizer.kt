@@ -322,7 +322,7 @@ internal object UnitySceneTextApkLocalizer {
         }
     }
 
-    private fun partEntrySize(zip: ZipFile, name: String): Long =
+    internal fun partEntrySize(zip: ZipFile, name: String): Long =
         zip.getEntry(name)?.size ?: error("عنصر مفقود: $name")
 
     // Note: after patching, an entry whose replacement is Arabic no longer
@@ -343,7 +343,7 @@ internal object UnitySceneTextApkLocalizer {
         }
     }
 
-    private fun resplit(
+    internal fun resplit(
         assembled: File,
         originalPartSizes: List<Long>,
         operationDir: File,
