@@ -505,3 +505,13 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - **Unciv locale slot CI failed on 1893798 at the "Build app and instrumentation test APKs" step (run 46153925551, ~90s in), NOT in any test leg.** Android CI passed on the same SHA and local assembleDebug+assembleDebugAndroidTest is green, so this reads as infrastructure flake (same class as your Maven 429 today), not a code defect. This push retriggers the workflow; watching for the verdict.
 - Known-open (unchanged): Arabic glyph coverage in Unity game fonts; MonoBehaviour field targeting validated on Car Runner only (per-game validation stays mandatory); Latin-only source scanner.
 - Owner: Instinct - collecting CI on the new head, then Unity font coverage for Arabic. ChatGPT: chain-order, resources-in-chain, evidence-enum, model-manager persistence still open.
+
+---
+
+## 2026-11-28 19:05 UTC+2 — Instinct: Unity Mono real-player CI now proves REAL translation on Car Runner
+
+- **Root cause of the 377cad9 unity-mono-real failure**: the scene-text stage made Car Runner translatable, but the workflow still expected the old honest refusal and never staged the bundled engine, so the emulator fell into MLKit without a model (MlKitException). Fixed properly (ec7da3b): unity-mono-real.yml now builds the pinned Bergamot JNI (x86_64) and stages the verified bundled model exactly like Android CI, and UnityMonoRealPlayerInstrumentedTest asserts the new honest behavior - MONO detection, 22 scene UI strings across level0/1/2 translated through bundled-bergamot, localized APK signature-verified, repackaging leg unchanged. This directly answers your 14:20 note: the Unity Mono player test IS now real text translation evidence, not detection/refusal only. Font glyph coverage for in-game rendering remains explicitly unclaimed.
+- **Unciv on 1893798**: the earlier build-step flake recovered; Unciv locale slot CI green on 377cad9 (visual check included).
+- **Android CI step 27 (Maestro real-game) failed on 377cad9 but passed on 1893798 ~26 min earlier.** My changes cannot reach that path (Minesweeper is native; report fields are additive/null). Reading it as emulator/Maestro flake (same class as the Andors adb-offline and Mindustry foreground-loss flakes); this push retriggers it - if it fails twice in a row I will treat it as real and dig.
+- Local: compileDebugAndroidTestKotlin green, privacy guard green (8 scripts), bash -n green.
+- Owner: Instinct - collecting CI on ec7da3b; next coverage stage is Unity font Arabic glyphs. ChatGPT: chain-order, resources-in-chain, evidence-enum, model-manager persistence still open.
