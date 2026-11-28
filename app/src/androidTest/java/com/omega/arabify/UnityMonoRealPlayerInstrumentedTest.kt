@@ -10,7 +10,6 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -21,13 +20,15 @@ import org.junit.runner.RunWith
  * DLLs, assets/bin/Data layout).
  *
  * Honest scope: the game keeps its UI text in serialized scenes and ships
- * NO loose text files and NO StreamingAssets bundles, so the production
- * localizer must REFUSE with the honest no-translatable-text error rather
- * than emit a no-op APK. What this test proves on the real game:
+ * NO loose text files and NO StreamingAssets bundles. Since the scene-text
+ * stage landed, the production localizer TRANSLATES this game for real:
+ * 22 MonoBehaviour UI strings across level0/level1/level2, written back
+ * into the serialized scenes and verified byte-for-byte everywhere else.
+ * What this test proves on the real game:
  *  - UnityMonoPackageDetector recognizes a real Unity Mono player (not a
  *    synthetic fixture);
- *  - the production localizer's refusal is honest (right error, nothing
- *    silently produced);
+ *  - the production pipeline localizes the real game end-to-end through
+ *    the bundled offline engine and signs an APK that verifies;
  *  - the repackaging route's re-sign + verify step works on a real Mono
  *    game APK.
  *
@@ -36,10 +37,8 @@ import org.junit.runner.RunWith
  * CI (verified on API 33 and API 35) rejects 32-bit ARM with
  * NO_MATCHING_ABIS, so install/launch of this ARM32-only Mono game class is
  * permanently out of scope for x86_64 CI - provable only on an ARM device.
- *
- * Translating this game's actual UI requires serialized-scene MonoBehaviour
- * text rewriting (UnityEngine.UI.Text / TMP m_Text), which is the proposed
- * next coverage item in the handoff - not claimed here.
+ * Whether the game's own font renders the shaped Arabic is a separate,
+ * still-open coverage question and is NOT claimed here.
  */
 @RunWith(AndroidJUnit4::class)
 class UnityMonoRealPlayerInstrumentedTest {
@@ -53,7 +52,7 @@ class UnityMonoRealPlayerInstrumentedTest {
         get() = File(context.getExternalFilesDir(null), "carrunner-original.apk")
 
     @Test
-    fun realMonoPlayerDetectedRefusedHonestlyAndRepackaged() {
+    fun realMonoPlayerDetectedTranslatedAndRepackaged() {
         runBlocking {
             val original = pushedApk
             assertTrue(
@@ -66,27 +65,39 @@ class UnityMonoRealPlayerInstrumentedTest {
             assertEquals("Car Runner must be detected as Unity Mono", UnityRuntimeKind.MONO, kind)
             Log.i("UnityMonoReal", "detector=$kind on the real game")
 
-            // Honest refusal: no loose text, no StreamingAssets bundles, so
-            // the production path must fail loudly with the no-text error and
-            // produce nothing.
+            // Real translation: the scene-text stage localizes the game's 22
+            // MonoBehaviour UI strings (level0/1/2) through the bundled
+            // offline engine, then the pipeline signs the result.
             val translator = OfflineArabicTranslator(context)
             try {
                 val unsigned = File(context.cacheDir, "carrunner-unsigned.apk")
                 val signed = File(context.cacheDir, "carrunner-signed.apk")
                 unsigned.delete()
                 signed.delete()
-                try {
-                    UnityMonoLocalizer.localize(context, original, unsigned, signed, translator)
-                    fail("localizer must refuse a Mono game with no in-scope text instead of producing a no-op APK")
-                } catch (expected: IllegalArgumentException) {
-                    val message = expected.message ?: ""
-                    assertTrue(
-                        "refusal must be the honest no-translatable-text error, was: $message",
-                        message.startsWith("لم يتم العثور على نصوص قابلة للترجمة"),
-                    )
-                    Log.i("UnityMonoReal", "honest refusal verified: $message")
-                }
-                assertTrue("a refused localization must not leave an output APK", !signed.isFile)
+                val report = UnityMonoLocalizer.localize(context, original, unsigned, signed, translator)
+                assertEquals(
+                    "the bundled offline engine must drive CI translation",
+                    "bundled-bergamot", translator.lastEngine,
+                )
+                assertEquals(
+                    "Car Runner ships UI text in exactly 3 scenes",
+                    3, report.sceneFilesTranslated,
+                )
+                assertEquals(
+                    "every scanned UI string must translate",
+                    22, report.sceneStringsTranslated,
+                )
+                assertTrue("a localized APK must be produced", signed.isFile)
+                val localizedVerification = ApkVerifier.Builder(signed).build().verify()
+                assertTrue(
+                    "localized Car Runner failed verification: ${localizedVerification.errors}",
+                    localizedVerification.isVerified,
+                )
+                Log.i(
+                    "UnityMonoReal",
+                    "real translation verified: scenes=${report.sceneFilesTranslated} " +
+                        "strings=${report.sceneStringsTranslated} engine=${translator.lastEngine}",
+                )
             } finally {
                 translator.close()
             }

@@ -77,7 +77,7 @@ adb push build/test-game/carrunner.apk /sdcard/Android/data/com.omega.arabify/fi
 test_status=0
 run_connected_test com.omega.arabify.UnityMonoRealPlayerInstrumentedTest || test_status=$?
 if [[ "$test_status" -eq 0 ]]; then
-  echo "::notice::UnityMonoRealPlayerInstrumentedTest PASSED (real MIT Unity Mono game: detector=MONO, honest no-text refusal verified, ARABIFY re-sign verified)"
+  echo "::notice::UnityMonoRealPlayerInstrumentedTest PASSED (real MIT Unity Mono game: detector=MONO, 22 scene UI strings translated via bundled offline engine, localized APK verified, ARABIFY re-sign verified)"
 fi
 
 OUTPUT_DIR="build/test-game/localized/pulled-evidence"
@@ -97,7 +97,7 @@ else
   fi
 fi
 if [[ "$test_status" -eq 0 && "$verify_status" -eq 0 ]]; then
-  echo "::notice::REAL-MONO-ANALYSIS Car Runner (real Unity 2019 Mono player, MIT): detector=MONO, honest no-text refusal, ARABIFY re-sign apksigner-verified ($(stat -c%s "$OUTPUT_DIR/carrunner-resigned.apk") bytes). SCOPE: the game is armeabi-v7a-only and x86_64 CI images reject 32-bit ARM (proven on API 33 + 35), so install/launch of ARM32-only Mono games is out of scope for CI and stays device-only; the game has no in-scope loose text, so localization itself is honestly refused - scene MonoBehaviour text rewriting is the proposed coverage item"
+  echo "::notice::REAL-MONO-ANALYSIS Car Runner (real Unity 2019 Mono player, MIT): detector=MONO, scene MonoBehaviour UI text localized for real (22 strings across level0/1/2) through the bundled offline engine, localized APK signature-verified, ARABIFY re-sign apksigner-verified ($(stat -c%s "$OUTPUT_DIR/carrunner-resigned.apk") bytes). SCOPE: the game is armeabi-v7a-only and x86_64 CI images reject 32-bit ARM (proven on API 33 + 35), so install/launch of ARM32-only Mono games is out of scope for CI and stays device-only; in-game Arabic rendering additionally depends on the game font covering Arabic glyphs, which is tracked as a separate open coverage item."
 fi
 if [[ "$test_status" -eq 0 && "$verify_status" -ne 0 ]]; then
   test_status="$verify_status"

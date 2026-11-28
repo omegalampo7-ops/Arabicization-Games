@@ -33,6 +33,24 @@ jobs:
       mkdir -p build/test-game
       curl --fail --location --retry 3 --retry-all-errors "https://github.com/mwalasz/Endless-runner/releases/download/v1.2.0/CarRunner_1_2_0.apk" --output build/test-game/carrunner.apk
       printf '%s  %s\n' '60a84e5a0cbc9532036365676a9853b861b01812c80976bf44115b0df7033317' build/test-game/carrunner.apk | sha256sum --check -
+   - name: Install pinned Android NDK and CMake
+     run: |
+      ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+      SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+      test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+      yes | "$SDKMANAGER" --licenses >/dev/null
+      "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.31.6"
+      echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      echo "$ANDROID_HOME/cmake/3.31.6/bin" >> "$GITHUB_PATH"
+   - name: Build pinned Bergamot JNI library (x86_64, emulator)
+     run: |
+      NINJA="$ANDROID_HOME/cmake/3.31.6/bin/ninja"
+      if [[ ! -x "$NINJA" ]]; then sudo apt-get update && sudo apt-get install -y ninja-build; fi
+      ANDROID_ABI=x86_64 bash native/bergamot/build-android.sh
+   - name: Fetch and stage the verified bundled offline model (en-ar)
+     run: |
+      python3 native/bergamot/audit-mozilla-arabic-models.py
+      bash .github/scripts/stage-bundled-model.sh
    - name: Build app and instrumentation test APKs
      run: gradle assembleDebug assembleDebugAndroidTest
    - name: Enable KVM access
