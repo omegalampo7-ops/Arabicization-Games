@@ -25,7 +25,11 @@ class UnityMonoBehaviourSceneTextTest {
             UnityTestFixtures.MonoScriptSpec(101L, "AudioManager"),
         ),
         behaviours: List<UnityTestFixtures.MonoBehaviourSpec> = listOf(
-            UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over"),
+            UnityTestFixtures.MonoBehaviourSpec(
+                1L, 100L, "Game Over",
+                objectName = "Overlay",
+                editorClassIdentifier = "Assembly::Text",
+            ),
             UnityTestFixtures.MonoBehaviourSpec(2L, 101L, "MainTheme"),
             UnityTestFixtures.MonoBehaviourSpec(3L, 100L, "Quit"),
         ),
@@ -69,6 +73,27 @@ class UnityMonoBehaviourSceneTextTest {
         assertEquals(listOf(1L, 3L), fixture.entries.map { it.pathId })
         assertEquals("Text", fixture.entries.first().scriptClass)
         fixture.file.delete()
+    }
+
+    @Test fun scannerSkipsBaseIdentityStringsAndWriterPreservesThem() {
+        val fixture = buildFixture()
+        val target = fixture.entries.single { it.pathId == 1L }
+        assertEquals(64, target.textFieldOffset)
+
+        val output = File.createTempFile("arabify-scene-base-fields", ".assets")
+        UnityMonoBehaviourSceneTextWriter.patchText(
+            fixture.file, output, fixture.header, fixture.typeTable, fixture.objectTable,
+            target, "انتهت اللعبة",
+        )
+
+        // m_Name and m_EditorClassIdentifier are retained byte-for-byte; only m_Text changes.
+        assertEquals("Overlay", readTextAt(fixture.file, 1L, 28))
+        assertEquals("Assembly::Text", readTextAt(fixture.file, 1L, 40))
+        assertEquals("Overlay", readTextAt(output, 1L, 28))
+        assertEquals("Assembly::Text", readTextAt(output, 1L, 40))
+        assertEquals("انتهت اللعبة", readTextAt(output, 1L, target.textFieldOffset))
+        fixture.file.delete()
+        output.delete()
     }
 
     @Test fun patchLongerTextShiftsFollowingObjectsAndVerifies() {

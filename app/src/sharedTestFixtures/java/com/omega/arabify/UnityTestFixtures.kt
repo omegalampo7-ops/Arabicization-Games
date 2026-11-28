@@ -280,7 +280,9 @@ internal object UnityTestFixtures {
         val scriptPathId: Long,
         val text: String,
         /** Zero bytes appended after the m_Text field (stand-ins for color/rect/etc.). */
-        val trailingBytes: Int = 16
+        val trailingBytes: Int = 16,
+        val objectName: String = "",
+        val editorClassIdentifier: String = ""
     )
 
     private fun monoScriptPayload(className: String, absoluteStart: Long): ByteArray {
@@ -293,7 +295,14 @@ internal object UnityTestFixtures {
         return out.toByteArray()
     }
 
-    private fun monoBehaviourPayload(scriptPathId: Long, text: String, trailingBytes: Int, absoluteStart: Long): ByteArray {
+    private fun monoBehaviourPayload(
+        scriptPathId: Long,
+        text: String,
+        trailingBytes: Int,
+        objectName: String,
+        editorClassIdentifier: String,
+        absoluteStart: Long
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(le(0))            // m_GameObject fileID
         out.write(leLong(1))        // m_GameObject pathID
@@ -301,8 +310,17 @@ internal object UnityTestFixtures {
         out.write(ByteArray(3))     // align
         out.write(le(0))            // m_Script fileID (in-file)
         out.write(leLong(scriptPathId))
-        out.write(le(0))            // m_Name: empty string
-        repeat((64 - out.size()) / 4) { out.write(le(0)) } // filler fields up to offset 64
+        fun writeString(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            out.write(le(bytes.size))
+            out.write(bytes)
+            val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+            repeat(pad) { out.write(0) }
+        }
+        writeString(objectName)             // MonoBehaviour base m_Name
+        writeString(editorClassIdentifier) // MonoBehaviour base m_EditorClassIdentifier
+        require(out.size() <= 64) { "fixture base strings exceed the m_Text offset" }
+        repeat((64 - out.size()) / 4) { out.write(le(0)) } // script fields up to m_Text
         val bytes = text.toByteArray(Charsets.UTF_8)
         out.write(le(bytes.size))   // m_Text
         out.write(bytes)
@@ -339,7 +357,12 @@ internal object UnityTestFixtures {
         metadata.write(typeTreeBlob())
 
         data class Obj(val pathId: Long, val typeId: Int, val payload: (Long) -> ByteArray)
-        val objects = behaviours.map { Obj(it.pathId, 0) { start -> monoBehaviourPayload(it.scriptPathId, it.text, it.trailingBytes, start) } } +
+        val objects = behaviours.map { Obj(it.pathId, 0) { start ->
+            monoBehaviourPayload(
+                it.scriptPathId, it.text, it.trailingBytes,
+                it.objectName, it.editorClassIdentifier, start
+            )
+        } } +
             scripts.map { Obj(it.pathId, 1) { start -> monoScriptPayload(it.className, start) } }
 
         val headerSize = 20

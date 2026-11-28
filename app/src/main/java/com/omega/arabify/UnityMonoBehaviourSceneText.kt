@@ -27,12 +27,10 @@ import java.nio.ByteOrder
 internal object UnityMonoBehaviourSceneText {
 
     /** Script classes whose MonoBehaviour carries user-visible text in m_Text. */
-    private val UI_TEXT_SCRIPT_CLASSES = setOf(
-        "Text",
-        "TextMeshProUGUI",
-        "TextMeshPro",
-        "TMP_Text",
-    )
+    // Only legacy UnityEngine.UI.Text has a bounded field layout covered by
+    // the current reader/writer. TMP components remain untouched until their
+    // version-specific string schema is parsed instead of guessed.
+    private val UI_TEXT_SCRIPT_CLASSES = setOf("Text")
 
     private const val MONO_BEHAVIOUR_CLASS_ID = 114
     private const val MONO_SCRIPT_CLASS_ID = 115
@@ -119,10 +117,28 @@ internal object UnityMonoBehaviourSceneText {
             if (!inScope) return@forEach
             val scriptClass = monoScriptClasses.getValue(scriptPathId)
             if (scriptClass !in UI_TEXT_SCRIPT_CLASSES) return@forEach
-            val strings = scanLengthPrefixedStrings(payload, order, minLength = 0)
-            // The UI text field is the first length-prefixed string after the
-            // (usually empty) m_Name of the MonoBehaviour base layout.
-            val textField = strings.firstOrNull { it.second.isNotEmpty() } ?: return@forEach
+            // MonoBehaviour serializes two base strings before script fields:
+            // m_Name, then m_EditorClassIdentifier (Unity 2018.3+). They are
+            // object metadata, never user-facing text. Skip them by their
+            // length-prefixed layout before looking for the component text.
+            val unityVersion = inspection.metadataPrefix?.unityVersion ?: return@forEach
+            val scriptPointerSize = if (longIds) 12 else 8
+            val afterName = skipLengthPrefixedString(
+                payload, 16 + scriptPointerSize, order, info.absoluteDataOffset
+            ) ?: return@forEach
+            val afterEditorClassIdentifier = if (hasEditorClassIdentifier(unityVersion)) {
+                skipLengthPrefixedString(payload, afterName, order, info.absoluteDataOffset)
+                    ?: return@forEach
+            } else afterName
+
+            val candidates = scanLengthPrefixedStrings(
+                payload, order, minLength = 1, startOffset = afterEditorClassIdentifier
+            ).filter { it.second.isNotEmpty() }
+            // More than one candidate means the object has additional serialized
+            // strings (for example event callbacks). Its m_Text field is ambiguous,
+            // so preserve it rather than rewriting the wrong string.
+            if (candidates.size != 1) return@forEach
+            val textField = candidates.single()
             entries += SceneTextEntry(
                 pathId = info.pathId,
                 byteStart = info.byteStart,
@@ -146,9 +162,11 @@ internal object UnityMonoBehaviourSceneText {
         payload: ByteArray,
         order: ByteOrder,
         minLength: Int,
+        startOffset: Int = 0,
     ): List<Pair<Int, String>> {
         val out = mutableListOf<Pair<Int, String>>()
-        var pos = 0
+        if (startOffset !in 0..payload.size) return out
+        var pos = startOffset
         while (pos + 4 <= payload.size) {
             val len = ByteBuffer.wrap(payload, pos, 4).order(order).int
             if (len in minLength..MAX_CANDIDATE_STRING_BYTES && pos + 4 + len <= payload.size) {
@@ -169,6 +187,48 @@ internal object UnityMonoBehaviourSceneText {
             pos += 4
         }
         return out
+    }
+
+    /** Skips one validated UTF-8 SerializedFile string and its absolute 4-byte alignment. */
+    private fun skipLengthPrefixedString(
+        payload: ByteArray,
+        offset: Int,
+        order: ByteOrder,
+        absoluteDataOffset: Long,
+    ): Int? {
+        if (offset < 0 || offset > payload.size - 4) return null
+        val length = ByteBuffer.wrap(payload, offset, 4).order(order).int
+        if (length !in 0..MAX_CANDIDATE_STRING_BYTES) return null
+        val end = offset.toLong() + 4L + length.toLong()
+        if (end > payload.size.toLong()) return null
+        try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(payload, offset + 4, length))
+        } catch (_: Exception) {
+            return null
+        }
+        val absoluteEnd = try {
+            Math.addExact(absoluteDataOffset, end)
+        } catch (_: ArithmeticException) {
+            return null
+        }
+        val alignedAbsolute = try {
+            (Math.addExact(absoluteEnd, 3L) / 4L) * 4L
+        } catch (_: ArithmeticException) {
+            return null
+        }
+        val nextOffset = alignedAbsolute - absoluteDataOffset
+        if (nextOffset !in 0L..payload.size.toLong()) return null
+        return nextOffset.toInt()
+    }
+
+    private fun hasEditorClassIdentifier(unityVersion: String): Boolean {
+        val match = Regex("^(\\d+)\\.(\\d+)").find(unityVersion) ?: return false
+        val major = match.groupValues[1].toIntOrNull() ?: return false
+        val minor = match.groupValues[2].toIntOrNull() ?: return false
+        return major > 2018 || (major == 2018 && minor >= 3)
     }
 
     private fun readPayload(file: File, info: UnitySerializedObjectInfo): ByteArray? {
