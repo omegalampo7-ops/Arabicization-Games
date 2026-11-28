@@ -204,7 +204,7 @@ internal object UnityMonoBehaviourSceneText {
     }
 
     /** Skips one validated UTF-8 SerializedFile string and its absolute 4-byte alignment. */
-    private fun skipLengthPrefixedString(
+    internal fun skipLengthPrefixedString(
         payload: ByteArray,
         offset: Int,
         order: ByteOrder,
@@ -238,14 +238,14 @@ internal object UnityMonoBehaviourSceneText {
         return nextOffset.toInt()
     }
 
-    private fun hasEditorClassIdentifier(unityVersion: String): Boolean {
+    internal fun hasEditorClassIdentifier(unityVersion: String): Boolean {
         val match = Regex("^(\\d+)\\.(\\d+)").find(unityVersion) ?: return false
         val major = match.groupValues[1].toIntOrNull() ?: return false
         val minor = match.groupValues[2].toIntOrNull() ?: return false
         return major > 2018 || (major == 2018 && minor >= 3)
     }
 
-    private fun readPayload(file: File, info: UnitySerializedObjectInfo): ByteArray? {
+    internal fun readPayload(file: File, info: UnitySerializedObjectInfo): ByteArray? {
         if (info.byteSize !in 1..MAX_OBJECT_PAYLOAD_BYTES) return null
         return runCatching {
             val data = ByteArray(info.byteSize.toInt())
@@ -257,7 +257,7 @@ internal object UnityMonoBehaviourSceneText {
         }.getOrNull()
     }
 
-    private fun byteOrderOf(header: UnitySerializedHeader): ByteOrder = when (header.endian) {
+    internal fun byteOrderOf(header: UnitySerializedHeader): ByteOrder = when (header.endian) {
         "little" -> ByteOrder.LITTLE_ENDIAN
         else -> ByteOrder.BIG_ENDIAN
     }

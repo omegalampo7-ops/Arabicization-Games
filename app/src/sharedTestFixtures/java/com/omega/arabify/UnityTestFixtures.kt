@@ -419,7 +419,58 @@ internal object UnityTestFixtures {
      * MonoBehaviour payloads are layout-built, matching release games where 114
      * has no embedded TypeTree.
      */
-    fun serializedSceneV17(scripts: List<MonoScriptSpec>, behaviours: List<MonoBehaviourSpec>): ByteArray {
+    data class TmpFontAssetSpec(
+        val pathId: Long,
+        val scriptPathId: Long,
+        val name: String,
+        val version: String = "1.1.0",
+        val sourceFontFileGuid: String = "source-font-guid",
+        val sourceFontPathId: Long = 0L,
+        val atlasPopulationMode: Int = 0,
+        val trailingBytes: Int = 16,
+    )
+
+    /**
+     * TMP_FontAsset payload (TMP 2.0.x layout): MonoBehaviour base, then
+     * TMP_Asset base (hashCode, material PPtr, materialHashCode), then
+     * m_Version, m_SourceFontFileGUID, m_SourceFontFile PPtr and
+     * m_AtlasPopulationMode int32.
+     */
+    private fun tmpFontAssetPayload(spec: TmpFontAssetSpec, absoluteStart: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(le(0))            // m_GameObject fileID
+        out.write(leLong(0))        // m_GameObject pathID (null)
+        out.write(1)                // m_Enabled
+        out.write(ByteArray(3))     // align
+        out.write(le(0))            // m_Script fileID (in-file)
+        out.write(leLong(spec.scriptPathId))
+        fun writeString(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            out.write(le(bytes.size))
+            out.write(bytes)
+            val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+            repeat(pad) { out.write(0) }
+        }
+        writeString(spec.name)      // m_Name
+        writeString("")             // m_EditorClassIdentifier
+        out.write(le(spec.name.hashCode())) // TMP_Asset.hashCode
+        out.write(le(0))            // material fileID
+        out.write(leLong(0))        // material pathID
+        out.write(le(0))            // materialHashCode
+        writeString(spec.version)   // m_Version
+        writeString(spec.sourceFontFileGuid) // m_SourceFontFileGUID
+        out.write(le(0))            // m_SourceFontFile fileID
+        out.write(leLong(spec.sourceFontPathId))
+        out.write(le(spec.atlasPopulationMode))
+        out.write(ByteArray(spec.trailingBytes))
+        return out.toByteArray()
+    }
+
+    fun serializedSceneV17(
+        scripts: List<MonoScriptSpec>,
+        behaviours: List<MonoBehaviourSpec>,
+        tmpFontAssets: List<TmpFontAssetSpec> = emptyList(),
+    ): ByteArray {
         val metadata = ByteArrayOutputStream()
         metadata.write("2019.4.40f1".toByteArray(Charsets.US_ASCII))
         metadata.write(0)
@@ -444,7 +495,7 @@ internal object UnityTestFixtures {
                 it.scriptPathId, it.text, it.trailingBytes,
                 it.objectName, it.editorClassIdentifier, start
             )
-        } } +
+        } } + tmpFontAssets.map { Obj(it.pathId, 0) { start -> tmpFontAssetPayload(it, start) } } +
             scripts.map { Obj(it.pathId, 1) { start -> monoScriptPayload(it.className, start) } }
 
         val headerSize = 20
