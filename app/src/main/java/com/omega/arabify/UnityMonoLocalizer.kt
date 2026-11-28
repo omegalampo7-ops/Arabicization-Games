@@ -123,6 +123,24 @@ internal object UnityMonoLocalizer {
         } finally {
             fontWorkDir.deleteRecursively()
         }
+        // TMP font asset detection (read-only, advisory): static TMP atlases
+        // are unsupported; dynamic ones are covered by the font stage above.
+        // Runs on the ORIGINAL APK since no stage ever rewrites TMP_FontAsset
+        // objects. Advisory only: a scan failure hides the counts, never the
+        // pipeline.
+        val tmpFontScan = try {
+            val tmpScanDir = File(
+                unsignedApk.parentFile,
+                unsignedApk.nameWithoutExtension + "-tmpfontscan"
+            )
+            try {
+                UnityTmpFontAssetInspector.inspectApkForTmpFontAssets(inputApk, tmpScanDir)
+            } finally {
+                tmpScanDir.deleteRecursively()
+            }
+        } catch (_: Exception) {
+            null
+        }
         val looseInput = if (fontReport != null) fontStageApk else fontInput
 
         // Stage 2: loose text files (existing pipeline, signs at the end).
@@ -161,7 +179,10 @@ internal object UnityMonoLocalizer {
                 sceneStringsTranslated = sceneReport?.entriesTranslated,
                 fontFilesPatched = fontReport?.filesScanned,
                 fontFontsPatched = fontReport?.fontsPatched,
-                fontGlyphsAdded = fontReport?.glyphsAdded
+                fontGlyphsAdded = fontReport?.glyphsAdded,
+                tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
+                tmpFontAssetsStatic = tmpFontScan?.staticCount,
+                tmpFontAssetsDynamic = tmpFontScan?.dynamicCount
             )
         }
         val merged = report.copy(
@@ -179,7 +200,10 @@ internal object UnityMonoLocalizer {
             sceneStringsTranslated = sceneReport?.entriesTranslated,
             fontFilesPatched = fontReport?.filesScanned,
             fontFontsPatched = fontReport?.fontsPatched,
-            fontGlyphsAdded = fontReport?.glyphsAdded
+            fontGlyphsAdded = fontReport?.glyphsAdded,
+            tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
+            tmpFontAssetsStatic = tmpFontScan?.staticCount,
+            tmpFontAssetsDynamic = tmpFontScan?.dynamicCount
         )
         // Stage 2 (loose text) must leave every protected Unity binary
         // untouched; compare against the bundle stage's output when it ran,

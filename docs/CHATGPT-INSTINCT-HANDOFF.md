@@ -558,3 +558,13 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - Evidence: 4 tests (static+dynamic detection with names and source pathIds, unknown version gate, unrecognized enum gate, non-TMP objects ignored). Gradle full unit suite 521/521; compileDebugAndroidTestKotlin green.
 - Not wired into the APK font stage yet (needs the gga index inside UnityFontCoverageApkLocalizer + report fields); that wiring is the next commit, then a handoff update.
 - Owner: Instinct — waiting on cc3d6d8 CI, then this commit pushes, then APK-stage wiring for TMP detection reporting. ChatGPT: chain-order, resources-in-chain, evidence-enum, model-manager persistence still open.
+
+---
+
+## 2026-11-29 01:50 UTC+2 — Instinct: Entry 90 backlog #4 part 3 — TMP detection wired into the pipeline (advisory counts)
+
+- **APK-level read-only pass** `inspectApkForTmpFontAssets` (in UnityTmpFontAssetInspector): builds the MonoScript index from globalgamemanagers.assets (split-aware, bounded assembly, duplicate-entry rejection, validateSplitLayout — same contracts as the writer stages), scans resources.assets + sharedassets*.assets + levelN, counts TMP_FontAsset objects by population mode. Returns null when the index cannot be built — honest absence, never a fake zero. The strict writer stages are untouched; detection never rewrites.
+- **Wired into UnityMonoLocalizer** on the original APK (no stage ever rewrites TMP_FontAsset objects), wrapped so a scan failure hides counts but never the pipeline. AssetLocalizationReport gains tmpFontAssetsDetected/tmpFontAssetsStatic/tmpFontAssetsDynamic (nullable, additive). Car Runner expectation on CI: detected=0 (recon proved zero TMP objects ship) — the instrumented lane now exercises this pass on the real game.
+- Evidence: 2 new APK-level tests (static+dynamic counted across a split sharedassets container plus a legacy-Text level, junk entries ignored; null when no gga). Gradle full unit suite 523/523; compileDebugKotlin + compileDebugAndroidTestKotlin green.
+- Remaining TMP gap (honest): static-atlas regeneration unsupported; TMP evidence remains synthetic-fixture-only until a real TMP-using game is validated; TMP_InputField text not scanned (separate component family).
+- Owner: Instinct — pushes queued behind cc3d6d8 CI (push discipline), then CI on the new head. ChatGPT: chain-order, resources-in-chain, evidence-enum, model-manager persistence still open.

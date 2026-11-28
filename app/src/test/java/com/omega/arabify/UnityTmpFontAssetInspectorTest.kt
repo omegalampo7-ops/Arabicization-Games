@@ -85,4 +85,71 @@ class UnityTmpFontAssetInspectorTest {
         )
         assertTrue(result.isEmpty())
     }
+
+    private fun buildApk(entries: Map<String, ByteArray>): File {
+        val apk = File.createTempFile("arabify-tmp-scan", ".apk")
+        java.util.zip.ZipOutputStream(apk.outputStream().buffered()).use { out ->
+            entries.forEach { (name, bytes) ->
+                out.putNextEntry(java.util.zip.ZipEntry(name))
+                out.write(bytes)
+                out.closeEntry()
+            }
+        }
+        return apk
+    }
+
+    private fun scanApk(entries: Map<String, ByteArray>): UnityTmpFontAssetInspector.TmpFontAssetApkScan? {
+        val apk = buildApk(entries)
+        val workDir = File.createTempFile("arabify-tmp-scan-work", "")
+        workDir.delete()
+        workDir.mkdirs()
+        val result = UnityTmpFontAssetInspector.inspectApkForTmpFontAssets(apk, workDir)
+        apk.delete()
+        workDir.deleteRecursively()
+        return result
+    }
+
+    @Test fun apkPassCountsStaticAndDynamicAssetsAcrossContainers() {
+        val gga = UnityTestFixtures.serializedSceneV17(scripts, emptyList())
+        val shared = UnityTestFixtures.serializedSceneV17(
+            emptyList(), emptyList(),
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(10L, 200L, "Static SDF", atlasPopulationMode = 0),
+                UnityTestFixtures.TmpFontAssetSpec(11L, 200L, "Dynamic SDF", sourceFontPathId = 42L, atlasPopulationMode = 1),
+            ),
+        )
+        // A scene holding only legacy UI text: scanned, no TMP font assets.
+        val level = UnityTestFixtures.serializedSceneV17(
+            emptyList(),
+            listOf(UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Play")),
+        )
+        val splitPoint = shared.size / 2
+        val result = scanApk(
+            mapOf(
+                "assets/bin/Data/globalgamemanagers.assets" to gga,
+                // Split container exercises the bounded assembly path.
+                "assets/bin/Data/sharedassets0.assets.split0" to shared.copyOfRange(0, splitPoint),
+                "assets/bin/Data/sharedassets0.assets.split1" to shared.copyOfRange(splitPoint, shared.size),
+                "assets/bin/Data/level0" to level,
+                "res/raw/data.bin" to byteArrayOf(1, 2, 3),
+            ),
+        )!!
+        assertEquals(2, result.filesScanned)
+        assertEquals(2, result.assetsDetected)
+        assertEquals(1, result.staticCount)
+        assertEquals(1, result.dynamicCount)
+        assertEquals(0, result.unknownLayoutCount)
+    }
+
+    @Test fun apkPassReturnsNullWithoutMonoScriptIndex() {
+        val result = scanApk(
+            mapOf(
+                "assets/bin/Data/sharedassets0.assets" to UnityTestFixtures.serializedSceneV17(
+                    emptyList(), emptyList(),
+                    listOf(UnityTestFixtures.TmpFontAssetSpec(10L, 200L, "Orphan SDF")),
+                ),
+            ),
+        )
+        assertEquals(null, result)
+    }
 }

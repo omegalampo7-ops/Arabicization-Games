@@ -3,6 +3,8 @@ package com.omega.arabify
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.SortedMap
+import java.util.zip.ZipFile
 
 /**
  * Read-only detection of TextMeshPro font assets (TMP_FontAsset) inside
@@ -45,6 +47,118 @@ internal object UnityTmpFontAssetInspector {
     private const val MAX_OBJECT_PAYLOAD_BYTES = 4L * 1024L * 1024L
     private const val TMP_FONT_ASSET_CLASS = "TMP_FontAsset"
     private const val SUPPORTED_TMP_VERSION = "1.1.0"
+
+    data class TmpFontAssetApkScan(
+        val filesScanned: Int,
+        val assetsDetected: Int,
+        val staticCount: Int,
+        val dynamicCount: Int,
+        val unknownLayoutCount: Int,
+    )
+
+    private const val DATA_PREFIX = "assets/bin/Data/"
+    private const val MAX_ARCHIVE_ENTRIES = 20_000
+    private const val MAX_SINGLE_CONTAINER_BYTES = 512L * 1024L * 1024L
+    private val INDEX_NAME = Regex(
+        "^globalgamemanagers\\.assets(\\.split(\\d+))?$"
+    )
+    private val CONTAINER_NAME = Regex(
+        "^(resources\\.assets|sharedassets\\d+\\.assets|level\\d+)(\\.split(\\d+))?$"
+    )
+
+    /**
+     * Read-only APK pass: counts TMP_FontAsset objects by atlas population
+     * across the serialized containers that can hold them. Returns null when
+     * the MonoScript index cannot be built (no globalgamemanagers.assets, or
+     * an unreadable one) - honest absence of data, never a zero. Never
+     * rewrites anything; the strict writer stages are untouched.
+     */
+    fun inspectApkForTmpFontAssets(inputApk: File, workingDir: File): TmpFontAssetApkScan? {
+        require(inputApk.isFile) { "ملف APK غير موجود." }
+        val operationDir = File(workingDir, "tmp-font-scan-${System.nanoTime()}")
+        require(operationDir.mkdirs() || operationDir.isDirectory) { "تعذر تجهيز مجلد العمل." }
+        try {
+            ZipFile(inputApk).use { zip ->
+                val indexParts = java.util.TreeMap<Int, String>()
+                val containerParts = java.util.TreeMap<String, SortedMap<Int, String>>()
+                var entryCount = 0
+                val seenEntryNames = HashSet<String>()
+                val all = zip.entries()
+                while (all.hasMoreElements()) {
+                    val entry = all.nextElement()
+                    if (entry.isDirectory) continue
+                    require(++entryCount <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK يتجاوز الحد الآمن." }
+                    require(seenEntryNames.add(entry.name)) { "عنصر ZIP مكرر داخل APK: " + entry.name }
+                    if (!entry.name.startsWith(DATA_PREFIX)) continue
+                    val relative = entry.name.removePrefix(DATA_PREFIX)
+                    when {
+                        INDEX_NAME.matches(relative) ->
+                            indexParts[relative.substringAfterLast(".split").toIntOrNull() ?: -1] = entry.name
+                        CONTAINER_NAME.matches(relative) -> {
+                            val base = relative.substringBefore(".split")
+                            val part = if (relative.contains(".split"))
+                                relative.substringAfterLast(".split").toInt() else -1
+                            containerParts.getOrPut(base) { java.util.TreeMap() }[part] = entry.name
+                        }
+                    }
+                }
+                if (indexParts.isEmpty()) return null
+                UnitySceneTextApkLocalizer.validateSplitLayout(indexParts, "globalgamemanagers.assets")
+                containerParts.forEach { (base, parts) ->
+                    UnitySceneTextApkLocalizer.validateSplitLayout(parts, base)
+                }
+                val ggaFile = UnitySceneTextApkLocalizer.assembleEntryBounded(
+                    zip, indexParts.values.toList(), File(operationDir, "gga"),
+                    MAX_SINGLE_CONTAINER_BYTES,
+                ) ?: return null
+                val monoScriptClasses = try {
+                    val ggaInspection = ggaFile.inputStream().use {
+                        UnitySerializedFileInspector.inspect(it, ggaFile.length())
+                    } ?: return null
+                    UnityMonoBehaviourSceneText.indexMonoScriptClasses(ggaFile, ggaInspection)
+                } finally {
+                    ggaFile.delete()
+                }
+                if (monoScriptClasses.isEmpty()) return null
+                var filesScanned = 0
+                var detected = 0
+                var staticCount = 0
+                var dynamicCount = 0
+                var unknownLayout = 0
+                containerParts.forEach { (base, parts) ->
+                    val containerFile = UnitySceneTextApkLocalizer.assembleEntryBounded(
+                        zip, parts.values.toList(), File(operationDir, "scan-$base"),
+                        MAX_SINGLE_CONTAINER_BYTES,
+                    ) ?: return@forEach
+                    try {
+                        val inspection = containerFile.inputStream().use {
+                            UnitySerializedFileInspector.inspect(it, containerFile.length())
+                        } ?: return@forEach
+                        filesScanned++
+                        inspectTmpFontAssets(containerFile, inspection, monoScriptClasses).forEach { asset ->
+                            detected++
+                            when (asset.population) {
+                                AtlasPopulation.STATIC -> staticCount++
+                                AtlasPopulation.DYNAMIC -> dynamicCount++
+                                AtlasPopulation.UNKNOWN_LAYOUT -> unknownLayout++
+                            }
+                        }
+                    } finally {
+                        containerFile.delete()
+                    }
+                }
+                return TmpFontAssetApkScan(
+                    filesScanned = filesScanned,
+                    assetsDetected = detected,
+                    staticCount = staticCount,
+                    dynamicCount = dynamicCount,
+                    unknownLayoutCount = unknownLayout,
+                )
+            }
+        } finally {
+            operationDir.deleteRecursively()
+        }
+    }
 
     fun inspectTmpFontAssets(
         assetFile: File,
