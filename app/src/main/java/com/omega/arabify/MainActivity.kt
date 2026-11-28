@@ -303,7 +303,7 @@ private fun ArabifyApp(context: Context) {
  fun startSelectedLocalization(forceAsset: Boolean = false) {
   val scan=result ?: return
   val uri=selectedUri ?: return
-  if(localizeBusy||assetBusy||unityDeepBusy) return
+  if(localizeBusy||assetBusy||unityDeepBusy||translationBusy) return
   if(!modelReady) {
    localizationError="لا يوجد محرك ترجمة جاهز. نزّل نموذج ML Kit عبر اتصال Wi-Fi أو استخدم نسخة تتضمن محرك Bergamot المضمّن."
    assetError="لا يوجد محرك ترجمة جاهز. نزّل نموذج ML Kit عبر اتصال Wi-Fi أو استخدم نسخة تتضمن محرك Bergamot المضمّن."
@@ -534,7 +534,7 @@ private fun ArabifyApp(context: Context) {
    onDismissRequest={showLocalizationChoice=false},
    title={Text("هل تريد بدء تعريب التطبيق؟")},
    text={Text("تم اختيار ${selectedInstalledApp?.label ?: result?.fileName}. يمكنك بدء التعريب الآن أو المتابعة دون تعديل. لن يتم تغيير التطبيق الأصلي.")},
-   confirmButton={TextButton(onClick={startSelectedLocalization()},enabled=!busy&&!localizeBusy&&!assetBusy&&!unityDeepBusy){Text("ابدأ التعريب")}},
+   confirmButton={TextButton(onClick={startSelectedLocalization()},enabled=!busy&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&!translationBusy){Text("ابدأ التعريب")}},
    dismissButton={TextButton(onClick={showLocalizationChoice=false}){Text("ليس الآن")}}
   )
   Surface(Modifier.fillMaxSize(),color=ArabifyPalette.canvas) {
@@ -736,7 +736,7 @@ private fun ArabifyApp(context: Context) {
          catch (cancelled: CancellationException) { throw cancelled } catch (e: Exception){translationError=e.message ?: "تعذر تجهيز نموذج ML Kit."}
          finally{translationBusy=false}
         }
-       },enabled=!modelChecking&&!translationBusy&&!mlKitModelReady)
+       },enabled=!modelChecking&&!translationBusy&&!mlKitModelReady&&!localizeBusy&&!assetBusy&&!unityDeepBusy)
        OutlinedTextField(value=translationInput,onValueChange={translationInput=it},label={Text("اختبر المحرك بجملة قصيرة")},modifier=Modifier.fillMaxWidth())
        ArabifyCtaButton("اختبار الترجمة المحلية",onClick={
         translationBusy=true;translationError=null;translatedText=null
@@ -745,7 +745,7 @@ private fun ArabifyApp(context: Context) {
          catch (cancelled: CancellationException) { throw cancelled } catch (e: Exception){translationError=e.message ?: "فشلت الترجمة."}
          finally{translationBusy=false}
         }
-       },enabled=modelReady&&!translationBusy&&translationInput.isNotBlank())
+       },enabled=modelReady&&!translationBusy&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&translationInput.isNotBlank())
        if(translationBusy) CircularProgressIndicator()
        translatedText?.let{Text(it,color=ArabifyPalette.accent,fontSize=17.sp)}
        translationError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
