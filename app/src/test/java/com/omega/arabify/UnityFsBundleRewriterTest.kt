@@ -27,7 +27,7 @@ class UnityFsBundleRewriterTest {
 
  private data class FixtureNode(val path: String, val flags: Long, val data: ByteArray)
 
- /** Builds a minimal UnityFS v7 bundle: LZ4 block info, two storage blocks (raw + LZ4). */
+ /** Builds a minimal UnityFS bundle with LZ4 block info and raw/LZ4 storage blocks. */
  private fun buildBundle(
   nodes: List<FixtureNode>,
   infoCodecFlags: Long = 0x2L,
@@ -112,7 +112,7 @@ class UnityFsBundleRewriterTest {
   if (blocksInfoAtEnd) fileBytes.write(compressedInfo)
 
   val file = File.createTempFile("arabify-bundle", ".unity3d")
-  file.writeBytes(header.toByteArray())
+  file.writeBytes(fileBytes.toByteArray())
   return file
  }
 

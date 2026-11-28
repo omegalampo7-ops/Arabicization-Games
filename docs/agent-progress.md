@@ -978,3 +978,10 @@ repackage + run-as).
 - Extended the UnityFS fixture builder to model format version, engine revision, end-positioned block info, and 0x200 padding; added a regression using UnityFS v6 / Unity 2020.3.35f1 with block info at end.
 - Validation gate: exact-head Android JUnit and Unity Mono workflows must complete. No local Gradle run or Unity player launch is claimed.
 - Follow-up: file-backed streaming rewrite remains the major memory-risk item; this patch fixes layout compatibility but does not reduce the writer's multi-copy heap footprint.
+
+
+## Entry 89 — Correct UnityFS fixture output assembly
+
+- Immediate self-review of the new v6/end-positioned-block-info regression caught a test-fixture assembly mistake before accepting any CI result: the generalized builder created the new layout in `fileBytes` but its final write still emitted the old header-only buffer.
+- Corrected the fixture to write the assembled header, optional block-info prefix, required padding, storage data, and optional trailing block-info bytes. Updated the fixture comment to reflect its supported layouts.
+- The preceding commit's regression is not considered validated; exact-head CI on this correction is required.
