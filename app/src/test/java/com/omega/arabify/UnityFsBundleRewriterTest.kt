@@ -34,8 +34,10 @@ class UnityFsBundleRewriterTest {
   formatVersion: Int = 7,
   engineVersion: String = "2019.4.40f1",
   blocksInfoAtEnd: Boolean = false,
-  padDataStart: Boolean = false
+  padDataStart: Boolean = false,
+  nodeOffsets: List<Long>? = null
  ): File {
+  require(nodeOffsets == null || nodeOffsets.size == nodes.size)
   val stream = ByteArrayOutputStream()
   nodes.forEach { stream.write(it.data) }
   val streamBytes = stream.toByteArray()
@@ -61,8 +63,8 @@ class UnityFsBundleRewriterTest {
   }
   info.write(be32(nodes.size.toLong()))
   var offset = 0L
-  nodes.forEach { node ->
-   info.write(be64(offset))
+  nodes.forEachIndexed { index, node ->
+   info.write(be64(nodeOffsets?.get(index) ?: offset))
    info.write(be64(node.data.size.toLong()))
    info.write(be32(node.flags))
    info.write(node.path.toByteArray(Charsets.UTF_8))
@@ -226,6 +228,42 @@ class UnityFsBundleRewriterTest {
   assertEquals(replacement.size.toLong(), shifted.offset)
   assertTrue(stream.copyOfRange(shifted.offset.toInt(), (shifted.offset + shifted.size).toInt()).contentEquals(nodeB.data))
 
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun refusesUnsafeNodePathsBeforeRewriting() {
+  val unsafePath = "../escape.txt"
+  val node = FixtureNode(unsafePath, 4, ByteArray(128) { 5 })
+  val bundle = buildBundle(listOf(node))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-unsafe-node-out", ".unity3d")
+  output.writeText("keep existing destination")
+
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNode(bundle, output, unsafePath, ByteArray(128) { 6 })
+  }
+
+  assertEquals("keep existing destination", output.readText())
+  assertTrue("The original bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun refusesOverlappingNodeRangesBeforeRewriting() {
+  val nodeA = FixtureNode("CAB-overlap-a", 4, ByteArray(128) { 1 })
+  val nodeB = FixtureNode("CAB-overlap-b", 0, ByteArray(128) { 2 })
+  val bundle = buildBundle(listOf(nodeA, nodeB), nodeOffsets = listOf(0L, 64L))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-overlap-out", ".unity3d")
+  output.writeText("keep existing destination")
+
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNode(bundle, output, nodeA.path, ByteArray(128) { 3 })
+  }
+
+  assertEquals("keep existing destination", output.readText())
+  assertTrue("The original bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
   bundle.delete()
   output.delete()
  }
