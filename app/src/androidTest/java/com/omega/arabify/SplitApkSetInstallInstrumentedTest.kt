@@ -13,6 +13,7 @@ import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,6 +159,13 @@ class SplitApkSetInstallInstrumentedTest {
                 )
                 assertNotNull("base archive info is missing", baseInfo)
                 assertEquals("base package does not match fixture", fixturePackage, baseInfo!!.packageName)
+
+                val baseIdentity = ApkSplitSetMetadata.read(signedBase)
+                val splitIdentity = ApkSplitSetMetadata.read(signedSplit)
+                assertNull("base APK must not declare a split name", baseIdentity.splitName)
+                assertEquals("config_mdpi", splitIdentity.splitName)
+                assertEquals(baseIdentity.longVersionCode, splitIdentity.longVersionCode)
+                ApkSplitSetMetadata.validate(listOf(baseIdentity, splitIdentity), fixturePackage)
 
                 val backup = VerifiedApkBackup(
                     packageName = fixturePackage,

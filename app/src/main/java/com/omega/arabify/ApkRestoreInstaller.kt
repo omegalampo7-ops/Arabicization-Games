@@ -61,6 +61,16 @@ internal object ApkRestoreInstaller {
         require(baseInfo.packageName == backup.packageName) {
             "اسم الحزمة داخل base.apk لا يطابق بيانات النسخة الاحتياطية."
         }
+
+        // PackageManager archive metadata describes only base.apk. Parse every
+        // member manifest so mixed package/version sets and invalid split graphs
+        // are rejected before PackageInstaller creates an install session.
+        val splitIdentities = backup.apks.map { ApkSplitSetMetadata.read(it.file) }
+        ApkSplitSetMetadata.validate(splitIdentities, backup.packageName)
+        val baseIdentity = splitIdentities.first()
+        require(baseInfo.longVersionCode == baseIdentity.longVersionCode) {
+            "إصدار base.apk لا يطابق AndroidManifest داخل النسخة الاحتياطية."
+        }
         if (backup.versionName != null) {
             require(baseInfo.versionName == backup.versionName) {
                 "إصدار base.apk لا يطابق بيانات النسخة الاحتياطية."
