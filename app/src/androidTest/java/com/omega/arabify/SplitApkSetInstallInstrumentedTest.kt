@@ -302,6 +302,8 @@ class SplitApkSetInstallInstrumentedTest {
                         sessionCallback,
                         android.os.Handler(android.os.Looper.getMainLooper())
                     )
+                    var finalStatus: Int? = null
+                    var finalMessage: String? = null
                     try {
                         val statusIntent = android.app.PendingIntent.getActivity(
                             context,
@@ -346,35 +348,42 @@ class SplitApkSetInstallInstrumentedTest {
                                     "status=$status message=$message"
                             )
                         }
-                        // The final status callback can be blocked by
-                        // background-activity-launch while the system
-                        // confirmation owns the foreground, so observe it only;
-                        // the authoritative assertion is PackageManager below.
-                        val finalActivity = callbackMonitor.waitForActivityWithTimeout(20_000L)
+                        // The final status PendingIntent is sent with
+                        // background-activity-launch disallowed, so it only
+                        // launches while the app is foreground. The system
+                        // confirmation owns the foreground right after the
+                        // tap, so bring MainActivity back to the front before
+                        // waiting for the final status.
+                        if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                            runShell("am start -n com.omega.arabify/.MainActivity")
+                            Thread.sleep(1_000)
+                        }
+                        val finalActivity = callbackMonitor.waitForActivityWithTimeout(60_000L)
                         if (finalActivity != null) {
-                            Log.i(
-                                "SplitSetInstall",
-                                "stage=install-final status=" +
-                                    finalActivity.intent.getIntExtra(
-                                        android.content.pm.PackageInstaller.EXTRA_STATUS,
-                                        android.content.pm.PackageInstaller.STATUS_FAILURE
-                                    ) +
-                                    " message=" + finalActivity.intent.getStringExtra(
-                                        android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
-                                    )
+                            finalStatus = finalActivity.intent.getIntExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                android.content.pm.PackageInstaller.STATUS_FAILURE
+                            )
+                            finalMessage = finalActivity.intent.getStringExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
                             )
                         }
+                        Log.i(
+                            "SplitSetInstall",
+                            "stage=install-final status=$finalStatus message=$finalMessage"
+                        )
                     } finally {
                         instrumentation.removeMonitor(callbackMonitor)
                         installer.unregisterSessionCallback(sessionCallback)
                     }
                     val finished = sessionFinished.await(60, java.util.concurrent.TimeUnit.SECONDS)
-                    val finishText = if (finished) "finished=${'$'}{sessionSuccess.get()}" else "finished=absent"
-                    Log.i("SplitSetInstall", "stage=session-finish $finishText")
+                    val finishText = if (finished) "finished=${sessionSuccess.get()}" else "finished=absent"
+                    val finalText = "final=${finalStatus ?: "absent"} msg=${finalMessage ?: "none"}"
+                    Log.i("SplitSetInstall", "stage=session-finish $finishText $finalText")
                     val installed = awaitInstalled(context)
                     assertNotNull(
                         "PackageInstaller did not install the complete split set; " +
-                            "session committed+confirmed but package missing; $finishText",
+                            "session committed+confirmed but package missing; $finishText $finalText",
                         installed
                     )
                     val splitNames = installed!!.splitNames?.toList().orEmpty()
