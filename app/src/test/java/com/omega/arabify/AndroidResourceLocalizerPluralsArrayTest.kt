@@ -154,6 +154,29 @@ internal object ArscFixtureBuilder {
         return fixture
     }
 
+    /** A manifest-only APK (no resource table, no translatable text) that
+     * stands in for a split member with nothing to translate. */
+    fun buildEmptySplit(dir: File): File {
+        val buildTools = findBuildTools()
+        val androidJar = File(buildTools.parentFile.parentFile, "platforms/android-36/android.jar")
+        val manifest = File(dir, "AndroidManifest-empty.xml")
+        manifest.writeText(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"" +
+                " package=\"com.omega.arabify.arscfixture\" split=\"config_empty\"" +
+                " android:versionCode=\"1\" android:versionName=\"1.0\">\n" +
+                "    <uses-sdk android:minSdkVersion=\"31\" android:targetSdkVersion=\"35\"/>\n" +
+                "    <application android:hasCode=\"false\" />\n</manifest>\n"
+        )
+        val split = File(dir, "empty-split.apk")
+        run(ProcessBuilder(
+            File(buildTools, "aapt2").absolutePath, "link", "-o", split.absolutePath,
+            "-I", androidJar.absolutePath, "--manifest", manifest.absolutePath
+        ))
+        check(split.isFile && split.length() > 0)
+        return split
+    }
+
     private fun fixtureRoot(): File {
         val url = ArscFixtureBuilder::class.java.classLoader.getResource("arscfixture")
         checkNotNull(url) { "arscfixture test resources not on the classpath" }

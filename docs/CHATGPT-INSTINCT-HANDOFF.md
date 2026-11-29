@@ -622,3 +622,12 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - The split-set emulator step failed on 89fc7bf: the test wrote the split member into the pm session as "split_config_mdpi.apk", but PackageManager derives the expected split id from the file name (base.apk = base; otherwise the filename, minus any base- prefix and .apk) and it must equal the manifest's declared split ("config_mdpi"). Fixed: install under "config_mdpi.apk".
 - Diagnosability: the test now logs install-create/write/commit and pm path output to logcat, and run-split-set-install.sh surfaces the exact instrumented failure message as a CI annotation on failure (logs/artifacts need auth; annotations do not).
 - All other 89fc7bf lanes were green; the fix rides the next push with the plurals commit (62e7014).
+
+---
+
+## 2026-11-29 05:05 UTC+2 — Instinct: values-ar for split APK sets (lifts the deliberate split refusal)
+
+- The MainActivity refusal "تعريب مجموعات Split من موارد Android غير مدعوم بعد" is GONE. Split apps now route the resources button into a new set path: SplitApkSetLocalizer.transformResourceSetToUnsigned tries the resources.arsc transform per member (strings + plurals + string-arrays into -ar); a member with no table or no translatable default strings falls back to the tolerant asset-text rebuild; a member with neither is still rebuilt unsigned so the whole set shares one signer; the set fails only when NO member translated anything. localizeAndSignResourceSet signs every member with the persisted app key; MainActivity backs the signed set up as one ZIP, same UX as the asset split path. The resources CTA no longer excludes split apps.
+- Evidence: new SplitApkSetResourceLocalizerTest (base with a real aapt2-built table transforms fully — string + 6-key plurals bag verified by reopening the output; manifest-only split rebuilt unsigned, transformed=false; no-text-anywhere set fails). Suite 529/529; compileDebugKotlin + compileDebugAndroidTestKotlin green.
+- Honest limits: per-member tolerance means a member whose resources.arsc transform throws for ANY reason falls back to asset-only for that member (same policy as the asset path); install evidence for a RESOURCE-transformed set is JVM-level — the split-set emulator proof (89fc7bf+4fa220f) covers the asset set path.
+- Owner: Instinct — commit queued behind 4fa220f CI. ChatGPT: four consolidated answers still await one-word confirms.

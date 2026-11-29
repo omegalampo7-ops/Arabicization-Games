@@ -319,8 +319,45 @@ private fun ArabifyApp(context: Context) {
   localizationReport=null
   assetReport=null
   if(scan.engine==GameEngine.ANDROID && !forceAsset) {
-   if((selectedInstalledApp?.splitCount ?: 0)>0) {
-    localizationError="تعريب مجموعات Split من موارد Android غير مدعوم بعد؛ أوقفنا العملية بأمان."
+   val splitResourcesApp=selectedInstalledApp?.takeIf { it.splitCount>0 }
+   if(splitResourcesApp!=null) {
+    // Split set: transform resources.arsc (values-ar) per member tolerantly,
+    // re-sign the whole set with one key, and back it up as one ZIP.
+    localizationError=null;localizeBusy=true;localizationReport=null;localizationProgress=0 to 0
+    val stamp=System.currentTimeMillis()
+    val workDir=File(context.cacheDir,"arabify-splitres-$stamp")
+    val zipOut=File(context.cacheDir,"arabify-splitres-$stamp.zip")
+    launchTracked({ localizationJob=it }) {
+     var completed=false
+     try {
+      val report=withContext(Dispatchers.IO) {
+       val inputs=listOf(File(splitResourcesApp.apkPath))+splitResourcesApp.splitApkPaths.map { File(it) }
+       val (setReport,signed)=SplitApkSetLocalizer.localizeAndSignResourceSet(context,inputs,workDir,offlineTranslator) { done,total ->
+        if(localizationJob?.isActive==true) scope.launch {
+         if(localizationJob?.isActive==true) localizationProgress=done to total
+        }
+       }
+       ApkBackupManager.createBackup(splitResourcesApp.packageName,splitResourcesApp.label,null,signed,zipOut)
+       AssetLocalizationReport(
+        splitResourcesApp.packageName,
+        setReport.members.sumOf { it.report.filesDiscovered },
+        setReport.members.sumOf { it.report.filesTranslated },
+        setReport.stringsTranslated,
+        setReport.stringsSkipped,
+        zipOut
+       )
+      }
+      assetReport=report;generatedApk=report.outputApk;completed=true
+     } catch (cancelled: CancellationException) {
+      localizationError="تم إلغاء تعريب مجموعة Split. حُذفت الملفات المؤقتة ولم يتغير التطبيق المثبت."
+      throw cancelled
+     } catch (e: Exception) { localizationError=e.message ?: "تعذر تعريب مجموعة Split." }
+     finally {
+      workDir.deleteRecursively()
+      if(!completed) zipOut.delete()
+      localizeBusy=false;localizationJob=null
+     }
+    }
     return
    }
    localizeBusy=true;localizationError=null;localizationProgress=0 to 0;localizationReport=null
@@ -812,7 +849,7 @@ private fun ArabifyApp(context: Context) {
          Text("تعريب موارد Android",color=ArabifyPalette.accent,fontWeight=FontWeight.Bold,fontSize=17.sp)
          Text("هذا المسار التجريبي يضيف موارد string عربية إلى resources.arsc. لا يشمل النصوص المخبأة داخل DEX أو محركات الألعاب.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
          Text("يجب تنزيل نموذج الترجمة أولًا. التوقيع الجديد يعني أن تثبيت النسخة المعربة بدل الأصلية قد يتطلب إزالة النسخة الأصلية، وقد يؤدي ذلك لفقد بياناتها.",color=ArabifyPalette.warningText,fontSize=12.sp)
-         ArabifyCtaButton(if(localizeBusy) "جارٍ التعريب..." else "ابدأ تعريب موارد اللعبة",onClick={startSelectedLocalization()},enabled=modelReady&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&selectedUri!=null&&(selectedInstalledApp?.splitCount ?: 0)==0)
+         ArabifyCtaButton(if(localizeBusy) "جارٍ التعريب..." else "ابدأ تعريب موارد اللعبة",onClick={startSelectedLocalization()},enabled=modelReady&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&selectedUri!=null)
          if(localizeBusy) {
           val fraction=if(localizationProgress.second>0) localizationProgress.first.toFloat()/localizationProgress.second.toFloat() else 0f
           LinearProgressIndicator(progress={fraction.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
