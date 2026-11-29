@@ -40,7 +40,8 @@ class SplitApkSetInstallInstrumentedTest {
 
     private fun runShell(command: String): String {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val descriptor = instrumentation.uiAutomation.executeShellCommand(command)
+        // Merge stderr into stdout so cp/pm failures are visible in logcat.
+        val descriptor = instrumentation.uiAutomation.executeShellCommand(command + " 2>&1")
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { String(it.readBytes()) }
     }
 
@@ -132,9 +133,23 @@ class SplitApkSetInstallInstrumentedTest {
             val shellSplit = File(handoff, "config_mdpi.apk")
             signedBase.copyTo(shellBase, overwrite = true)
             signedSplit.copyTo(shellSplit, overwrite = true)
-            runShell("cp ${shellBase.absolutePath} $shellDir/base.apk")
-            runShell("cp ${shellSplit.absolutePath} $shellDir/config_mdpi.apk")
-            Log.i("SplitSetInstall", "stage=staged-for-shell " + runShell("ls -la $shellDir").replace('\n', '|'))
+            val cpBase = runShell("cp ${shellBase.absolutePath} $shellDir/base.apk")
+            val cpSplit = runShell("cp ${shellSplit.absolutePath} $shellDir/config_mdpi.apk")
+            val shellListing = runShell("ls -la $shellDir").replace('\n', '|')
+            val handoffListing = runShell("ls -la ${handoff.absolutePath}").replace('\n', '|')
+            Log.i(
+                "SplitSetInstall",
+                "stage=staged-for-shell shell=$shellListing handoff=$handoffListing " +
+                    "cpBase=${cpBase.trim()} cpSplit=${cpSplit.trim()}"
+            )
+            assertTrue(
+                "shell base copy failed: cp=$cpBase ls=$shellListing",
+                runShell("test -s $shellDir/base.apk && echo OK").contains("OK")
+            )
+            assertTrue(
+                "shell split copy failed: cp=$cpSplit ls=$shellListing",
+                runShell("test -s $shellDir/config_mdpi.apk && echo OK").contains("OK")
+            )
 
             runShell("pm uninstall $fixturePackage")
             val created = runShell("pm install-create")
