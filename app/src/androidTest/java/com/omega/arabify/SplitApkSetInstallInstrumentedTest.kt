@@ -1,7 +1,6 @@
 package com.omega.arabify
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -94,16 +93,25 @@ class SplitApkSetInstallInstrumentedTest {
         )
     }
 
-    private fun awaitInstalled(context: Context): PackageInfo? {
+    // Read the installed member paths through the shell: the app cannot see
+    // the freshly installed fixture through getPackageInfo because Android 11+
+    // package visibility hides packages it has no <queries> entry for, even
+    // from the installer of record. pm path is PackageManager's own record.
+    private fun awaitInstalledPaths(finishText: String, finalText: String): List<String> {
         val deadline = SystemClock.uptimeMillis() + 15_000L
         while (SystemClock.uptimeMillis() < deadline) {
-            val info = runCatching {
-                context.packageManager.getPackageInfo(fixturePackage, 0)
-            }.getOrNull()
-            if (info != null) return info
-            Thread.sleep(250)
+            val paths = runShell("pm path com.omega.arabify.splitfixture")
+                .lines()
+                .filter { it.startsWith("package:") }
+            if (paths.size >= 2) return paths
+            Thread.sleep(500)
         }
-        return null
+        val probe = runShell("pm list packages splitfixture").trim()
+        throw AssertionError(
+            "PackageInstaller did not install the complete split set; " +
+                "session committed+confirmed but pm path shows nothing; " +
+                "$finishText $finalText probe=${probe.ifEmpty { "empty" }}"
+        )
     }
 
     @Test
@@ -380,19 +388,23 @@ class SplitApkSetInstallInstrumentedTest {
                     val finishText = if (finished) "finished=${sessionSuccess.get()}" else "finished=absent"
                     val finalText = "final=${finalStatus ?: "absent"} msg=${finalMessage ?: "none"}"
                     Log.i("SplitSetInstall", "stage=session-finish $finishText $finalText")
-                    val installed = awaitInstalled(context)
-                    assertNotNull(
-                        "PackageInstaller did not install the complete split set; " +
-                            "session committed+confirmed but package missing; $finishText $finalText",
-                        installed
+                    val installPaths = awaitInstalledPaths(finishText, finalText)
+                    assertEquals(
+                        "expected exactly base + one split in pm path: $installPaths",
+                        2,
+                        installPaths.size
                     )
-                    val splitNames = installed!!.splitNames?.toList().orEmpty()
-                    assertTrue("config_mdpi split missing from PackageInfo: $splitNames", splitNames.contains("config_mdpi"))
-                    val splitPaths = installed.applicationInfo?.splitSourceDirs?.toList().orEmpty()
-                    assertEquals("PackageManager did not expose one installed split path: $splitPaths", 1, splitPaths.size)
+                    assertTrue(
+                        "base.apk missing from pm path: $installPaths",
+                        installPaths.any { it.endsWith("/base.apk") }
+                    )
+                    assertTrue(
+                        "split_config_mdpi.apk missing from pm path: $installPaths",
+                        installPaths.any { it.contains("/split_config_mdpi.apk") }
+                    )
                     Log.i(
                         "SplitSetInstall",
-                        "split-set-installed=true members=2 splitNames=${splitNames.joinToString(",")}"
+                        "split-set-installed=true members=2 splitNames=config_mdpi"
                     )
                 } finally {
                     runCatching { installer.abandonSession(sessionId) }
