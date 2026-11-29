@@ -5,9 +5,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class SplitApkSetLocalizerTest {
@@ -82,6 +84,7 @@ class SplitApkSetLocalizerTest {
             val splitText = File(outDir, "split_01.apk")
             val splitBinary = File(outDir, "split_02.apk")
             assertTrue(base.isFile && splitText.isFile && splitBinary.isFile)
+            assertTrue(setReport.members.all { it.outputApk.parentFile == outDir.canonicalFile })
 
             val baseJson = String(readEntry(base, "assets/strings.json")!!)
             assertTrue(baseJson.contains("ابدأ اللعبة"))
@@ -99,20 +102,103 @@ class SplitApkSetLocalizerTest {
     }
 
     @Test
+    fun failedSecondMemberDoesNotPublishPartialSetOrModifyInputs() {
+        runBlocking {
+            val dir = createTempDir()
+            val base = File(dir, "base-src.apk")
+            writeApk(base, mapOf(
+                "AndroidManifest.xml" to byteArrayOf(3, 0, 8, 0),
+                "assets/strings.json" to """{"menu":"Start Game"}""".toByteArray()
+            ))
+            val brokenSplit = File(dir, "split-src.apk").apply { writeBytes("not-a-zip".toByteArray()) }
+            val baseBefore = base.readBytes()
+            val brokenBefore = brokenSplit.readBytes()
+            val outputDir = File(dir, "out")
+
+            try {
+                try {
+                    SplitApkSetLocalizer.localizeSet(
+                        listOf(base, brokenSplit), outputDir, tx = fakeArabic
+                    )
+                    fail("Expected the malformed second APK to abort the whole set")
+                } catch (expected: Exception) {
+                    // The first member was already transformed in staging; neither it
+                    // nor the malformed source may be published or modified.
+                }
+                assertFalse("partial base.apk must not be visible", outputDir.exists())
+                assertArrayEquals(baseBefore, base.readBytes())
+                assertArrayEquals(brokenBefore, brokenSplit.readBytes())
+                assertTrue(dir.listFiles().orEmpty().none { it.name.startsWith(".out.staging-") })
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun nonEmptyDestinationIsRejectedWithoutReplacingExistingFiles() {
+        runBlocking {
+            val dir = createTempDir()
+            val source = buildSet(dir).first()
+            val outputDir = File(dir, "out").apply { mkdirs() }
+            val sentinel = File(outputDir, "keep.txt").apply { writeText("user data") }
+            try {
+                try {
+                    SplitApkSetLocalizer.localizeSet(
+                        listOf(source), outputDir, tx = fakeArabic
+                    )
+                    fail("Expected a non-empty destination to be rejected")
+                } catch (expected: IllegalArgumentException) {
+                    assertTrue(expected.message.orEmpty().contains("بيانات سابقة"))
+                }
+                assertEquals("user data", sentinel.readText())
+                assertEquals(1, outputDir.listFiles().orEmpty().size)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun duplicateInputFileIsRejectedBeforeCreatingOutput() {
+        runBlocking {
+            val dir = createTempDir()
+            val source = buildSet(dir).first()
+            val outputDir = File(dir, "out")
+            try {
+                try {
+                    SplitApkSetLocalizer.localizeSet(
+                        listOf(source, source), outputDir, tx = fakeArabic
+                    )
+                    fail("Expected duplicate input APK path to be rejected")
+                } catch (expected: IllegalArgumentException) {
+                    assertTrue(expected.message.orEmpty().contains("مكرر"))
+                }
+                assertFalse(outputDir.exists())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun setWithoutAnyTranslatableTextFails() {
         runBlocking {
             val dir = createTempDir()
             val binaryOnly = File(dir, "only.apk")
             writeApk(binaryOnly, mapOf("classes.dex" to byteArrayOf(1, 2, 3)))
+            val outputDir = File(dir, "out")
             var failed = false
             try {
                 SplitApkSetLocalizer.localizeSet(
-                    listOf(binaryOnly), File(dir, "out"), tx = fakeArabic
+                    listOf(binaryOnly), outputDir, tx = fakeArabic
                 )
             } catch (expected: IllegalArgumentException) {
                 failed = true
             }
             assertTrue(failed)
+            assertFalse("a no-translation failure must not publish an APK set", outputDir.exists())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.startsWith(".out.staging-") })
             dir.deleteRecursively()
         }
     }

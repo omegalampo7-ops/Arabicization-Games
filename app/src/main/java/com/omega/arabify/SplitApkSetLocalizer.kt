@@ -3,6 +3,8 @@ package com.omega.arabify
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Rebuilds every member of a split APK set (base + config splits) so the whole
@@ -41,25 +43,12 @@ internal object SplitApkSetLocalizer {
         outputDir: File,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         tx: suspend (String) -> String
-    ): SetReport {
-        require(inputApks.isNotEmpty()) { "مجموعة Split فارغة." }
-        require(inputApks.size <= MAX_SET_MEMBERS) { "عدد ملفات Split يتجاوز الحد الآمن (64)." }
-        val outputRoot = outputDir.absoluteFile
-        outputRoot.mkdirs()
-        val members = inputApks.mapIndexed { index, apk ->
-            val name = if (index == 0) "base.apk" else "split_%02d.apk".format(index)
-            val out = File(outputRoot, name)
-            require(out.absoluteFile.parentFile == outputRoot) { "مسار إخراج غير آمن." }
-            val report = AndroidAssetLocalizer.transformToUnsignedApk(
-                apk, out,
-                onProgress = onProgress, requireTranslations = false, tx = tx
-            )
-            MemberReport(apk.name, out, report, report.stringsTranslated > 0)
-        }
-        require(members.any { it.transformed }) {
-            "لم يتم العثور على نصوص قابلة للترجمة في أي ملف من مجموعة Split."
-        }
-        return SetReport(members)
+    ): SetReport = rebuildSetAtomically(inputApks, outputDir) { apk, out ->
+        val report = AndroidAssetLocalizer.transformToUnsignedApk(
+            apk, out,
+            onProgress = onProgress, requireTranslations = false, tx = tx
+        )
+        report to (report.stringsTranslated > 0)
     }
 
     /**
@@ -76,22 +65,89 @@ internal object SplitApkSetLocalizer {
         outputDir: File,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         tx: suspend (String) -> String
+    ): SetReport = rebuildSetAtomically(inputApks, outputDir) { apk, out ->
+        transformResourceMember(apk, out, onProgress, tx)
+    }
+
+    /**
+     * Build every member in a private sibling directory and publish the complete
+     * set with one same-filesystem atomic directory move. A failed member, a
+     * cancellation, or a set with no translations must never leave a partial
+     * "base.apk + split" directory that a later install could mistake as complete.
+     *
+     * The destination must be absent or empty; existing user data is never
+     * replaced. Inputs are checked for symlinks and duplicate canonical paths
+     * before any output is created.
+     */
+    private suspend fun rebuildSetAtomically(
+        inputApks: List<File>,
+        outputDir: File,
+        transformMember: suspend (File, File) -> Pair<AssetLocalizationReport, Boolean>
     ): SetReport {
         require(inputApks.isNotEmpty()) { "مجموعة Split فارغة." }
         require(inputApks.size <= MAX_SET_MEMBERS) { "عدد ملفات Split يتجاوز الحد الآمن (64)." }
-        val outputRoot = outputDir.absoluteFile
-        outputRoot.mkdirs()
-        val members = inputApks.mapIndexed { index, apk ->
-            val name = if (index == 0) "base.apk" else "split_%02d.apk".format(index)
-            val out = File(outputRoot, name)
-            require(out.absoluteFile.parentFile == outputRoot) { "مسار إخراج غير آمن." }
-            val report = transformResourceMember(apk, out, onProgress, tx)
-            MemberReport(apk.name, out, report.first, report.second)
+
+        val canonicalInputs = inputApks.map { apk ->
+            require(!Files.isSymbolicLink(apk.toPath())) { "لا يجوز استخدام رابط رمزي كملف APK داخل مجموعة Split." }
+            require(apk.isFile && apk.length() > 0L) { "ملف APK مفقود أو فارغ: ${apk.name}" }
+            apk.canonicalPath
         }
-        require(members.any { it.transformed }) {
-            "لم يتم العثور على نصوص قابلة للترجمة في أي ملف من مجموعة Split."
+        require(canonicalInputs.distinct().size == canonicalInputs.size) {
+            "تحتوي مجموعة Split على ملف APK مكرر."
         }
-        return SetReport(members)
+
+        require(!Files.isSymbolicLink(outputDir.toPath())) { "مجلد إخراج مجموعة Split لا يجوز أن يكون رابطًا رمزيًا." }
+        val outputRoot = outputDir.canonicalFile
+        val parent = outputRoot.parentFile
+            ?: throw IllegalArgumentException("مجلد إخراج مجموعة Split لا يملك مجلدًا أبًا صالحًا.")
+        require(parent.mkdirs() || parent.isDirectory) { "تعذر إنشاء مجلد العمل لمجموعة Split." }
+
+        if (outputRoot.exists()) {
+            require(outputRoot.isDirectory) { "مسار إخراج مجموعة Split موجود وليس مجلدًا." }
+            require(outputRoot.listFiles()?.isEmpty() == true) {
+                "مجلد إخراج مجموعة Split يحتوي بيانات سابقة؛ لن نستبدلها."
+            }
+        }
+
+        val stagingDir = Files.createTempDirectory(
+            parent.toPath(),
+            ".${outputRoot.name}.staging-"
+        ).toFile()
+        var published = false
+        try {
+            val stagedMembers = inputApks.mapIndexed { index, apk ->
+                val name = if (index == 0) "base.apk" else "split_%02d.apk".format(index)
+                val stagedApk = File(stagingDir, name)
+                require(stagedApk.canonicalFile.parentFile == stagingDir.canonicalFile) {
+                    "مسار ملف Split المؤقت غير آمن."
+                }
+                val (report, transformed) = transformMember(apk, stagedApk)
+                require(stagedApk.isFile && stagedApk.length() > 0L) {
+                    "لم ينتج ملف APK صالحًا أثناء إعادة بناء عضو Split: ${apk.name}"
+                }
+                MemberReport(apk.name, stagedApk, report, transformed)
+            }
+
+            require(stagedMembers.any { it.transformed }) {
+                "لم يتم العثور على نصوص قابلة للترجمة في أي ملف من مجموعة Split."
+            }
+
+            val finalMembers = stagedMembers.map { member ->
+                val finalApk = File(outputRoot, member.outputApk.name)
+                member.copy(
+                    outputApk = finalApk,
+                    report = member.report.copy(outputApk = finalApk)
+                )
+            }
+            if (outputRoot.exists()) {
+                require(outputRoot.delete()) { "تعذر تجهيز مجلد إخراج مجموعة Split للنشر." }
+            }
+            Files.move(stagingDir.toPath(), outputRoot.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            published = true
+            return SetReport(finalMembers)
+        } finally {
+            if (!published) stagingDir.deleteRecursively()
+        }
     }
 
     private suspend fun transformResourceMember(
