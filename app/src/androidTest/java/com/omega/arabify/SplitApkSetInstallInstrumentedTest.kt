@@ -227,33 +227,66 @@ class SplitApkSetInstallInstrumentedTest {
                         "stage=package-installer-staged session=$sessionId names=${stagedNames.sorted().joinToString(",")}"
                     )
 
-                    // The host test runner is the shell installer and can
-                    // commit this app-owned session without a UI prompt. Do
-                    // not assert shell stdout: package-manager state below is
-                    // the authoritative success signal on API 35.
-                    // Shell stdout on this emulator returns empty for
-                    // commands that take more than a moment, while fast
-                    // commands (ls, cat) stream reliably. So: slow pm writes
-                    // its verdict and exit code to a file, then a separate
-                    // fast cat streams it back.
-                    val commitCapture = "/data/local/tmp/arabify-split-commit.txt"
-                    runShell(
-                        "pm install-commit $sessionId > $commitCapture 2>&1; echo EXIT=\$? >> $commitCapture"
-                    )
-                    val commitOutput = runShell("cat $commitCapture").trim()
-                    Log.i("SplitSetInstall", "stage=install-commit output=$commitOutput")
-                    val installed = awaitInstalled(context)
-                    val pmPathProbe = if (installed == null) {
-                        runShell(
-                            "pm path $fixturePackage > $commitCapture 2>&1; echo EXIT=\$? >> $commitCapture"
-                        )
-                        runShell("cat $commitCapture").replace('\n', '|')
-                    } else {
-                        "installed"
+                    // Commit through the test-owned PackageInstaller session
+                    // with a status broadcast back to this process. Shell
+                    // stdout capture on this emulator is unreliable for any
+                    // command that runs more than a moment, so the broadcast
+                    // (EXTRA_STATUS + EXTRA_STATUS_MESSAGE) is the
+                    // authoritative verdict, not `pm install-commit` output.
+                    val testContext = instrumentation.context
+                    val statusAction = "com.omega.arabify.test.SPLIT_SET_INSTALL_STATUS"
+                    val statusLatch = java.util.concurrent.CountDownLatch(1)
+                    val statusResult = java.util.concurrent.atomic.AtomicReference<Pair<Int, String?>>()
+                    val receiver = object : android.content.BroadcastReceiver() {
+                        override fun onReceive(c: android.content.Context, intent: android.content.Intent) {
+                            val status = intent.getIntExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                android.content.pm.PackageInstaller.STATUS_FAILURE
+                            )
+                            val message = intent.getStringExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+                            )
+                            statusResult.set(status to message)
+                            statusLatch.countDown()
+                        }
                     }
-                    Log.i("SplitSetInstall", "stage=install-outcome commit=$commitOutput pmPath=$pmPathProbe")
+                    testContext.registerReceiver(
+                        receiver, android.content.IntentFilter(statusAction),
+                        android.content.Context.RECEIVER_NOT_EXPORTED
+                    )
+                    val commitStatus = try {
+                        val statusIntent = android.app.PendingIntent.getBroadcast(
+                            testContext, sessionId,
+                            android.content.Intent(statusAction).setPackage(testContext.packageName),
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                                android.app.PendingIntent.FLAG_MUTABLE
+                        )
+                        installer.openSession(sessionId).use { it.commit(statusIntent.intentSender) }
+                        val completed = statusLatch.await(120, java.util.concurrent.TimeUnit.SECONDS)
+                        if (completed) {
+                            statusResult.get()
+                                ?: (android.content.pm.PackageInstaller.STATUS_FAILURE to
+                                    "status broadcast arrived with no result")
+                        } else {
+                            android.content.pm.PackageInstaller.STATUS_FAILURE to
+                                "no install status broadcast within 120s"
+                        }
+                    } finally {
+                        testContext.unregisterReceiver(receiver)
+                    }
+                    Log.i(
+                        "SplitSetInstall",
+                        "stage=install-commit status=${commitStatus.first} message=${commitStatus.second}"
+                    )
+                    assertTrue(
+                        "PackageInstaller session did not report success; " +
+                            "status=${commitStatus.first} message=${commitStatus.second}",
+                        commitStatus.first == android.content.pm.PackageInstaller.STATUS_SUCCESS
+                    )
+                    val installed = awaitInstalled(context)
                     assertNotNull(
-                        "PackageInstaller did not install the complete split set; commit=$commitOutput pmPath=$pmPathProbe",
+                        "PackageInstaller did not install the complete split set; " +
+                            "commit broadcast reported success but the package is missing",
                         installed
                     )
                     val splitNames = installed!!.splitNames?.toList().orEmpty()
