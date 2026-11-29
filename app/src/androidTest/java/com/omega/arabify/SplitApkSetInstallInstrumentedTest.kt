@@ -1,6 +1,7 @@
 package com.omega.arabify
 
 import android.os.ParcelFileDescriptor
+import com.android.apksig.ApkVerifier
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,24 +85,34 @@ class SplitApkSetInstallInstrumentedTest {
             }
             Log.i("SplitSetInstall", "stage=zip-verified")
 
+            // PackageManager.getPackageArchiveInfo only parses monolithic (base)
+            // APKs; a config split is not a full APK and parses as null on
+            // API 35. Verify the base through PackageManager and both members
+            // through apksig's ApkVerifier (scheme v2+ signer certificates).
             val pm = context.packageManager
             val baseInfo = pm.getPackageArchiveInfo(
                 signedBase.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
             )
-            val splitInfo = pm.getPackageArchiveInfo(
-                signedSplit.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-            )
             Log.i(
                 "SplitSetInstall",
-                "stage=archive-info base=${baseInfo != null} split=${splitInfo != null} " +
-                    "baseSigning=${baseInfo?.signingInfo != null} splitSigning=${splitInfo?.signingInfo != null}"
+                "stage=archive-info base=${baseInfo != null} baseSigning=${baseInfo?.signingInfo != null}"
             )
             assertNotNull("base archive info null for " + signedBase.absolutePath, baseInfo)
-            assertNotNull("split archive info null for " + signedSplit.absolutePath, splitInfo)
             assertNotNull("base signingInfo null (v2+ block missing?)", baseInfo!!.signingInfo)
-            assertNotNull("split signingInfo null (v2+ block missing?)", splitInfo!!.signingInfo)
-            val baseSigners = baseInfo.signingInfo!!.apkContentsSigners
-            val splitSigners = splitInfo.signingInfo!!.apkContentsSigners
+            assertTrue("base signers empty", baseInfo.signingInfo!!.apkContentsSigners.isNotEmpty())
+
+            val baseVerify = ApkVerifier.Builder(signedBase).build().verify()
+            val splitVerify = ApkVerifier.Builder(signedSplit).build().verify()
+            assertTrue(
+                "base apksig verification failed: " + baseVerify.errors.joinToString("; "),
+                baseVerify.isVerified
+            )
+            assertTrue(
+                "split apksig verification failed: " + splitVerify.errors.joinToString("; "),
+                splitVerify.isVerified
+            )
+            val baseSigners = baseVerify.signerCertificates
+            val splitSigners = splitVerify.signerCertificates
             Log.i(
                 "SplitSetInstall",
                 "stage=signers base=${baseSigners.size} split=${splitSigners.size}"
@@ -110,7 +121,7 @@ class SplitApkSetInstallInstrumentedTest {
             assertTrue("split signers empty", splitSigners.isNotEmpty())
             assertTrue(
                 "split members must share one signer",
-                baseSigners.first().toByteArray().contentEquals(splitSigners.first().toByteArray())
+                baseSigners.first().encoded.contentEquals(splitSigners.first().encoded)
             )
 
             // The split file's install name derives the expected split id:
