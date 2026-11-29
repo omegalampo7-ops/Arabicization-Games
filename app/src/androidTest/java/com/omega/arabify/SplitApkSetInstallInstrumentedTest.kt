@@ -227,57 +227,42 @@ class SplitApkSetInstallInstrumentedTest {
                         "stage=package-installer-staged session=$sessionId names=${stagedNames.sorted().joinToString(",")}"
                     )
 
-                    // Commit through the test-owned PackageInstaller session
-                    // with a status broadcast back to this process. Shell
-                    // stdout capture on this emulator is unreliable for any
-                    // command that runs more than a moment, so the broadcast
-                    // (EXTRA_STATUS + EXTRA_STATUS_MESSAGE) is the
-                    // authoritative verdict, not `pm install-commit` output.
-                    // The instrumented test runs INSIDE the app process
-                    // (shared uid), so AMS rejects receivers/PendingIntents
-                    // registered under the test package name ("not running in
-                    // process"). Register under the target (app) context; the
-                    // broadcast still delivers in-process to this receiver.
-                    val testContext = context
-                    val statusAction = "com.omega.arabify.SPLIT_SET_INSTALL_STATUS"
-                    val statusLatch = java.util.concurrent.CountDownLatch(1)
-                    val statusResult = java.util.concurrent.atomic.AtomicReference<Pair<Int, String?>>()
-                    val receiver = object : android.content.BroadcastReceiver() {
-                        override fun onReceive(c: android.content.Context, intent: android.content.Intent) {
-                            val status = intent.getIntExtra(
-                                android.content.pm.PackageInstaller.EXTRA_STATUS,
-                                android.content.pm.PackageInstaller.STATUS_FAILURE
-                            )
-                            val message = intent.getStringExtra(
-                                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
-                            )
-                            statusResult.set(status to message)
-                            statusLatch.countDown()
-                        }
-                    }
-                    testContext.registerReceiver(
-                        receiver, android.content.IntentFilter(statusAction),
-                        android.content.Context.RECEIVER_NOT_EXPORTED
+                    // Commit through the same private Activity callback used by production restore.
+                    // Instrumentation executes in the target app process even though the test APK
+                    // has a distinct package name. A dynamically registered receiver attributed to
+                    // com.omega.arabify.test is rejected by ActivityManager as "not running in process".
+                    // The explicit target-app Activity keeps the callback package aligned with the
+                    // PackageInstaller session owner and exercises the real production callback path.
+                    val callbackMonitor = instrumentation.addMonitor(
+                        ApkRestoreStatusActivity::class.java.name,
+                        null,
+                        false
                     )
                     val commitStatus = try {
-                        val statusIntent = android.app.PendingIntent.getBroadcast(
-                            testContext, sessionId,
-                            android.content.Intent(statusAction).setPackage(testContext.packageName),
+                        val statusIntent = android.app.PendingIntent.getActivity(
+                            context,
+                            sessionId,
+                            android.content.Intent(context, ApkRestoreStatusActivity::class.java)
+                                .setAction(ApkRestoreInstaller.ACTION_INSTALL_STATUS),
                             android.app.PendingIntent.FLAG_UPDATE_CURRENT or
                                 android.app.PendingIntent.FLAG_MUTABLE
                         )
                         installer.openSession(sessionId).use { it.commit(statusIntent.intentSender) }
-                        val completed = statusLatch.await(120, java.util.concurrent.TimeUnit.SECONDS)
-                        if (completed) {
-                            statusResult.get()
-                                ?: (android.content.pm.PackageInstaller.STATUS_FAILURE to
-                                    "status broadcast arrived with no result")
+                        val callbackActivity = callbackMonitor.waitForActivityWithTimeout(120_000L)
+                        if (callbackActivity != null) {
+                            val callback = callbackActivity.intent
+                            callback.getIntExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                android.content.pm.PackageInstaller.STATUS_FAILURE
+                            ) to callback.getStringExtra(
+                                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+                            )
                         } else {
                             android.content.pm.PackageInstaller.STATUS_FAILURE to
-                                "no install status broadcast within 120s"
+                                "no PackageInstaller activity callback within 120s"
                         }
                     } finally {
-                        testContext.unregisterReceiver(receiver)
+                        instrumentation.removeMonitor(callbackMonitor)
                     }
                     Log.i(
                         "SplitSetInstall",
