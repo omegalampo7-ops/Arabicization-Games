@@ -231,11 +231,19 @@ class SplitApkSetInstallInstrumentedTest {
                     // commit this app-owned session without a UI prompt. Do
                     // not assert shell stdout: package-manager state below is
                     // the authoritative success signal on API 35.
-                    val commitOutput = runShell("pm install-commit $sessionId")
+                    // Shell stdout on this emulator is flaky-empty for
+                    // short-lived commands, but `cat` streams reliably: write
+                    // pm's verdict to a file and stream it back.
+                    val commitCapture = "/data/local/tmp/arabify-split-commit.txt"
+                    val commitOutput = runShell(
+                        "pm install-commit $sessionId > $commitCapture 2>&1; cat $commitCapture"
+                    ).trim()
                     Log.i("SplitSetInstall", "stage=install-commit output=$commitOutput")
                     val installed = awaitInstalled(context)
                     val pmPathProbe = if (installed == null) {
-                        runShell("pm path $fixturePackage").replace('\n', '|')
+                        runShell(
+                            "pm path $fixturePackage > $commitCapture 2>&1; cat $commitCapture"
+                        ).replace('\n', '|')
                     } else {
                         "installed"
                     }
