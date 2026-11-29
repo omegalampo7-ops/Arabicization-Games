@@ -98,12 +98,66 @@ internal object AndroidResourceLocalizer {
      if (value.isNotBlank() && sources.none { it.first == name }) sources += name to value
     }
    }
-   require(sources.isNotEmpty()) { "لم يتم العثور على نصوص string افتراضية قابلة للترجمة." }
+   // Default-config plurals and string-array bags: (type, name, bag items as
+   // (key, text)). Only bags whose items are ALL plain strings are picked up;
+   // reference/typed bags are left untouched.
+   data class BagSource(val typeName: String, val name: String, val items: List<Pair<Int, String>>)
+   val bagSources = mutableListOf<BagSource>()
+   for (bagType in listOf("plurals", "array")) {
+    val pair = packageBlock.getSpecTypePair(bagType) ?: continue
+    val bagTypeBlocks = pair.getTypeBlocks()
+    while (bagTypeBlocks.hasNext()) {
+     val bagBlock = bagTypeBlocks.next()
+     if (!bagBlock.getResConfig().getQualifiers().isNullOrEmpty()) continue
+     for (entry in bagBlock.listEntries(true)) {
+      val name = entry.getName() ?: continue
+      val mapArray = entry.getResValueMapArray() ?: continue
+      val items = mutableListOf<Pair<Int, String>>()
+      var allStrings = true
+      for (bagIndex in 0 until mapArray.size()) {
+       val bagItem = mapArray.get(bagIndex)
+       val text = bagItem.getValueAsString()
+       if (bagItem.getValueType() != com.reandroid.arsc.value.ValueType.STRING || text == null) {
+        allStrings = false
+        break
+       }
+       items += bagItem.getNameId() to text
+      }
+      if (allStrings && items.isNotEmpty() && bagSources.none { it.typeName == bagType && it.name == name }) {
+       bagSources += BagSource(bagType, name, items)
+      }
+     }
+    }
+   }
+   val bagItemCount = bagSources.sumOf { it.items.size }
+   val totalUnits = sources.size + bagItemCount
+   require(totalUnits > 0) { "لم يتم العثور على نصوص string افتراضية قابلة للترجمة." }
 
    var translated = 0
    var existingArabic = 0
    var skipped = 0
    val arabicConfig = ResConfig.parse("-ar")
+
+   // Shared per-string pipeline: glossary hit or offline translator, then
+   // placeholder restore. Returns null when the quality gate or the
+   // translator rejected the value; cancellation escapes.
+   suspend fun translateOrNull(source: String): String? {
+    var rejected = false
+    var restored: String? = null
+    val protected = PlaceholderProtector.protect(source)
+    runRecoverableLocalizationStep(onFailure = { rejected = true }) {
+     val translatedText = ArabicUiGlossary.translateExact(source)
+      ?: translate(protected.text)
+     val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
+     if (quality.accepted) {
+      restored = PlaceholderProtector.restore(translatedText, protected)
+     } else {
+      rejected = true
+     }
+    }
+    return if (rejected) null else restored
+   }
+
    sources.forEachIndexed { index, (name, source) ->
     // Some entries are glossary hits or already localized and may not suspend;
     // check cancellation on every iteration, not only inside the translator.
@@ -111,31 +165,93 @@ internal object AndroidResourceLocalizer {
     val existing = packageBlock.getEntry(arabicConfig, "string", name)
     if (existing != null && !existing.isNull()) {
      existingArabic++
-     onProgress(index + 1, sources.size)
+     onProgress(index + 1, totalUnits)
      return@forEachIndexed
     }
     if (source.any { it in '\u0600'..'\u06FF' }) {
      skipped++
-     onProgress(index + 1, sources.size)
+     onProgress(index + 1, totalUnits)
      return@forEachIndexed
     }
-    // Exact UI labels use a small reviewed glossary; longer phrases still
-    // go through the offline translator and its placeholder/quality checks.
-    val protected = PlaceholderProtector.protect(source)
-    runRecoverableLocalizationStep(onFailure = { skipped++ }) {
-     val translatedText = ArabicUiGlossary.translateExact(source)
-      ?: translate(protected.text)
-     val expectedTokens = protected.markers
-     val quality = TranslationQualityGate.review(source, translatedText, expectedTokens)
-     if (!quality.accepted) {
-      skipped++
-     } else {
-      val restored = PlaceholderProtector.restore(translatedText, protected)
-      packageBlock.getOrCreate(arabicConfig, "string", name).setValueAsString(restored)
-      translated++
+    val restored = translateOrNull(source)
+    if (restored == null) {
+     skipped++
+    } else {
+     packageBlock.getOrCreate(arabicConfig, "string", name).setValueAsString(restored)
+     translated++
+    }
+    onProgress(index + 1, totalUnits)
+   }
+
+   // Phase 2: plurals and string-array bags. Arabic plurals get ALL six CLDR
+   // quantity keys filled from the translated singular/plural pair through
+   // ArabicPluralRules.pickText: zero/two/few/many deliberately reuse the
+   // plural translation (no fake dual/zero inflection), matching the gettext
+   // path's documented policy.
+   var bagItemsDone = 0
+   for (bag in bagSources) {
+    currentCoroutineContext().ensureActive()
+    val existing = packageBlock.getEntry(arabicConfig, bag.typeName, bag.name)
+    if (existing != null && !existing.isNull()) {
+     existingArabic += bag.items.size
+     bagItemsDone += bag.items.size
+     onProgress(sources.size + bagItemsDone, totalUnits)
+     continue
+    }
+    val target = packageBlock.getOrCreate(arabicConfig, bag.typeName, bag.name)
+    target.ensureComplex(true)
+    val mapArray = target.getResValueMapArray()
+    if (bag.typeName == "plurals") {
+     val sourceByKey = bag.items.toMap()
+     val singularSource = sourceByKey[ArabicPluralBagKeys.ONE] ?: sourceByKey[ArabicPluralBagKeys.OTHER]
+     val pluralSource = sourceByKey[ArabicPluralBagKeys.OTHER] ?: singularSource
+     if (singularSource == null || pluralSource == null) {
+      skipped += bag.items.size
+      bagItemsDone += bag.items.size
+      onProgress(sources.size + bagItemsDone, totalUnits)
+      continue
+     }
+     val singular = translateOrNull(singularSource)
+     val plural = if (pluralSource == singularSource) singular else translateOrNull(pluralSource)
+     if (singular == null || plural == null) {
+      skipped += bag.items.size
+      bagItemsDone += bag.items.size
+      onProgress(sources.size + bagItemsDone, totalUnits)
+      continue
+     }
+     translated += bag.items.size
+     for (category in ArabicPluralRules.Category.values()) {
+      val bagItem = mapArray.createNext()
+      bagItem.setNameId(ArabicPluralBagKeys.keyFor(category))
+      bagItem.setValueAsString(ArabicPluralRules.pickText(category, singular, plural))
+     }
+     bagItemsDone += bag.items.size
+     onProgress(sources.size + bagItemsDone, totalUnits)
+    } else {
+     // string-array: every item keeps its source bag key so indices line up;
+     // an item the quality gate rejects falls back to the source text (a bag
+     // must stay complete) and counts as skipped.
+     for ((key, sourceText) in bag.items) {
+      currentCoroutineContext().ensureActive()
+      val bagItem = mapArray.createNext()
+      bagItem.setNameId(key)
+      if (sourceText.isBlank() || sourceText.any { it in '\u0600'..'\u06FF' }) {
+       bagItem.setValueAsString(sourceText)
+       skipped++
+      } else {
+       val restored = translateOrNull(sourceText)
+       if (restored == null) {
+        bagItem.setValueAsString(sourceText)
+        skipped++
+       } else {
+        bagItem.setValueAsString(restored)
+        translated++
+       }
+      }
+      bagItemsDone++
+      onProgress(sources.size + bagItemsDone, totalUnits)
      }
     }
-    onProgress(index + 1, sources.size)
    }
    require(translated > 0) { "لم تُترجم أي قيمة. راجع اللغة المصدر ونموذج الترجمة." }
 
@@ -149,7 +265,7 @@ internal object AndroidResourceLocalizer {
    unsignedApk.parentFile?.mkdirs()
    module.writeApk(unsignedApk)
 
-   return AndroidLocalizationReport(packageName, sources.size, translated, existingArabic, skipped, unsignedApk)
+   return AndroidLocalizationReport(packageName, totalUnits, translated, existingArabic, skipped, unsignedApk)
   } finally {
    module.close()
   }

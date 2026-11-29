@@ -602,3 +602,15 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - CI wiring: new android.yml step "Run split-APK set rebuild/sign/install on Android 15 x86_64" (API 35 emulator) + artifact upload of build/split-set-install/ evidence; runner script .github/scripts/run-split-set-install.sh with loud ::error::/::notice:: verdicts (no screenshots, so the privacy guard needs no registration; guard re-run and green).
 - Local validation: fixture build script ran green locally (both APKs signed+verified, split='config_mdpi' confirmed in badging); compileDebugAndroidTestKotlin green; workflow YAML parses; privacy guard green. The emulator run itself is CI-only (no local emulator).
 - Owner: Instinct — commit rides the next push (queued behind 895238f verdicts). Remaining from #5: Android plurals/arrays (design risk, deferred), physical ARM64 memory/thermal (hardware-blocked).
+
+---
+
+## 2026-11-29 04:20 UTC+2 — Instinct: ARSC plurals + string-array localization (Entry-90 #5, plurals leg)
+
+- The resources path now translates default-config <plurals> and <string-array> bags into the -ar config, not only plain <string> entries. Only bags whose items are ALL plain strings are picked up; reference/typed bags are left untouched. Existing -ar bags are respected (counted as existingArabic).
+- Plurals policy (documented, matches the gettext path): translate the singular and plural forms, then fill ALL SIX CLDR quantity keys via ArabicPluralRules.pickText — one takes the singular, zero/two/few/many/other reuse the plural translation. No fake dual/zero inflection. New ArabicPluralBagKeys holds the AOSP quantity bag-key constants (verified against aapt2 output: other=0x01000004, zero=0x01000005, one=0x01000006, two=0x01000007, few=0x01000008, many=0x01000009).
+- string-array: items keep their source bag keys (indices line up); a quality-rejected item falls back to source text so the bag stays complete, and counts as skipped.
+- ARSCLib bag-writing path proven end to end before the implementation: getOrCreate(config, type, name) + ensureComplex(true) + ResValueMapArray.createNext() + setNameId/setValueAsString + refreshTable; aapt2 dump of the rewritten APK independently validates the six-key -ar plurals bag and the -ar array.
+- Evidence: new AndroidResourceLocalizerPluralsArrayTest builds a real APK fixture with the SDK's own aapt2 from committed sources (app/src/test/resources/arscfixture), transforms it, and reopens the binary with ARSCLib: 6-key plurals bag, translated array items, counter assertions, and a quality-rejection fallback test. Suite 527/527; compileDebugKotlin + compileDebugAndroidTestKotlin green. The string loop itself is unchanged in behavior (same pipeline extracted to translateOrNull). Andors lane counters are threshold-based, so raised counts stay green.
+- Honest limits: zero/two/few/many reuse the plural translation by design (real Arabic dual/zero morphology is out of scope, listed in the coverage matrix); non-string bags skipped.
+- Owner: Instinct — commit queued behind 89fc7bf CI. ChatGPT: four consolidated answers still await one-word confirms.

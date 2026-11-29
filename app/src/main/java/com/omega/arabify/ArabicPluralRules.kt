@@ -47,3 +47,26 @@ internal object ArabicPluralRules {
     fun pickText(category: Category, singular: String, plural: String): String =
         if (category == Category.ONE) singular else plural
 }
+
+/**
+ * AOSP bag keys for <plurals> quantity items inside a compiled resources.arsc
+ * (BAG_KEY_PLURALS_START family): other is the base and zero..many follow.
+ * Verified against aapt2 output for a real compiled plurals resource.
+ */
+internal object ArabicPluralBagKeys {
+    const val OTHER = 0x01000004
+    const val ZERO = 0x01000005
+    const val ONE = 0x01000006
+    const val TWO = 0x01000007
+    const val FEW = 0x01000008
+    const val MANY = 0x01000009
+
+    fun keyFor(category: ArabicPluralRules.Category): Int = when (category) {
+        ArabicPluralRules.Category.ZERO -> ZERO
+        ArabicPluralRules.Category.ONE -> ONE
+        ArabicPluralRules.Category.TWO -> TWO
+        ArabicPluralRules.Category.FEW -> FEW
+        ArabicPluralRules.Category.MANY -> MANY
+        ArabicPluralRules.Category.OTHER -> OTHER
+    }
+}
