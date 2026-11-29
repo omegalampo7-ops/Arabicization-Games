@@ -70,8 +70,9 @@ class UnityMonoBehaviourSceneTextTest {
         val fixture = buildFixture()
         assertEquals(
             mapOf(
-                100L to UnityMonoScriptIdentity("Text", "Text", "UnityEngine.UI", "UnityEngine.UI"),
-                101L to UnityMonoScriptIdentity("AudioManager", "AudioManager", "Game", "Assembly-CSharp"),
+                // Real MonoScript m_AssemblyName carries the .dll extension.
+                100L to UnityMonoScriptIdentity("Text", "Text", "UnityEngine.UI", "UnityEngine.UI.dll"),
+                101L to UnityMonoScriptIdentity("AudioManager", "AudioManager", "Game", "Assembly-CSharp.dll"),
             ),
             fixture.scriptIndex,
         )

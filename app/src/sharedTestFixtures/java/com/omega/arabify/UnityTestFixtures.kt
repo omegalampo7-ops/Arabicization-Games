@@ -365,10 +365,13 @@ internal object UnityTestFixtures {
             "TextMeshProUGUI", "TextMeshPro", "TMP_FontAsset" -> "TMPro"
             else -> "Game"
         },
+        // Real MonoScript m_AssemblyName values carry the .dll extension
+        // ("UnityEngine.UI.dll"); fixtures mirror that so identity matching
+        // is tested against the real serialized shape.
         val assemblyName: String = when (className) {
-            "Text" -> "UnityEngine.UI"
-            "TextMeshProUGUI", "TextMeshPro", "TMP_FontAsset" -> "Unity.TextMeshPro"
-            else -> "Assembly-CSharp"
+            "Text" -> "UnityEngine.UI.dll"
+            "TextMeshProUGUI", "TextMeshPro", "TMP_FontAsset" -> "Unity.TextMeshPro.dll"
+            else -> "Assembly-CSharp.dll"
         },
         val scriptName: String = className,
     )

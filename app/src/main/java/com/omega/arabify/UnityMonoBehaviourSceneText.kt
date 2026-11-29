@@ -35,12 +35,26 @@ internal object UnityMonoBehaviourSceneText {
      * Exact MonoScript identities eligible for scene-text localization.
      * Class-name-only matching is unsafe: a game can define its own class
      * named Text or TextMeshProUGUI in Assembly-CSharp.
+     * Assembly names are stored WITHOUT the .dll suffix Unity appends in
+     * real serialized files (see [normalizeAssemblyName]).
      */
     private val UI_TEXT_SCRIPT_IDENTITIES = mapOf(
         Triple("Text", "UnityEngine.UI", "UnityEngine.UI") to "Text",
         Triple("TextMeshProUGUI", "TMPro", "Unity.TextMeshPro") to "TextMeshProUGUI",
         Triple("TextMeshPro", "TMPro", "Unity.TextMeshPro") to "TextMeshPro",
     )
+
+    /**
+     * Real MonoScript m_AssemblyName values carry the file extension
+     * ("UnityEngine.UI.dll", "Assembly-CSharp.dll"); identity matching
+     * compares the bare module name.
+     */
+    internal fun normalizeAssemblyName(assemblyName: String): String =
+        if (assemblyName.endsWith(".dll", ignoreCase = true)) {
+            assemblyName.dropLast(4)
+        } else {
+            assemblyName
+        }
 
     /** TMP classes parse rich-text markup ("<b>..</b>") at render time. */
     private val TMP_TEXT_SCRIPT_CLASSES = setOf("TextMeshProUGUI", "TextMeshPro")
@@ -139,7 +153,7 @@ internal object UnityMonoBehaviourSceneText {
             if (!inScope) return@forEach
             val identity = monoScriptClasses[scriptPathId] ?: return@forEach
             val scriptClass = UI_TEXT_SCRIPT_IDENTITIES[
-                Triple(identity.className, identity.namespace, identity.assemblyName)
+                Triple(identity.className, identity.namespace, normalizeAssemblyName(identity.assemblyName))
             ] ?: return@forEach
             // MonoBehaviour serializes two base strings before script fields:
             // m_Name, then m_EditorClassIdentifier (Unity 2018.3+). They are

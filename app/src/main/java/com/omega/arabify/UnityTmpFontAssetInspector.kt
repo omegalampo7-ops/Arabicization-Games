@@ -190,7 +190,8 @@ internal object UnityTmpFontAssetInspector {
             }
             val identity = monoScriptClasses[scriptPathId] ?: return@forEach
             if (!inScope || identity.className != TMP_FONT_ASSET_CLASS ||
-                identity.namespace != "TMPro" || identity.assemblyName != "Unity.TextMeshPro"
+                identity.namespace != "TMPro" ||
+                UnityMonoBehaviourSceneText.normalizeAssemblyName(identity.assemblyName) != "Unity.TextMeshPro"
             ) return@forEach
             out += inspectObject(
                 payload, info, unityVersion, longIds, order, scriptPointerSize
