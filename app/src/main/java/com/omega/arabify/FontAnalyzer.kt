@@ -87,7 +87,11 @@ object FontAnalyzer {
         val mono = post != null && post.size >= 16 && be32(post, 12) != 0L
         val bitmap = tables.containsKey("EBDT") || tables.containsKey("CBDT") || tables.containsKey("sbix")
         val (family, subfamily) = readNames(tables["name"])
-        val ranges = readCmap(tables["cmap"] ?: throw FontParseException("no cmap table"))
+        val maxp = tables["maxp"] ?: throw FontParseException("no maxp table")
+        if (maxp.size < 6) throw FontParseException("truncated maxp table")
+        val numGlyphs = u16(maxp, 4)
+        if (numGlyphs == 0) throw FontParseException("font has no glyphs")
+        val ranges = readCmap(tables["cmap"] ?: throw FontParseException("no cmap table"), numGlyphs)
         fun countIn(lo: Int, hi: Int): Int {
             var n = 0
             for (r in ranges) {
@@ -262,7 +266,7 @@ object FontAnalyzer {
         return family to subfamily
     }
 
-    private fun readCmap(cmap: ByteArray): List<IntRange> {
+    private fun readCmap(cmap: ByteArray, numGlyphs: Int): List<IntRange> {
         if (cmap.size < 4) throw FontParseException("truncated cmap table")
         val count = u16(cmap, 2)
         if (count > MAX_CMAP_SUBTABLES || 4L + count.toLong() * 8L > cmap.size.toLong()) {
@@ -293,53 +297,146 @@ object FontAnalyzer {
         }
         if (bestOffset < 0 || bestScore <= 0) return emptyList()
         val raw = when (u16(cmap, bestOffset)) {
-            4 -> parseCmap4(cmap, bestOffset)
-            12 -> parseCmap12(cmap, bestOffset)
+            4 -> parseCmap4(cmap, bestOffset, numGlyphs)
+            12 -> parseCmap12(cmap, bestOffset, numGlyphs)
             else -> emptyList()
         }
         return mergeRanges(raw)
     }
 
-    private fun parseCmap4(cmap: ByteArray, offset: Int): List<IntRange> {
+    /**
+     * A cmap range is not proof of a glyph: format 4 can map a codepoint to
+     * glyph zero (.notdef), or to an invalid glyph index. Resolve idDelta and
+     * idRangeOffset exactly and expose only nonzero, in-range glyph mappings.
+     */
+    private fun parseCmap4(cmap: ByteArray, offset: Int, numGlyphs: Int): List<IntRange> {
         checkRange(cmap, offset, 14, "cmap format 4 header")
         val length = u16(cmap, offset + 2)
-        if (length < 16 || offset.toLong() + length.toLong() > cmap.size.toLong()) {
+        val subtableEnd = offset.toLong() + length.toLong()
+        if (length < 16 || subtableEnd > cmap.size.toLong()) {
             throw FontParseException("invalid cmap format 4 length")
         }
         val segmentBytes = u16(cmap, offset + 6)
-        if (segmentBytes == 0 || segmentBytes % 2 != 0) throw FontParseException("invalid cmap format 4 segment count")
+        if (segmentBytes == 0 || segmentBytes % 2 != 0) {
+            throw FontParseException("invalid cmap format 4 segment count")
+        }
         val segments = segmentBytes / 2
         if (segments > MAX_CMAP_SEGMENTS || 16L + segments.toLong() * 8L > length.toLong()) {
             throw FontParseException("cmap format 4 segment table exceeds its bounds")
         }
+
         val endBase = offset + 14
         val startBase = endBase + segments * 2 + 2
+        val deltaBase = startBase + segments * 2
+        val rangeBase = deltaBase + segments * 2
+        val rangeArrayEnd = rangeBase.toLong() + segments.toLong() * 2L
+        if (rangeArrayEnd > subtableEnd) {
+            throw FontParseException("truncated cmap format 4 range-offset array")
+        }
+        if (u16(cmap, endBase + segments * 2) != 0) {
+            throw FontParseException("cmap format 4 reserved pad is not zero")
+        }
+
         val out = ArrayList<IntRange>(segments)
+        var previousEnd = -1
         for (i in 0 until segments) {
             val end = u16(cmap, endBase + i * 2)
             val start = u16(cmap, startBase + i * 2)
-            if (start == 0xFFFF && end == 0xFFFF) continue
-            if (start <= end) out.add(start..end)
+            val delta = u16(cmap, deltaBase + i * 2)
+            val rangeWord = rangeBase + i * 2
+            val rangeOffset = u16(cmap, rangeWord)
+
+            if (start > end || start <= previousEnd) {
+                throw FontParseException("cmap format 4 segments are unsorted, overlapping, or reversed")
+            }
+            previousEnd = end
+
+            // U+FFFF is the mandatory final sentinel and never represents a glyph.
+            if (start == 0xFFFF && end == 0xFFFF) {
+                if (i != segments - 1 || rangeOffset != 0) {
+                    throw FontParseException("invalid cmap format 4 sentinel segment")
+                }
+                continue
+            }
+
+            if (rangeOffset != 0) {
+                if (rangeOffset % 2 != 0) {
+                    throw FontParseException("cmap format 4 idRangeOffset is not word-aligned")
+                }
+                val firstGlyphAddress = rangeWord.toLong() + rangeOffset.toLong()
+                val lastGlyphAddress = firstGlyphAddress + (end.toLong() - start.toLong()) * 2L
+                if (firstGlyphAddress < rangeArrayEnd || lastGlyphAddress + 2L > subtableEnd) {
+                    throw FontParseException("cmap format 4 glyph array is outside its subtable")
+                }
+            }
+
+            var runStart = -1
+            var runEnd = -1
+            for (codePoint in start..end) {
+                val glyphId = if (rangeOffset == 0) {
+                    (codePoint + delta) and 0xFFFF
+                } else {
+                    val glyphAddress = rangeWord + rangeOffset + (codePoint - start) * 2
+                    val rawGlyphId = u16(cmap, glyphAddress)
+                    if (rawGlyphId == 0) 0 else (rawGlyphId + delta) and 0xFFFF
+                }
+
+                if (glyphId >= numGlyphs) {
+                    throw FontParseException("cmap format 4 maps U+%04X outside maxp.numGlyphs".format(codePoint))
+                }
+                if (glyphId != 0) {
+                    if (runStart < 0) {
+                        runStart = codePoint
+                        runEnd = codePoint
+                    } else if (codePoint == runEnd + 1) {
+                        runEnd = codePoint
+                    } else {
+                        out.add(runStart..runEnd)
+                        runStart = codePoint
+                        runEnd = codePoint
+                    }
+                } else if (runStart >= 0) {
+                    out.add(runStart..runEnd)
+                    runStart = -1
+                    runEnd = -1
+                }
+            }
+            if (runStart >= 0) out.add(runStart..runEnd)
         }
         return out
     }
 
-    private fun parseCmap12(cmap: ByteArray, offset: Int): List<IntRange> {
+    /** Format 12 uses sequential glyph IDs; the first codepoint may map to .notdef. */
+    private fun parseCmap12(cmap: ByteArray, offset: Int, numGlyphs: Int): List<IntRange> {
         checkRange(cmap, offset, 16, "cmap format 12 header")
         val length = be32(cmap, offset + 4)
         val groups = be32(cmap, offset + 12)
-        if (length < 16L || offset.toLong() + length > cmap.size.toLong() ||
+        val subtableEnd = offset.toLong() + length
+        if (length < 16L || subtableEnd > cmap.size.toLong() ||
             groups > MAX_CMAP_GROUPS.toLong() || 16L + groups * 12L > length) {
             throw FontParseException("cmap format 12 groups exceed their bounds")
         }
+
         val out = ArrayList<IntRange>(groups.toInt())
-        var o = offset + 16
+        var previousEnd = -1L
+        var cursor = offset + 16
         repeat(groups.toInt()) {
-            val first = be32(cmap, o)
-            val last = be32(cmap, o + 4)
-            if (first > last || last >= 0x110000L) throw FontParseException("invalid cmap format 12 codepoint range")
-            out.add(first.toInt()..last.toInt())
-            o += 12
+            val first = be32(cmap, cursor)
+            val last = be32(cmap, cursor + 4)
+            val firstGlyph = be32(cmap, cursor + 8)
+            if (first > last || last >= 0x110000L || first <= previousEnd) {
+                throw FontParseException("invalid or overlapping cmap format 12 groups")
+            }
+            val lastGlyph = firstGlyph + (last - first)
+            if (lastGlyph >= numGlyphs.toLong()) {
+                throw FontParseException("cmap format 12 maps outside maxp.numGlyphs")
+            }
+
+            // Glyph zero is .notdef, not evidence that the font can render a character.
+            val mappedFirst = if (firstGlyph == 0L) first + 1L else first
+            if (mappedFirst <= last) out.add(mappedFirst.toInt()..last.toInt())
+            previousEnd = last
+            cursor += 12
         }
         return out
     }
