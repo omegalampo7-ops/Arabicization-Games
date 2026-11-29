@@ -127,7 +127,7 @@ class SplitApkSetInstallInstrumentedTest {
                 )
                 assertEquals(2, setReport.members.size)
                 assertTrue(setReport.anyTransformed)
-                assertEquals(2, setReport.stringsTranslated)
+                assertEquals(3, setReport.stringsTranslated)
                 Log.i(
                     "SplitSetInstall",
                     "stage=localized members=${setReport.members.size} translated=${setReport.stringsTranslated}"

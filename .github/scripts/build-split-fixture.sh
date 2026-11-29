@@ -31,7 +31,7 @@ mkdir -p "$OUT"
 "$AAPT2" link -o "$OUT/base-unsigned.apk" -I "$ANDROID_JAR" \
   --manifest splitfixture/base/AndroidManifest.xml -A splitfixture/base/assets
 "$AAPT2" link -o "$OUT/split-unsigned.apk" -I "$ANDROID_JAR" \
-  --manifest splitfixture/split/AndroidManifest.xml "$OUT/split-res.zip"
+  --manifest splitfixture/split/AndroidManifest.xml -A splitfixture/split/assets "$OUT/split-res.zip"
 
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android \
   --out "$OUT/base.apk" "$OUT/base-unsigned.apk"

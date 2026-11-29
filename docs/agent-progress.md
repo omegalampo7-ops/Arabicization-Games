@@ -1058,3 +1058,10 @@ repackage + run-as).
 - Official AOSP parsing/installer behavior was cross-checked against `ApkLiteParseUtils.parseRequiredSplitTypes` and `PackageInstallerSession`: requirements and offered types are accumulated across staged APK members and missing required types cause installation rejection. This implementation remains deliberately fail-closed before session creation.
 - Validation status: implementation and fixture changes are committed on the feature branch; exact-head JVM, API-35 split-install, lint, and security workflows must complete before this entry can be considered validated. No local Gradle/Android SDK/emulator result is claimed.
 - Backlog: (1) exact-head CI and API-35 install result for this entry; (2) finish file-backed UnityFS rewriting and memory-bound proof; (3) obtain a legally redistributable Unity Mono Player that can install/launch after scene-text localization; (4) extend real TMP and Arabic font/layout fixtures; (5) model update/recovery and physical ARM64 thermal/memory tests. IL2CPP and Unreal remain unsupported.
+
+
+## Entry 96 — Repair the Split APK install fixture's missing asset input (2026-11-29)
+
+- Exact parent: `0bdb8730d8e3af6f7d5ee5582655f773255c3708`. Reviewing the immediately preceding Android CI failure exposed a fixture/test mismatch before the new manifest assertions could run: the split APK builder included `res/values/strings.xml` but omitted the `assets/strings.json` file that the instrumentation test correctly expected after the `localizeSet` asset path.
+- Added a small split-member JSON asset containing the existing `Options` test phrase, passed the split asset directory to AAPT2 via `-A`, and raised the expected translated-string count from 2 to 3. The density resource fixture remains present, so the same split still exercises config-density packaging and the new `splitTypes=density` manifest attribute.
+- This is a test-fixture correction, not evidence that the split install now passes. The current-head API-35 instrumentation result and all exact-head CI checks remain required.
