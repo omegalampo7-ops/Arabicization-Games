@@ -1008,3 +1008,14 @@ repackage + run-as).
   4. Add a legally redistributable Unity Mono TMP fixture and only then expand beyond legacy `UnityEngine.UI.Text`; prove Arabic glyph coverage and visual shaping before claiming in-game RTL/font support.
   5. Complete Split APK-set validation/rebuild/sign/install, Android plurals/arrays, offline model recovery and physical ARM64 memory/thermal checks.
   6. IL2CPP and Unreal remain unsupported; research/inspection work must not be represented as localization support.
+
+
+## Entry 91 — Require exact MonoScript identity before Unity scene rewrites (2026-11-29)
+
+- Baseline: exact branch head `5f1ae4973777cc85082d0099d76c41c73802ae40`. The current-head Android JVM artifact reported 77 XML suites / 529 tests / 0 failures / 0 errors / 0 skipped before this change.
+- Self-review found a high-risk false-positive: `indexMonoScriptClasses()` treated the first MonoScript string (`m_Name`, the asset/script filename) as the C# class name. A user script named `Text` could therefore be mistaken for `UnityEngine.UI.Text`, allowing a wrong MonoBehaviour field to be rewritten.
+- Changed the index to parse the complete bounded MonoScript TypeTree schema and the actual `m_ClassName`, `m_Namespace`, and `m_AssemblyName` fields after `m_Name`, `m_ExecutionOrder`, and `m_PropertiesHash`. Unknown/missing TypeTrees, malformed UTF-8, overlong strings, truncated fields, and unexpected trailing payload bytes are skipped read-only.
+- The only admitted scene-text identities are exact triples: `Text / UnityEngine.UI / UnityEngine.UI`, `TextMeshProUGUI / TMPro / Unity.TextMeshPro`, and `TextMeshPro / TMPro / Unity.TextMeshPro`. TMP_FontAsset read-only inspection also now requires `TMP_FontAsset / TMPro / Unity.TextMeshPro`; same-name custom classes and assembly mismatches remain untouched.
+- Updated the shared SerializedFile fixture to emit the real MonoScript field sequence; added regressions where the asset name differs from the class name and where a user class merely reuses a UI/TMP class name. No source APK or unsupported object is modified.
+- Validation: GitHub Actions on the new commit is the required gate. This execution environment has Java 21 but no Gradle executable, Android SDK, or emulator, so no local Android build/test is claimed.
+- Backlog: (1) inspect the current-head Split APK install emulator verdict; (2) validate the exact MonoScript schema against more legally redistributable Mono fixtures and obtain ARM32-capable real-game launch evidence; (3) TMP_InputField and static TMP atlas handling remain unsupported; (4) complete model-manager persistence/update/recovery and physical ARM64 memory/thermal checks; (5) improve semantic translation review and per-game RTL/layout validation. IL2CPP and Unreal localization remain unsupported.

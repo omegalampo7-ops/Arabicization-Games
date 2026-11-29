@@ -15,7 +15,7 @@ class UnityMonoBehaviourSceneTextTest {
         val header: UnitySerializedHeader,
         val typeTable: UnitySerializedTypeTable,
         val objectTable: UnitySerializedObjectTable,
-        val scriptIndex: Map<Long, String>,
+        val scriptIndex: Map<Long, UnityMonoScriptIdentity>,
         val entries: List<UnityMonoBehaviourSceneText.SceneTextEntry>,
     )
 
@@ -68,10 +68,78 @@ class UnityMonoBehaviourSceneTextTest {
 
     @Test fun scanFindsUiTextAndSkipsNonUiScriptsAndEmptyText() {
         val fixture = buildFixture()
-        assertEquals(mapOf(100L to "Text", 101L to "AudioManager"), fixture.scriptIndex)
+        assertEquals(
+            mapOf(
+                100L to UnityMonoScriptIdentity("Text", "Text", "UnityEngine.UI", "UnityEngine.UI"),
+                101L to UnityMonoScriptIdentity("AudioManager", "AudioManager", "Game", "Assembly-CSharp"),
+            ),
+            fixture.scriptIndex,
+        )
         assertEquals(listOf("Game Over", "Quit"), fixture.entries.map { it.value })
         assertEquals(listOf(1L, 3L), fixture.entries.map { it.pathId })
         assertEquals("Text", fixture.entries.first().scriptClass)
+        fixture.file.delete()
+    }
+
+    @Test fun classIdentityUsesMClassNameRatherThanMonoScriptAssetName() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(
+                    100L,
+                    className = "Text",
+                    namespace = "UnityEngine.UI",
+                    assemblyName = "UnityEngine.UI",
+                    scriptName = "GameOverWidget",
+                ),
+            ),
+            behaviours = listOf(UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over")),
+        )
+        assertEquals(listOf("Game Over"), fixture.entries.map { it.value })
+        assertEquals("GameOverWidget", fixture.scriptIndex.getValue(100L).name)
+        assertEquals("Text", fixture.scriptIndex.getValue(100L).className)
+        fixture.file.delete()
+    }
+
+    @Test fun rejectsLookalikeUiClassNamesFromOtherNamespacesOrAssemblies() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(
+                    100L, "Text",
+                    namespace = "Game.UI",
+                    assemblyName = "Assembly-CSharp",
+                    scriptName = "Text",
+                ),
+                UnityTestFixtures.MonoScriptSpec(
+                    101L, "Text",
+                    namespace = "UnityEngine.UI",
+                    assemblyName = "Game.UI",
+                    scriptName = "Text",
+                ),
+            ),
+            behaviours = listOf(
+                UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over"),
+                UnityTestFixtures.MonoBehaviourSpec(2L, 101L, "Quit"),
+            ),
+        )
+        assertTrue(fixture.entries.isEmpty())
+        fixture.file.delete()
+    }
+
+    @Test fun rejectsMonoScriptWhenTheAssetNameLooksSupportedButClassIdentityDoesNot() {
+        val fixture = buildFixture(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(
+                    100L,
+                    className = "AudioManager",
+                    namespace = "Game.Audio",
+                    assemblyName = "Assembly-CSharp",
+                    scriptName = "Text",
+                ),
+            ),
+            behaviours = listOf(UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over")),
+        )
+        assertTrue(fixture.entries.isEmpty())
+        assertEquals("AudioManager", fixture.scriptIndex.getValue(100L).className)
         fixture.file.delete()
     }
 

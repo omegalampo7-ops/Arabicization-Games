@@ -76,6 +76,23 @@ class UnityTmpFontAssetInspectorTest {
         assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.UNKNOWN_LAYOUT, result[0].population)
     }
 
+    @Test fun ignoresLookalikeTmpFontAssetFromAnotherNamespaceOrAssembly() {
+        val result = inspect(
+            listOf(
+                UnityTestFixtures.MonoScriptSpec(
+                    200L,
+                    className = "TMP_FontAsset",
+                    namespace = "TMPro",
+                    assemblyName = "Game.UI",
+                ),
+            ),
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(10L, 200L, "Spoofed SDF", atlasPopulationMode = 1),
+            ),
+        )
+        assertTrue(result.isEmpty())
+    }
+
     @Test fun ignoresNonTmpFontAssetObjects() {
         val result = inspect(
             scripts,

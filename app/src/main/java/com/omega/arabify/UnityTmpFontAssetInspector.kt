@@ -163,7 +163,7 @@ internal object UnityTmpFontAssetInspector {
     fun inspectTmpFontAssets(
         assetFile: File,
         inspection: UnitySerializedFileInspection,
-        monoScriptClasses: Map<Long, String>,
+        monoScriptClasses: Map<Long, UnityMonoScriptIdentity>,
     ): List<TmpFontAssetInfo> {
         val table = inspection.objectTable ?: return emptyList()
         val types = inspection.typeTable ?: return emptyList()
@@ -188,7 +188,10 @@ internal object UnityTmpFontAssetInspector {
                         monoScriptClasses.containsKey(scriptPathId)
                 else -> false
             }
-            if (!inScope || monoScriptClasses.getValue(scriptPathId) != TMP_FONT_ASSET_CLASS) return@forEach
+            val identity = monoScriptClasses[scriptPathId] ?: return@forEach
+            if (!inScope || identity.className != TMP_FONT_ASSET_CLASS ||
+                identity.namespace != "TMPro" || identity.assemblyName != "Unity.TextMeshPro"
+            ) return@forEach
             out += inspectObject(
                 payload, info, unityVersion, longIds, order, scriptPointerSize
             )

@@ -7,36 +7,40 @@ import java.nio.ByteOrder
 
 /**
  * Read-side inventory of user-visible UI text inside raw SerializedFile scene
- * assets (level0, level1, ...), the format where every real Unity Mono game
- * surveyed so far keeps its UI strings (UnityEngine.UI.Text / TMP m_Text in
- * MonoBehaviour objects), which is why the TextAsset-only Mono lane honestly
- * refuses them.
+ * assets (level0, level1, ...). Release MonoBehaviour objects do not carry an
+ * embedded TypeTree, so their m_Script pointer is resolved through the file's
+ * externals table to a MonoScript in globalgamemanagers.assets (classId 115).
  *
- * MonoBehaviour field layouts are not self-describing in release builds (no
- * embedded type trees for classId 114), so targeting resolves each object's
- * m_Script pointer through the file's externals table to its MonoScript's
- * class name (indexed from globalgamemanagers.assets, classId 115). Only
- * objects whose script class is a known UI text component are reported, and
- * only their m_Text string - neighbouring strings such as Button state
- * triggers ("Normal"), input axes ("Horizontal") or audio names are never
- * text to translate.
+ * A MonoScript's first string is m_Name, NOT its C# class identity. We parse
+ * the complete bounded MonoScript TypeTree schema and read m_ClassName,
+ * m_Namespace and m_AssemblyName; only exact known Unity UI/TMP identities are
+ * eligible. Missing TypeTrees, unknown schemas and lookalike user classes stay
+ * read-only. Within an admitted component, only one unambiguous user-facing
+ * string is considered; neighbouring strings such as Button state triggers
+ * ("Normal"), input axes ("Horizontal") or audio names are never translated.
  *
  * Split scenes (level0.split0..N) are a single logical SerializedFile and
  * must be concatenated in order before inspection (see [assembleSplitFile]).
  */
+internal data class UnityMonoScriptIdentity(
+    val name: String,
+    val className: String,
+    val namespace: String,
+    val assemblyName: String,
+)
+
 internal object UnityMonoBehaviourSceneText {
 
-    /** Script classes whose MonoBehaviour carries user-visible text in m_Text / m_text. */
-    // Legacy UnityEngine.UI.Text (m_Text) and TextMeshPro components
-    // (TextMeshProUGUI / TextMeshPro, m_text) both serialize their display
-    // string as the single user-facing string after the MonoBehaviour base
-    // strings, which the single-candidate scan below locates without a
-    // version-specific field walk. (In the TMP 2.0.x field order the Graphic
-    // and MaskableGraphic base fields carry no strings, and m_text is the
-    // first TMP_Text field.) TMP markup-bearing values are still skipped
-    // (see below); any extra serialized string makes the component ambiguous
-    // and it is skipped by the existing single-candidate rule.
-    private val UI_TEXT_SCRIPT_CLASSES = setOf("Text", "TextMeshProUGUI", "TextMeshPro")
+    /**
+     * Exact MonoScript identities eligible for scene-text localization.
+     * Class-name-only matching is unsafe: a game can define its own class
+     * named Text or TextMeshProUGUI in Assembly-CSharp.
+     */
+    private val UI_TEXT_SCRIPT_IDENTITIES = mapOf(
+        Triple("Text", "UnityEngine.UI", "UnityEngine.UI") to "Text",
+        Triple("TextMeshProUGUI", "TMPro", "Unity.TextMeshPro") to "TextMeshProUGUI",
+        Triple("TextMeshPro", "TMPro", "Unity.TextMeshPro") to "TextMeshPro",
+    )
 
     /** TMP classes parse rich-text markup ("<b>..</b>") at render time. */
     private val TMP_TEXT_SCRIPT_CLASSES = setOf("TextMeshProUGUI", "TextMeshPro")
@@ -45,6 +49,8 @@ internal object UnityMonoBehaviourSceneText {
     private const val MONO_SCRIPT_CLASS_ID = 115
     private const val MAX_OBJECT_PAYLOAD_BYTES = 4L * 1024L * 1024L
     private const val MAX_CANDIDATE_STRING_BYTES = 64 * 1024
+    private const val MAX_MONO_SCRIPT_STRING_BYTES = 1024
+    private const val ALIGN_BYTES_FLAG = 0x4000
 
     data class SceneTextEntry(
         val pathId: Long,
@@ -69,37 +75,44 @@ internal object UnityMonoBehaviourSceneText {
         return true
     }
 
-    /** Indexes MonoScript pathId to script class name (e.g. "Text", "AudioManager"). */
+    /**
+     * Indexes MonoScript pathIds to their complete serialized identities.
+     * Objects without the exact supported MonoScript TypeTree are omitted.
+     */
     fun indexMonoScriptClasses(
         managersAssets: File,
         inspection: UnitySerializedFileInspection,
-    ): Map<Long, String> {
+    ): Map<Long, UnityMonoScriptIdentity> {
         val table = inspection.objectTable ?: return emptyMap()
         val types = inspection.typeTable ?: return emptyMap()
         val order = byteOrderOf(inspection.header)
-        val index = mutableMapOf<Long, String>()
+        val index = mutableMapOf<Long, UnityMonoScriptIdentity>()
         table.objects.forEach { info ->
-            val classId = UnityTextAssetReader.findTypeRecord(inspection.header, types, info)?.classId
-                ?: info.classId ?: return@forEach
-            if (classId != MONO_SCRIPT_CLASS_ID || info.byteSize !in 8..MAX_OBJECT_PAYLOAD_BYTES) return@forEach
+            val typeRecord = UnityTextAssetReader.findTypeRecord(inspection.header, types, info)
+                ?: return@forEach
+            if (typeRecord.classId != MONO_SCRIPT_CLASS_ID ||
+                info.byteSize !in 8..MAX_OBJECT_PAYLOAD_BYTES
+            ) return@forEach
+            val tree = typeRecord.typeTree ?: return@forEach
             val payload = readPayload(managersAssets, info) ?: return@forEach
-            val strings = scanLengthPrefixedStrings(payload, order, minLength = 1)
-            // MonoScript layout starts with m_Name; for scripts that equals the class name.
-            if (strings.isNotEmpty()) index[info.pathId] = strings.first().second
+            val identity = parseMonoScriptIdentity(
+                payload, tree, order, info.absoluteDataOffset
+            ) ?: return@forEach
+            index[info.pathId] = identity
         }
         return index
     }
 
     /**
      * Lists the UI text entries of one parsed scene file. [monoScriptClasses]
-     * maps MonoScript pathIds in referenced manager/shared files to class
-     * names (see [indexMonoScriptClasses]). Objects whose script cannot be
-     * resolved are skipped (never guessed into scope).
+     * maps MonoScript pathIds in referenced manager/shared files to complete
+     * identities (see [indexMonoScriptClasses]). Objects whose script cannot
+     * be resolved or whose exact identity is not allowlisted are skipped.
      */
     fun scanSceneText(
         sceneFile: File,
         inspection: UnitySerializedFileInspection,
-        monoScriptClasses: Map<Long, String>,
+        monoScriptClasses: Map<Long, UnityMonoScriptIdentity>,
     ): List<SceneTextEntry> {
         val table = inspection.objectTable ?: return emptyList()
         val types = inspection.typeTable ?: return emptyList()
@@ -124,8 +137,10 @@ internal object UnityMonoBehaviourSceneText {
                 else -> false
             }
             if (!inScope) return@forEach
-            val scriptClass = monoScriptClasses.getValue(scriptPathId)
-            if (scriptClass !in UI_TEXT_SCRIPT_CLASSES) return@forEach
+            val identity = monoScriptClasses[scriptPathId] ?: return@forEach
+            val scriptClass = UI_TEXT_SCRIPT_IDENTITIES[
+                Triple(identity.className, identity.namespace, identity.assemblyName)
+            ] ?: return@forEach
             // MonoBehaviour serializes two base strings before script fields:
             // m_Name, then m_EditorClassIdentifier (Unity 2018.3+). They are
             // object metadata, never user-facing text. Skip them by their
@@ -164,6 +179,127 @@ internal object UnityMonoBehaviourSceneText {
             )
         }
         return entries
+    }
+
+    /**
+     * Accept only the complete MonoScript TypeTree emitted for the supported
+     * Unity Mono layout:
+     * m_Name, m_ExecutionOrder, m_PropertiesHash, m_ClassName, m_Namespace,
+     * m_AssemblyName. Unknown/new layouts are deliberately not guessed.
+     */
+    private fun matchesMonoScriptTypeTree(tree: UnityTypeTree): Boolean {
+        val nodes = tree.nodes
+        if (tree.unresolvedCommonStringReferences != 0 ||
+            nodes.firstOrNull()?.let { it.level == 0 && it.typeName == "MonoScript" } != true
+        ) return false
+
+        var index = 1
+        fun readStringField(name: String): Boolean {
+            val field = nodes.getOrNull(index++) ?: return false
+            val array = nodes.getOrNull(index++) ?: return false
+            val size = nodes.getOrNull(index++) ?: return false
+            val data = nodes.getOrNull(index++) ?: return false
+            return field.level == 1 && field.typeName == "string" &&
+                field.fieldName == name && field.byteSize == -1 &&
+                array.level == 2 && array.typeName == "Array" &&
+                array.fieldName == "Array" && array.byteSize == -1 &&
+                array.typeFlags == 1 && (array.metaFlags and ALIGN_BYTES_FLAG) != 0 &&
+                size.level == 3 && size.typeName == "int" &&
+                size.fieldName == "size" && size.byteSize == 4 &&
+                data.level == 3 && data.typeName == "char" &&
+                data.fieldName == "data" && data.byteSize == 1 &&
+                nodes.getOrNull(index)?.level?.let { it > 1 } != true
+        }
+
+        fun readScalarField(typeName: String, fieldName: String, byteSize: Int): Boolean {
+            val field = nodes.getOrNull(index++) ?: return false
+            return field.level == 1 && field.typeName == typeName &&
+                field.fieldName == fieldName && field.byteSize == byteSize &&
+                nodes.getOrNull(index)?.level?.let { it > 1 } != true
+        }
+
+        return readStringField("m_Name") &&
+            readScalarField("int", "m_ExecutionOrder", 4) &&
+            readScalarField("Hash128", "m_PropertiesHash", 16) &&
+            readStringField("m_ClassName") &&
+            readStringField("m_Namespace") &&
+            readStringField("m_AssemblyName") &&
+            index == nodes.size
+    }
+
+    private fun parseMonoScriptIdentity(
+        payload: ByteArray,
+        tree: UnityTypeTree,
+        order: ByteOrder,
+        absoluteDataOffset: Long,
+    ): UnityMonoScriptIdentity? {
+        if (!matchesMonoScriptTypeTree(tree)) return null
+        var offset = 0
+
+        fun readString(): String? {
+            val parsed = readAlignedMonoScriptString(
+                payload, offset, order, absoluteDataOffset
+            ) ?: return null
+            offset = parsed.second
+            return parsed.first
+        }
+
+        val name = readString() ?: return null
+        // m_ExecutionOrder (int32) followed by m_PropertiesHash (16 bytes).
+        if (offset > payload.size - 20) return null
+        offset += 20
+        val className = readString() ?: return null
+        val namespace = readString() ?: return null
+        val assemblyName = readString() ?: return null
+
+        // The supported TypeTree has no fields after m_AssemblyName. Permit
+        // only the small zero tail some writers leave for object alignment.
+        val trailingBytes = payload.size - offset
+        if (trailingBytes !in 0..3 ||
+            (offset until payload.size).any { payload[it] != 0.toByte() }
+        ) return null
+        if (name.isBlank() || className.isBlank() || assemblyName.isBlank()) return null
+
+        return UnityMonoScriptIdentity(name, className, namespace, assemblyName)
+    }
+
+    /** Reads one strict UTF-8 SerializedFile string and its TypeTree-required 4-byte alignment. */
+    private fun readAlignedMonoScriptString(
+        payload: ByteArray,
+        offset: Int,
+        order: ByteOrder,
+        absoluteDataOffset: Long,
+    ): Pair<String, Int>? {
+        if (offset < 0 || offset > payload.size - 4) return null
+        val length = ByteBuffer.wrap(payload, offset, 4).order(order).int
+        if (length !in 0..MAX_MONO_SCRIPT_STRING_BYTES) return null
+        val dataStart = offset + 4
+        val dataEnd = dataStart.toLong() + length.toLong()
+        if (dataEnd > payload.size.toLong()) return null
+        val value = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(payload, dataStart, length))
+                .toString()
+        } catch (_: Exception) {
+            return null
+        }
+        if (value.any { Character.isISOControl(it) }) return null
+
+        val absoluteEnd = try {
+            Math.addExact(absoluteDataOffset, dataEnd)
+        } catch (_: ArithmeticException) {
+            return null
+        }
+        val alignedAbsolute = try {
+            (Math.addExact(absoluteEnd, 3L) / 4L) * 4L
+        } catch (_: ArithmeticException) {
+            return null
+        }
+        val nextOffset = alignedAbsolute - absoluteDataOffset
+        if (nextOffset < dataEnd || nextOffset > payload.size.toLong()) return null
+        return value to nextOffset.toInt()
     }
 
     /**

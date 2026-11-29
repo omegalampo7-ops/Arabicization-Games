@@ -38,7 +38,8 @@ internal object UnityTestFixtures {
 
     init {
         val names = listOf(
-            "", "TextAsset", "string", "m_Name", "m_Script", "Array", "int", "size", "char", "data"
+            "", "TextAsset", "MonoScript", "string", "m_Name", "m_Script", "Array", "int", "size", "char", "data",
+            "m_ExecutionOrder", "Hash128", "m_PropertiesHash", "m_ClassName", "m_Namespace", "m_AssemblyName"
         )
         val out = ByteArrayOutputStream()
         names.forEach { name ->
@@ -356,7 +357,21 @@ internal object UnityTestFixtures {
 
     // ---- Serialized scene with MonoScript + MonoBehaviour (v17) ----
 
-    data class MonoScriptSpec(val pathId: Long, val className: String)
+    data class MonoScriptSpec(
+        val pathId: Long,
+        val className: String,
+        val namespace: String = when (className) {
+            "Text" -> "UnityEngine.UI"
+            "TextMeshProUGUI", "TextMeshPro", "TMP_FontAsset" -> "TMPro"
+            else -> "Game"
+        },
+        val assemblyName: String = when (className) {
+            "Text" -> "UnityEngine.UI"
+            "TextMeshProUGUI", "TextMeshPro", "TMP_FontAsset" -> "Unity.TextMeshPro"
+            else -> "Assembly-CSharp"
+        },
+        val scriptName: String = className,
+    )
     data class MonoBehaviourSpec(
         val pathId: Long,
         val scriptPathId: Long,
@@ -367,13 +382,42 @@ internal object UnityTestFixtures {
         val editorClassIdentifier: String = ""
     )
 
-    private fun monoScriptPayload(className: String, absoluteStart: Long): ByteArray {
+    private fun monoScriptPayload(spec: MonoScriptSpec, absoluteStart: Long): ByteArray {
         val out = ByteArrayOutputStream()
-        val bytes = className.toByteArray(Charsets.UTF_8)
-        out.write(le(bytes.size))
-        out.write(bytes)
-        val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
-        repeat(pad) { out.write(0) }
+        fun writeString(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            out.write(le(bytes.size))
+            out.write(bytes)
+            val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+            repeat(pad) { out.write(0) }
+        }
+        writeString(spec.scriptName)       // m_Name (asset filename, not class identity)
+        out.write(le(0))                   // m_ExecutionOrder
+        out.write(ByteArray(16))            // m_PropertiesHash (Hash128)
+        writeString(spec.className)        // m_ClassName
+        writeString(spec.namespace)        // m_Namespace
+        writeString(spec.assemblyName)     // m_AssemblyName
+        return out.toByteArray()
+    }
+
+    private fun monoScriptTypeTreeBlob(): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(le(19))
+        out.write(le(stringBuffer.size))
+        out.write(typeNode(0, 0, "MonoScript", "", 1, 0, 0))
+        fun stringField(name: String, index: Int) {
+            out.write(typeNode(1, 0, "string", name, -1, index, 0))
+            out.write(typeNode(2, 1, "Array", "Array", -1, index + 1, 0x4000))
+            out.write(typeNode(3, 0, "int", "size", 4, index + 2, 0))
+            out.write(typeNode(3, 0, "char", "data", 1, index + 3, 0))
+        }
+        stringField("m_Name", 1)
+        out.write(typeNode(1, 0, "int", "m_ExecutionOrder", 4, 5, 0))
+        out.write(typeNode(1, 0, "Hash128", "m_PropertiesHash", 16, 6, 0))
+        stringField("m_ClassName", 7)
+        stringField("m_Namespace", 11)
+        stringField("m_AssemblyName", 15)
+        out.write(stringBuffer)
         return out.toByteArray()
     }
 
@@ -487,7 +531,7 @@ internal object UnityTestFixtures {
         metadata.write(0)
         metadata.write(leShort(-1))
         metadata.write(ByteArray(16))    // oldTypeHash
-        metadata.write(typeTreeBlob())
+        metadata.write(monoScriptTypeTreeBlob())
 
         data class Obj(val pathId: Long, val typeId: Int, val payload: (Long) -> ByteArray)
         val objects = behaviours.map { Obj(it.pathId, 0) { start ->
@@ -496,7 +540,7 @@ internal object UnityTestFixtures {
                 it.objectName, it.editorClassIdentifier, start
             )
         } } + tmpFontAssets.map { Obj(it.pathId, 0) { start -> tmpFontAssetPayload(it, start) } } +
-            scripts.map { Obj(it.pathId, 1) { start -> monoScriptPayload(it.className, start) } }
+            scripts.map { Obj(it.pathId, 1) { start -> monoScriptPayload(it, start) } }
 
         val headerSize = 20
         fun buildTable(byteStarts: List<Long>, byteSizes: List<Long>): ByteArray {
