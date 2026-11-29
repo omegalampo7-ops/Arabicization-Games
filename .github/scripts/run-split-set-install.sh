@@ -75,7 +75,7 @@ PY
   adb logcat -d -v threadtime > "$EVIDENCE_DIR/full-logcat.txt" || true
   grep -E 'PackageManager|PackageInstaller|installd|InstallSession|ActivityTaskManager|AndroidRuntime' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
     | grep -vE ':[[:space:]]+at[[:space:]]' \
-    | tail -n 10 | sed 's/["%]//g' | while IFS= read -r pm_line; do
+    | tail -n 30 | sed 's/["%]//g' | while IFS= read -r pm_line; do
     [[ -n "$pm_line" ]] && echo "::error::SplitSetInstall pm-logcat: ${pm_line:0:400}" >&2
   done || true
   tail -n 5 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
