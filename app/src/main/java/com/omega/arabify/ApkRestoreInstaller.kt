@@ -227,12 +227,17 @@ internal class ApkRestoreStatusActivity : Activity() {
     private fun launchSystemConfirmation(callback: Intent) {
         @Suppress("DEPRECATION")
         val confirmation = callback.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
-        val component = confirmation?.component
-        val installerFlags = component?.packageName?.let { packageName ->
+        // PMS scopes the confirmation by package only
+        // (PackageInstallerSession.sendPendingUserActionIntent calls
+        // intent.setPackage(...) and never sets a component), so resolve the
+        // target ourselves before the trust check.
+        val targetPackage = confirmation?.`package`
+            ?: confirmation?.resolveActivity(packageManager)?.packageName
+        val installerFlags = targetPackage?.let { packageName ->
             runCatching { packageManager.getApplicationInfo(packageName, 0).flags }.getOrNull()
         }
-        if (confirmation == null || component == null || installerFlags == null ||
-            !isTrustedInstallerConfirmation(component.packageName, installerFlags)
+        if (confirmation == null || targetPackage == null || installerFlags == null ||
+            !isTrustedInstallerConfirmation(targetPackage, installerFlags)
         ) {
             Toast.makeText(this, "رفض فتح شاشة تثبيت غير موثوقة.", Toast.LENGTH_LONG).show()
             finish()
