@@ -233,6 +233,15 @@ class SplitApkSetInstallInstrumentedTest {
                     // com.omega.arabify.test is rejected by ActivityManager as "not running in process".
                     // The explicit target-app Activity keeps the callback package aligned with the
                     // PackageInstaller session owner and exercises the real production callback path.
+                    // PMS sends the status PendingIntent with
+                    // background-activity-launch disallowed
+                    // (PackageInstallerSession.sendOnPackageInstalled), so an
+                    // activity callback never launches while the app sits in
+                    // the background. Bring MainActivity to the front first;
+                    // the shell start works even though this emulator's
+                    // shell stdout capture is unreliable.
+                    runShell("am start -n com.omega.arabify/.MainActivity")
+                    Thread.sleep(2_000)
                     val callbackMonitor = instrumentation.addMonitor(
                         ApkRestoreStatusActivity::class.java.name,
                         null,
