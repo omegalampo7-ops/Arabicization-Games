@@ -234,8 +234,14 @@ class SplitApkSetInstallInstrumentedTest {
                     val commitOutput = runShell("pm install-commit $sessionId")
                     Log.i("SplitSetInstall", "stage=install-commit output=$commitOutput")
                     val installed = awaitInstalled(context)
+                    val pmPathProbe = if (installed == null) {
+                        runShell("pm path $fixturePackage").replace('\n', '|')
+                    } else {
+                        "installed"
+                    }
+                    Log.i("SplitSetInstall", "stage=install-outcome commit=$commitOutput pmPath=$pmPathProbe")
                     assertNotNull(
-                        "PackageInstaller did not install the complete split set; commit=$commitOutput",
+                        "PackageInstaller did not install the complete split set; commit=$commitOutput pmPath=$pmPathProbe",
                         installed
                     )
                     val splitNames = installed!!.splitNames?.toList().orEmpty()
