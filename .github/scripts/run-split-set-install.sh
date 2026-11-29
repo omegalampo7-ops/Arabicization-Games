@@ -20,6 +20,14 @@ echo "$staged_listing" | grep -q 'base.apk' || { echo "::error::split fixture ba
 echo "$staged_listing" | grep -q 'split_config_mdpi.apk' || { echo "::error::split fixture split_config_mdpi.apk missing on device after push: $staged_listing"; exit 1; }
 adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
 
+# Install the app + test APKs first, then grant the runtime
+# REQUEST_INSTALL_PACKAGES op ("install unknown apps"), which starts denied
+# and makes PMS reject any app-created install session at commit. The op
+# survives the reinstall connectedDebugAndroidTest performs.
+gradle installDebug installDebugAndroidTest
+adb shell appops set com.omega.arabify REQUEST_INSTALL_PACKAGES allow
+adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES
+
 test_status=0
 if gradle connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.SplitApkSetInstallInstrumentedTest \
