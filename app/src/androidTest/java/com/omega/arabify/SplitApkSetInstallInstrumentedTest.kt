@@ -282,6 +282,23 @@ class SplitApkSetInstallInstrumentedTest {
                         null,
                         false
                     )
+                    // Binder-level finish signal: unlike the activity callback
+                    // this cannot be blocked by background-activity-launch.
+                    val sessionFinished = java.util.concurrent.CountDownLatch(1)
+                    val sessionSuccess = java.util.concurrent.atomic.AtomicReference<Boolean>()
+                    val sessionCallback = object : android.content.pm.PackageInstaller.SessionCallback() {
+                        override fun onCreated(sessionId: Int) {}
+                        override fun onBadgingChanged(sessionId: Int) {}
+                        override fun onActiveChanged(sessionId: Int, active: Boolean) {}
+                        override fun onProgressChanged(sessionId: Int, progress: Float) {}
+                        override fun onFinished(finishedId: Int, success: Boolean) {
+                            if (finishedId == sessionId) {
+                                sessionSuccess.set(success)
+                                sessionFinished.countDown()
+                            }
+                        }
+                    }
+                    installer.registerSessionCallback(sessionCallback)
                     try {
                         val statusIntent = android.app.PendingIntent.getActivity(
                             context,
@@ -346,12 +363,15 @@ class SplitApkSetInstallInstrumentedTest {
                         }
                     } finally {
                         instrumentation.removeMonitor(callbackMonitor)
+                        installer.unregisterSessionCallback(sessionCallback)
                     }
+                    val finished = sessionFinished.await(60, java.util.concurrent.TimeUnit.SECONDS)
+                    val finishText = if (finished) "finished=${'$'}{sessionSuccess.get()}" else "finished=absent"
+                    Log.i("SplitSetInstall", "stage=session-finish $finishText")
                     val installed = awaitInstalled(context)
                     assertNotNull(
                         "PackageInstaller did not install the complete split set; " +
-                            "the session was committed and confirmed but the " +
-                            "package is missing",
+                            "session committed+confirmed but package missing; $finishText",
                         installed
                     )
                     val splitNames = installed!!.splitNames?.toList().orEmpty()
