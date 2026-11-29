@@ -130,6 +130,11 @@ if [[ -s "$GENERATED_APK" ]]; then
         sleep 5
         adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
         adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
+        # Fresh -no-snapshot boots can still show the keyguard; with it up,
+        # am start leaves the game behind the lock screen and the launcher
+        # stays top-resumed, which matches the intermittent tick-1 foreground
+        # loss seen on loaded runners. Dismiss it explicitly.
+        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
         for attempt in 1 2 3; do
           adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
           start_output="$(adb shell am start -W -n "$LAUNCH_COMPONENT" 2>&1 || true)"
