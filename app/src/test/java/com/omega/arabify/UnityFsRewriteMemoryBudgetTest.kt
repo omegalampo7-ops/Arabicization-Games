@@ -8,43 +8,44 @@ class UnityFsRewriteMemoryBudgetTest {
     private val mib = 1024L * 1024L
 
     @Test
-    fun derivesConservativeLimitsFromA256MiBAppHeap() {
+    fun keepsCallerHardCeilingForTheFileBackedStream() {
         val result = UnityFsRewriteMemoryBudget.constrain(
             UnityFsDecodeLimits(),
             maxHeapBytes = 256L * mib
         )
 
-        assertEquals(4L * mib, result.maxTotalDecodedBytes)
-        assertEquals(4L * mib, result.maxDecodedBlockBytes)
-        assertEquals(4L * mib, result.maxCompressedBlockBytes)
+        // File-backed stream: heap no longer caps the total decoded size.
+        assertEquals(512L * mib, result.maxTotalDecodedBytes)
+        // Per-block buffers stay heap-derived.
+        assertEquals(32L * mib, result.maxDecodedBlockBytes)
+        assertEquals(32L * mib, result.maxCompressedBlockBytes)
         assertEquals(16L * mib, result.maxBlockInfoBytes)
         assertEquals(32L * mib, result.maxLzmaMemoryBytes)
         assertEquals(64L * mib, result.maxWorkingSetBytes)
     }
 
     @Test
-    fun keepsHardDecodedCeilingEvenOnLargeHeap() {
+    fun keepsHardBlockBufferCeilingEvenOnLargeHeap() {
         val result = UnityFsRewriteMemoryBudget.constrain(
             UnityFsDecodeLimits(),
             maxHeapBytes = 2L * 1024L * mib
         )
 
-        assertEquals(16L * mib, result.maxTotalDecodedBytes)
-        assertEquals(16L * mib, result.maxDecodedBlockBytes)
-        assertEquals(16L * mib, result.maxCompressedBlockBytes)
+        assertEquals(32L * mib, result.maxDecodedBlockBytes)
+        assertEquals(32L * mib, result.maxCompressedBlockBytes)
+        assertEquals(512L * mib, result.maxTotalDecodedBytes)
     }
 
-
     @Test
-    fun usesOneSixtyFourthOfHeapWhenCallerAllowsMore() {
+    fun derivesBlockBuffersFromHeapOnSmallHeaps() {
         val result = UnityFsRewriteMemoryBudget.constrain(
             UnityFsDecodeLimits(),
-            maxHeapBytes = 512L * mib
+            maxHeapBytes = 64L * mib
         )
 
-        assertEquals(8L * mib, result.maxTotalDecodedBytes)
         assertEquals(8L * mib, result.maxDecodedBlockBytes)
         assertEquals(8L * mib, result.maxCompressedBlockBytes)
+        assertEquals(512L * mib, result.maxTotalDecodedBytes)
     }
 
     @Test

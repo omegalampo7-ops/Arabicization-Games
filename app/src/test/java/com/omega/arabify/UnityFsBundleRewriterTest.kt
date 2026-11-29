@@ -350,11 +350,11 @@ class UnityFsBundleRewriterTest {
  }
 
 
- @Test fun refusesGrowthAboveHeapDerivedBudgetAndPreservesDestination() {
-  val node = FixtureNode("CAB-heap-budget", 4, ByteArray(100) { 1 })
+ @Test fun refusesWhenDiskSpaceIsInsufficientAndPreservesDestination() {
+  val node = FixtureNode("CAB-disk-budget", 4, ByteArray(100) { 1 })
   val bundle = buildBundle(listOf(node))
   val original = bundle.readBytes()
-  val output = File.createTempFile("arabify-heap-budget-output", ".unity3d")
+  val output = File.createTempFile("arabify-disk-budget-output", ".unity3d")
   output.writeText("keep existing output")
 
   assertThrows(IllegalArgumentException::class.java) {
@@ -363,11 +363,31 @@ class UnityFsBundleRewriterTest {
     output,
     node.path,
     ByteArray(600 * 1024) { 2 },
-    maxHeapBytes = 32L * 1024L * 1024L
+    availableDiskBytes = 1L
    )
   }
 
   assertEquals("keep existing output", output.readText())
+  assertTrue("The source bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun rewriteAboveTheOldHeapDerivedCapSucceedsFileBacked() {
+  // The retired in-memory writer capped decoded streams at 16 MiB (heap/64);
+  // the file-backed writer rebuilds an 18 MiB stream with constant heap.
+  val big = kotlin.random.Random(42).nextBytes(18 * 1024 * 1024)
+  val node = FixtureNode("CAB-big", 4, big)
+  val bundle = buildBundle(listOf(node))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-big-rewrite-output", ".unity3d")
+  val replacement = kotlin.random.Random(7).nextBytes(2 * 1024 * 1024)
+
+  val report = UnityFsBundleRewriter.rewriteNode(bundle, output, node.path, replacement)
+
+  assertEquals(replacement.size.toLong(), report.newNodeBytes)
+  assertEquals(big.size.toLong(), report.oldNodeBytes)
+  assertTrue(output.length() > 0L)
   assertTrue("The source bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
   bundle.delete()
   output.delete()
