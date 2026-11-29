@@ -1,11 +1,14 @@
 package com.omega.arabify
 
+import android.content.Context
+import android.content.pm.PackageInfo
 import android.os.ParcelFileDescriptor
-import com.android.apksig.ApkVerifier
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -15,15 +18,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * End-to-end split-set chain proof on an emulator: rebuild the synthetic
- * split set (base + config_mdpi, built by .github/scripts/build-split-fixture.sh),
- * sign every member with the app key, install the set through
- * `pm install-create/write/commit`, and verify the package manager reports
- * both members installed under one package.
+ * End-to-end split-set proof on an emulator: rebuild the synthetic base +
+ * config_mdpi set, sign every member with one key, stage the set through the
+ * production ApkRestoreInstaller PackageInstaller.Session path, commit it,
+ * and verify PackageManager reports both members under one installed package.
  *
- * The two-step shell copy is required because the shell user cannot read the
- * app's private cache and the app cannot read /data/local/tmp; the external
- * cache directory is the shared hand-off point.
+ * This deliberately avoids the test-only shell/FUSE hand-off that previously
+ * failed with empty executeShellCommand output. Production restore streams
+ * private files directly into PackageInstaller.Session.openWrite().
  */
 @RunWith(AndroidJUnit4::class)
 class SplitApkSetInstallInstrumentedTest {
@@ -40,7 +42,6 @@ class SplitApkSetInstallInstrumentedTest {
 
     private fun runShell(command: String): String {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        // Merge stderr into stdout so cp/pm failures are visible in logcat.
         val descriptor = instrumentation.uiAutomation.executeShellCommand(command + " 2>&1")
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { String(it.readBytes()) }
     }
@@ -52,166 +53,193 @@ class SplitApkSetInstallInstrumentedTest {
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
     }
 
+    private fun assertRejected(message: String, action: () -> Unit) {
+        val error = runCatching(action).exceptionOrNull()
+        assertNotNull(message, error)
+    }
+
+    private fun awaitInstalled(context: Context): PackageInfo? {
+        val deadline = SystemClock.uptimeMillis() + 15_000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            val info = runCatching {
+                context.packageManager.getPackageInfo(fixturePackage, 0)
+            }.getOrNull()
+            if (info != null) return info
+            Thread.sleep(250)
+        }
+        return null
+    }
+
     @Test
-    fun rebuiltAndSignedSplitSetInstallsOnDevice() {
+    fun rebuiltAndSignedSplitSetInstallsThroughProductionSession() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
-            val handoff = File(context.externalCacheDir, "splitset")
-            handoff.deleteRecursively()
-            handoff.mkdirs()
-
-            // Shell-to-app file copies through the emulated-storage FUSE view
-            // are unreliable on the CI emulator (a silent cp with a verified
-            // world-readable source never became visible to the app), so the
-            // shell only READS the fixture and streams it over stdout; the app
-            // writes its own handoff files. Bounded retry guards boot races.
-            val baseSrc = File(handoff, "base-src.apk")
-            val splitSrc = File(handoff, "split-src.apk")
             val fixtureDir = "/data/local/tmp/arabify-splitfixture"
-            var baseBytes = ByteArray(0)
-            var splitBytes = ByteArray(0)
-            var attempt = 0
-            while (attempt < 3 && (baseBytes.isEmpty() || splitBytes.isEmpty())) {
-                if (attempt > 0) Thread.sleep(2000)
-                baseBytes = runShellBytes("cat $fixtureDir/base.apk")
-                splitBytes = runShellBytes("cat $fixtureDir/split_config_mdpi.apk")
-                attempt++
-            }
-            val fixtureListing = runShell("ls -la $fixtureDir").replace('\n', '|')
-            Log.i(
-                "SplitSetInstall",
-                "stage=fixture-copy attempts=$attempt base=${baseBytes.size} split=${splitBytes.size} src=$fixtureListing"
-            )
-            assertTrue(
-                "fixture base APK unreadable via shell after $attempt attempts: src=$fixtureListing",
-                baseBytes.isNotEmpty()
-            )
-            assertTrue(
-                "fixture split APK unreadable via shell after $attempt attempts: src=$fixtureListing",
-                splitBytes.isNotEmpty()
-            )
-            baseSrc.writeBytes(baseBytes)
-            splitSrc.writeBytes(splitBytes)
-            // Streamed bytes must be the intact APKs, not truncated shells.
-            ZipFile(baseSrc).use { zip ->
-                assertTrue("streamed base is not a valid zip", zip.entries().hasMoreElements())
-            }
-            ZipFile(splitSrc).use { zip ->
-                assertTrue("streamed split is not a valid zip", zip.entries().hasMoreElements())
-            }
-            Log.i("SplitSetInstall", "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}")
+            runShell("pm uninstall $fixturePackage")
 
             val workDir = File(context.cacheDir, "splitset-work")
             workDir.deleteRecursively()
-            val setReport = SplitApkSetLocalizer.localizeSet(
-                listOf(baseSrc, splitSrc), File(workDir, "unsigned"), tx = fakeArabic
-            )
-            assertEquals(2, setReport.members.size)
-            assertTrue(setReport.anyTransformed)
-            assertEquals(2, setReport.stringsTranslated)
+            workDir.mkdirs()
+            try {
+                // Read the host-staged fixture through shell stdout. The app
+                // writes it into private cache; no external-storage FUSE path
+                // is involved in the production install session below.
+                var baseBytes = ByteArray(0)
+                var splitBytes = ByteArray(0)
+                var attempt = 0
+                while (attempt < 3 && (baseBytes.isEmpty() || splitBytes.isEmpty())) {
+                    if (attempt > 0) Thread.sleep(2000)
+                    baseBytes = runShellBytes("cat $fixtureDir/base.apk")
+                    splitBytes = runShellBytes("cat $fixtureDir/split_config_mdpi.apk")
+                    attempt++
+                }
+                val fixtureListing = runShell("ls -la $fixtureDir").replace('\n', '|')
+                Log.i(
+                    "SplitSetInstall",
+                    "stage=fixture-copy attempts=$attempt base=${baseBytes.size} split=${splitBytes.size} src=$fixtureListing"
+                )
+                assertTrue(
+                    "fixture base APK unreadable via shell after $attempt attempts: src=$fixtureListing",
+                    baseBytes.isNotEmpty()
+                )
+                assertTrue(
+                    "fixture split APK unreadable via shell after $attempt attempts: src=$fixtureListing",
+                    splitBytes.isNotEmpty()
+                )
 
-            Log.i("SplitSetInstall", "stage=localized members=${setReport.members.size} translated=${setReport.stringsTranslated}")
-            val signed = SplitApkSetLocalizer.signSet(context, setReport, File(workDir, "signed"))
-            assertEquals(2, signed.size)
-            Log.i("SplitSetInstall", "stage=signed")
-            val signedBase = signed.first { it.name == "base.apk" }
-            val signedSplit = signed.first { it.name != "base.apk" }
+                val baseSrc = File(workDir, "base-src.apk").apply { writeBytes(baseBytes) }
+                val splitSrc = File(workDir, "split-src.apk").apply { writeBytes(splitBytes) }
+                ZipFile(baseSrc).use { zip ->
+                    assertTrue("streamed base is not a valid zip", zip.entries().hasMoreElements())
+                }
+                ZipFile(splitSrc).use { zip ->
+                    assertTrue("streamed split is not a valid zip", zip.entries().hasMoreElements())
+                }
+                Log.i(
+                    "SplitSetInstall",
+                    "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}"
+                )
 
-            ZipFile(signedBase).use { zip ->
-                val entry = zip.getEntry("assets/strings.json")
-                assertNotNull("rebuilt base lost strings.json", entry)
-                val json = zip.getInputStream(entry).use { String(it.readBytes()) }
-                assertTrue("base member not translated", json.contains("ابدأ اللعبة"))
+                val setReport = SplitApkSetLocalizer.localizeSet(
+                    listOf(baseSrc, splitSrc), File(workDir, "unsigned"), tx = fakeArabic
+                )
+                assertEquals(2, setReport.members.size)
+                assertTrue(setReport.anyTransformed)
+                assertEquals(2, setReport.stringsTranslated)
+                Log.i(
+                    "SplitSetInstall",
+                    "stage=localized members=${setReport.members.size} translated=${setReport.stringsTranslated}"
+                )
+
+                val signed = SplitApkSetLocalizer.signSet(context, setReport, File(workDir, "signed"))
+                assertEquals(2, signed.size)
+                val signedBase = signed.first { it.name == "base.apk" }
+                val signedSplit = signed.first { it.name != "base.apk" }
+                Log.i("SplitSetInstall", "stage=signed")
+
+                ZipFile(signedBase).use { zip ->
+                    val entry = zip.getEntry("assets/strings.json")
+                    assertNotNull("rebuilt base lost strings.json", entry)
+                    val json = zip.getInputStream(entry).use { String(it.readBytes()) }
+                    assertTrue("base member not translated", json.contains("ابدأ اللعبة"))
+                }
+                ZipFile(signedSplit).use { zip ->
+                    val entry = zip.getEntry("assets/strings.json")
+                    assertNotNull("rebuilt split lost strings.json", entry)
+                    val json = zip.getInputStream(entry).use { String(it.readBytes()) }
+                    assertTrue("split member not translated", json.contains("الخيارات"))
+                }
+                Log.i("SplitSetInstall", "stage=zip-verified")
+
+                val baseInfo = context.packageManager.getPackageArchiveInfo(
+                    signedBase.absolutePath,
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                assertNotNull("base archive info is missing", baseInfo)
+                assertEquals("base package does not match fixture", fixturePackage, baseInfo!!.packageName)
+
+                val backup = VerifiedApkBackup(
+                    packageName = fixturePackage,
+                    appLabel = "Split fixture",
+                    versionName = baseInfo.versionName,
+                    apks = listOf(
+                        BackupApk("base.apk", signedBase, ApkBackupManager.sha256(signedBase), signedBase.length()),
+                        BackupApk(
+                            "splits/split-01.apk",
+                            signedSplit,
+                            ApkBackupManager.sha256(signedSplit),
+                            signedSplit.length()
+                        )
+                    )
+                )
+                ApkRestoreInstaller.validateBackup(context, backup)
+                Log.i("SplitSetInstall", "stage=backup-validation-passed")
+
+                assertRejected("restore accepted a backup whose package name differs from base.apk") {
+                    ApkRestoreInstaller.validateBackup(context, backup.copy(packageName = "com.example.wrong"))
+                }
+
+                val tamperedSplit = File(workDir, "tampered-split.apk")
+                signedSplit.copyTo(tamperedSplit, overwrite = true)
+                RandomAccessFile(tamperedSplit, "rw").use { file ->
+                    val position = file.length() - 1L
+                    file.seek(position)
+                    val original = file.read()
+                    file.seek(position)
+                    file.write(original xor 0x01)
+                }
+                val tamperedBackup = backup.copy(
+                    apks = listOf(
+                        backup.apks.first(),
+                        BackupApk(
+                            "splits/split-01.apk",
+                            tamperedSplit,
+                            ApkBackupManager.sha256(tamperedSplit),
+                            tamperedSplit.length()
+                        )
+                    )
+                )
+                assertRejected("restore accepted a split whose APK signature was modified") {
+                    ApkRestoreInstaller.validateBackup(context, tamperedBackup)
+                }
+                Log.i("SplitSetInstall", "stage=wrong-package-and-tampered-signature-rejected")
+
+                val installer = context.packageManager.packageInstaller
+                val sessionId = ApkRestoreInstaller.stageSession(context, backup)
+                try {
+                    val stagedNames = installer.openSession(sessionId).use { it.names.toSet() }
+                    assertEquals(setOf("base.apk", "split-01.apk"), stagedNames)
+                    Log.i(
+                        "SplitSetInstall",
+                        "stage=package-installer-staged session=$sessionId names=${stagedNames.sorted().joinToString(",")}"
+                    )
+
+                    // The host test runner is the shell installer and can
+                    // commit this app-owned session without a UI prompt. Do
+                    // not assert shell stdout: package-manager state below is
+                    // the authoritative success signal on API 35.
+                    val commitOutput = runShell("pm install-commit $sessionId")
+                    Log.i("SplitSetInstall", "stage=install-commit output=$commitOutput")
+                    val installed = awaitInstalled(context)
+                    assertNotNull(
+                        "PackageInstaller did not install the complete split set; commit=$commitOutput",
+                        installed
+                    )
+                    val splitNames = installed!!.splitNames?.toList().orEmpty()
+                    assertTrue("config_mdpi split missing from PackageInfo: $splitNames", splitNames.contains("config_mdpi"))
+                    val splitPaths = installed.applicationInfo?.splitSourceDirs?.toList().orEmpty()
+                    assertEquals("PackageManager did not expose one installed split path: $splitPaths", 1, splitPaths.size)
+                    Log.i(
+                        "SplitSetInstall",
+                        "split-set-installed=true members=2 splitNames=${splitNames.joinToString(",")}"
+                    )
+                } finally {
+                    runCatching { installer.abandonSession(sessionId) }
+                }
+            } finally {
+                workDir.deleteRecursively()
             }
-            Log.i("SplitSetInstall", "stage=zip-verified")
-
-            // PackageManager.getPackageArchiveInfo only parses monolithic (base)
-            // APKs; a config split is not a full APK and parses as null on
-            // API 35. Verify the base through PackageManager and both members
-            // through apksig's ApkVerifier (scheme v2+ signer certificates).
-            val pm = context.packageManager
-            val baseInfo = pm.getPackageArchiveInfo(
-                signedBase.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-            )
-            Log.i(
-                "SplitSetInstall",
-                "stage=archive-info base=${baseInfo != null} baseSigning=${baseInfo?.signingInfo != null}"
-            )
-            assertNotNull("base archive info null for " + signedBase.absolutePath, baseInfo)
-            assertNotNull("base signingInfo null (v2+ block missing?)", baseInfo!!.signingInfo)
-            assertTrue("base signers empty", baseInfo.signingInfo!!.apkContentsSigners.isNotEmpty())
-
-            val baseVerify = ApkVerifier.Builder(signedBase).build().verify()
-            val splitVerify = ApkVerifier.Builder(signedSplit).build().verify()
-            assertTrue(
-                "base apksig verification failed: " + baseVerify.errors.joinToString("; "),
-                baseVerify.isVerified
-            )
-            assertTrue(
-                "split apksig verification failed: " + splitVerify.errors.joinToString("; "),
-                splitVerify.isVerified
-            )
-            val baseSigners = baseVerify.signerCertificates
-            val splitSigners = splitVerify.signerCertificates
-            Log.i(
-                "SplitSetInstall",
-                "stage=signers base=${baseSigners.size} split=${splitSigners.size}"
-            )
-            assertTrue("base signers empty", baseSigners.isNotEmpty())
-            assertTrue("split signers empty", splitSigners.isNotEmpty())
-            assertTrue(
-                "split members must share one signer",
-                baseSigners.first().encoded.contentEquals(splitSigners.first().encoded)
-            )
-
-            // The split's session name derives the expected split id:
-            // "config_mdpi.apk" matches the manifest split="config_mdpi".
-            // pm runs as the shell user, which shares the app's emulated
-            // storage FUSE view, so the session streams the APKs from the
-            // handoff directory in place - no second copy through
-            // /data/local/tmp (that hop proved unreliable on the emulator).
-            val shellBase = File(handoff, "install-base.apk")
-            val shellSplit = File(handoff, "config_mdpi.apk")
-            signedBase.copyTo(shellBase, overwrite = true)
-            signedSplit.copyTo(shellSplit, overwrite = true)
-            // No test -s probe here: executeShellCommand output capture is
-            // flaky on the CI emulator (a passing probe returned empty
-            // output while ls of the same directory worked), so the
-            // authoritative check is pm install-write's own result below.
-            val handoffListing = runShell("ls -la ${handoff.absolutePath}").replace('\n', '|')
-            Log.i("SplitSetInstall", "stage=staged-for-shell handoff=$handoffListing")
-
-            runShell("pm uninstall $fixturePackage")
-            val created = runShell("pm install-create")
-            Log.i("SplitSetInstall", "install-create=$created")
-            val sessionId = Regex("\\[(\\d+)\\]").find(created)?.groupValues?.get(1)
-            assertNotNull("pm install-create failed: $created", sessionId)
-            val writeBase = runShell(
-                "pm install-write -S ${shellBase.length()} $sessionId base.apk ${shellBase.absolutePath}"
-            )
-            assertTrue("pm install-write base failed: $writeBase", writeBase.contains("Success"))
-            val writeSplit = runShell(
-                "pm install-write -S ${shellSplit.length()} $sessionId config_mdpi.apk ${shellSplit.absolutePath}"
-            )
-            assertTrue("pm install-write split failed: $writeSplit", writeSplit.contains("Success"))
-            Log.i("SplitSetInstall", "install-write base=$writeBase split=$writeSplit")
-            val committed = runShell("pm install-commit $sessionId")
-            Log.i("SplitSetInstall", "install-commit=$committed")
-            assertTrue("pm install-commit failed: $committed", committed.contains("Success"))
-
-            val paths = runShell("pm path $fixturePackage")
-            Log.i("SplitSetInstall", "pm-path=$paths")
-            assertTrue("base member missing after install: $paths", paths.contains("base.apk"))
-            assertTrue(
-                "config_mdpi split missing after install: $paths",
-                paths.contains("config_mdpi.apk")
-            )
-            runShell("pm uninstall $fixturePackage")
-
-            Log.i("SplitSetInstall", "split-set-installed=true members=2")
-            handoff.deleteRecursively()
-            workDir.deleteRecursively()
         }
     }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves the split-APK set chain on an emulator: rebuild + single-signer sign
-# + real install of the synthetic set (base + config_mdpi).
+# + stage through the production PackageInstaller.Session path + real install.
 set -euo pipefail
 cd "$GITHUB_WORKSPACE"
 
@@ -55,15 +55,27 @@ for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursiv
 if not found:
     print("::error::SplitSetInstall: no failure details parsed from test XMLs (test may not have run)")
 PY
-  tail -n 6 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
+  tail -n 10 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
     [[ -n "$log_line" ]] && echo "::error::SplitSetInstall logcat: ${log_line:0:400}" >&2
   done || true
   echo "::error::SplitApkSetInstallInstrumentedTest failed with exit $test_status; device and crash evidence were captured." >&2
   exit "$test_status"
 fi
 
-if ! grep -q 'split-set-installed=true members=2' "$EVIDENCE_DIR/instrumentation.log"; then
-  echo "::warning::SplitSetInstall marker line missing from logcat capture; the instrumented test itself passed (gradle exit 0)." >&2
+if ! grep -q 'split-set-installed=true members=2 splitNames=config_mdpi' "$EVIDENCE_DIR/instrumentation.log"; then
+  echo "::error::SplitSetInstall marker missing; the install was not proven by PackageManager." >&2
+  tail -n 20 "$EVIDENCE_DIR/instrumentation.log" >&2 || true
+  exit 1
 fi
+grep -q 'base.apk' "$EVIDENCE_DIR/pm-path-after.txt" || {
+  echo "::error::PackageManager did not report base.apk after split-set install." >&2
+  cat "$EVIDENCE_DIR/pm-path-after.txt" >&2 || true
+  exit 1
+}
+grep -q 'split_config_mdpi.apk' "$EVIDENCE_DIR/pm-path-after.txt" || {
+  echo "::error::PackageManager did not report split_config_mdpi.apk after split-set install." >&2
+  cat "$EVIDENCE_DIR/pm-path-after.txt" >&2 || true
+  exit 1
+}
 
-echo "::notice::SplitApkSetInstallInstrumentedTest PASSED: rebuilt split set (base + config_mdpi) re-signed with one signer and installed through pm install-create/write/commit on an API 35 x86_64 emulator."
+echo "::notice::SplitApkSetInstallInstrumentedTest PASSED: base + config_mdpi rebuilt, re-signed with one signer, staged through the production PackageInstaller.Session path, and installed on an API 35 x86_64 emulator."

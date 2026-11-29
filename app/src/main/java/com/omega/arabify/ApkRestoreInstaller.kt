@@ -9,11 +9,106 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
+import com.android.apksig.ApkVerifier
 import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
 
 internal object ApkRestoreInstaller {
-    fun install(context: Context, backup: VerifiedApkBackup) {
-        require(backup.apks.isNotEmpty()) { "لا توجد ملفات APK للاستعادة." }
+    private const val MAX_APK_COUNT = 64
+    private const val MAX_APK_BYTES = 1_500L * 1024L * 1024L
+    private const val MAX_TOTAL_BYTES = 3L * 1024L * 1024L * 1024L
+
+    /**
+     * Re-check the extracted set immediately before it enters PackageInstaller.
+     * The archive hashes protect extraction; this second gate protects the gap
+     * between extraction and installation and rejects mixed-signature sets.
+     */
+    internal fun validateBackup(context: Context, backup: VerifiedApkBackup) {
+        require(isValidPackageName(backup.packageName)) { "اسم حزمة التطبيق غير صالح." }
+        require(backup.apks.size in 1..MAX_APK_COUNT) { "عدد ملفات APK للاستعادة غير صالح." }
+        require(backup.apks.first().name == "base.apk") { "ملف base.apk يجب أن يكون أول ملف في النسخة." }
+        backup.apks.drop(1).forEachIndexed { index, apk ->
+            val expectedName = "splits/split-%02d.apk".format(index + 1)
+            require(apk.name == expectedName) { "ترتيب ملفات Split داخل النسخة غير صالح." }
+        }
+        require(backup.apks.map { it.name }.distinct().size == backup.apks.size) {
+            "توجد أسماء APK مكررة داخل النسخة."
+        }
+
+        var totalBytes = 0L
+        backup.apks.forEach { apk ->
+            require(!Files.isSymbolicLink(apk.file.toPath())) { "ملف الاستعادة لا يجوز أن يكون رابطًا رمزيًا." }
+            require(apk.file.isFile && apk.sizeBytes in 1..MAX_APK_BYTES && apk.file.length() == apk.sizeBytes) {
+                "ملف الاستعادة غير موجود أو تغير حجمه: ${apk.name}"
+            }
+            totalBytes = Math.addExact(totalBytes, apk.sizeBytes)
+            require(totalBytes <= MAX_TOTAL_BYTES) { "الحجم الإجمالي للنسخة يتجاوز 3GB." }
+            require(
+                apk.sha256.length == 64 &&
+                    apk.sha256.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }
+            ) { "قيمة SHA-256 غير صالحة: ${apk.name}" }
+            require(ApkBackupManager.sha256(apk.file).equals(apk.sha256, ignoreCase = true)) {
+                "تغير محتوى ملف الاستعادة بعد التحقق: ${apk.name}"
+            }
+        }
+
+        val base = backup.apks.first()
+        val baseInfo = context.packageManager.getPackageArchiveInfo(
+            base.file.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES
+        ) ?: throw IllegalArgumentException("تعذر قراءة بيانات APK الأساسي.")
+        require(baseInfo.packageName == backup.packageName) {
+            "اسم الحزمة داخل base.apk لا يطابق بيانات النسخة الاحتياطية."
+        }
+        if (backup.versionName != null) {
+            require(baseInfo.versionName == backup.versionName) {
+                "إصدار base.apk لا يطابق بيانات النسخة الاحتياطية."
+            }
+        }
+
+        val expectedSigners = signerFingerprints(base.file)
+        backup.apks.drop(1).forEach { apk ->
+            require(signerFingerprints(apk.file) == expectedSigners) {
+                "ملفات Split لا تستخدم نفس شهادة توقيع APK الأساسي."
+            }
+        }
+    }
+
+    private fun isValidPackageName(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size >= 2 && parts.all { part ->
+            part.isNotEmpty() && part.all {
+                it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '_'
+            }
+        }
+    }
+
+    private fun signerFingerprints(apk: File): Set<String> {
+        val result = try {
+            ApkVerifier.Builder(apk).build().verify()
+        } catch (error: Exception) {
+            throw IllegalArgumentException("تعذر التحقق من توقيع ${apk.name}.", error)
+        }
+        require(result.isVerified) {
+            "توقيع APK غير صالح (${apk.name}): ${result.errors.joinToString("; ")}"
+        }
+        val fingerprints = result.signerCertificates.map { certificate ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(certificate.encoded)
+                .joinToString("") { "%02x".format(it) }
+        }.toSet()
+        require(fingerprints.isNotEmpty()) { "لم يتم العثور على شهادة توقيع في ${apk.name}." }
+        return fingerprints
+    }
+
+    /**
+     * Stage the whole set through the same app-owned PackageInstaller.Session
+     * path used by the product. No shell-readable external-storage/FUSE copy
+     * is required; each member is streamed into one atomic install session.
+     */
+    internal fun stageSession(context: Context, backup: VerifiedApkBackup): Int {
+        validateBackup(context, backup)
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(backup.packageName)
@@ -24,14 +119,46 @@ internal object ApkRestoreInstaller {
         try {
             installer.openSession(sessionId).use { session ->
                 backup.apks.forEach { apk ->
-                    require(apk.file.isFile && apk.file.length() == apk.sizeBytes) {
-                        "ملف الاستعادة غير موجود أو تغير حجمه: ${apk.name}"
+                    val name = apk.name.substringAfterLast('/')
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var copied = 0L
+                    apk.file.inputStream().use { input ->
+                        session.openWrite(name, 0, apk.sizeBytes).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                copied = Math.addExact(copied, count.toLong())
+                                require(copied <= apk.sizeBytes) {
+                                    "زاد حجم ملف الاستعادة أثناء التجهيز: ${apk.name}"
+                                }
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                            }
+                            require(copied == apk.sizeBytes) {
+                                "تغير حجم ملف الاستعادة أثناء التجهيز: ${apk.name}"
+                            }
+                            session.fsync(output)
+                        }
                     }
-                    session.openWrite(apk.name.substringAfterLast('/'), 0, apk.sizeBytes).use { output ->
-                        apk.file.inputStream().use { input -> input.copyTo(output) }
-                        session.fsync(output)
+                    val stagedHash = digest.digest().joinToString("") { "%02x".format(it) }
+                    require(stagedHash.equals(apk.sha256, ignoreCase = true)) {
+                        "تغير محتوى ملف الاستعادة أثناء إرساله إلى PackageInstaller: ${apk.name}"
                     }
                 }
+            }
+            return sessionId
+        } catch (error: Exception) {
+            runCatching { installer.abandonSession(sessionId) }
+            throw error
+        }
+    }
+
+    fun install(context: Context, backup: VerifiedApkBackup) {
+        val installer = context.packageManager.packageInstaller
+        val sessionId = stageSession(context, backup)
+        try {
+            installer.openSession(sessionId).use { session ->
                 // Keep the mutable PackageInstaller callback on a private activity.
                 // MainActivity is exported for the launcher and must never forward
                 // an arbitrary EXTRA_INTENT supplied by another application.
