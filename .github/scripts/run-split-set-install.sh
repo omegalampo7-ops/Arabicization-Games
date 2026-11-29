@@ -41,7 +41,7 @@ else
   test_status=$?
 fi
 
-adb logcat -d -v threadtime -s SplitSetInstall:I > "$EVIDENCE_DIR/instrumentation.log" || true
+adb logcat -d -v threadtime -s SplitSetInstall:I ApkRestore:I > "$EVIDENCE_DIR/instrumentation.log" || true
 adb logcat -b crash -d -v threadtime > "$EVIDENCE_DIR/crash-logcat.txt" || true
 adb shell pm path com.omega.arabify.splitfixture > "$EVIDENCE_DIR/pm-path-after.txt" || true
 adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
@@ -68,7 +68,7 @@ if not found:
     print("::error::SplitSetInstall: no failure details parsed from test XMLs (test may not have run)")
 PY
   adb logcat -d -v threadtime > "$EVIDENCE_DIR/full-logcat.txt" || true
-  grep -E 'PackageManager|PackageInstaller|installd|InstallSession' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
+  grep -E 'PackageManager|PackageInstaller|installd|InstallSession|ActivityTaskManager' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
     | grep -vE ':[[:space:]]+at[[:space:]]' \
     | tail -n 10 | sed 's/["%]//g' | while IFS= read -r pm_line; do
     [[ -n "$pm_line" ]] && echo "::error::SplitSetInstall pm-logcat: ${pm_line:0:400}" >&2
