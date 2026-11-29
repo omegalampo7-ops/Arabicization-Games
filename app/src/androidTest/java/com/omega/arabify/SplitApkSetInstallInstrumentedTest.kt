@@ -69,12 +69,10 @@ class SplitApkSetInstallInstrumentedTest {
             val baseSrc = File(handoff, "base-src.apk")
             val splitSrc = File(handoff, "split-src.apk")
             val fixtureDir = "/data/local/tmp/arabify-splitfixture"
-            val baseSize = runShell("wc -c < $fixtureDir/base.apk").trim().toLongOrNull() ?: -1L
-            val splitSize = runShell("wc -c < $fixtureDir/split_config_mdpi.apk").trim().toLongOrNull() ?: -1L
             var baseBytes = ByteArray(0)
             var splitBytes = ByteArray(0)
             var attempt = 0
-            while (attempt < 3 && (baseBytes.size.toLong() != baseSize || splitBytes.size.toLong() != splitSize)) {
+            while (attempt < 3 && (baseBytes.isEmpty() || splitBytes.isEmpty())) {
                 if (attempt > 0) Thread.sleep(2000)
                 baseBytes = runShellBytes("cat $fixtureDir/base.apk")
                 splitBytes = runShellBytes("cat $fixtureDir/split_config_mdpi.apk")
@@ -83,18 +81,25 @@ class SplitApkSetInstallInstrumentedTest {
             val fixtureListing = runShell("ls -la $fixtureDir").replace('\n', '|')
             Log.i(
                 "SplitSetInstall",
-                "stage=fixture-copy attempts=$attempt base=$baseSize/${baseBytes.size} split=$splitSize/${splitBytes.size} src=$fixtureListing"
+                "stage=fixture-copy attempts=$attempt base=${baseBytes.size} split=${splitBytes.size} src=$fixtureListing"
             )
             assertTrue(
-                "fixture base APK unreadable via shell after $attempt attempts: want $baseSize got ${baseBytes.size} src=$fixtureListing",
-                baseSize > 0 && baseBytes.size.toLong() == baseSize
+                "fixture base APK unreadable via shell after $attempt attempts: src=$fixtureListing",
+                baseBytes.isNotEmpty()
             )
             assertTrue(
-                "fixture split APK unreadable via shell after $attempt attempts: want $splitSize got ${splitBytes.size} src=$fixtureListing",
-                splitSize > 0 && splitBytes.size.toLong() == splitSize
+                "fixture split APK unreadable via shell after $attempt attempts: src=$fixtureListing",
+                splitBytes.isNotEmpty()
             )
             baseSrc.writeBytes(baseBytes)
             splitSrc.writeBytes(splitBytes)
+            // Streamed bytes must be the intact APKs, not truncated shells.
+            ZipFile(baseSrc).use { zip ->
+                assertTrue("streamed base is not a valid zip", zip.entries().hasMoreElements())
+            }
+            ZipFile(splitSrc).use { zip ->
+                assertTrue("streamed split is not a valid zip", zip.entries().hasMoreElements())
+            }
             Log.i("SplitSetInstall", "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}")
 
             val workDir = File(context.cacheDir, "splitset-work")
