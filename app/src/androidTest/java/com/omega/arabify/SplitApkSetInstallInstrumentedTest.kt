@@ -58,6 +58,7 @@ class SplitApkSetInstallInstrumentedTest {
             val splitSrc = File(handoff, "split-src.apk")
             assertTrue("fixture base APK missing", baseSrc.isFile && baseSrc.length() > 0)
             assertTrue("fixture split APK missing", splitSrc.isFile && splitSrc.length() > 0)
+            Log.i("SplitSetInstall", "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}")
 
             val workDir = File(context.cacheDir, "splitset-work")
             workDir.deleteRecursively()
@@ -68,8 +69,10 @@ class SplitApkSetInstallInstrumentedTest {
             assertTrue(setReport.anyTransformed)
             assertEquals(2, setReport.stringsTranslated)
 
+            Log.i("SplitSetInstall", "stage=localized members=${setReport.members.size} translated=${setReport.stringsTranslated}")
             val signed = SplitApkSetLocalizer.signSet(context, setReport, File(workDir, "signed"))
             assertEquals(2, signed.size)
+            Log.i("SplitSetInstall", "stage=signed")
             val signedBase = signed.first { it.name == "base.apk" }
             val signedSplit = signed.first { it.name != "base.apk" }
 
@@ -107,6 +110,7 @@ class SplitApkSetInstallInstrumentedTest {
             signedSplit.copyTo(shellSplit, overwrite = true)
             runShell("cp ${shellBase.absolutePath} $shellDir/base.apk")
             runShell("cp ${shellSplit.absolutePath} $shellDir/config_mdpi.apk")
+            Log.i("SplitSetInstall", "stage=staged-for-shell " + runShell("ls -la $shellDir").replace('\n', '|'))
 
             runShell("pm uninstall $fixturePackage")
             val created = runShell("pm install-create")

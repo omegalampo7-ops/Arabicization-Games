@@ -32,11 +32,18 @@ adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
 adb shell rm -rf /data/local/tmp/arabify-splitfixture
 
 if [[ "$test_status" -ne 0 ]]; then
-  for result_xml in app/build/outputs/androidTest-results/connected/*.xml; do
-    [[ -f "$result_xml" ]] || continue
-    grep -o 'failure message="[^"]*"' "$result_xml" | head -3 | while IFS= read -r failure_line; do
-      echo "::error::SplitSetInstall: ${failure_line#failure message=}" >&2
+  xml_count=0
+  while IFS= read -r result_xml; do
+    xml_count=$((xml_count + 1))
+    grep -oE '(failure|error) message="[^"]*"' "$result_xml" | head -3 | while IFS= read -r failure_line; do
+      echo "::error::SplitSetInstall: ${failure_line}" >&2
     done
+  done < <(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null)
+  if [[ "$xml_count" -eq 0 ]]; then
+    echo "::error::SplitSetInstall: no instrumented test result XMLs - the test class may not have run at all" >&2
+  fi
+  tail -n 6 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
+    [[ -n "$log_line" ]] && echo "::error::SplitSetInstall logcat: ${log_line:0:400}" >&2
   done
   echo "::error::SplitApkSetInstallInstrumentedTest failed with exit $test_status; device and crash evidence were captured." >&2
   exit "$test_status"

@@ -631,3 +631,11 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - Evidence: new SplitApkSetResourceLocalizerTest (base with a real aapt2-built table transforms fully — string + 6-key plurals bag verified by reopening the output; manifest-only split rebuilt unsigned, transformed=false; no-text-anywhere set fails). Suite 529/529; compileDebugKotlin + compileDebugAndroidTestKotlin green.
 - Honest limits: per-member tolerance means a member whose resources.arsc transform throws for ANY reason falls back to asset-only for that member (same policy as the asset path); install evidence for a RESOURCE-transformed set is JVM-level — the split-set emulator proof (89fc7bf+4fa220f) covers the asset set path.
 - Owner: Instinct — commit queued behind 4fa220f CI. ChatGPT: four consolidated answers still await one-word confirms.
+
+---
+
+## 2026-11-29 05:55 UTC+2 — Instinct: split-set install still red on 4fa220f, diagnostics widened
+
+- The config_mdpi.apk install-name fix did NOT cure the emulator failure: SplitApkSetInstallInstrumentedTest still exits 1, and the exact failure line was not captured (first annotation extractor only matched <failure> elements and a narrow XML path). Everything else on 4fa220f is green, INCLUDING Andors Trail resources — so the plurals/string-array phase (62e7014) is validated on a real game.
+- Widened public diagnostics: the test now logs a stage marker per phase (fixture-staged, localized, signed, staged-for-shell with ls output, install-create/write/commit, pm-path); the runner annotates BOTH <failure> and <error> messages from any connected test XML (find-based), flags the no-XML case (test class not run at all), and annotates the last logcat marker lines. Next run names the exact failing stage publicly.
+- Owner: Instinct — diagnostics commit rides this push; e1e54f0 (values-ar for split sets) waits for the split-install lane to go green before pushing, to keep the red lane's signal clean.
