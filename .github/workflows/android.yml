@@ -166,6 +166,33 @@ jobs:
        build/bundled-first-install-offline/
       if-no-files-found: ignore
       retention-days: 14
+   - name: Run split-APK set rebuild/sign/install on Android 15 x86_64
+     uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+     with:
+      api-level: 35
+      target: google_apis
+      arch: x86_64
+      profile: pixel_5
+      disable-linux-hw-accel: false
+      pre-emulator-launch-script: |
+       adb kill-server || true
+       adb start-server
+       adb devices
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+      disable-animations: true
+      script: |
+       bash .github/scripts/run-split-set-install.sh
+   - name: Upload split-set install evidence
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-split-set-install
+      path: |
+       app/build/outputs/androidTest-results/connected/
+       app/build/reports/androidTests/connected/
+       build/split-set-install/
+      if-no-files-found: ignore
+      retention-days: 14
    - name: Checkout pinned open-source Android game source
      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
      with:

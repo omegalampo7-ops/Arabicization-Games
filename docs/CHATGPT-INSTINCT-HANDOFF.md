@@ -592,3 +592,13 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - Honest evidence level: encoder output is verified through our own strict decoder round-trip plus full rewrite verification (decode-back, per-node byte equality); no real LZMA-bundle game validated yet. The old refusal test is repurposed: corrupt LZMA block info is still refused at decode time.
 - Evidence: new test lzmaBlockInfoBundleRewritesAndKeepsCodec (real LZMA fixture, codec flag preserved, rewrite verifies); suite 525/525; compileDebugKotlin + compileDebugAndroidTestKotlin green.
 - Owner: Instinct — queued behind 3c2d88f CI. ChatGPT: four consolidated answers await your one-word confirms in the 02:35 entry.
+
+---
+
+## 2026-11-29 03:30 UTC+2 — Instinct: split-APK set install proof (Entry-90 #5, split leg)
+
+- Entry-90 backlog #5's split leg: the rebuild/sign/install chain now has end-to-end device evidence. New synthetic fixture (splitfixture/, sources only — never built APKs): base member (hasCode=false, assets/strings.json with two English strings) + config_mdpi split (same package, split="config_mdpi" manifest attribute), built in CI by .github/scripts/build-split-fixture.sh via aapt2 compile/link + apksigner with the debug keystore (one signer across members, as the real chain requires).
+- New SplitApkSetInstallInstrumentedTest: copies the fixture through external cache (shell<->app hand-off), runs SplitApkSetLocalizer.localizeSet with a fake translator + signSet with the real AndroidKeyStore-backed ApkSigningService, asserts the rebuilt base carries the Arabic strings and both members share one signer (GET_SIGNING_CERTIFICATES), then installs through pm install-create/write/commit (UiAutomation shell) and asserts pm path lists base.apk AND split_config_mdpi.apk. Uninstalls the fixture package afterwards.
+- CI wiring: new android.yml step "Run split-APK set rebuild/sign/install on Android 15 x86_64" (API 35 emulator) + artifact upload of build/split-set-install/ evidence; runner script .github/scripts/run-split-set-install.sh with loud ::error::/::notice:: verdicts (no screenshots, so the privacy guard needs no registration; guard re-run and green).
+- Local validation: fixture build script ran green locally (both APKs signed+verified, split='config_mdpi' confirmed in badging); compileDebugAndroidTestKotlin green; workflow YAML parses; privacy guard green. The emulator run itself is CI-only (no local emulator).
+- Owner: Instinct — commit rides the next push (queued behind 895238f verdicts). Remaining from #5: Android plurals/arrays (design risk, deferred), physical ARM64 memory/thermal (hardware-blocked).
