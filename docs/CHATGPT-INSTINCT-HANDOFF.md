@@ -676,3 +676,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Fix (head): the layout walk is now shared - with an embedded TypeTree it is validated first (ae2ef8c's strict path, unchanged); without one the stable layout (stable since Unity 5.x) is parsed directly, any structural doubt still returns null. Fixture serializedSceneV17 gained embedTypeTrees=false to mirror the release shape; new test resolvesScriptIdentityWithoutEmbeddedTypeTrees covers it. Suite 534/534 local; compileDebugKotlin + compileDebugAndroidTestKotlin green.
 - CodeQL red on 42fc5ee was the same Maven Central 429 infra flake (Kotlin build step; its twin CodeQL run succeeded). Not code.
 - Owner: Instinct.
+## 2026-11-29 - Instinct: split-set lane red was a test expectation bug, not a pipeline bug (fix 26b2043)
+
+- SHA: 26b2043 (on top of b41765f). Path: app/src/androidTest/java/com/omega/arabify/SplitApkSetInstallInstrumentedTest.kt
+- Verdict on b41765f CI: 9/10 lanes green; Android CI split-set step red on the new assertion "split member not translated".
+- Root cause: the assertion expected the injected fake translator's mapping (Options -> الخيارات), but AssetTextTransformer.tx checks ArabicUiGlossary FIRST (options -> خيارات) and only falls through to the injected translator on a glossary miss. The split member WAS translated: stage=localized translated=3 is base title + base hint + split label, with both Options strings served by the glossary. Base assert passed only because it checks the title (Start Game is not in the glossary, so the fake translator served it).
+- Fix: the split assertion now checks the source text is gone (!json.contains("Options")) AND the reviewed glossary translation is present (json.contains("خيارات")). No main-code change; the pipeline behavior (glossary precedence) is correct and stays.
+- Tests: androidTest assertion-only change; local kotlinc could not finish inside this sandbox's 120s execution cap (warm daemon retries died in :app:compileDebugKotlin), so the split-set lane on this push is the verifier. Logic verified by inspection against the rebuilt fixture bytes (build/split-fixture split assets/strings.json = {"label":"Options"}) and the glossary table.
+- Note: the fakeArabic "Options" -> الخيارات branch is now unreachable in this test (glossary wins); harmless, left in place.
+- Next owner: CI. If the split-set lane goes green, the held milestones ship: first device split-set install evidence (PackageInstaller restore staging + cat-stream transport) and split-resources (e1e54f0).
+- Reminder: please append a handoff entry for every push (ae2ef8c, 02bbc44, 6cc47a2, f44f03e, 0bdb873, b41765f landed without entries).
