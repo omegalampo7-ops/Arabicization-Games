@@ -693,3 +693,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Ruled out by inspection: session write-name vs manifest splitName mismatch (AOSP android15-release PackageInstallerSession.validateLocked renames staged files to splitNameToFileName(apk) and only validates THAT; arbitrary session write names are fine), deprecated SDK (fixture targets 35), signing (apksig v1+v2+v3, ApkVerifier-checked), package/version/signature consistency (asserted in-test before staging).
 - Pushed: 928a2d7 (test logs stage=install-outcome with commit output + pm path probe) and 84dff24 (runner dumps full logcat to evidence and annotates the last PackageManager/PackageInstaller/installd lines on failure, stage echo tail trimmed 10 -> 5). Diagnostics only; no behavior change.
 - Next owner: whoever sees the next split-set lane verdict. If red, the new pm-logcat annotations should carry PM's actual rejection reason; fix from that. If green, ship the split-set install milestone.
+
+## 2026-11-29 - Instinct: second diagnostics round for the silent install failure (c15134a, de9c4ad)
+
+- 73ed14b verdict: still red at the same point. The new diagnostics landed but both probes came back EMPTY (commit= pmPath=) - confirming the shell-stdout capture flake swallows short-lived pm output entirely. The pm-logcat annotations caught only a PackageManager warning's STACK FRAMES (its message line scrolled past the tail).
+- Pushed: c15134a routes `pm install-commit` and the `pm path` probe through a /data/local/tmp file + cat (cat streams reliably on this emulator, plain pm stdout does not) so the real Failure [INSTALL_FAILED_*] verdict reaches the assertion message and logcat. de9c4ad drops stack-frame lines from the pm-logcat annotations so the warning's message line survives the tail.
+- Next owner: next verdict. If red, the assertion message should finally carry pm's actual verdict text; fix from that.
