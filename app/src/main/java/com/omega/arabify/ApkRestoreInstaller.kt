@@ -203,6 +203,12 @@ internal class ApkRestoreStatusActivity : Activity() {
             return
         }
 
+        android.util.Log.i(
+            "ApkRestore",
+            "install status=${'$'}{callback.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)} " +
+                "message=${'$'}{callback.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"
+        )
+
         when (callback.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> launchSystemConfirmation(callback)
             PackageInstaller.STATUS_SUCCESS -> {
