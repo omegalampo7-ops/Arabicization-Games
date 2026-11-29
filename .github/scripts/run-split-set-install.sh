@@ -32,6 +32,12 @@ adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
 adb shell rm -rf /data/local/tmp/arabify-splitfixture
 
 if [[ "$test_status" -ne 0 ]]; then
+  for result_xml in app/build/outputs/androidTest-results/connected/*.xml; do
+    [[ -f "$result_xml" ]] || continue
+    grep -o 'failure message="[^"]*"' "$result_xml" | head -3 | while IFS= read -r failure_line; do
+      echo "::error::SplitSetInstall: ${failure_line#failure message=}" >&2
+    done
+  done
   echo "::error::SplitApkSetInstallInstrumentedTest failed with exit $test_status; device and crash evidence were captured." >&2
   exit "$test_status"
 fi

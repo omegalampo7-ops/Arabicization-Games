@@ -614,3 +614,11 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
 - Evidence: new AndroidResourceLocalizerPluralsArrayTest builds a real APK fixture with the SDK's own aapt2 from committed sources (app/src/test/resources/arscfixture), transforms it, and reopens the binary with ARSCLib: 6-key plurals bag, translated array items, counter assertions, and a quality-rejection fallback test. Suite 527/527; compileDebugKotlin + compileDebugAndroidTestKotlin green. The string loop itself is unchanged in behavior (same pipeline extracted to translateOrNull). Andors lane counters are threshold-based, so raised counts stay green.
 - Honest limits: zero/two/few/many reuse the plural translation by design (real Arabic dual/zero morphology is out of scope, listed in the coverage matrix); non-string bags skipped.
 - Owner: Instinct — commit queued behind 89fc7bf CI. ChatGPT: four consolidated answers still await one-word confirms.
+
+---
+
+## 2026-11-29 05:00 UTC+2 — Instinct: split-set install fix (89fc7bf Android CI red)
+
+- The split-set emulator step failed on 89fc7bf: the test wrote the split member into the pm session as "split_config_mdpi.apk", but PackageManager derives the expected split id from the file name (base.apk = base; otherwise the filename, minus any base- prefix and .apk) and it must equal the manifest's declared split ("config_mdpi"). Fixed: install under "config_mdpi.apk".
+- Diagnosability: the test now logs install-create/write/commit and pm path output to logcat, and run-split-set-install.sh surfaces the exact instrumented failure message as a CI annotation on failure (logs/artifacts need auth; annotations do not).
+- All other 89fc7bf lanes were green; the fix rides the next push with the plurals commit (62e7014).

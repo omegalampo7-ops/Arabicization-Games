@@ -97,31 +97,37 @@ class SplitApkSetInstallInstrumentedTest {
                 baseSigners.first().toByteArray().contentEquals(splitSigners.first().toByteArray())
             )
 
+            // The split file's install name derives the expected split id:
+            // "config_mdpi.apk" matches the manifest split="config_mdpi".
             val shellDir = "/data/local/tmp/arabify-splitset-signed"
             runShell("rm -rf $shellDir && mkdir -p $shellDir")
             val shellBase = File(handoff, "install-base.apk")
-            val shellSplit = File(handoff, "split_config_mdpi.apk")
+            val shellSplit = File(handoff, "config_mdpi.apk")
             signedBase.copyTo(shellBase, overwrite = true)
             signedSplit.copyTo(shellSplit, overwrite = true)
             runShell("cp ${shellBase.absolutePath} $shellDir/base.apk")
-            runShell("cp ${shellSplit.absolutePath} $shellDir/split_config_mdpi.apk")
+            runShell("cp ${shellSplit.absolutePath} $shellDir/config_mdpi.apk")
 
             runShell("pm uninstall $fixturePackage")
             val created = runShell("pm install-create")
+            Log.i("SplitSetInstall", "install-create=$created")
             val sessionId = Regex("\\[(\\d+)\\]").find(created)?.groupValues?.get(1)
             assertNotNull("pm install-create failed: $created", sessionId)
             val baseSize = File(handoff, "install-base.apk").length()
-            val splitSize = File(handoff, "split_config_mdpi.apk").length()
-            runShell("pm install-write -S $baseSize $sessionId base.apk $shellDir/base.apk")
-            runShell("pm install-write -S $splitSize $sessionId split_config_mdpi.apk $shellDir/split_config_mdpi.apk")
+            val splitSize = File(handoff, "config_mdpi.apk").length()
+            val writeBase = runShell("pm install-write -S $baseSize $sessionId base.apk $shellDir/base.apk")
+            val writeSplit = runShell("pm install-write -S $splitSize $sessionId config_mdpi.apk $shellDir/config_mdpi.apk")
+            Log.i("SplitSetInstall", "install-write base=$writeBase split=$writeSplit")
             val committed = runShell("pm install-commit $sessionId")
+            Log.i("SplitSetInstall", "install-commit=$committed")
             assertTrue("pm install-commit failed: $committed", committed.contains("Success"))
 
             val paths = runShell("pm path $fixturePackage")
+            Log.i("SplitSetInstall", "pm-path=$paths")
             assertTrue("base member missing after install: $paths", paths.contains("base.apk"))
             assertTrue(
                 "config_mdpi split missing after install: $paths",
-                paths.contains("split_config_mdpi")
+                paths.contains("config_mdpi.apk")
             )
             runShell("pm uninstall $fixturePackage")
             runShell("rm -rf $shellDir")
