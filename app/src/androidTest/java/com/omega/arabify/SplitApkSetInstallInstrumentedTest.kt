@@ -298,7 +298,10 @@ class SplitApkSetInstallInstrumentedTest {
                             }
                         }
                     }
-                    installer.registerSessionCallback(sessionCallback)
+                    installer.registerSessionCallback(
+                        sessionCallback,
+                        android.os.Handler(android.os.Looper.getMainLooper())
+                    )
                     try {
                         val statusIntent = android.app.PendingIntent.getActivity(
                             context,
