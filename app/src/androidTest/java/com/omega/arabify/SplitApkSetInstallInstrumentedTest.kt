@@ -61,9 +61,9 @@ class SplitApkSetInstallInstrumentedTest {
     }
 
     private fun clickSystemInstallConfirmation() {
-        val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(
-            android.app.UiAutomation.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        )
+        // FLAG_RETRIEVE_INTERACTIVE_WINDOWS (= 1) is not in the public SDK
+        // stub, but rootInActiveWindow returns null without it.
+        val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(1)
         val deadline = android.os.SystemClock.uptimeMillis() + 30_000L
         while (android.os.SystemClock.uptimeMillis() < deadline) {
             val root = runCatching { automation.rootInActiveWindow }.getOrNull()
