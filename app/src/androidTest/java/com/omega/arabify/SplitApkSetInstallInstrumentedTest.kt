@@ -233,8 +233,13 @@ class SplitApkSetInstallInstrumentedTest {
                     // command that runs more than a moment, so the broadcast
                     // (EXTRA_STATUS + EXTRA_STATUS_MESSAGE) is the
                     // authoritative verdict, not `pm install-commit` output.
-                    val testContext = instrumentation.context
-                    val statusAction = "com.omega.arabify.test.SPLIT_SET_INSTALL_STATUS"
+                    // The instrumented test runs INSIDE the app process
+                    // (shared uid), so AMS rejects receivers/PendingIntents
+                    // registered under the test package name ("not running in
+                    // process"). Register under the target (app) context; the
+                    // broadcast still delivers in-process to this receiver.
+                    val testContext = context
+                    val statusAction = "com.omega.arabify.SPLIT_SET_INSTALL_STATUS"
                     val statusLatch = java.util.concurrent.CountDownLatch(1)
                     val statusResult = java.util.concurrent.atomic.AtomicReference<Pair<Int, String?>>()
                     val receiver = object : android.content.BroadcastReceiver() {
