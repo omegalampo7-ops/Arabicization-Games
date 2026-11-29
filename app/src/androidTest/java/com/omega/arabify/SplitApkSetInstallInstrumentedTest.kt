@@ -45,6 +45,13 @@ class SplitApkSetInstallInstrumentedTest {
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { String(it.readBytes()) }
     }
 
+    // Raw stdout bytes; no stderr merge, which would corrupt a binary stream.
+    private fun runShellBytes(command: String): ByteArray {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val descriptor = instrumentation.uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+    }
+
     @Test
     fun rebuiltAndSignedSplitSetInstallsOnDevice() {
         runBlocking {
@@ -54,27 +61,40 @@ class SplitApkSetInstallInstrumentedTest {
             handoff.deleteRecursively()
             handoff.mkdirs()
 
-            // The adb push that stages the fixture can race the emulator's
-            // storage mount, so copy with a bounded retry and surface the
-            // shell evidence when the files still do not land.
+            // Shell-to-app file copies through the emulated-storage FUSE view
+            // are unreliable on the CI emulator (a silent cp with a verified
+            // world-readable source never became visible to the app), so the
+            // shell only READS the fixture and streams it over stdout; the app
+            // writes its own handoff files. Bounded retry guards boot races.
             val baseSrc = File(handoff, "base-src.apk")
             val splitSrc = File(handoff, "split-src.apk")
-            var cpFixtureBase = ""
-            var cpFixtureSplit = ""
+            val fixtureDir = "/data/local/tmp/arabify-splitfixture"
+            val baseSize = runShell("wc -c < $fixtureDir/base.apk").trim().toLongOrNull() ?: -1L
+            val splitSize = runShell("wc -c < $fixtureDir/split_config_mdpi.apk").trim().toLongOrNull() ?: -1L
+            var baseBytes = ByteArray(0)
+            var splitBytes = ByteArray(0)
             var attempt = 0
-            while (attempt < 3 && (!baseSrc.isFile || baseSrc.length() == 0L || !splitSrc.isFile || splitSrc.length() == 0L)) {
+            while (attempt < 3 && (baseBytes.size.toLong() != baseSize || splitBytes.size.toLong() != splitSize)) {
                 if (attempt > 0) Thread.sleep(2000)
-                cpFixtureBase = runShell("cp /data/local/tmp/arabify-splitfixture/base.apk ${handoff.absolutePath}/base-src.apk")
-                cpFixtureSplit = runShell("cp /data/local/tmp/arabify-splitfixture/split_config_mdpi.apk ${handoff.absolutePath}/split-src.apk")
+                baseBytes = runShellBytes("cat $fixtureDir/base.apk")
+                splitBytes = runShellBytes("cat $fixtureDir/split_config_mdpi.apk")
                 attempt++
             }
-            val fixtureListing = runShell("ls -la /data/local/tmp/arabify-splitfixture").replace('\n', '|')
+            val fixtureListing = runShell("ls -la $fixtureDir").replace('\n', '|')
             Log.i(
                 "SplitSetInstall",
-                "stage=fixture-copy attempts=$attempt cpBase=${cpFixtureBase.trim()} cpSplit=${cpFixtureSplit.trim()} src=$fixtureListing"
+                "stage=fixture-copy attempts=$attempt base=$baseSize/${baseBytes.size} split=$splitSize/${splitBytes.size} src=$fixtureListing"
             )
-            assertTrue("fixture base APK missing after $attempt attempts: cp=$cpFixtureBase src=$fixtureListing", baseSrc.isFile && baseSrc.length() > 0)
-            assertTrue("fixture split APK missing after $attempt attempts: cp=$cpFixtureSplit src=$fixtureListing", splitSrc.isFile && splitSrc.length() > 0)
+            assertTrue(
+                "fixture base APK unreadable via shell after $attempt attempts: want $baseSize got ${baseBytes.size} src=$fixtureListing",
+                baseSize > 0 && baseBytes.size.toLong() == baseSize
+            )
+            assertTrue(
+                "fixture split APK unreadable via shell after $attempt attempts: want $splitSize got ${splitBytes.size} src=$fixtureListing",
+                splitSize > 0 && splitBytes.size.toLong() == splitSize
+            )
+            baseSrc.writeBytes(baseBytes)
+            splitSrc.writeBytes(splitBytes)
             Log.i("SplitSetInstall", "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}")
 
             val workDir = File(context.cacheDir, "splitset-work")
@@ -140,30 +160,25 @@ class SplitApkSetInstallInstrumentedTest {
                 baseSigners.first().encoded.contentEquals(splitSigners.first().encoded)
             )
 
-            // The split file's install name derives the expected split id:
+            // The split's session name derives the expected split id:
             // "config_mdpi.apk" matches the manifest split="config_mdpi".
-            val shellDir = "/data/local/tmp/arabify-splitset-signed"
-            runShell("rm -rf $shellDir && mkdir -p $shellDir")
+            // pm runs as the shell user, which shares the app's emulated
+            // storage FUSE view, so the session streams the APKs from the
+            // handoff directory in place - no second copy through
+            // /data/local/tmp (that hop proved unreliable on the emulator).
             val shellBase = File(handoff, "install-base.apk")
             val shellSplit = File(handoff, "config_mdpi.apk")
             signedBase.copyTo(shellBase, overwrite = true)
             signedSplit.copyTo(shellSplit, overwrite = true)
-            val cpBase = runShell("cp ${shellBase.absolutePath} $shellDir/base.apk")
-            val cpSplit = runShell("cp ${shellSplit.absolutePath} $shellDir/config_mdpi.apk")
-            val shellListing = runShell("ls -la $shellDir").replace('\n', '|')
             val handoffListing = runShell("ls -la ${handoff.absolutePath}").replace('\n', '|')
-            Log.i(
-                "SplitSetInstall",
-                "stage=staged-for-shell shell=$shellListing handoff=$handoffListing " +
-                    "cpBase=${cpBase.trim()} cpSplit=${cpSplit.trim()}"
+            Log.i("SplitSetInstall", "stage=staged-for-shell handoff=$handoffListing")
+            assertTrue(
+                "shell cannot see staged base: $handoffListing",
+                runShell("test -s ${shellBase.absolutePath} && echo OK").contains("OK")
             )
             assertTrue(
-                "shell base copy failed: cp=$cpBase ls=$shellListing",
-                runShell("test -s $shellDir/base.apk && echo OK").contains("OK")
-            )
-            assertTrue(
-                "shell split copy failed: cp=$cpSplit ls=$shellListing",
-                runShell("test -s $shellDir/config_mdpi.apk && echo OK").contains("OK")
+                "shell cannot see staged split: $handoffListing",
+                runShell("test -s ${shellSplit.absolutePath} && echo OK").contains("OK")
             )
 
             runShell("pm uninstall $fixturePackage")
@@ -171,10 +186,14 @@ class SplitApkSetInstallInstrumentedTest {
             Log.i("SplitSetInstall", "install-create=$created")
             val sessionId = Regex("\\[(\\d+)\\]").find(created)?.groupValues?.get(1)
             assertNotNull("pm install-create failed: $created", sessionId)
-            val baseSize = File(handoff, "install-base.apk").length()
-            val splitSize = File(handoff, "config_mdpi.apk").length()
-            val writeBase = runShell("pm install-write -S $baseSize $sessionId base.apk $shellDir/base.apk")
-            val writeSplit = runShell("pm install-write -S $splitSize $sessionId config_mdpi.apk $shellDir/config_mdpi.apk")
+            val writeBase = runShell(
+                "pm install-write -S ${shellBase.length()} $sessionId base.apk ${shellBase.absolutePath}"
+            )
+            assertTrue("pm install-write base failed: $writeBase", writeBase.contains("Success"))
+            val writeSplit = runShell(
+                "pm install-write -S ${shellSplit.length()} $sessionId config_mdpi.apk ${shellSplit.absolutePath}"
+            )
+            assertTrue("pm install-write split failed: $writeSplit", writeSplit.contains("Success"))
             Log.i("SplitSetInstall", "install-write base=$writeBase split=$writeSplit")
             val committed = runShell("pm install-commit $sessionId")
             Log.i("SplitSetInstall", "install-commit=$committed")
@@ -188,7 +207,6 @@ class SplitApkSetInstallInstrumentedTest {
                 paths.contains("config_mdpi.apk")
             )
             runShell("pm uninstall $fixturePackage")
-            runShell("rm -rf $shellDir")
 
             Log.i("SplitSetInstall", "split-set-installed=true members=2")
             handoff.deleteRecursively()
