@@ -30,8 +30,9 @@ internal data class UnityFsRewriteReport(
  * - Storage blocks are re-chunked and compressed with the same LZ4 block format
  *   the decoder reads (raw lz4-java blocks); blocks that do not compress are
  *   stored uncompressed, which Unity accepts.
- * - The block info keeps its original codec only for NONE/LZ4; LZMA block-info
- *   bundles are refused rather than recompressed with an untested encoder.
+ * - The block info keeps its original codec: NONE and LZ4 pass through, and
+ *   LZMA block info is recompressed as Unity's raw LZMA1 layout (verified
+ *   through the strict decoder round-trip).
  * - The rebuilt bundle is written to a sibling temporary file, decoded and
  *   byte-verified there, then atomically published. A failed write/verification
  *   never deletes or truncates an existing destination.
@@ -187,7 +188,7 @@ internal object UnityFsBundleRewriter {
                     buffer.copyOf(written)
                 }
                 UnityCompressionCodec.LZMA_ALONE ->
-                    error("حزم UnityFS بترميز LZMA لبيانات الفهرس غير مدعومة لإعادة البناء بعد.")
+                    lzmaCompressUnityBlockInfo(infoBytes, rewriteLimits.maxLzmaMemoryBytes)
             }
 
             // File layout (block info at start or at end), computed before
@@ -268,6 +269,38 @@ internal object UnityFsBundleRewriter {
             temporaryOutput?.delete()
             workDir.deleteRecursively()
         }
+    }
+
+    /**
+     * Compresses block info the way Unity writes it: a raw LZMA1 stream
+     * prefixed with only the 5-byte properties/dictionary header. XZ for Java
+     * emits the LZMA-alone container (which adds an 8-byte uncompressed-size
+     * field after the properties), so the size field is stripped back out;
+     * the block metadata already carries the size. The preset is the highest
+     * whose encoder fits the LZMA memory budget. Output round-trips through
+     * the same strict decoder path that reads Unity-produced bundles.
+     */
+    private fun lzmaCompressUnityBlockInfo(data: ByteArray, memoryBudgetBytes: Long): ByteArray {
+        var options: org.tukaani.xz.LZMA2Options? = null
+        for (preset in 9 downTo 0) {
+            val candidate = org.tukaani.xz.LZMA2Options(preset)
+            val encoderBytes = 2L * candidate.dictSize + 2L * 1024L * 1024L
+            if (encoderBytes <= memoryBudgetBytes) {
+                options = candidate
+                break
+            }
+        }
+        requireNotNull(options) { "ميزانية الذاكرة لا تسمح بضغط فهرس الحزمة بترميز LZMA بأمان." }
+        val alone = ByteArrayOutputStream()
+        val lzmaOut = org.tukaani.xz.LZMAOutputStream(alone, options, data.size.toLong())
+        lzmaOut.write(data)
+        lzmaOut.finish()
+        val bytes = alone.toByteArray()
+        require(bytes.size >= 13) { "ناتج ترميز LZMA أقصر من ترويسته." }
+        val stripped = ByteArray(bytes.size - 8)
+        System.arraycopy(bytes, 0, stripped, 0, 5)
+        System.arraycopy(bytes, 13, stripped, 5, bytes.size - 13)
+        return stripped
     }
 
     private fun readBundleHeader(input: File): Pair<UnityArchiveHeader, ByteArray> {

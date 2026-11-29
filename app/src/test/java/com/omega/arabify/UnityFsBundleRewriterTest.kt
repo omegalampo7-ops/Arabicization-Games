@@ -73,6 +73,7 @@ class UnityFsBundleRewriterTest {
   }
   val infoBytes = info.toByteArray()
   val compressedInfo = when (infoCodecFlags) {
+   0x1L -> lzmaUnityBlockInfo(infoBytes)
    0x2L -> lz4(infoBytes)
    else -> infoBytes
   }
@@ -180,13 +181,44 @@ class UnityFsBundleRewriterTest {
   output.delete()
  }
 
- @Test fun lzmaBlockInfoBundleIsRefused() {
-  // Header flags codec 1 (LZMA) for the block info: the rewriter must refuse
-  // rather than emit an encoder format it has not verified.
+ private fun lzmaUnityBlockInfo(raw: ByteArray): ByteArray {
+  // Unity layout: raw LZMA1 stream with only the 5-byte properties header.
+  val alone = java.io.ByteArrayOutputStream()
+  val out = org.tukaani.xz.LZMAOutputStream(alone, org.tukaani.xz.LZMA2Options(6), raw.size.toLong())
+  out.write(raw)
+  out.finish()
+  val bytes = alone.toByteArray()
+  val stripped = ByteArray(bytes.size - 8)
+  System.arraycopy(bytes, 0, stripped, 0, 5)
+  System.arraycopy(bytes, 13, stripped, 5, bytes.size - 13)
+  return stripped
+ }
+
+ @Test fun lzmaBlockInfoBundleRewritesAndKeepsCodec() {
+  // Real LZMA block info: the rewriter recompresses it with Unity's raw
+  // LZMA1 layout and the strict decoder verifies the result end to end.
+  val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(1000) { 1 })
+  val nodeB = FixtureNode("CAB-bbbb", 4, ByteArray(500) { 2 })
+  val bundle = buildBundle(listOf(nodeA, nodeB), infoCodecFlags = 0x1L)
+  val output = File.createTempFile("arabify-bundle-lzma-out", ".unity3d")
+  val replacement = ByteArray(1200) { 3 }
+
+  val report = UnityFsBundleRewriter.rewriteNode(bundle, output, "CAB-aaaa", replacement)
+
+  assertEquals(replacement.size.toLong(), report.newNodeBytes)
+  assertEquals(1000L, report.oldNodeBytes)
+  // Header flags keep codec 1 (LZMA) in the low 6 bits of the flags field.
+  val flagsPos = "UnityFS".length + 1 + 4 + "5.x".length + 1 + "2019.4.40f1".length + 1 + 8 + 4 + 4
+  assertEquals(1, output.readBytes()[flagsPos + 3].toInt() and 0x3F)
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun corruptLzmaBlockInfoIsRefusedAtDecodeTime() {
+  // Header flags codec 1 (LZMA) for the block info but the payload is not
+  // LZMA data: the decoder must fail cleanly, never guess.
   val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(100) { 1 })
   val bundle = buildBundle(listOf(nodeA), infoCodecFlags = 0x0L)
-  // Flip the header flags field to codec 1 (LZMA) without actually LZMA-encoding
-  // the block info: the rewriter must fail cleanly, not guess.
   val file = File.createTempFile("arabify-bundle-lzma", ".unity3d")
   val headerTail = bundle.readBytes()
   val flagsPos = "UnityFS".length + 1 + 4 + "5.x".length + 1 + "2019.4.40f1".length + 1 + 8 + 4 + 4

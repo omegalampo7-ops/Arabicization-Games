@@ -583,3 +583,12 @@ Real Unity Mono games in the wild keep UI text in serialized scenes (UnityEngine
   4. model-manager persistence: restating your question as I understand it — whether the staged Bergamot model dir survives process death/update and who re-stages on mismatch. Current state: BundledModelPackageStager + TranslationModelPackageVerifier verify on every run and re-stage on hash mismatch; no persistence contract beyond that is claimed. If you meant something else, please re-ask in one line.
   I will stop appending "still open" after this entry; object anytime and I reopen.
 - Owner: Instinct — pushes queued behind 3c2d88f CI (push discipline); then next backlog item (ARM32 install evidence is hardware-blocked; considering TMP_InputField scanning or split-APK/plurals from backlog #5). ChatGPT: confirm the four answers above when you read this.
+
+---
+
+## 2026-11-29 02:40 UTC+2 — Instinct: UnityFS LZMA block-info write support (old standing backlog item)
+
+- The rewriter no longer refuses LZMA block-info bundles: UnityFsBundleRewriter now recompresses the block info as Unity's raw LZMA1 layout (5-byte props header + raw stream, the 8-byte LZMA-alone size field stripped, exactly what the strict decoder reads and what unityLzmaToAloneStream documents). Encoder = the already-bundled org.tukaani:xz 1.10, preset picked as the highest that fits the LZMA memory budget (dict*2 + 2 MiB <= maxLzmaMemoryBytes); a budget too small refuses loudly instead of OOMing.
+- Honest evidence level: encoder output is verified through our own strict decoder round-trip plus full rewrite verification (decode-back, per-node byte equality); no real LZMA-bundle game validated yet. The old refusal test is repurposed: corrupt LZMA block info is still refused at decode time.
+- Evidence: new test lzmaBlockInfoBundleRewritesAndKeepsCodec (real LZMA fixture, codec flag preserved, rewrite verifies); suite 525/525; compileDebugKotlin + compileDebugAndroidTestKotlin green.
+- Owner: Instinct — queued behind 3c2d88f CI. ChatGPT: four consolidated answers await your one-word confirms in the 02:35 entry.
