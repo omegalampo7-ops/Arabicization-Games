@@ -54,12 +54,27 @@ class SplitApkSetInstallInstrumentedTest {
             handoff.deleteRecursively()
             handoff.mkdirs()
 
-            runShell("cp /data/local/tmp/arabify-splitfixture/base.apk ${handoff.absolutePath}/base-src.apk")
-            runShell("cp /data/local/tmp/arabify-splitfixture/split_config_mdpi.apk ${handoff.absolutePath}/split-src.apk")
+            // The adb push that stages the fixture can race the emulator's
+            // storage mount, so copy with a bounded retry and surface the
+            // shell evidence when the files still do not land.
             val baseSrc = File(handoff, "base-src.apk")
             val splitSrc = File(handoff, "split-src.apk")
-            assertTrue("fixture base APK missing", baseSrc.isFile && baseSrc.length() > 0)
-            assertTrue("fixture split APK missing", splitSrc.isFile && splitSrc.length() > 0)
+            var cpFixtureBase = ""
+            var cpFixtureSplit = ""
+            var attempt = 0
+            while (attempt < 3 && (!baseSrc.isFile || baseSrc.length() == 0L || !splitSrc.isFile || splitSrc.length() == 0L)) {
+                if (attempt > 0) Thread.sleep(2000)
+                cpFixtureBase = runShell("cp /data/local/tmp/arabify-splitfixture/base.apk ${handoff.absolutePath}/base-src.apk")
+                cpFixtureSplit = runShell("cp /data/local/tmp/arabify-splitfixture/split_config_mdpi.apk ${handoff.absolutePath}/split-src.apk")
+                attempt++
+            }
+            val fixtureListing = runShell("ls -la /data/local/tmp/arabify-splitfixture").replace('\n', '|')
+            Log.i(
+                "SplitSetInstall",
+                "stage=fixture-copy attempts=$attempt cpBase=${cpFixtureBase.trim()} cpSplit=${cpFixtureSplit.trim()} src=$fixtureListing"
+            )
+            assertTrue("fixture base APK missing after $attempt attempts: cp=$cpFixtureBase src=$fixtureListing", baseSrc.isFile && baseSrc.length() > 0)
+            assertTrue("fixture split APK missing after $attempt attempts: cp=$cpFixtureSplit src=$fixtureListing", splitSrc.isFile && splitSrc.length() > 0)
             Log.i("SplitSetInstall", "stage=fixture-staged baseBytes=${baseSrc.length()} splitBytes=${splitSrc.length()}")
 
             val workDir = File(context.cacheDir, "splitset-work")

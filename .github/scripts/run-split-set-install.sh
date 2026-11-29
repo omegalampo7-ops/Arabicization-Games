@@ -14,6 +14,10 @@ adb shell rm -rf /data/local/tmp/arabify-splitfixture || true
 adb shell mkdir -p /data/local/tmp/arabify-splitfixture
 adb push build/split-fixture/base.apk /data/local/tmp/arabify-splitfixture/base.apk >/dev/null
 adb push build/split-fixture/split_config_mdpi.apk /data/local/tmp/arabify-splitfixture/split_config_mdpi.apk >/dev/null
+staged_listing="$(adb shell ls -la /data/local/tmp/arabify-splitfixture 2>&1 | tr '\n' '|')"
+echo "::notice::Split fixture staged on device: $staged_listing"
+echo "$staged_listing" | grep -q 'base.apk' || { echo "::error::split fixture base.apk missing on device after push: $staged_listing"; exit 1; }
+echo "$staged_listing" | grep -q 'split_config_mdpi.apk' || { echo "::error::split fixture split_config_mdpi.apk missing on device after push: $staged_listing"; exit 1; }
 adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
 
 test_status=0
