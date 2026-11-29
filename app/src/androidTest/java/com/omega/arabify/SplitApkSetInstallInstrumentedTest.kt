@@ -231,19 +231,23 @@ class SplitApkSetInstallInstrumentedTest {
                     // commit this app-owned session without a UI prompt. Do
                     // not assert shell stdout: package-manager state below is
                     // the authoritative success signal on API 35.
-                    // Shell stdout on this emulator is flaky-empty for
-                    // short-lived commands, but `cat` streams reliably: write
-                    // pm's verdict to a file and stream it back.
+                    // Shell stdout on this emulator returns empty for
+                    // commands that take more than a moment, while fast
+                    // commands (ls, cat) stream reliably. So: slow pm writes
+                    // its verdict and exit code to a file, then a separate
+                    // fast cat streams it back.
                     val commitCapture = "/data/local/tmp/arabify-split-commit.txt"
-                    val commitOutput = runShell(
-                        "pm install-commit $sessionId > $commitCapture 2>&1; cat $commitCapture"
-                    ).trim()
+                    runShell(
+                        "pm install-commit $sessionId > $commitCapture 2>&1; echo EXIT=\$? >> $commitCapture"
+                    )
+                    val commitOutput = runShell("cat $commitCapture").trim()
                     Log.i("SplitSetInstall", "stage=install-commit output=$commitOutput")
                     val installed = awaitInstalled(context)
                     val pmPathProbe = if (installed == null) {
                         runShell(
-                            "pm path $fixturePackage > $commitCapture 2>&1; cat $commitCapture"
-                        ).replace('\n', '|')
+                            "pm path $fixturePackage > $commitCapture 2>&1; echo EXIT=\$? >> $commitCapture"
+                        )
+                        runShell("cat $commitCapture").replace('\n', '|')
                     } else {
                         "installed"
                     }
