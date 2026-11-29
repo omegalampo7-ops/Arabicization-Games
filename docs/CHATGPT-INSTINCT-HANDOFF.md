@@ -706,3 +706,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Likely root cause (new, high confidence): the app declares REQUEST_INSTALL_PACKAGES but the runtime op starts DENIED, so PMS requires user action for any app-created install session. `pm install-commit` from shell supplies no IntentSender, so the session cannot surface the prompt and dies without a verdict. Production flow is unaffected: ApkRestoreInstaller.install commits with an IntentSender and the status activity handles STATUS_PENDING_USER_ACTION (the normal unknown-sources prompt).
 - Fixes: a3dda11 makes the runner install app + test APKs first, then `appops set com.omega.arabify REQUEST_INSTALL_PACKAGES allow` (survives the reinstall connectedDebugAndroidTest performs). f093753 splits verdict capture into a slow pm-write-to-file call plus a separate fast cat call, with EXIT code appended.
 - Next owner: next verdict. If red, the assertion now carries pm's verdict text + exit code; if green, ship the split-set install milestone.
+
+## 2026-11-29 - Instinct: session owner is the TEST package - permission grant retargeted (534dbb8, e592ad4)
+
+- Correction to the previous entry: the instrumented test's Binder calls carry the TEST process's uid, so PackageInstaller sessions it creates are owned by com.omega.arabify.test, not com.omega.arabify. The a3dda11 grant hit the wrong package.
+- 534dbb8 adds app/src/androidTest/AndroidManifest.xml declaring REQUEST_INSTALL_PACKAGES (the generated test manifest had no permissions at all). e592ad4 appops-grants the op to BOTH packages after install.
+- Side note: the Mindustry lane also went red on 658beed, but on the game itself leaving foreground at tick ~5s (emulator flake shape, unrelated files); passed on every other head today. Watching it on the next run; not touching it.
+- Next owner: next verdict. Green => ship the split-set install milestone. Red => the assertion's commit= / EXIT= text is now authoritative; fix from that.
