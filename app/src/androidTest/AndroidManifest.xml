@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <!-- The test process owns the PackageInstaller session it creates, so the
+      test APK itself must declare the unknown-sources permission for PMS to
+      accept its install sessions without a user-action prompt. -->
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>
