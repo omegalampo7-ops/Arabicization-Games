@@ -26,7 +26,11 @@ adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
 # survives the reinstall connectedDebugAndroidTest performs.
 gradle installDebug installDebugAndroidTest
 adb shell appops set com.omega.arabify REQUEST_INSTALL_PACKAGES allow
+# The instrumented test runs in the test APK's process, so sessions it
+# creates are owned by com.omega.arabify.test - grant that package too.
+adb shell appops set com.omega.arabify.test REQUEST_INSTALL_PACKAGES allow
 adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES
+adb shell appops get com.omega.arabify.test REQUEST_INSTALL_PACKAGES
 
 test_status=0
 if gradle connectedDebugAndroidTest \
