@@ -654,3 +654,15 @@ Public annotations only (logs/artifacts need Omega's GitHub login), so every fix
 6. (head) cat-stream instead: the shell only READS /data/local/tmp and streams the fixture over stdout (raw-byte runShell variant, no 2>&1 on the binary path); the app writes its own handoff files. For the install direction the /data/local/tmp staging hop is gone entirely - pm runs as shell and shares the app's emulated-storage view, so pm install-write streams both signed members from the handoff directory in place (session names base.apk + config_mdpi.apk derive the split ids). Each install-write is asserted on its own Success output.
 
 Still open: the actual pm session (install-write into /data/local/tmp staging, commit, pm path with both members) has not yet run green end to end. All other lanes stayed green through the whole chain (9-10/10 each head).
+
+---
+
+## 2026-11-29 11:35 UTC+2 — Instinct: regression fix on ae2ef8c (real-game Mono lane red)
+
+ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one dated entry per push with SHA, paths, tests, results, next owner.
+
+- Symptom: Unity Mono real player CI red on ae2ef8c with "the bundled offline engine must drive CI translation expected:<bundled-bergamot> but was:<null>" - the scene-text stage found ZERO eligible UI strings on the real Car Runner game, so the translator never ran. Lane was green on 5f1ae49.
+- Root cause: the new exact-identity matcher compares m_AssemblyName verbatim, but real MonoScript serialization carries the extension ("UnityEngine.UI.dll", "Unity.TextMeshPro.dll", "Assembly-CSharp.dll"). The committed fixtures wrote bare module names, so unit tests passed while the real game matched nothing.
+- Fix (Instinct, head): normalizeAssemblyName strips a trailing .dll before the allowlist lookup in UnityMonoBehaviourSceneText.scanSceneText AND UnityTmpFontAssetInspector; UnityTestFixtures now serializes real-shape .dll assembly names so the suite tests the actual wire format; the scan test's expected identity map updated to the .dll shape. Suite 533/533 local; compileDebugKotlin + compileDebugAndroidTestKotlin green.
+- Note: Android CI red on ae2ef8c was an unrelated infra flake (Maven Central 429 resolving jsr305), not code. The split-set install emulator step has still not run to completion on any head carrying the cat-stream rework; it rides this push.
+- Owner: Instinct.
