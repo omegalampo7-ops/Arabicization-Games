@@ -175,16 +175,12 @@ class SplitApkSetInstallInstrumentedTest {
             val shellSplit = File(handoff, "config_mdpi.apk")
             signedBase.copyTo(shellBase, overwrite = true)
             signedSplit.copyTo(shellSplit, overwrite = true)
+            // No test -s probe here: executeShellCommand output capture is
+            // flaky on the CI emulator (a passing probe returned empty
+            // output while ls of the same directory worked), so the
+            // authoritative check is pm install-write's own result below.
             val handoffListing = runShell("ls -la ${handoff.absolutePath}").replace('\n', '|')
             Log.i("SplitSetInstall", "stage=staged-for-shell handoff=$handoffListing")
-            assertTrue(
-                "shell cannot see staged base: $handoffListing",
-                runShell("test -s ${shellBase.absolutePath} && echo OK").contains("OK")
-            )
-            assertTrue(
-                "shell cannot see staged split: $handoffListing",
-                runShell("test -s ${shellSplit.absolutePath} && echo OK").contains("OK")
-            )
 
             runShell("pm uninstall $fixturePackage")
             val created = runShell("pm install-create")
