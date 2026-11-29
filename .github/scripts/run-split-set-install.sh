@@ -55,7 +55,12 @@ for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursiv
 if not found:
     print("::error::SplitSetInstall: no failure details parsed from test XMLs (test may not have run)")
 PY
-  tail -n 10 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
+  adb logcat -d -v threadtime > "$EVIDENCE_DIR/full-logcat.txt" || true
+  grep -E 'PackageManager|PackageInstaller|installd|InstallSession' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
+    | tail -n 8 | sed 's/["%]//g' | while IFS= read -r pm_line; do
+    [[ -n "$pm_line" ]] && echo "::error::SplitSetInstall pm-logcat: ${pm_line:0:400}" >&2
+  done || true
+  tail -n 5 "$EVIDENCE_DIR/instrumentation.log" 2>/dev/null | sed 's/["%]//g' | while IFS= read -r log_line; do
     [[ -n "$log_line" ]] && echo "::error::SplitSetInstall logcat: ${log_line:0:400}" >&2
   done || true
   echo "::error::SplitApkSetInstallInstrumentedTest failed with exit $test_status; device and crash evidence were captured." >&2
