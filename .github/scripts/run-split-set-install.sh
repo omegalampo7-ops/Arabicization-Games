@@ -32,6 +32,11 @@ adb shell appops set com.omega.arabify.test REQUEST_INSTALL_PACKAGES allow
 adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES
 adb shell appops get com.omega.arabify.test REQUEST_INSTALL_PACKAGES
 
+# The bundled-model translation can log for minutes; keep the ring buffer
+# large enough that SplitSetInstall/ApkRestore stage lines survive until the
+# post-run dump.
+adb logcat -G 4M || true
+
 test_status=0
 if gradle connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.SplitApkSetInstallInstrumentedTest \
@@ -68,7 +73,7 @@ if not found:
     print("::error::SplitSetInstall: no failure details parsed from test XMLs (test may not have run)")
 PY
   adb logcat -d -v threadtime > "$EVIDENCE_DIR/full-logcat.txt" || true
-  grep -E 'PackageManager|PackageInstaller|installd|InstallSession|ActivityTaskManager' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
+  grep -E 'PackageManager|PackageInstaller|installd|InstallSession|ActivityTaskManager|AndroidRuntime' "$EVIDENCE_DIR/full-logcat.txt" 2>/dev/null \
     | grep -vE ':[[:space:]]+at[[:space:]]' \
     | tail -n 10 | sed 's/["%]//g' | while IFS= read -r pm_line; do
     [[ -n "$pm_line" ]] && echo "::error::SplitSetInstall pm-logcat: ${pm_line:0:400}" >&2
