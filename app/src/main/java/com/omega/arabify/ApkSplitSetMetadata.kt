@@ -1,7 +1,7 @@
 package com.omega.arabify
 
 import com.reandroid.apk.ApkModule
-import com.reandroid.arsc.value.DataType
+import com.reandroid.arsc.value.ValueType
 import java.io.File
 import java.util.Locale
 
@@ -51,9 +51,9 @@ internal object ApkSplitSetMetadata {
             // ARSCLib 1.4 exposes the ordinary versionCode; read the optional
             // major attribute directly so split members cannot differ silently.
             val majorAttribute = root.searchAttributeByName("versionCodeMajor")
-            val majorCode = when (majorAttribute?.getDataType()) {
+            val majorCode = when (majorAttribute?.getValueType()) {
                 null -> 0L
-                DataType.DEC, DataType.HEX -> majorAttribute.getData().toLong()
+                ValueType.DEC, ValueType.HEX -> majorAttribute.getData().toLong()
                 else -> throw IllegalArgumentException("versionCodeMajor ليس عددًا صحيحًا داخل ${apk.name}")
             }
             require(majorCode in 0..Int.MAX_VALUE.toLong()) {
@@ -69,9 +69,9 @@ internal object ApkSplitSetMetadata {
             }
 
             val featureAttribute = root.searchAttributeByName("isFeatureSplit")
-            val isFeatureSplit = when (featureAttribute?.getDataType()) {
+            val isFeatureSplit = when (featureAttribute?.getValueType()) {
                 null -> false
-                DataType.BOOLEAN -> featureAttribute.getDataAsBoolean()
+                ValueType.BOOLEAN -> featureAttribute.getValueAsBoolean()
                 else -> throw IllegalArgumentException("isFeatureSplit ليس قيمة Boolean داخل ${apk.name}")
             }
 
@@ -82,10 +82,10 @@ internal object ApkSplitSetMetadata {
                 val element = usesSplitElements.next()
                 val dependency = element.searchAttributeByName("name")
                     ?: throw IllegalArgumentException("وسم uses-split بلا android:name داخل ${apk.name}")
-                require(dependency.getDataType() == DataType.STRING) {
+                require(dependency.getValueType() == ValueType.STRING) {
                     "قيمة uses-split ليست نصًا داخل ${apk.name}"
                 }
-                val dependencyName = dependency.getDataAsString()?.takeIf { it.isNotBlank() }
+                val dependencyName = dependency.getValueAsString()?.takeIf { it.isNotBlank() }
                     ?: throw IllegalArgumentException("اسم اعتماد uses-split فارغ داخل ${apk.name}")
                 usesSplitNames += dependencyName
             }
@@ -189,10 +189,10 @@ internal object ApkSplitSetMetadata {
         apkName: String
     ): String? {
         val attribute = root.searchAttributeByName(attributeName) ?: return null
-        require(attribute.getDataType() == DataType.STRING) {
+        require(attribute.getValueType() == ValueType.STRING) {
             "$attributeName ليس نصًا داخل $apkName"
         }
-        return attribute.getDataAsString()?.takeIf { it.isNotBlank() }
+        return attribute.getValueAsString()?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("$attributeName فارغ داخل $apkName")
     }
 

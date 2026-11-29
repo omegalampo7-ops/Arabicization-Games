@@ -1040,3 +1040,9 @@ repackage + run-as).
 - The Android 15 split-install instrumentation now checks the actual fixture's parsed config_mdpi identity and matching long version code. Added JVM regressions for package/version mismatches, versionCodeMajor, duplicate/case-colliding IDs, missing dependencies, dependency cycles, invalid config targets, and unsafe names.
 - Exact-head baseline evidence before this change: Android JVM XML reported 77 suites / 534 tests / 0 failures / 0 errors / 0 skipped. The Bergamot offline run passed both on-device tests with airplane mode enabled and zero internet-capable networks. The Android CI build and remaining emulator lanes were still running; Unity Mono's run failed during Gradle dependency resolution because Maven Central returned HTTP 429, before its instrumentation test could run.
 - This entry records implementation and regression coverage only. The new commit's CI, split-install instrumentation, and APK artifact must be checked separately before treating the change as verified.
+
+
+## Entry 94 — ARSCLib 1.4 API correction (2026-11-29)
+
+- Exact-head CI for 6cc47a28 caught a compile-time API mismatch in the new split-manifest reader: the project pins ARSCLib 1.4.0, whose public API uses ValueType / getValueType / getValueAsString / getValueAsBoolean rather than the newer DataType / getDataType / getDataAs* names.
+- Corrected the reader to the pinned 1.4.0 API. The failing exact-head Android/CodeQL/game-lane builds are recorded as real compile failures, not environmental flakes. The next SHA must re-run the JVM suite, CodeQL extraction, and API-35 split-install instrumentation before this work is considered validated.
