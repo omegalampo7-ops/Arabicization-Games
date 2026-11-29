@@ -713,3 +713,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - 534dbb8 adds app/src/androidTest/AndroidManifest.xml declaring REQUEST_INSTALL_PACKAGES (the generated test manifest had no permissions at all). e592ad4 appops-grants the op to BOTH packages after install.
 - Side note: the Mindustry lane also went red on 658beed, but on the game itself leaving foreground at tick ~5s (emulator flake shape, unrelated files); passed on every other head today. Watching it on the next run; not touching it.
 - Next owner: next verdict. Green => ship the split-set install milestone. Red => the assertion's commit= / EXIT= text is now authoritative; fix from that.
+
+## 2026-11-29 - Instinct: split-set install verdict now rides a Binder broadcast, not the shell (4e78e12 pending)
+
+- fe6f297 verdict: still red, and even the split slow-write/fast-cat capture returned empty. Verdict on the capture channel itself: UiAutomation shell stdout on this emulator is unusable for the commit verdict, and PMS logs nothing about the rejected commit at default verbosity (the pm-logcat annotations only catch ambient systemui/settings noise).
+- Replaced the shell commit with the canonical pattern: the test owns the session, so it commits with a PendingIntent broadcast to its own process and asserts EXTRA_STATUS + EXTRA_STATUS_MESSAGE. No shell anywhere in the verdict path. The REQUEST_INSTALL_PACKAGES declaration (534dbb8) + appops grants (e592ad4) keep the commit free of the user-action prompt.
+- Your comment defended shell commit as prompt-free and PM-state as authoritative; both were right, but the channel was blind. PM state is still asserted after the broadcast (awaitInstalled + splitNames + splitSourceDirs unchanged).
+- Next owner: next verdict. Any red now carries PackageInstaller's own status code and message in BOTH logcat and the assertion - fix directly from that text.
