@@ -1,5 +1,6 @@
 package com.omega.arabify
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -14,14 +15,30 @@ class ApkSplitSetMetadataTest {
         splitName: String? = null,
         isFeatureSplit: Boolean = false,
         usesSplitName: String? = null,
-        configForSplit: String? = null
-    ) = ApkSplitSetIdentity(packageName, version, splitName, isFeatureSplit, usesSplitName, configForSplit)
+        configForSplit: String? = null,
+        isSplitRequired: Boolean = false,
+        requiredSplitTypes: Set<String> = emptySet(),
+        splitTypes: Set<String> = emptySet()
+    ) = ApkSplitSetIdentity(
+        packageName, version, splitName, isFeatureSplit, usesSplitName, configForSplit,
+        isSplitRequired, requiredSplitTypes, splitTypes
+    )
 
-    private fun feature(name: String, dependency: String? = null, version: Long = versionCode) =
-        ApkSplitSetIdentity(packageName, version, name, true, dependency, null)
+    private fun feature(
+        name: String,
+        dependency: String? = null,
+        version: Long = versionCode,
+        requiredSplitTypes: Set<String> = emptySet(),
+        splitTypes: Set<String> = emptySet()
+    ) = ApkSplitSetIdentity(packageName, version, name, true, dependency, null, false, requiredSplitTypes, splitTypes)
 
-    private fun config(name: String, target: String? = null, version: Long = versionCode) =
-        ApkSplitSetIdentity(packageName, version, name, false, null, target)
+    private fun config(
+        name: String,
+        target: String? = null,
+        version: Long = versionCode,
+        requiredSplitTypes: Set<String> = emptySet(),
+        splitTypes: Set<String> = emptySet()
+    ) = ApkSplitSetIdentity(packageName, version, name, false, null, target, false, requiredSplitTypes, splitTypes)
 
     private fun assertRejected(block: () -> Unit) {
         assertThrows(IllegalArgumentException::class.java) { block() }
@@ -44,6 +61,68 @@ class ApkSplitSetMetadataTest {
             ),
             packageName
         )
+    }
+
+    @Test
+    fun acceptsRequiredSplitTypesOfferedAcrossMembers() {
+        ApkSplitSetMetadata.validate(
+            listOf(
+                base(requiredSplitTypes = setOf("abi", "density", "language")),
+                config("config.arm64", splitTypes = setOf("abi")),
+                config("config.mdpi", splitTypes = setOf("density")),
+                config("config.en", splitTypes = setOf("language"))
+            ),
+            packageName
+        )
+    }
+
+    @Test
+    fun rejectsMissingRequiredSplitType() {
+        assertRejected {
+            ApkSplitSetMetadata.validate(
+                listOf(
+                    base(requiredSplitTypes = setOf("abi", "density", "language")),
+                    config("config.arm64", splitTypes = setOf("abi")),
+                    config("config.en", splitTypes = setOf("language"))
+                ),
+                packageName
+            )
+        }
+    }
+
+    @Test
+    fun rejectsLegacySplitRequiredWithoutAnySplit() {
+        assertRejected { ApkSplitSetMetadata.validate(listOf(base(isSplitRequired = true)), packageName) }
+    }
+
+    @Test
+    fun acceptsLegacySplitRequiredWhenAtLeastOneSplitExists() {
+        ApkSplitSetMetadata.validate(listOf(base(isSplitRequired = true), config("config.arm64")), packageName)
+    }
+
+    @Test
+    fun parsesCommaSeparatedSplitTypesWithWhitespace() {
+        assertEquals(
+            setOf("abi", "density", "language"),
+            ApkSplitSetMetadata.parseSplitTypeList(" abi, density ,language ", "splitTypes", "fixture.apk")
+        )
+    }
+
+    @Test
+    fun rejectsMalformedSplitTypeNamesAndEmptyTokens() {
+        listOf("abi,,density", "abi,", ",density", "9density", "bad-name", "../escape", " ", ".").forEach { value ->
+            assertRejected {
+                ApkSplitSetMetadata.parseSplitTypeList(value, "splitTypes", "fixture.apk")
+            }
+        }
+    }
+
+    @Test
+    fun rejectsExcessiveSplitTypeCount() {
+        val value = (0 until 65).joinToString(",") { "type$it" }
+        assertRejected {
+            ApkSplitSetMetadata.parseSplitTypeList(value, "splitTypes", "fixture.apk")
+        }
     }
 
     @Test

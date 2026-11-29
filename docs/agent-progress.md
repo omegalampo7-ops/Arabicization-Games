@@ -1046,3 +1046,15 @@ repackage + run-as).
 
 - Exact-head CI for 6cc47a28 caught a compile-time API mismatch in the new split-manifest reader: the project pins ARSCLib 1.4.0, whose public API uses ValueType / getValueType / getValueAsString / getValueAsBoolean rather than the newer DataType / getDataType / getDataAs* names.
 - Corrected the reader to the pinned 1.4.0 API. The failing exact-head Android/CodeQL/game-lane builds are recorded as real compile failures, not environmental flakes. The next SHA must re-run the JVM suite, CodeQL extraction, and API-35 split-install instrumentation before this work is considered validated.
+
+
+## Entry 95 — Validate requiredSplitTypes and splitTypes before Split APK restore (2026-11-29)
+
+- Baseline: exact feature-branch HEAD `f44f03ebb5bad502e4a465cb1077ee82a04f6ec1`; PR #2 remains Draft and unmerged.
+- Issue #3 still had a documented hole: the restore preflight compared package/version/split identity and dependencies, but did not parse Android's `requiredSplitTypes` and `splitTypes` attributes. A set could therefore be internally consistent by split name while still omitting a required ABI, density, or language split.
+- Added bounded parsing for both comma-separated attributes using the pinned ARSCLib 1.4 `ValueType.STRING` API, Android-compatible split-type name validation, a 64-token cap, and legacy `isSplitRequired` boolean parsing. Validation now unions requirements/offers across all staged members and refuses a required type that is not offered, or a legacy split-required base with no split members.
+- Added JVM cases for complete ABI/density/language coverage, missing types, legacy split-required behavior, whitespace normalization, malformed/empty/path-like names, and excessive token counts.
+- Updated the synthetic API-35 base/config fixture to require and offer `density`; the instrumentation test asserts the values read back from both binary manifests before exercising the production PackageInstaller session.
+- Official AOSP parsing/installer behavior was cross-checked against `ApkLiteParseUtils.parseRequiredSplitTypes` and `PackageInstallerSession`: requirements and offered types are accumulated across staged APK members and missing required types cause installation rejection. This implementation remains deliberately fail-closed before session creation.
+- Validation status: implementation and fixture changes are committed on the feature branch; exact-head JVM, API-35 split-install, lint, and security workflows must complete before this entry can be considered validated. No local Gradle/Android SDK/emulator result is claimed.
+- Backlog: (1) exact-head CI and API-35 install result for this entry; (2) finish file-backed UnityFS rewriting and memory-bound proof; (3) obtain a legally redistributable Unity Mono Player that can install/launch after scene-text localization; (4) extend real TMP and Arabic font/layout fixtures; (5) model update/recovery and physical ARM64 thermal/memory tests. IL2CPP and Unreal remain unsupported.

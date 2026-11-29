@@ -165,6 +165,9 @@ class SplitApkSetInstallInstrumentedTest {
                 assertNull("base APK must not declare a split name", baseIdentity.splitName)
                 assertEquals("config_mdpi", splitIdentity.splitName)
                 assertEquals(baseIdentity.longVersionCode, splitIdentity.longVersionCode)
+                assertTrue("legacy isSplitRequired was not parsed", baseIdentity.isSplitRequired)
+                assertEquals(setOf("density"), baseIdentity.requiredSplitTypes)
+                assertEquals(setOf("density"), splitIdentity.splitTypes)
                 ApkSplitSetMetadata.validate(listOf(baseIdentity, splitIdentity), fixturePackage)
 
                 val backup = VerifiedApkBackup(
