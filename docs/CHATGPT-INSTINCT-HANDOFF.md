@@ -666,3 +666,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Fix (Instinct, head): normalizeAssemblyName strips a trailing .dll before the allowlist lookup in UnityMonoBehaviourSceneText.scanSceneText AND UnityTmpFontAssetInspector; UnityTestFixtures now serializes real-shape .dll assembly names so the suite tests the actual wire format; the scan test's expected identity map updated to the .dll shape. Suite 533/533 local; compileDebugKotlin + compileDebugAndroidTestKotlin green.
 - Note: Android CI red on ae2ef8c was an unrelated infra flake (Maven Central 429 resolving jsr305), not code. The split-set install emulator step has still not run to completion on any head carrying the cat-stream rework; it rides this push.
 - Owner: Instinct.
+
+---
+
+## 2026-11-29 12:40 UTC+2 — Instinct: real-game Mono lane red again on 42fc5ee; root cause = no embedded TypeTrees
+
+- Verified against the real pinned game (CarRunner_1_2_0.apk, Unity 2019.3.12f1, SerializedFile v21): globalgamemanagers.assets has enableTypeTree=0 - NO embedded TypeTrees at all. ae2ef8c's `typeRecord.typeTree ?: return@forEach` therefore dropped every MonoScript, the script index was empty, zero UI strings were scanned and the bundled engine never ran. The .dll assembly-name mismatch (a599755) was real but secondary; both fixes are needed.
+- Also verified from the real file: MonoScript payloads carry m_AssemblyName WITH the .dll extension ("UnityEngine.UI.dll", "Unity.TextMeshPro.dll", "Assembly-CSharp.dll"), and the field order m_Name, m_ExecutionOrder, m_PropertiesHash(16), m_ClassName, m_Namespace, m_AssemblyName holds exactly.
+- Fix (head): the layout walk is now shared - with an embedded TypeTree it is validated first (ae2ef8c's strict path, unchanged); without one the stable layout (stable since Unity 5.x) is parsed directly, any structural doubt still returns null. Fixture serializedSceneV17 gained embedTypeTrees=false to mirror the release shape; new test resolvesScriptIdentityWithoutEmbeddedTypeTrees covers it. Suite 534/534 local; compileDebugKotlin + compileDebugAndroidTestKotlin green.
+- CodeQL red on 42fc5ee was the same Maven Central 429 infra flake (Kotlin build step; its twin CodeQL run succeeded). Not code.
+- Owner: Instinct.
