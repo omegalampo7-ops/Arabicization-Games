@@ -216,7 +216,16 @@ class LocaleSlotLocalizerTest {
             u16(0) + u16(1) + u16(0) + u16(0)
         val sub = u16(4) + u16(6 + seg.size) + u16(0) + seg
         val cmap = u16(0) + u16(1) + u16(3) + u16(1) + u32(12) + sub
-        val tables = mutableListOf("cmap" to cmap, "head" to head)
+        // A real sfnt must declare maxp.numGlyphs; the cmap below maps A-Z to glyph IDs 65-90.
+        val maxp = ByteArray(32).also {
+            it[0] = 0
+            it[1] = 1 // maxp 1.0
+            it[2] = 0
+            it[3] = 0
+            it[4] = 0
+            it[5] = 91
+        }
+        val tables = mutableListOf("cmap" to cmap, "head" to head, "maxp" to maxp)
         if (familyName != null) {
             val encoded = familyName.toByteArray(Charsets.UTF_16BE)
             val name = ByteArray(18 + encoded.size)
