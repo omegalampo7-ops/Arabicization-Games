@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
  * End-to-end split-set proof on an emulator: rebuild the synthetic base +
  * config_mdpi set, sign every member with one key, stage the set through the
  * production ApkRestoreInstaller PackageInstaller.Session path, commit it,
+ * confirm the platform install prompt when PENDING_USER_ACTION requires it,
  * and verify PackageManager reports both members under one installed package.
  *
  * This deliberately avoids the test-only shell/FUSE hand-off that previously
@@ -57,6 +58,40 @@ class SplitApkSetInstallInstrumentedTest {
     private fun assertRejected(message: String, action: () -> Unit) {
         val error = runCatching(action).exceptionOrNull()
         assertNotNull(message, error)
+    }
+
+    private fun clickSystemInstallConfirmation() {
+        val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(
+            android.app.UiAutomation.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        )
+        val deadline = android.os.SystemClock.uptimeMillis() + 30_000L
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val root = runCatching { automation.rootInActiveWindow }.getOrNull()
+            if (root != null) {
+                val matches = root
+                    .findAccessibilityNodeInfosByText("Install")
+                    .orEmpty()
+                    .filter { it.isClickable && it.isEnabled }
+                val target = matches.firstOrNull { it.text?.toString() == "Install" }
+                    ?: matches.firstOrNull()
+                if (target != null) {
+                    Log.i(
+                        "SplitSetInstall",
+                        "stage=install-confirm button=${'$'}{target.text} class=${'$'}{target.className}"
+                    )
+                    target.performAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
+                    )
+                    root.recycle()
+                    return
+                }
+                root.recycle()
+            }
+            Thread.sleep(500)
+        }
+        throw AssertionError(
+            "system install confirmation never showed a clickable Install button within 30s"
+        )
     }
 
     private fun awaitInstalled(context: Context): PackageInfo? {
@@ -247,7 +282,7 @@ class SplitApkSetInstallInstrumentedTest {
                         null,
                         false
                     )
-                    val commitStatus = try {
+                    try {
                         val statusIntent = android.app.PendingIntent.getActivity(
                             context,
                             sessionId,
@@ -257,35 +292,66 @@ class SplitApkSetInstallInstrumentedTest {
                                 android.app.PendingIntent.FLAG_MUTABLE
                         )
                         installer.openSession(sessionId).use { it.commit(statusIntent.intentSender) }
-                        val callbackActivity = callbackMonitor.waitForActivityWithTimeout(120_000L)
-                        if (callbackActivity != null) {
-                            val callback = callbackActivity.intent
-                            callback.getIntExtra(
-                                android.content.pm.PackageInstaller.EXTRA_STATUS,
-                                android.content.pm.PackageInstaller.STATUS_FAILURE
-                            ) to callback.getStringExtra(
-                                android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+                        val callback = callbackMonitor.waitForActivityWithTimeout(120_000L)?.intent
+                        assertNotNull(
+                            "PackageInstaller never delivered an install status " +
+                                "(no ApkRestoreStatusActivity callback within 120s)",
+                            callback
+                        )
+                        val status = callback!!.getIntExtra(
+                            android.content.pm.PackageInstaller.EXTRA_STATUS,
+                            android.content.pm.PackageInstaller.STATUS_FAILURE
+                        )
+                        val message = callback.getStringExtra(
+                            android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+                        )
+                        Log.i(
+                            "SplitSetInstall",
+                            "stage=install-callback status=$status message=$message"
+                        )
+                        when {
+                            status == android.content.pm.PackageInstaller.STATUS_SUCCESS -> Unit
+                            status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                                // A normal app cannot skip the per-install
+                                // confirmation: PackageInstallerSession.
+                                // computeUserActionRequirement waives it only
+                                // for root/system/device-owner installers and
+                                // INSTALL_PACKAGES holders. ApkRestoreStatusActivity
+                                // launches the system confirmation; tap Install
+                                // exactly like a user would.
+                                clickSystemInstallConfirmation()
+                            }
+                            else -> throw AssertionError(
+                                "PackageInstaller session did not report success; " +
+                                    "status=$status message=$message"
                             )
-                        } else {
-                            android.content.pm.PackageInstaller.STATUS_FAILURE to
-                                "no PackageInstaller activity callback within 120s"
+                        }
+                        // The final status callback can be blocked by
+                        // background-activity-launch while the system
+                        // confirmation owns the foreground, so observe it only;
+                        // the authoritative assertion is PackageManager below.
+                        val finalActivity = callbackMonitor.waitForActivityWithTimeout(20_000L)
+                        if (finalActivity != null) {
+                            Log.i(
+                                "SplitSetInstall",
+                                "stage=install-final status=" +
+                                    finalActivity.intent.getIntExtra(
+                                        android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                        android.content.pm.PackageInstaller.STATUS_FAILURE
+                                    ) +
+                                    " message=" + finalActivity.intent.getStringExtra(
+                                        android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE
+                                    )
+                            )
                         }
                     } finally {
                         instrumentation.removeMonitor(callbackMonitor)
                     }
-                    Log.i(
-                        "SplitSetInstall",
-                        "stage=install-commit status=${commitStatus.first} message=${commitStatus.second}"
-                    )
-                    assertTrue(
-                        "PackageInstaller session did not report success; " +
-                            "status=${commitStatus.first} message=${commitStatus.second}",
-                        commitStatus.first == android.content.pm.PackageInstaller.STATUS_SUCCESS
-                    )
                     val installed = awaitInstalled(context)
                     assertNotNull(
                         "PackageInstaller did not install the complete split set; " +
-                            "commit broadcast reported success but the package is missing",
+                            "the session was committed and confirmed but the " +
+                            "package is missing",
                         installed
                     )
                     val splitNames = installed!!.splitNames?.toList().orEmpty()
