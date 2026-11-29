@@ -10,7 +10,7 @@ mkdir -p "$EVIDENCE_DIR"
 bash .github/scripts/build-split-fixture.sh
 
 adb get-state >/dev/null
-adb shell rm -rf /data/local/tmp/arabify-splitfixture
+adb shell rm -rf /data/local/tmp/arabify-splitfixture || true
 adb shell mkdir -p /data/local/tmp/arabify-splitfixture
 adb push build/split-fixture/base.apk /data/local/tmp/arabify-splitfixture/base.apk >/dev/null
 adb push build/split-fixture/split_config_mdpi.apk /data/local/tmp/arabify-splitfixture/split_config_mdpi.apk >/dev/null
@@ -29,7 +29,7 @@ adb logcat -d -v threadtime -s SplitSetInstall:I > "$EVIDENCE_DIR/instrumentatio
 adb logcat -b crash -d -v threadtime > "$EVIDENCE_DIR/crash-logcat.txt" || true
 adb shell pm path com.omega.arabify.splitfixture > "$EVIDENCE_DIR/pm-path-after.txt" || true
 adb shell pm uninstall com.omega.arabify.splitfixture >/dev/null 2>&1 || true
-adb shell rm -rf /data/local/tmp/arabify-splitfixture
+adb shell rm -rf /data/local/tmp/arabify-splitfixture || true
 
 if [[ "$test_status" -ne 0 ]]; then
   python3 - <<'PY' >&2 || true

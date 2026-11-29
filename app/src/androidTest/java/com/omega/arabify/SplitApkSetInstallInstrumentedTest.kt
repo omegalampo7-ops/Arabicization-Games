@@ -82,6 +82,7 @@ class SplitApkSetInstallInstrumentedTest {
                 val json = zip.getInputStream(entry).use { String(it.readBytes()) }
                 assertTrue("base member not translated", json.contains("ابدأ اللعبة"))
             }
+            Log.i("SplitSetInstall", "stage=zip-verified")
 
             val pm = context.packageManager
             val baseInfo = pm.getPackageArchiveInfo(
@@ -90,11 +91,23 @@ class SplitApkSetInstallInstrumentedTest {
             val splitInfo = pm.getPackageArchiveInfo(
                 signedSplit.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
             )
-            assertNotNull(baseInfo?.signingInfo)
-            assertNotNull(splitInfo?.signingInfo)
-            val baseSigners = baseInfo!!.signingInfo!!.apkContentsSigners
-            val splitSigners = splitInfo!!.signingInfo!!.apkContentsSigners
-            assertTrue(baseSigners.isNotEmpty() && splitSigners.isNotEmpty())
+            Log.i(
+                "SplitSetInstall",
+                "stage=archive-info base=${baseInfo != null} split=${splitInfo != null} " +
+                    "baseSigning=${baseInfo?.signingInfo != null} splitSigning=${splitInfo?.signingInfo != null}"
+            )
+            assertNotNull("base archive info null for " + signedBase.absolutePath, baseInfo)
+            assertNotNull("split archive info null for " + signedSplit.absolutePath, splitInfo)
+            assertNotNull("base signingInfo null (v2+ block missing?)", baseInfo!!.signingInfo)
+            assertNotNull("split signingInfo null (v2+ block missing?)", splitInfo!!.signingInfo)
+            val baseSigners = baseInfo.signingInfo!!.apkContentsSigners
+            val splitSigners = splitInfo.signingInfo!!.apkContentsSigners
+            Log.i(
+                "SplitSetInstall",
+                "stage=signers base=${baseSigners.size} split=${splitSigners.size}"
+            )
+            assertTrue("base signers empty", baseSigners.isNotEmpty())
+            assertTrue("split signers empty", splitSigners.isNotEmpty())
             assertTrue(
                 "split members must share one signer",
                 baseSigners.first().toByteArray().contentEquals(splitSigners.first().toByteArray())
