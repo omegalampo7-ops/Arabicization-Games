@@ -82,6 +82,42 @@ class UnityMonoBehaviourSceneTextTest {
         fixture.file.delete()
     }
 
+    @Test fun resolvesScriptIdentityWithoutEmbeddedTypeTrees() {
+        // Release games ship SerializedFiles with enableTypeTree=0 (the real
+        // Car Runner game is Unity 2019.3.12f1 with no embedded TypeTrees);
+        // the stable MonoScript layout must still yield the full identity.
+        val bytes = UnityTestFixtures.serializedSceneV17(
+            scripts = listOf(
+                UnityTestFixtures.MonoScriptSpec(100L, "Text"),
+                UnityTestFixtures.MonoScriptSpec(101L, "AudioManager"),
+            ),
+            behaviours = listOf(
+                UnityTestFixtures.MonoBehaviourSpec(
+                    1L, 100L, "Game Over",
+                    objectName = "Overlay",
+                    editorClassIdentifier = "Assembly::Text",
+                ),
+                UnityTestFixtures.MonoBehaviourSpec(2L, 101L, "MainTheme"),
+            ),
+            embedTypeTrees = false,
+        )
+        val file = File.createTempFile("arabify-scene-notree-fixture", ".assets")
+        file.writeBytes(bytes)
+        val inspection = file.inputStream().use { UnitySerializedFileInspector.inspect(it, file.length()) }
+        assertNotNull(inspection)
+        val index = UnityMonoBehaviourSceneText.indexMonoScriptClasses(file, inspection!!)
+        assertEquals(
+            mapOf(
+                100L to UnityMonoScriptIdentity("Text", "Text", "UnityEngine.UI", "UnityEngine.UI.dll"),
+                101L to UnityMonoScriptIdentity("AudioManager", "AudioManager", "Game", "Assembly-CSharp.dll"),
+            ),
+            index,
+        )
+        val entries = UnityMonoBehaviourSceneText.scanSceneText(file, inspection, index)
+        assertEquals(listOf("Game Over"), entries.map { it.value })
+        file.delete()
+    }
+
     @Test fun classIdentityUsesMClassNameRatherThanMonoScriptAssetName() {
         val fixture = buildFixture(
             scripts = listOf(

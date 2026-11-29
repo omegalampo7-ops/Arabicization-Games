@@ -107,11 +107,18 @@ internal object UnityMonoBehaviourSceneText {
             if (typeRecord.classId != MONO_SCRIPT_CLASS_ID ||
                 info.byteSize !in 8..MAX_OBJECT_PAYLOAD_BYTES
             ) return@forEach
-            val tree = typeRecord.typeTree ?: return@forEach
             val payload = readPayload(managersAssets, info) ?: return@forEach
-            val identity = parseMonoScriptIdentity(
-                payload, tree, order, info.absoluteDataOffset
-            ) ?: return@forEach
+            // Release SerializedFiles ship without embedded TypeTrees
+            // (enableTypeTree=0, e.g. Unity 2019.3 Car Runner). The
+            // MonoScript field layout is stable since Unity 5.x, so the
+            // same identity is parsed by layout when no TypeTree exists;
+            // when one is present it is validated first.
+            val tree = typeRecord.typeTree
+            val identity = if (tree != null) {
+                parseMonoScriptIdentity(payload, tree, order, info.absoluteDataOffset)
+            } else {
+                parseMonoScriptIdentityByLayout(payload, order, info.absoluteDataOffset)
+            } ?: return@forEach
             index[info.pathId] = identity
         }
         return index
@@ -248,6 +255,19 @@ internal object UnityMonoBehaviourSceneText {
         absoluteDataOffset: Long,
     ): UnityMonoScriptIdentity? {
         if (!matchesMonoScriptTypeTree(tree)) return null
+        return parseMonoScriptIdentityByLayout(payload, order, absoluteDataOffset)
+    }
+
+    /**
+     * Walks the stable MonoScript layout (m_Name, m_ExecutionOrder,
+     * m_PropertiesHash, m_ClassName, m_Namespace, m_AssemblyName) without
+     * requiring an embedded TypeTree; any structural doubt returns null.
+     */
+    private fun parseMonoScriptIdentityByLayout(
+        payload: ByteArray,
+        order: ByteOrder,
+        absoluteDataOffset: Long,
+    ): UnityMonoScriptIdentity? {
         var offset = 0
 
         fun readString(): String? {

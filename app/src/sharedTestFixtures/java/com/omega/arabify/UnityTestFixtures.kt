@@ -517,24 +517,26 @@ internal object UnityTestFixtures {
         scripts: List<MonoScriptSpec>,
         behaviours: List<MonoBehaviourSpec>,
         tmpFontAssets: List<TmpFontAssetSpec> = emptyList(),
+        /** Release games ship enableTypeTree=0; false mirrors that shape. */
+        embedTypeTrees: Boolean = true,
     ): ByteArray {
         val metadata = ByteArrayOutputStream()
         metadata.write("2019.4.40f1".toByteArray(Charsets.US_ASCII))
         metadata.write(0)
         metadata.write(le(13))
-        metadata.write(1)
+        metadata.write(if (embedTypeTrees) 1 else 0)
         metadata.write(le(2))            // two type records
         metadata.write(le(114))          // classId: MonoBehaviour
         metadata.write(0)
         metadata.write(leShort(-1))
         metadata.write(ByteArray(16))    // scriptId (classId 114 carries one for format >= 16)
         metadata.write(ByteArray(16))    // oldTypeHash
-        metadata.write(typeTreeBlob())
+        if (embedTypeTrees) metadata.write(typeTreeBlob())
         metadata.write(le(115))          // classId: MonoScript
         metadata.write(0)
         metadata.write(leShort(-1))
         metadata.write(ByteArray(16))    // oldTypeHash
-        metadata.write(monoScriptTypeTreeBlob())
+        if (embedTypeTrees) metadata.write(monoScriptTypeTreeBlob())
 
         data class Obj(val pathId: Long, val typeId: Int, val payload: (Long) -> ByteArray)
         val objects = behaviours.map { Obj(it.pathId, 0) { start ->
