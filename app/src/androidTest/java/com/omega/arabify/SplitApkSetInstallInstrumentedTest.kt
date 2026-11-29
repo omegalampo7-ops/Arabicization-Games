@@ -149,7 +149,8 @@ class SplitApkSetInstallInstrumentedTest {
                     val entry = zip.getEntry("assets/strings.json")
                     assertNotNull("rebuilt split lost strings.json", entry)
                     val json = zip.getInputStream(entry).use { String(it.readBytes()) }
-                    assertTrue("split member not translated", json.contains("الخيارات"))
+                    assertTrue("split member kept source text", !json.contains("Options"))
+                    assertTrue("split member not translated", json.contains("خيارات"))
                 }
                 Log.i("SplitSetInstall", "stage=zip-verified")
 
