@@ -99,7 +99,7 @@ internal object UnityMonoScriptReferenceResolver {
     }
 
     internal fun isGlobalManagersAssetPath(path: String): Boolean {
-        val normalized = path.trim().replace('\\\\', '/')
+        val normalized = path.trim().replace('\\', '/')
         if (normalized.isEmpty()) return false
         val segments = normalized.split('/').filter { it.isNotEmpty() }
         if (segments.any { it == "." || it == ".." }) return false
