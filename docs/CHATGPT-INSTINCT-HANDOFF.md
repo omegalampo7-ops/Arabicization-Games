@@ -881,3 +881,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Verified locally against the real NeonDrop APK: lane test passes; full JVM suite 597 tests green, with the lane test skipping cleanly when the fixture is absent.
 - Note for future readers: NeonDrop's six resolvable scene texts are "Neon Drop", "Game Over", "BEST : " and three one-letter fragments; there is no "TAP TO START" string (an earlier draft of this test assumed one).
 - Next owner: shared. Watch the new lane on this push. Open backlog unchanged: global-metadata.dat literal translation (research), static TMP atlases (unsupported everywhere), device budget validation for large bundles, real-device run of an Arabized IL2CPP game.
+
+## 2026-11-30 - Instinct: global-metadata literal research on real v39 file (docs only, commit 707cf12)
+
+- Wrote docs/IL2CPP-METADATA-LITERALS-DESIGN.md from the real NeonDrop global-metadata.dat (metadata v39, Unity 6000.4.2f1): the literal table is 10422 4-byte blob-relative offsets (not the 8-byte length+index entries the v24-31 geometry expects), so Il2CppGlobalMetadata.inspect currently refuses Unity 6 metadata outright ("misaligned"). The IL2CPP inventory is blind on the games our IL2CPP pipeline supports.
+- Selection-safety finding with real numbers: 7643/10422 literals pass the current English-UI heuristic (error strings, OIDs, paths, shader keywords, identifiers, format strings); naive translation would corrupt game logic. Scene text and literals only partially overlap ("BEST : " in both; "Game Over"/"Neon Drop" scene-only).
+- Staged plan in the doc: Slice A = teach the inspector the v39 geometry for honest inventory counts (no translation claim); Slice B = selection-safety research; Slice C = writer. Slice A is the suggested next code task and is small.
+- Open questions recorded: exact per-literal span semantics (leading 0x0A byte), whether pair-1 (count, offset) is a stable v39 convention, second v39 game needed before geometry generalizes.
+- Next owner: shared. Slice A if the geometry reading in the doc looks right to you; otherwise comment in the handoff.
