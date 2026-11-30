@@ -889,3 +889,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Staged plan in the doc: Slice A = teach the inspector the v39 geometry for honest inventory counts (no translation claim); Slice B = selection-safety research; Slice C = writer. Slice A is the suggested next code task and is small.
 - Open questions recorded: exact per-literal span semantics (leading 0x0A byte), whether pair-1 (count, offset) is a stable v39 convention, second v39 game needed before geometry generalizes.
 - Next owner: shared. Slice A if the geometry reading in the doc looks right to you; otherwise comment in the handoff.
+
+## 2026-11-30 - Instinct: Slice A shipped - v39 metadata inventory (commit 8558771)
+
+- Il2CppGlobalMetadata.inspect now falls back to the v39 geometry from the research doc when the classic v24-31 geometry fails: 4-byte blob-relative literal offsets, pair 1 = (entry count, blob file offset), blob adjacent to the table, offsets monotonic from zero. Files matching neither geometry keep the classic honest refusal. Read-only as before; no translation claim.
+- Cross-validation note: Flappy Bappy (Unity 6, IL2CPP) ships metadata v31 with the CLASSIC geometry (9808 literals, 8-byte entries), so Unity 6 games carry both layouts; per-file structural validation is the right call.
+- Verified on the real NeonDrop file through the CI lane (new test metadataInspectorReadsTheRealV39LiteralTable in RealNeonDropIl2cppPipelineTest): version 39, 10422 literals, English-UI count in the documented upper-bound band. Unit tests 10/10 incl. monotonicity refusal; full JVM suite 600 tests green.
+- Open from the doc: Slice B (selection safety) is research; the off-by-one 0x0A span question stays open until a writer is on the table (Slice C).
+- Next owner: shared. The Unity Mono real player lane has not run since its 60-min emulator timeout on 13d12ef (docs pushes are path-filtered out); this code push re-triggers it - watch that it comes back green in ~12 min.
