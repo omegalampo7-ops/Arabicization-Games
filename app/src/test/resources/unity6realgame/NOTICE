@@ -1,12 +1,15 @@
 Unity 6 real-game SerializedFile fixtures
 ==========================================
 
+Committed scene files
+---------------------
+
 unity6_neondrop_level1.serializedfile
   Source: https://github.com/alitutkac/NeonDrop (release v1.0.0, NeonDrop.apk)
   Extracted from: assets/bin/Data/data.unity3d (UnityFS v8), entry "level1"
   Engine: Unity 6000.4.2f1, IL2CPP build, SerializedFile format v22
   Author: alitutkac
-  License: MIT (see repository LICENSE)
+  License: MIT (LICENSE blob 3c88e830d4ae6654d67804490658bf9318ac5747)
 
 unity6_flappybappy_level1.serializedfile
   Source: https://github.com/ShadowXPA/Flappy-Bappy (release v1.0.0,
@@ -14,9 +17,46 @@ unity6_flappybappy_level1.serializedfile
   Extracted from: assets/bin/Data/data.unity3d (UnityFS v8), entry "level1"
   Engine: Unity 6000.0.38f1, IL2CPP build, SerializedFile format v22
   Author: ShadowXPA
-  License: MIT (see repository LICENSE)
+  License: MIT (LICENSE blob cffc3675a78d29396dfcc67b7d6d7f51e76ac5d6)
 
 Retrieved: 2026-11-30, unmodified scene files (extraction only; no content
 changes). Used as real-game regression fixtures: Unity 6 scenes carry
 MonoBehaviour objects but no MonoScript identity objects, and the parser
 chain must keep handling them.
+
+CI-generated global manager fixtures
+------------------------------------
+
+The dedicated workflow .github/workflows/unity6-monoscript-fixtures.yml
+downloads the same MIT release APKs and extracts the sibling
+globalgamemanagers.assets member from each APK's
+assets/bin/Data/data.unity3d UnityFS v8 bundle into this directory before
+running RealUnity6MonoScriptFixtureTest.
+
+Generated fixture names:
+  unity6_neondrop_globalgamemanagers.assets
+  unity6_flappybappy_globalgamemanagers.assets
+
+Source provenance and pins:
+  NeonDrop:
+    Repository: https://github.com/alitutkac/NeonDrop
+    Release: v1.0.0
+    GitHub release asset ID: 516815591
+    APK size: 68,638,484 bytes
+    APK SHA-256: 75c6c3c56a42dc3fa553117a46ec2dda8823dfc03ba6eb426085d2a8bc642d55
+    License: MIT, LICENSE blob 3c88e830d4ae6654d67804490658bf9318ac5747
+  Flappy Bappy:
+    Repository: https://github.com/ShadowXPA/Flappy-Bappy
+    Release: v1.0.0
+    GitHub release asset ID: 231728554
+    APK size: 40,225,138 bytes
+    GitHub's release API does not publish a digest for this older asset. The
+    workflow pins its asset ID and exact size, then records the downloaded
+    APK and extracted-member SHA-256 values in the uploaded fixture manifest.
+    License: MIT, LICENSE blob cffc3675a78d29396dfcc67b7d6d7f51e76ac5d6
+
+The two globalgamemanagers.assets files are generated in CI rather than
+committed as large binary fixtures. The workflow uploads the exact extracted
+bytes and a SHA-256/provenance manifest for review. These are read-only
+SerializedFile parser/indexer fixtures. Both source APKs are IL2CPP builds;
+their use here does NOT enable or claim IL2CPP localization or rewriting.
