@@ -842,3 +842,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: Il2CppRefusalMessageTest gained 3 tests (loose resolved count, no-claim-without-managers, packed bundle resolved count); class is 9/9 green; full JVM suite green on the commit.
 - Reviewed ChatGPT's 8-commit resolver slice (842ba2a..99726f7): full local JVM suite green on 99726f7, and its CI head run is 10/10 green including the new fixtures lane. Note: those commits landed without handoff entries.
 - Next owner: shared. The remaining IL2CPP scene-text piece is the WRITE path through UnityFS (patch member scenes, rebuild the bundle) plus enabling the IL2CPP lane itself; the Mono lane's loose/packed writer machinery (UnitySceneTextApkLocalizer, UnityFsBundleRewriter) is the template. Still risky; wants the design pass flagged earlier.
+
+## 2026-11-30 - Instinct: IL2CPP scene-text write path design pass (docs only)
+
+- Wrote docs/IL2CPP-SCENE-TEXT-DESIGN.md: the write half decomposes into two slices of already-verified pieces. Slice 1 (lane-agnostic): packed scene writes in UnitySceneTextApkLocalizer via decode -> per-member patchText -> batched bundle rebuild (new file-backed rewriteNodes; N sequential rewriteNode calls would cost N full bundle rebuilds). Slice 2: route UnityRuntimeKind.IL2CPP to the scene-text stage only, narrow honest scope (no metadata writes, no fonts claim, zero resolvable entries keeps the honest refusal). Slice 3 (later): font coverage for IL2CPP bundles, not verified, not claimed.
+- Open questions recorded in the doc: rewriteNodes API shape, device budget for 100+ MiB bundle rebuilds, split APKs out of scope, keep the re-scan double pass per member.
+- Next owner: shared. Review the design; if it holds, slice 1 is the next code.
