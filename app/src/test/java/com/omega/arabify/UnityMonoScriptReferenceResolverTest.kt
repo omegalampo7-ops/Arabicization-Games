@@ -82,8 +82,7 @@ class UnityMonoScriptReferenceResolverTest {
             write(0) // isStrippedType
             write(leShort(scriptTypeIndex))
             write(ByteArray(16)) // scriptID
-            write(ByteArray(16)) // oldTypeHash
-            write(le(0)) // type dependencies (format >= 21)
+            write(ByteArray(16)) // oldTypeHash; no inline TypeTree or dependencies
         }.toByteArray()
 
         val provisionalPayload = monoBehaviourPayload(pointerFileId, pointerPathId, 0L)
