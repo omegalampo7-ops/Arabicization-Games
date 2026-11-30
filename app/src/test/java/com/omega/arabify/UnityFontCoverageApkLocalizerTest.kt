@@ -81,6 +81,81 @@ class UnityFontCoverageApkLocalizerTest {
     }
 
     @Test
+    fun mergesFontsInsidePackedBundleMembers() {
+        val container = fontContainer(
+            listOf(UnityTestFixtures.FontSpec(10102L, "Arial", TinyFont.build("dejavu")))
+        )
+        val otherNode = "not a serialized file".toByteArray()
+        val bundle = UnityTestFixtures.unityFs(
+            listOf(
+                UnityTestFixtures.NodeSpec("Resources/unity_builtin_extra", 0, container),
+                UnityTestFixtures.NodeSpec("sharedassets0.assets", 0, otherNode),
+            )
+        )
+        val apk = buildApk(
+            mapOf(
+                "assets/bin/Data/data.unity3d" to bundle,
+                "AndroidManifest.xml" to byteArrayOf(1, 2, 3),
+            )
+        )
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+            apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+            catalog("amiri-regular"),
+        )
+        assertNotNull(report)
+        report!!
+        assertEquals(1, report.filesScanned)
+        assertEquals(1, report.fontsFound)
+        assertEquals(1, report.fontsPatched)
+        assertTrue(report.glyphsAdded > 0)
+        assertEquals(setOf("assets/bin/Data/data.unity3d"), report.rewrittenEntries)
+
+        // The rebuilt bundle decodes: the font member now covers Arabic and
+        // the non-font member stayed byte-identical.
+        val outBundle = File.createTempFile("arabify-fontstage-bundle", ".unity3d")
+        outBundle.writeBytes(readEntry(out, "assets/bin/Data/data.unity3d"))
+        val stream = java.io.ByteArrayOutputStream()
+        val decoded = UnityFsBundleDecoder.decode(outBundle, stream)
+        assertNotNull(decoded)
+        val blob = stream.toByteArray()
+        val nodes = decoded!!.blockInfo.nodes.associateBy { it.path }
+        val fontNode = nodes.getValue("Resources/unity_builtin_extra")
+        val patchedContainer = File.createTempFile("arabify-fontstage-extract", ".assets")
+        patchedContainer.writeBytes(
+            blob.copyOfRange(fontNode.offset.toInt(), (fontNode.offset + fontNode.size).toInt())
+        )
+        val inspection = patchedContainer.inputStream().use {
+            UnitySerializedFileInspector.inspect(it, patchedContainer.length())
+        }!!
+        val fonts = UnitySerializedFontPatcher.scanEmbeddedFonts(
+            patchedContainer, inspection.header, inspection.typeTable!!, inspection.objectTable!!
+        )
+        assertEquals(1, fonts.size)
+        assertTrue(fonts[0].profile.hasArabicCore)
+        val untouched = nodes.getValue("sharedassets0.assets")
+        assertTrue(
+            blob.copyOfRange(untouched.offset.toInt(), (untouched.offset + untouched.size).toInt())
+                .contentEquals(otherNode)
+        )
+        assertTrue(readEntry(out, "AndroidManifest.xml").contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
+    fun returnsNullWhenPackedBundleHoldsNoFonts() {
+        val bundle = UnityTestFixtures.unityFs(
+            listOf(UnityTestFixtures.NodeSpec("sharedassets0.assets", 0, byteArrayOf(9, 9, 9)))
+        )
+        val apk = buildApk(mapOf("assets/bin/Data/data.unity3d" to bundle))
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+            apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+            catalog("amiri-regular"),
+        )
+        assertNull(report)
+    }
+
+    @Test
     fun returnsNullWhenNoContainerHoldsFonts() {
         val apk = buildApk(
             mapOf("assets/bin/Data/level0" to "plain bytes".toByteArray())

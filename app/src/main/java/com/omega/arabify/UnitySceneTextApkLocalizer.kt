@@ -475,7 +475,7 @@ internal object UnitySceneTextApkLocalizer {
         )
     }
 
-    private fun extractStreamRange(stream: File, offset: Long, size: Long, target: File) {
+    internal fun extractStreamRange(stream: File, offset: Long, size: Long, target: File) {
         java.io.RandomAccessFile(stream, "r").use { source ->
             target.outputStream().buffered().use { out ->
                 source.seek(offset)

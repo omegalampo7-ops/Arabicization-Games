@@ -50,6 +50,10 @@ internal object UnityFontCoverageApkLocalizer {
     private const val MAX_ARCHIVE_ENTRIES = 20_000
     private const val MAX_TOTAL_REBUILT_BYTES = 2L * 1024L * 1024L * 1024L
     private const val MAX_SINGLE_REBUILT_ENTRY_BYTES = 512L * 1024L * 1024L
+    private const val PACKED_BUNDLE_ENTRY = DATA_PREFIX + "data.unity3d"
+    private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024L * 1024L
+    private const val MAX_PACKED_DECODED_BYTES = 2L * 1024L * 1024L * 1024L
+    private const val MAX_PACKED_CONTAINERS = 64
 
     /** Presentation Forms-B floor below Amiri's 140/144: what our shaper emits. */
     private const val PRESENTATION_FORMS_B_REQUIRED = 100
@@ -99,7 +103,17 @@ internal object UnityFontCoverageApkLocalizer {
                 containerParts.forEach { (base, parts) ->
                     UnitySceneTextApkLocalizer.validateSplitLayout(parts, base)
                 }
-                if (containerParts.isEmpty()) return null
+                if (containerParts.isEmpty()) {
+                    // Unity 5.5+ default: the font containers are members of
+                    // data.unity3d, not loose entries.
+                    val stats = FontStats()
+                    val rebuiltBundle = tryMergePackedFonts(zip, operationDir, catalogFont, stats)
+                        ?: return null
+                    return rebuildApkWithFontReplacements(
+                        zip, inputApk, outputApk,
+                        mapOf(PACKED_BUNDLE_ENTRY to rebuiltBundle), stats,
+                    ) { temporaryApk = it }
+                }
 
                 data class FontPlan(
                     val base: String,
@@ -107,41 +121,20 @@ internal object UnityFontCoverageApkLocalizer {
                     val pathIds: List<Long>,
                 )
 
+                val stats = FontStats()
                 val plans = mutableListOf<FontPlan>()
-                var filesScanned = 0
-                var fontsFound = 0
-                var alreadyArabic = 0
-                var mergeFailed = 0
-                var fontsPatched = 0
-                var glyphsAdded = 0
-                var codepointsAdded = 0
-
                 containerParts.forEach { (base, parts) ->
                     val containerFile = UnitySceneTextApkLocalizer.assembleEntryBounded(
                         zip, parts.values.toList(), File(operationDir, "scan-$base"),
                         MAX_SINGLE_REBUILT_ENTRY_BYTES,
                     ) ?: return@forEach
-                    val fonts = try {
-                        val inspection = containerFile.inputStream().use {
-                            UnitySerializedFileInspector.inspect(it, containerFile.length())
-                        } ?: return@forEach
-                        filesScanned++
-                        UnitySerializedFontPatcher.scanEmbeddedFonts(
-                            containerFile, inspection.header, inspection.typeTable!!,
-                            inspection.objectTable!!,
-                        )
+                    val pathIds = try {
+                        planContainerFonts(containerFile, stats)
                     } finally {
                         containerFile.delete()
-                    }
-                    fontsFound += fonts.size
-                    val needsMerge = fonts.filter { font ->
-                        val covered = font.profile.hasArabicCore &&
-                            font.profile.presentationFormsB >= PRESENTATION_FORMS_B_REQUIRED
-                        if (covered) alreadyArabic++
-                        !covered
-                    }
-                    if (needsMerge.isNotEmpty()) {
-                        plans += FontPlan(base, parts.values.toList(), needsMerge.map { it.pathId })
+                    } ?: return@forEach
+                    if (pathIds.isNotEmpty()) {
+                        plans += FontPlan(base, parts.values.toList(), pathIds)
                     }
                 }
                 if (plans.isEmpty()) return null
@@ -151,142 +144,282 @@ internal object UnityFontCoverageApkLocalizer {
                 // always reflected in the span the writer verifies.
                 val replacements = mutableMapOf<String, File>()
                 plans.forEachIndexed { planIndex, plan ->
-                    var current = UnitySceneTextApkLocalizer.assembleEntryBounded(
+                    val assembled = UnitySceneTextApkLocalizer.assembleEntryBounded(
                         zip, plan.partNames, File(operationDir, "font-$planIndex"),
                         MAX_SINGLE_REBUILT_ENTRY_BYTES,
                     ) ?: error("تعذر تجميع ملف الخطوط من أجزائه.")
-                    var step = 0
-                    val patchedIds = mutableListOf<Long>()
-                    plan.pathIds.forEach { pathId ->
-                        val inspection = current.inputStream().use {
-                            UnitySerializedFileInspector.inspect(it, current.length())
-                        } ?: error("تعذر فحص ملف الخطوط أثناء الكتابة.")
-                        val fresh = UnitySerializedFontPatcher.scanEmbeddedFonts(
-                            current, inspection.header, inspection.typeTable!!,
-                            inspection.objectTable!!,
-                        ).singleOrNull { it.pathId == pathId }
-                            ?: error("اختفى كائن الخط أثناء إعادة الكتابة؛ أُوقفت العملية.")
-                        val merged = try {
-                            FontMerger.mergeArabicInto(fresh.fontBytes, catalogFont)
-                        } catch (mergeFailure: FontMerger.FontMergeException) {
-                            mergeFailed++
-                            return@forEach
-                        }
-                        val next = File(operationDir, "font-$planIndex-step-${step++}")
-                        UnitySerializedFontPatcher.patchEmbeddedFont(
-                            current, next, inspection.header, inspection.typeTable!!,
-                            inspection.objectTable!!, fresh, merged.fontBytes,
-                        )
-                        glyphsAdded += merged.glyphsAdded
-                        codepointsAdded += merged.codepointsAdded
-                        fontsPatched++
-                        patchedIds += pathId
-                        current.delete()
-                        current = next
-                    }
-                    if (step == 0) {
-                        current.delete()
-                        return@forEachIndexed
-                    }
-                    // Final verification: the patched container must re-scan and
-                    // every merged font must now carry Arabic coverage.
-                    val finalInspection = current.inputStream().use {
-                        UnitySerializedFileInspector.inspect(it, current.length())
-                    } ?: error("تعذر فحص ملف الخطوط النهائي.")
-                    val finalFonts = UnitySerializedFontPatcher.scanEmbeddedFonts(
-                        current, finalInspection.header, finalInspection.typeTable!!,
-                        finalInspection.objectTable!!,
+                    val patched = patchContainerFonts(
+                        assembled, plan.pathIds, catalogFont, operationDir, planIndex, stats,
                     )
-                    patchedIds.forEach { pathId ->
-                        val patched = finalFonts.singleOrNull { it.pathId == pathId }
-                            ?: error("فشل التحقق: اختفى الخط بعد الكتابة.")
-                        require(patched.profile.hasArabicCore) {
-                            "فشل التحقق: الخط المكتوب لا يغطي العربية."
-                        }
-                    }
+                    assembled.delete()
+                    if (patched == null) return@forEachIndexed
                     val partFiles = UnitySceneTextApkLocalizer.resplit(
-                        current, plan.partNames.map {
+                        patched, plan.partNames.map {
                             UnitySceneTextApkLocalizer.partEntrySize(zip, it)
                         }, operationDir, planIndex,
                     )
-                    current.delete()
+                    patched.delete()
                     plan.partNames.forEachIndexed { index, partName ->
                         replacements[partName] = partFiles[index]
                     }
                 }
                 if (replacements.isEmpty()) return null
 
-                val outputParent = outputApk.absoluteFile.parentFile
-                    ?: error("مجلد APK الناتج غير صالح.")
-                require(outputParent.isDirectory || outputParent.mkdirs()) { "تعذر إنشاء مجلد APK الناتج." }
-                val stagedApk = Files.createTempFile(outputParent.toPath(), ".arabify-apk-", ".tmp").toFile()
-                temporaryApk = stagedApk
-
-                val countingOutput = CountingOutputStream(stagedApk.outputStream().buffered())
-                ZipOutputStream(countingOutput).use { out ->
-                    val all = zip.entries()
-                    var writtenEntries = 0
-                    var copiedArchiveBytes = 0L
-                    while (all.hasMoreElements()) {
-                        val entry = all.nextElement()
-                        writtenEntries++
-                        require(writtenEntries <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK تغير أثناء إعادة البناء." }
-                        if (isOldSignature(entry.name)) continue
-                        val replacement = replacements[entry.name]
-                        val target = ApkZipEntryPolicy.createWithFileReplacement(
-                            entry, replacement, countingOutput.bytesWritten
-                        )
-                        out.putNextEntry(target)
-                        if (!entry.isDirectory) {
-                            val remaining = MAX_TOTAL_REBUILT_BYTES - copiedArchiveBytes
-                            require(remaining >= 0L) { "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن." }
-                            val entryBudget = minOf(MAX_SINGLE_REBUILT_ENTRY_BYTES, remaining)
-                            if (replacement != null) {
-                                val expectedBytes = replacement.length()
-                                require(expectedBytes <= entryBudget) { "ملف الخطوط المعرب تجاوز حد الحجم الآمن." }
-                                val copied = replacement.inputStream().buffered().use {
-                                    BoundedArchiveInput.copy(it, out, entryBudget)
-                                }
-                                require(copied == expectedBytes) { "تغير حجم ملف الخطوط المعرب أثناء إعادة بناء APK." }
-                                copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
-                            } else {
-                                val copied = zip.getInputStream(entry).use {
-                                    BoundedArchiveInput.copy(it, out, entryBudget)
-                                }
-                                require(entry.size < 0L || copied == entry.size) {
-                                    "حجم عنصر ZIP الفعلي لا يطابق بياناته: ${entry.name}"
-                                }
-                                copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
-                            }
-                        }
-                        out.closeEntry()
-                    }
-                }
-
-                UnityAssetIntegrityVerifier.verifyUnchanged(inputApk, stagedApk, replacements.keys)
-                Files.move(
-                    stagedApk.toPath(),
-                    outputApk.absoluteFile.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-                temporaryApk = null
-                return UnityFontCoverageReport(
-                    filesScanned = filesScanned,
-                    fontsFound = fontsFound,
-                    fontsPatched = fontsPatched,
-                    fontsAlreadyArabic = alreadyArabic,
-                    fontsMergeFailed = mergeFailed,
-                    glyphsAdded = glyphsAdded,
-                    codepointsAdded = codepointsAdded,
-                    outputApk = outputApk,
-                    rewrittenEntries = replacements.keys.toSet(),
-                )
+                return rebuildApkWithFontReplacements(
+                    zip, inputApk, outputApk, replacements, stats,
+                ) { temporaryApk = it }
             }
         } finally {
             temporaryApk?.delete()
             operationDir.deleteRecursively()
         }
+    }
+
+    private class FontStats {
+        var filesScanned = 0
+        var fontsFound = 0
+        var alreadyArabic = 0
+        var mergeFailed = 0
+        var fontsPatched = 0
+        var glyphsAdded = 0
+        var codepointsAdded = 0
+    }
+
+    /**
+     * Scans one assembled container file for embedded fonts; returns the
+     * pathIds of fonts that need an Arabic merge, or null when the file is
+     * not a readable serialized container.
+     */
+    private fun planContainerFonts(containerFile: File, stats: FontStats): List<Long>? {
+        val inspection = containerFile.inputStream().use {
+            UnitySerializedFileInspector.inspect(it, containerFile.length())
+        } ?: return null
+        stats.filesScanned++
+        val fonts = UnitySerializedFontPatcher.scanEmbeddedFonts(
+            containerFile, inspection.header, inspection.typeTable!!,
+            inspection.objectTable!!,
+        )
+        stats.fontsFound += fonts.size
+        val needsMerge = fonts.filter { font ->
+            val covered = font.profile.hasArabicCore &&
+                font.profile.presentationFormsB >= PRESENTATION_FORMS_B_REQUIRED
+            if (covered) stats.alreadyArabic++
+            !covered
+        }
+        return needsMerge.map { it.pathId }
+    }
+
+    /**
+     * Merges and patches one container font by font, each patch on a fresh
+     * re-scan so object-table shifts are always reflected, then re-scans the
+     * result to prove every patched font now covers Arabic. The source file
+     * is left untouched (the caller owns it); intermediate steps are deleted.
+     * Returns the patched file, or null when no font could be merged.
+     */
+    private fun patchContainerFonts(
+        sourceFile: File,
+        pathIds: List<Long>,
+        catalogFont: ByteArray,
+        operationDir: File,
+        planIndex: Int,
+        stats: FontStats,
+    ): File? {
+        var current = sourceFile
+        var step = 0
+        val patchedIds = mutableListOf<Long>()
+        pathIds.forEach { pathId ->
+            val inspection = current.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, current.length())
+            } ?: error("تعذر فحص ملف الخطوط أثناء الكتابة.")
+            val fresh = UnitySerializedFontPatcher.scanEmbeddedFonts(
+                current, inspection.header, inspection.typeTable!!,
+                inspection.objectTable!!,
+            ).singleOrNull { it.pathId == pathId }
+                ?: error("اختفى كائن الخط أثناء إعادة الكتابة؛ أُوقفت العملية.")
+            val merged = try {
+                FontMerger.mergeArabicInto(fresh.fontBytes, catalogFont)
+            } catch (mergeFailure: FontMerger.FontMergeException) {
+                stats.mergeFailed++
+                return@forEach
+            }
+            val next = File(operationDir, "font-$planIndex-step-${step++}")
+            UnitySerializedFontPatcher.patchEmbeddedFont(
+                current, next, inspection.header, inspection.typeTable!!,
+                inspection.objectTable!!, fresh, merged.fontBytes,
+            )
+            stats.glyphsAdded += merged.glyphsAdded
+            stats.codepointsAdded += merged.codepointsAdded
+            stats.fontsPatched++
+            patchedIds += pathId
+            if (current != sourceFile) current.delete()
+            current = next
+        }
+        if (step == 0) return null
+        // Final verification: the patched container must re-scan and every
+        // merged font must now carry Arabic coverage.
+        val finalInspection = current.inputStream().use {
+            UnitySerializedFileInspector.inspect(it, current.length())
+        } ?: error("تعذر فحص ملف الخطوط النهائي.")
+        val finalFonts = UnitySerializedFontPatcher.scanEmbeddedFonts(
+            current, finalInspection.header, finalInspection.typeTable!!,
+            finalInspection.objectTable!!,
+        )
+        patchedIds.forEach { pathId ->
+            val patched = finalFonts.singleOrNull { it.pathId == pathId }
+                ?: error("فشل التحقق: اختفى الخط بعد الكتابة.")
+            require(patched.profile.hasArabicCore) {
+                "فشل التحقق: الخط المكتوب لا يغطي العربية."
+            }
+        }
+        return current
+    }
+
+    /**
+     * Packed counterpart of the loose flow: the font containers are members
+     * of data.unity3d (matched by basename, so Resources/unity_builtin_extra
+     * counts). Members are extracted from the decoded stream as files,
+     * merged with the same contract as loose containers, and the bundle is
+     * rebuilt once with all patched members. Returns the rebuilt bundle
+     * file, or null when no member held a mergeable font.
+     */
+    private fun tryMergePackedFonts(
+        zip: ZipFile,
+        operationDir: File,
+        catalogFont: ByteArray,
+        stats: FontStats,
+    ): File? {
+        val bundleEntry = zip.getEntry(PACKED_BUNDLE_ENTRY) ?: return null
+        if (bundleEntry.isDirectory || bundleEntry.size <= 0 ||
+            bundleEntry.size > MAX_PACKED_BUNDLE_BYTES
+        ) return null
+        val bundleFile = UnitySceneTextApkLocalizer.assembleEntryBounded(
+            zip, listOf(PACKED_BUNDLE_ENTRY), File(operationDir, "font-bundle"),
+            MAX_PACKED_BUNDLE_BYTES,
+        ) ?: return null
+        val streamFile = File(operationDir, "font-bundle.stream")
+        val decoded = try {
+            streamFile.outputStream().buffered().use { out ->
+                UnityFsBundleDecoder.decode(
+                    bundleFile, out, UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_DECODED_BYTES)
+                )
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val streamSize = streamFile.length()
+
+        val replacements = linkedMapOf<String, File>()
+        decoded.blockInfo.nodes
+            .filter { CONTAINER_BASE.matches(it.path.substringAfterLast('/')) }
+            .sortedBy { it.path }
+            .take(MAX_PACKED_CONTAINERS)
+            .forEachIndexed { index, node ->
+                if (node.size <= 0 || node.size > MAX_SINGLE_REBUILT_ENTRY_BYTES) return@forEachIndexed
+                if (node.offset < 0 || node.offset > streamSize ||
+                    node.size > streamSize - node.offset
+                ) return@forEachIndexed
+                val containerFile = File(operationDir, "pfont-$index")
+                UnitySceneTextApkLocalizer.extractStreamRange(
+                    streamFile, node.offset, node.size, containerFile
+                )
+                val pathIds = planContainerFonts(containerFile, stats)
+                if (pathIds.isNullOrEmpty()) {
+                    containerFile.delete()
+                    return@forEachIndexed
+                }
+                val patched = patchContainerFonts(
+                    containerFile, pathIds, catalogFont, operationDir, 10_000 + index, stats
+                )
+                containerFile.delete()
+                if (patched != null) replacements[node.path] = patched
+            }
+        if (replacements.isEmpty()) return null
+
+        val rebuilt = File(operationDir, "font-bundle-ar")
+        UnityFsBundleRewriter.rewriteNodes(bundleFile, rebuilt, replacements)
+        return rebuilt
+    }
+
+    /**
+     * Rebuilds the APK replacing only the given entries, verifies every
+     * untouched entry stayed byte-identical, and moves the staged APK into
+     * place atomically. Shared by the loose-container and packed-container
+     * flows; [trackTemporary] lets the caller clean up on failure.
+     */
+    private fun rebuildApkWithFontReplacements(
+        zip: ZipFile,
+        inputApk: File,
+        outputApk: File,
+        replacements: Map<String, File>,
+        stats: FontStats,
+        trackTemporary: (File?) -> Unit,
+    ): UnityFontCoverageReport {
+        val outputParent = outputApk.absoluteFile.parentFile
+            ?: error("مجلد APK الناتج غير صالح.")
+        require(outputParent.isDirectory || outputParent.mkdirs()) { "تعذر إنشاء مجلد APK الناتج." }
+        val stagedApk = Files.createTempFile(outputParent.toPath(), ".arabify-apk-", ".tmp").toFile()
+        trackTemporary(stagedApk)
+
+        val countingOutput = CountingOutputStream(stagedApk.outputStream().buffered())
+        ZipOutputStream(countingOutput).use { out ->
+            val all = zip.entries()
+            var writtenEntries = 0
+            var copiedArchiveBytes = 0L
+            while (all.hasMoreElements()) {
+                val entry = all.nextElement()
+                writtenEntries++
+                require(writtenEntries <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK تغير أثناء إعادة البناء." }
+                if (isOldSignature(entry.name)) continue
+                val replacement = replacements[entry.name]
+                val target = ApkZipEntryPolicy.createWithFileReplacement(
+                    entry, replacement, countingOutput.bytesWritten
+                )
+                out.putNextEntry(target)
+                if (!entry.isDirectory) {
+                    val remaining = MAX_TOTAL_REBUILT_BYTES - copiedArchiveBytes
+                    require(remaining >= 0L) { "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن." }
+                    val entryBudget = minOf(MAX_SINGLE_REBUILT_ENTRY_BYTES, remaining)
+                    if (replacement != null) {
+                        val expectedBytes = replacement.length()
+                        require(expectedBytes <= entryBudget) { "ملف الخطوط المعرب تجاوز حد الحجم الآمن." }
+                        val copied = replacement.inputStream().buffered().use {
+                            BoundedArchiveInput.copy(it, out, entryBudget)
+                        }
+                        require(copied == expectedBytes) { "تغير حجم ملف الخطوط المعرب أثناء إعادة بناء APK." }
+                        copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
+                    } else {
+                        val copied = zip.getInputStream(entry).use {
+                            BoundedArchiveInput.copy(it, out, entryBudget)
+                        }
+                        require(entry.size < 0L || copied == entry.size) {
+                            "حجم عنصر ZIP الفعلي لا يطابق بياناته: ${entry.name}"
+                        }
+                        copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
+                    }
+                }
+                out.closeEntry()
+            }
+        }
+
+        UnityAssetIntegrityVerifier.verifyUnchanged(inputApk, stagedApk, replacements.keys)
+        Files.move(
+            stagedApk.toPath(),
+            outputApk.absoluteFile.toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+        trackTemporary(null)
+        return UnityFontCoverageReport(
+            filesScanned = stats.filesScanned,
+            fontsFound = stats.fontsFound,
+            fontsPatched = stats.fontsPatched,
+            fontsAlreadyArabic = stats.alreadyArabic,
+            fontsMergeFailed = stats.mergeFailed,
+            glyphsAdded = stats.glyphsAdded,
+            codepointsAdded = stats.codepointsAdded,
+            outputApk = outputApk,
+            rewrittenEntries = replacements.keys.toSet(),
+        )
     }
 
     private fun isOldSignature(path: String): Boolean {
