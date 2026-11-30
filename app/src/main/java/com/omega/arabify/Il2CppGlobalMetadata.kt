@@ -14,6 +14,17 @@ import java.nio.ByteOrder
  * layout is stable across metadata versions 24-31.x; newer versions only
  * append sections after it.
  *
+ * Verified against a real metadata v31 file (Daggerfall Unity Android
+ * v1.1.1.9 IL2CPP build, MIT-licensed): the literal table's "count" field
+ * does NOT consistently hold an entry count. On that file it holds the
+ * table's byte size (176448 = 22056 * 8), while older documentation
+ * describes entry-count semantics. The reliable entry count across both
+ * conventions is the section geometry: the literal table is always
+ * immediately followed by the literal data blob, so
+ * entries = (dataOffset - tableOffset) / 8. The header field is then
+ * cross-checked against BOTH semantics and a file that matches neither is
+ * refused (the caller degrades to the plain refusal message).
+ *
  * Scope: this is deliberately read-only. No string is modified, no claim of
  * IL2CPP translation support is made. The inventory lets the app report
  * honestly what an IL2CPP game carries instead of a bare refusal, and it is
@@ -48,15 +59,25 @@ internal object Il2CppGlobalMetadata {
             "global-metadata.dat version $version is outside the known 21..40 range."
         }
         val literalTableOffset = buffer.getInt(8)
-        val literalTableCount = buffer.getInt(12)
+        val literalTableCountField = buffer.getInt(12)
         val literalDataOffset = buffer.getInt(16)
         val literalDataCount = buffer.getInt(20)
-        require(literalTableCount in 0..MAX_LITERALS) {
-            "global-metadata.dat declares an implausible literal count: $literalTableCount."
-        }
-        val tableBytes = literalTableCount.toLong() * 8L
-        require(literalTableOffset >= 0 && literalTableOffset.toLong() + tableBytes <= bytes.size) {
+        require(literalTableOffset >= HEADER_MIN_BYTES && literalDataOffset >= literalTableOffset) {
             "global-metadata.dat string literal table is out of bounds."
+        }
+        val tableBytes = literalDataOffset - literalTableOffset
+        require(tableBytes % 8 == 0) {
+            "global-metadata.dat string literal table is misaligned."
+        }
+        val literalCount = tableBytes / 8
+        require(literalCount <= MAX_LITERALS) {
+            "global-metadata.dat declares an implausible literal count: $literalCount."
+        }
+        require(literalTableCountField == literalCount || literalTableCountField == tableBytes) {
+            "global-metadata.dat literal count field matches neither entry-count nor byte-size semantics."
+        }
+        require(literalTableOffset.toLong() + tableBytes <= bytes.size) {
+            "global-metadata.dat string literal table runs past the buffer."
         }
         require(
             literalDataOffset >= 0 &&
@@ -68,7 +89,7 @@ internal object Il2CppGlobalMetadata {
         }
 
         var translatable = 0
-        for (index in 0 until literalTableCount) {
+        for (index in 0 until literalCount) {
             val entryOffset = literalTableOffset + index * 8
             val length = buffer.getInt(entryOffset)
             val dataIndex = buffer.getInt(entryOffset + 4)
@@ -81,7 +102,7 @@ internal object Il2CppGlobalMetadata {
         }
         return Inventory(
             metadataVersion = version,
-            literalCount = literalTableCount,
+            literalCount = literalCount,
             literalDataBytes = literalDataCount.toLong(),
             translatableEnglishCount = translatable
         )
