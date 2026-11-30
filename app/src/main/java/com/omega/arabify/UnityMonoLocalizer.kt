@@ -40,6 +40,30 @@ internal object UnityMonoPackageDetector {
 }
 
 /**
+ * Best-effort IL2CPP inventory for the honest refusal message: counts the
+ * game's metadata string literals without modifying anything. Any parse
+ * problem degrades to the plain refusal; the refusal itself never fails
+ * because of the inventory.
+ */
+private const val MAX_METADATA_INVENTORY_BYTES = 256L * 1024 * 1024
+
+internal fun il2cppRefusalMessage(inputApk: File): String {
+    val base = "هذه اللعبة تستخدم Unity IL2CPP وليست Mono. لم نعدّل أي ملف؛ دعم IL2CPP مرحلة مستقلة."
+    val inventory = runCatching {
+        ZipFile(inputApk).use { zip ->
+            val entry = zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")
+                ?: return@use null
+            if (entry.size > MAX_METADATA_INVENTORY_BYTES) return@use null
+            zip.getInputStream(entry).use { it.readBytes() }
+        }
+    }.getOrNull() ?: return base
+    val details = runCatching { Il2CppGlobalMetadata.inspect(inventory) }.getOrNull() ?: return base
+    return base + " قرأنا بيانات اللعبة الوصفية قراءة فقط: " +
+        "${details.literalCount} نصًا في جدول النصوص (إصدار البيانات ${details.metadataVersion})" +
+        "، منها نحو ${details.translatableEnglishCount} نص واجهة إنجليزي مرشح للترجمة مستقبلًا."
+}
+
+/**
  * First Unity Mono adapter: localizes plain-text files shipped in StreamingAssets.
  * Managed DLLs and Unity serialized assets are preserved byte-for-byte. This adapter
  * does not rewrite CIL, resources.assets, or AssetBundles.
@@ -59,7 +83,7 @@ internal object UnityMonoLocalizer {
         when (UnityMonoPackageDetector.detect(inputApk)) {
             UnityRuntimeKind.MONO -> Unit
             UnityRuntimeKind.IL2CPP ->
-                error("هذه اللعبة تستخدم Unity IL2CPP وليست Mono. لم نعدّل أي ملف؛ دعم IL2CPP مرحلة مستقلة.")
+                error(il2cppRefusalMessage(inputApk))
             UnityRuntimeKind.UNKNOWN ->
                 error("لم نعثر على Assembly-CSharp.dll داخل assets/bin/Data/Managed؛ لا يمكن تأكيد أن هذه نسخة Unity Mono.")
         }
