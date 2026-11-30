@@ -1,0 +1,22 @@
+Unity 6 real-game SerializedFile fixtures
+==========================================
+
+unity6_neondrop_level1.serializedfile
+  Source: https://github.com/alitutkac/NeonDrop (release v1.0.0, NeonDrop.apk)
+  Extracted from: assets/bin/Data/data.unity3d (UnityFS v8), entry "level1"
+  Engine: Unity 6000.4.2f1, IL2CPP build, SerializedFile format v22
+  Author: alitutkac
+  License: MIT (see repository LICENSE)
+
+unity6_flappybappy_level1.serializedfile
+  Source: https://github.com/ShadowXPA/Flappy-Bappy (release v1.0.0,
+          Flappy.Bappy.arm64-v8a.apk, the Unity build)
+  Extracted from: assets/bin/Data/data.unity3d (UnityFS v8), entry "level1"
+  Engine: Unity 6000.0.38f1, IL2CPP build, SerializedFile format v22
+  Author: ShadowXPA
+  License: MIT (see repository LICENSE)
+
+Retrieved: 2026-11-30, unmodified scene files (extraction only; no content
+changes). Used as real-game regression fixtures: Unity 6 scenes carry
+MonoBehaviour objects but no MonoScript identity objects, and the parser
+chain must keep handling them.
