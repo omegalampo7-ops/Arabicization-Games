@@ -169,6 +169,80 @@ class UnityFsBundleRewriterTest {
   output.delete()
  }
 
+ @Test fun rewriteNodesReplacesSeveralMembersInOnePass() {
+  val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(4000) { 7 })
+  val nodeB = FixtureNode("resS", 0, ByteArray(3000) { (it % 251).toByte() })
+  val nodeC = FixtureNode("CAB-bbbb", 4, ByteArray(2000) { 5 })
+  val bundle = buildBundle(listOf(nodeA, nodeB, nodeC))
+  val output = File.createTempFile("arabify-bundle-out", ".unity3d")
+
+  // Grow the first member, shrink the third; the middle one stays put.
+  val replacementA = File.createTempFile("arabify-node-a", ".bin")
+  replacementA.writeBytes(ByteArray(6000) { (it % 13).toByte() })
+  val replacementC = File.createTempFile("arabify-node-c", ".bin")
+  replacementC.writeBytes(ByteArray(500) { 11 })
+
+  val reports = UnityFsBundleRewriter.rewriteNodes(
+   bundle, output, mapOf(nodeA.path to replacementA, nodeC.path to replacementC)
+  )
+  assertEquals(2, reports.size)
+  val reportA = reports.single { it.nodePath == nodeA.path }
+  assertEquals(4000L, reportA.oldNodeBytes)
+  assertEquals(6000L, reportA.newNodeBytes)
+  assertEquals(2000L, reportA.deltaBytes)
+  val reportC = reports.single { it.nodePath == nodeC.path }
+  assertEquals(-1500L, reportC.deltaBytes)
+
+  val streamOut = ByteArrayOutputStream()
+  val decoded = UnityFsBundleDecoder.decode(output, streamOut)
+  assertTrue(decoded != null)
+  val stream = streamOut.toByteArray()
+  val nodes = decoded!!.blockInfo.nodes.associateBy { it.path }
+  assertEquals(6000L, nodes.getValue(nodeA.path).size)
+  assertEquals(0L, nodes.getValue(nodeA.path).offset)
+  assertTrue(stream.copyOfRange(0, 6000).contentEquals(replacementA.readBytes()))
+  assertEquals(3000L, nodes.getValue(nodeB.path).size)
+  assertEquals(6000L, nodes.getValue(nodeB.path).offset)
+  assertTrue(stream.copyOfRange(6000, 9000).contentEquals(nodeB.data))
+  assertEquals(500L, nodes.getValue(nodeC.path).size)
+  assertEquals(9000L, nodes.getValue(nodeC.path).offset)
+  assertTrue(stream.copyOfRange(9000, 9500).contentEquals(replacementC.readBytes()))
+  bundle.delete()
+  output.delete()
+  replacementA.delete()
+  replacementC.delete()
+ }
+
+ @Test fun rewriteNodesFailsWhenAnyMemberIsMissing() {
+  val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(100) { 1 })
+  val bundle = buildBundle(listOf(nodeA))
+  val output = File.createTempFile("arabify-bundle-out", ".unity3d")
+  val replacement = File.createTempFile("arabify-node-a", ".bin")
+  replacement.writeBytes(ByteArray(50) { 2 })
+  assertThrows(IllegalStateException::class.java) {
+   UnityFsBundleRewriter.rewriteNodes(
+    bundle, output, mapOf(nodeA.path to replacement, "CAB-missing" to replacement)
+   )
+  }
+  assertEquals(0L, output.length())
+  bundle.delete()
+  output.delete()
+  replacement.delete()
+ }
+
+ @Test fun rewriteNodesRejectsAnEmptyReplacementFile() {
+  val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(100) { 1 })
+  val bundle = buildBundle(listOf(nodeA))
+  val output = File.createTempFile("arabify-bundle-out", ".unity3d")
+  val empty = File.createTempFile("arabify-node-empty", ".bin")
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNodes(bundle, output, mapOf(nodeA.path to empty))
+  }
+  bundle.delete()
+  output.delete()
+  empty.delete()
+ }
+
  @Test fun rewriteUnknownNodeFailsAndKeepsOutputEmpty() {
   val nodeA = FixtureNode("CAB-aaaa", 4, ByteArray(100) { 1 })
   val bundle = buildBundle(listOf(nodeA))

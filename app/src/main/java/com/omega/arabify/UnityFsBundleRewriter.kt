@@ -56,6 +56,32 @@ internal object UnityFsBundleRewriter {
     /** original stream + rebuilt stream + data region + output temp. */
     private const val DISK_SPACE_MULTIPLIER = 4L
 
+    /** One member replacement: heap bytes or a backing file (never both). */
+    internal class NodeReplacement private constructor(
+        val path: String,
+        val size: Long,
+        val bytes: ByteArray?,
+        val file: File?
+    ) {
+        fun writeTo(out: java.io.OutputStream) {
+            val data = bytes
+            if (data != null) {
+                out.write(data)
+            } else {
+                val source = requireNotNull(file) { "مصدر بيانات العقدة البديلة غير موجود." }
+                source.inputStream().buffered().use { it.copyTo(out, COPY_BUFFER_BYTES) }
+            }
+        }
+
+        companion object {
+            fun ofBytes(path: String, bytes: ByteArray) =
+                NodeReplacement(path, bytes.size.toLong(), bytes, null)
+
+            fun ofFile(path: String, file: File) =
+                NodeReplacement(path, file.length(), null, file)
+        }
+    }
+
     fun rewriteNode(
         input: File,
         output: File,
@@ -64,15 +90,53 @@ internal object UnityFsBundleRewriter {
         limits: UnityFsDecodeLimits = UnityFsDecodeLimits(),
         maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
         availableDiskBytes: Long? = null
-    ): UnityFsRewriteReport {
+    ): UnityFsRewriteReport = rewriteNodesInternal(
+        input, output, listOf(NodeReplacement.ofBytes(nodePath, replacement)),
+        limits, maxHeapBytes, availableDiskBytes
+    ).single()
+
+    /**
+     * Replaces several members in one pass: the bundle is decoded, rebuilt
+     * and verified once no matter how many members change, so N scene
+     * patches cost one bundle rebuild instead of N. Replacements are
+     * file-backed, so patched members never sit in the heap.
+     */
+    fun rewriteNodes(
+        input: File,
+        output: File,
+        replacements: Map<String, File>,
+        limits: UnityFsDecodeLimits = UnityFsDecodeLimits(),
+        maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
+        availableDiskBytes: Long? = null
+    ): List<UnityFsRewriteReport> {
+        val list = replacements.map { (path, file) ->
+            require(file.isFile) { "ملف العقدة البديلة غير موجود: $path" }
+            NodeReplacement.ofFile(path, file)
+        }
+        return rewriteNodesInternal(input, output, list, limits, maxHeapBytes, availableDiskBytes)
+    }
+
+    private fun rewriteNodesInternal(
+        input: File,
+        output: File,
+        replacements: List<NodeReplacement>,
+        limits: UnityFsDecodeLimits,
+        maxHeapBytes: Long,
+        availableDiskBytes: Long?
+    ): List<UnityFsRewriteReport> {
         require(input.isFile) { "ملف UnityFS الأصلي غير موجود." }
         require(input.canonicalFile != output.canonicalFile) {
             "لا يمكن الكتابة فوق حزمة UnityFS الأصلية نفسها، حتى عبر مسار بديل."
         }
-        require(replacement.isNotEmpty()) { "بيانات العقدة البديلة فارغة." }
-        require(replacement.size.toLong() <= MAX_NODE_BYTES) { "بيانات العقدة البديلة تتجاوز الحد الآمن." }
-        require(nodePath.isNotBlank() && nodePath.length <= 4096 && nodePath.none { it.isISOControl() }) {
-            "مسار العقدة داخل الحزمة غير صالح."
+        require(replacements.isNotEmpty()) { "لا توجد عقد بديلة." }
+        val replacementByPath = HashMap<String, NodeReplacement>(replacements.size)
+        replacements.forEach { repl ->
+            require(repl.size > 0) { "بيانات العقدة البديلة فارغة." }
+            require(repl.size <= MAX_NODE_BYTES) { "بيانات العقدة البديلة تتجاوز الحد الآمن." }
+            require(repl.path.isNotBlank() && repl.path.length <= 4096 && repl.path.none { it.isISOControl() }) {
+                "مسار العقدة داخل الحزمة غير صالح."
+            }
+            require(replacementByPath.put(repl.path, repl) == null) { "مسار عقدة بديلة مكرر: " + repl.path }
         }
 
         val rewriteLimits = UnityFsRewriteMemoryBudget.constrain(limits, maxHeapBytes)
@@ -103,10 +167,13 @@ internal object UnityFsBundleRewriter {
             }
             val originalStreamSize = originalStream.length()
 
-            val target = blockInfo.nodes.singleOrNull { it.path == nodePath }
-                ?: error("لم يتم العثور على العقدة المطلوبة داخل الحزمة: $nodePath")
-            val delta = replacement.size.toLong() - target.size
-            val newStreamSize = Math.addExact(originalStreamSize, delta)
+            val targets = replacements.map { repl ->
+                repl to (blockInfo.nodes.singleOrNull { it.path == repl.path }
+                    ?: error("لم يتم العثور على العقدة المطلوبة داخل الحزمة: " + repl.path))
+            }.sortedBy { it.second.offset }
+            val newStreamSize = targets.fold(originalStreamSize) { acc, (repl, target) ->
+                Math.addExact(acc, repl.size - target.size)
+            }
             require(newStreamSize in 1L..rewriteLimits.maxTotalDecodedBytes) {
                 "حجم البيانات المفكوكة بعد إعادة البناء يتجاوز الحد الآمن."
             }
@@ -115,23 +182,36 @@ internal object UnityFsBundleRewriter {
             // range replaced.
             val newStream = File(workDir, "new.stream")
             newStream.outputStream().buffered().use { streamOut ->
-                copyFileRange(originalStream, 0L, target.offset, streamOut)
-                streamOut.write(replacement)
-                copyFileRange(
-                    originalStream, target.offset + target.size,
-                    originalStreamSize - (target.offset + target.size), streamOut
-                )
+                var cursor = 0L
+                targets.forEach { (repl, target) ->
+                    require(target.offset >= cursor) { "ترتيب العقد داخل الحزمة الأصلية غير آمن." }
+                    copyFileRange(originalStream, cursor, target.offset - cursor, streamOut)
+                    repl.writeTo(streamOut)
+                    cursor = target.offset + target.size
+                }
+                copyFileRange(originalStream, cursor, originalStreamSize - cursor, streamOut)
             }
             require(newStream.length() == newStreamSize) { "حجم التدفق المعاد بناؤه غير متوقع." }
 
-            // New directory: shift every node after the target by the delta.
-            val newNodes = blockInfo.nodes.map { node ->
-                when {
-                    node.path == nodePath -> node.copy(size = replacement.size.toLong())
-                    node.offset > target.offset -> node.copy(offset = node.offset + delta)
-                    else -> node
+            // New directory: replaced nodes get their new size; every node
+            // after a replaced one shifts by the cumulative delta, computed
+            // in offset order while the directory keeps its original order.
+            val newNodeByPath = HashMap<String, UnityBundleNode>(blockInfo.nodes.size)
+            run {
+                var delta = 0L
+                blockInfo.nodes.sortedBy { it.offset }.forEach { node ->
+                    val shifted = node.copy(offset = node.offset + delta)
+                    val repl = replacementByPath[node.path]
+                    val updated = if (repl != null) {
+                        delta += repl.size - node.size
+                        shifted.copy(size = repl.size)
+                    } else {
+                        shifted
+                    }
+                    newNodeByPath[node.path] = updated
                 }
             }
+            val newNodes = blockInfo.nodes.map { newNodeByPath.getValue(it.path) }
             require(UnityBundleNodeSafety.validateNodeLayout(newNodes, newStreamSize)) {
                 "تخطيط العقد الجديد داخل الحزمة غير آمن."
             }
@@ -244,18 +324,20 @@ internal object UnityFsBundleRewriter {
                 "حجم الحزمة المعاد بناؤها لا يطابق الحجم المعلن."
             }
 
-            val report = UnityFsRewriteReport(
-                nodePath = nodePath,
-                oldNodeBytes = target.size,
-                newNodeBytes = replacement.size.toLong(),
-                deltaBytes = delta,
-                shiftedNodeCount = blockInfo.nodes.count { it.offset > target.offset },
-                blockCount = newBlocks.size,
-                newFileBytes = declaredSize
-            )
+            val reports = targets.map { (repl, target) ->
+                UnityFsRewriteReport(
+                    nodePath = repl.path,
+                    oldNodeBytes = target.size,
+                    newNodeBytes = repl.size,
+                    deltaBytes = repl.size - target.size,
+                    shiftedNodeCount = blockInfo.nodes.count { it.offset > target.offset },
+                    blockCount = newBlocks.size,
+                    newFileBytes = declaredSize
+                )
+            }
             verifyRewrittenBundle(
                 temporaryOutput, rewriteLimits, blockInfo, originalStream,
-                nodePath, replacement, newStream, workDir
+                replacements, newStream, workDir
             )
             Files.move(
                 temporaryOutput.toPath(),
@@ -264,7 +346,7 @@ internal object UnityFsBundleRewriter {
                 StandardCopyOption.REPLACE_EXISTING
             )
             temporaryOutput = null
-            return report
+            return reports
         } finally {
             temporaryOutput?.delete()
             workDir.deleteRecursively()
@@ -376,8 +458,7 @@ internal object UnityFsBundleRewriter {
         limits: UnityFsDecodeLimits,
         originalInfo: UnityBlockInfo,
         originalStream: File,
-        nodePath: String,
-        replacement: ByteArray,
+        replacements: List<NodeReplacement>,
         expectedStream: File,
         workDir: File
     ) {
@@ -409,16 +490,27 @@ internal object UnityFsBundleRewriter {
             "فشل التحقق: عدد مسارات العقد الناتجة لا يطابق الأصل."
         }
 
-        val target = newNodesByPath[nodePath]
-            ?: error("فشل التحقق: العقدة الهدف غابت من الحزمة الناتجة.")
-        require(target.size == replacement.size.toLong()) {
-            "فشل التحقق: حجم العقدة الهدف غير صحيح."
+        replacements.forEach { repl ->
+            val target = newNodesByPath[repl.path]
+                ?: error("فشل التحقق: العقدة الهدف غابت من الحزمة الناتجة.")
+            require(target.size == repl.size) {
+                "فشل التحقق: حجم العقدة الهدف غير صحيح."
+            }
+            val data = repl.bytes
+            if (data != null) {
+                require(fileRangeEqualsArray(actualStream, target.offset, data)) {
+                    "فشل التحقق: محتوى العقدة الهدف لا يطابق البيانات البديلة."
+                }
+            } else {
+                val source = requireNotNull(repl.file) { "فشل التحقق: مصدر بيانات العقدة البديلة غير موجود." }
+                require(fileRangesEqual(actualStream, target.offset, source, 0L, repl.size)) {
+                    "فشل التحقق: محتوى العقدة الهدف لا يطابق البيانات البديلة."
+                }
+            }
         }
-        require(fileRangeEqualsArray(actualStream, target.offset, replacement)) {
-            "فشل التحقق: محتوى العقدة الهدف لا يطابق البيانات البديلة."
-        }
+        val replacedPaths = replacements.mapTo(HashSet()) { it.path }
         originalInfo.nodes.forEach { oldNode ->
-            if (oldNode.path == nodePath) return@forEach
+            if (oldNode.path in replacedPaths) return@forEach
             val newNode = newNodesByPath[oldNode.path]
                 ?: error("فشل التحقق: عقدة أصلية غابت من الحزمة الناتجة (" + oldNode.path + ").")
             require(newNode.size == oldNode.size) { "فشل التحقق: حجم عقدة غير مستهدفة تغيّر." }
