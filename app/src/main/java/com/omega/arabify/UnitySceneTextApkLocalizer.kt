@@ -178,8 +178,12 @@ internal object UnitySceneTextApkLocalizer {
                         val inspection = current.inputStream().use {
                             UnitySerializedFileInspector.inspect(it, current.length())
                         } ?: error("تعذر فحص ملف المشهد أثناء الكتابة.")
-                        val fresh = UnityMonoBehaviourSceneText.scanSceneText(current, inspection, scriptIndex)
-                            .singleOrNull { it.pathId == pathId }
+                        val freshScriptIndex = UnityMonoScriptReferenceResolver.resolveForScene(
+                            current, inspection, scriptIndex
+                        ) ?: error("تعذر التحقق من مراجع MonoScript أثناء إعادة الكتابة.")
+                        val fresh = UnityMonoBehaviourSceneText.scanSceneText(
+                            current, inspection, freshScriptIndex
+                        ).singleOrNull { it.pathId == pathId }
                             ?: error("اختفى كائن النص أثناء إعادة الكتابة؛ أُوقفت العملية.")
                         val next = File(operationDir, "scene-$planIndex-step-${step++}")
                         UnityMonoBehaviourSceneTextWriter.patchText(
