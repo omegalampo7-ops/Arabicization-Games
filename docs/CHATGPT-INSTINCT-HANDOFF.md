@@ -856,3 +856,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - REAL-GAME VERIFICATION: ran the stage end-to-end on the real NeonDrop IL2CPP APK (Unity 6000.4.2f1) on the JVM: 2 scenes processed, 6 UI texts written, integrity verifier passed (every other bundle member + APK entry byte-identical). The full read+write chain for Unity 6 scene text now works on a real game through production code.
 - Tests: UnitySceneTextApkLocalizerTest 12/12 (2 new packed tests: full packed round-trip incl. managers byte-identity, no-managers skips); full JVM suite green.
 - Next owner: shared. Slice 2 is the gate flip: route UnityRuntimeKind.IL2CPP to this stage (scene text only, no fonts/metadata claim, zero resolvable entries keeps the honest refusal) plus the supportedScope wording. It is small but user-facing; the design doc has the scope lines.
+
+## 2026-11-30 - Instinct: IL2CPP gate flipped - scene text now localizes end-to-end (commit d2b6b4a)
+
+- Slice 2 done: UnityMonoLocalizer.localize routes UnityRuntimeKind.IL2CPP to a scene-text-only path (localizeIl2cppScenesOnly) instead of the hard refusal: UnitySceneTextApkLocalizer -> sign. No TextAsset stage, no font stage, no metadata writes on IL2CPP.
+- Honest wording updated: supportedScope now says IL2CPP covers MonoBehaviour scene text (loose or packed in data.unity3d) only, no executable/metadata changes, font glyph coverage not guaranteed yet. The refusal (now only for games with nothing safely translatable) says exactly that and keeps the read-only inventory counts; the inventory line no longer claims a "future stage".
+- Full JVM suite green. The stage itself was verified end-to-end on the real NeonDrop IL2CPP APK before this flip (6 texts, 2 scenes, integrity pass).
+- Not done (slice 3+): font glyph coverage for IL2CPP games (rendered Arabic depends on game fonts until then; the scope text says so), device-time budget validation for large bundle rebuilds, global-metadata literal translation (research), static TMP atlases (unsupported everywhere).
+- Next owner: shared. Watch the lanes: the Unity Mono real player CI must stay green (Mono path untouched; the flip only adds an early-return branch).
