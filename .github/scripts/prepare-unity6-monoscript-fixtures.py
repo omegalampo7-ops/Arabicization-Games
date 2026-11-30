@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import struct
 import sys
 import zipfile
@@ -29,7 +30,7 @@ FLAPPY = {
     "asset_id": 231728554,
     "asset_name": "Flappy.Bappy.arm64-v8a.apk",
     "apk_size": 40_225_138,
-    "apk_sha256": None,
+    "apk_sha256": "291e19123ddc43d77d69291f60b064400db931d433c7866ec37a34ab6c0d9c19",
     "license_blob": "cffc3675a78d29396dfcc67b7d6d7f51e76ac5d6",
     "unity_version": "6000.0.38f1",
     "fixture": "unity6_flappybappy_globalgamemanagers.assets",
@@ -73,7 +74,8 @@ def verify_release(release_path: Path, expected: dict[str, object]) -> dict[str,
     if asset.get("name") != expected["asset_name"] or asset.get("size") != expected["apk_size"]:
         raise RuntimeError(f"Release asset metadata changed for {expected['repo']}: {asset}")
     expected_digest = expected["apk_sha256"]
-    if expected_digest is not None and asset.get("digest") != f"sha256:{expected_digest}":
+    published_digest = asset.get("digest")
+    if published_digest is not None and published_digest != f"sha256:{expected_digest}":
         raise RuntimeError(f"Published SHA-256 metadata changed for {expected['repo']}")
     return asset
 
@@ -85,8 +87,7 @@ def verify_apk(apk: Path, expected: dict[str, object]) -> str:
     if size != expected["apk_size"] or size > MAX_APK_BYTES:
         raise RuntimeError(f"Unexpected APK size for {expected['repo']}: {size}")
     digest = file_sha256(apk)
-    expected_digest = expected["apk_sha256"]
-    if expected_digest is not None and digest != expected_digest:
+    if digest != expected["apk_sha256"]:
         raise RuntimeError(f"APK SHA-256 mismatch for {expected['repo']}: {digest}")
     return digest
 
@@ -256,6 +257,7 @@ def main() -> None:
         extract_global_managers(neon_apk, NEON, neon_sha, output_dir, work_dir),
         extract_global_managers(flappy_apk, FLAPPY, flappy_sha, output_dir, work_dir),
     ]
+    shutil.rmtree(work_dir)
     manifest = {
         "format": 1,
         "unityPyVersion": EXPECTED_UNITYPY,

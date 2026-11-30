@@ -100,11 +100,11 @@ class RealUnity6MonoScriptFixtureTest {
                 game.name + ": indexed identities must be backed by class 115 object IDs",
                 index.keys.all(monoScriptPathIds::contains),
             )
+            // Empty namespace is valid for C# scripts declared in the global namespace.
             assertTrue(
-                game.name + ": every indexed identity must contain its complete class identity",
+                game.name + ": indexed identities must retain class and assembly identity",
                 index.values.all {
-                    it.name.isNotBlank() && it.className.isNotBlank() &&
-                        it.namespace.isNotBlank() && it.assemblyName.isNotBlank()
+                    it.name.isNotBlank() && it.className.isNotBlank() && it.assemblyName.isNotBlank()
                 },
             )
             assertTrue(

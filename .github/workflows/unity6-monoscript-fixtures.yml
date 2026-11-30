@@ -54,7 +54,9 @@ jobs:
           printf '%s  %s\n' \
             '75c6c3c56a42dc3fa553117a46ec2dda8823dfc03ba6eb426085d2a8bc642d55' \
             'build/unity6-game-inputs/NeonDrop.apk' | sha256sum --check -
-          test "$(stat -c %s build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk)" = "40225138"
+          printf '%s  %s\n' \
+            '291e19123ddc43d77d69291f60b064400db931d433c7866ec37a34ab6c0d9c19' \
+            'build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk' | sha256sum --check -
 
       - name: Prepare bounded real Unity 6 fixtures
         shell: bash
@@ -85,9 +87,10 @@ jobs:
         with:
           name: arabify-unity6-monoscript-real-fixtures
           path: |
+            app/src/test/resources/unity6realgame/NOTICE
             app/src/test/resources/unity6realgame/*globalgamemanagers.assets
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
-            build/unity6-monoscript-fixtures/
+            build/unity6-monoscript-fixtures/manifest.json
           if-no-files-found: ignore
           retention-days: 14
