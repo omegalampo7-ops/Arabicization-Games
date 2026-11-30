@@ -25,6 +25,15 @@ import java.nio.ByteOrder
  * cross-checked against BOTH semantics and a file that matches neither is
  * refused (the caller degrades to the plain refusal message).
  *
+ * Unity 6 can ship a newer layout (observed: metadata v39 on a real Unity
+ * 6000.4.2f1 IL2CPP game) where the literal table is 4-byte blob-relative
+ * offsets instead of 8-byte (length, index) pairs, the pair-1 count field
+ * carries the blob's file offset, and literals are raw concatenated bytes
+ * with spans derived from successive offsets. That geometry is validated
+ * structurally per file (never assumed from the version field) and used
+ * only for the same read-only inventory. See
+ * docs/IL2CPP-METADATA-LITERALS-DESIGN.md.
+ *
  * Scope: this is deliberately read-only. No string is modified, no claim of
  * IL2CPP translation support is made. The inventory lets the app report
  * honestly what an IL2CPP game carries instead of a bare refusal, and it is
@@ -62,6 +71,34 @@ internal object Il2CppGlobalMetadata {
         val literalTableCountField = buffer.getInt(12)
         val literalDataOffset = buffer.getInt(16)
         val literalDataCount = buffer.getInt(20)
+        val classic = runCatching {
+            inspectClassicGeometry(
+                bytes, buffer, version,
+                literalTableOffset, literalTableCountField,
+                literalDataOffset, literalDataCount
+            )
+        }
+        if (classic.isSuccess) return classic.getOrThrow()
+        val v39 = runCatching {
+            inspectV39Geometry(
+                bytes, buffer, version,
+                literalTableOffset, literalTableCountField,
+                literalDataOffset, literalDataCount
+            )
+        }
+        if (v39.isSuccess) return v39.getOrThrow()
+        throw classic.exceptionOrNull()!!
+    }
+
+    private fun inspectClassicGeometry(
+        bytes: ByteArray,
+        buffer: ByteBuffer,
+        version: Int,
+        literalTableOffset: Int,
+        literalTableCountField: Int,
+        literalDataOffset: Int,
+        literalDataCount: Int,
+    ): Inventory {
         require(literalTableOffset >= HEADER_MIN_BYTES && literalDataOffset >= literalTableOffset) {
             "global-metadata.dat string literal table is out of bounds."
         }
@@ -104,6 +141,77 @@ internal object Il2CppGlobalMetadata {
             metadataVersion = version,
             literalCount = literalCount,
             literalDataBytes = literalDataCount.toLong(),
+            translatableEnglishCount = translatable
+        )
+    }
+
+    /**
+     * Metadata v39 geometry (verified on a real Unity 6000.4.2f1 IL2CPP
+     * game): the literal table is 4-byte blob-relative offsets, pair 1's
+     * count field carries the blob's file offset (adjacent to the table),
+     * and pair 1's offset field carries the entry count. Literals are raw
+     * concatenated bytes; each span runs from one byte after its offset to
+     * the next offset, so the final entry is skipped (no successor bounds
+     * it). Every invariant is checked per file; anything off falls back to
+     * the classic error.
+     */
+    private fun inspectV39Geometry(
+        bytes: ByteArray,
+        buffer: ByteBuffer,
+        version: Int,
+        literalTableOffset: Int,
+        literalTableCountField: Int,
+        literalDataOffset: Int,
+        literalDataCount: Int,
+    ): Inventory {
+        val tableBytes = literalTableCountField
+        require(tableBytes > 0 && tableBytes % 4 == 0) {
+            "global-metadata.dat v39 literal table is misaligned."
+        }
+        val literalCount = tableBytes / 4
+        require(literalCount in 1..MAX_LITERALS) {
+            "global-metadata.dat declares an implausible literal count: $literalCount."
+        }
+        // Pair 1 reads (entry count, blob file offset) on the real v39 file.
+        require(literalDataOffset == literalCount) {
+            "global-metadata.dat v39 literal count field mismatch."
+        }
+        val blobOffset = literalDataCount
+        require(
+            literalTableOffset >= HEADER_MIN_BYTES &&
+                blobOffset.toLong() == literalTableOffset.toLong() + tableBytes &&
+                blobOffset >= 0 && blobOffset < bytes.size
+        ) {
+            "global-metadata.dat v39 literal sections are out of bounds."
+        }
+        var previous = -1
+        var translatable = 0
+        for (index in 0 until literalCount) {
+            val offset = buffer.getInt(literalTableOffset + index * 4)
+            require(offset >= 0 && (index == 0 || offset >= previous)) {
+                "global-metadata.dat v39 literal offsets are not monotonic."
+            }
+            if (index == 0) {
+                require(offset == 0) {
+                    "global-metadata.dat v39 literal table does not start at zero."
+                }
+            }
+            if (index > 0 && blobOffset.toLong() + offset <= bytes.size) {
+                val start = blobOffset + previous + 1
+                val length = offset - previous - 1
+                if (length >= 0 && start >= 0 &&
+                    start.toLong() + length <= bytes.size &&
+                    looksLikeEnglishUiString(bytes, start, length)
+                ) {
+                    translatable++
+                }
+            }
+            previous = offset
+        }
+        return Inventory(
+            metadataVersion = version,
+            literalCount = literalCount,
+            literalDataBytes = previous.toLong(),
             translatableEnglishCount = translatable
         )
     }

@@ -38,6 +38,59 @@ class Il2CppGlobalMetadataTest {
         return buffer.array()
     }
 
+
+    private fun buildV39Metadata(
+        version: Int = 39,
+        literals: List<String> = listOf("", "Start Game", "Options", "player_score_value", "\u0000\u0001\u0009"),
+        corruptOffsets: Boolean = false,
+    ): ByteArray {
+        // v39 geometry (real NeonDrop file): pair 0 is the table offset and
+        // its BYTE size, pair 1 carries (entry count, blob file offset), the
+        // table holds 4-byte blob-relative offsets, and each literal spans
+        // from one byte after its offset to the next offset.
+        val offsets = IntArray(literals.size)
+        val blob = StringBuilder()
+        literals.forEachIndexed { i, literal ->
+            offsets[i] = blob.length
+            blob.append('\n').append(literal)
+        }
+        val tableOffset = 24
+        val tableBytes = literals.size * 4
+        val blobOffset = tableOffset + tableBytes
+        val blobBytes = blob.toString().toByteArray(Charsets.ISO_8859_1)
+        val buffer = ByteBuffer.allocate(blobOffset + blobBytes.size).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(0, Il2CppGlobalMetadata.MAGIC.toInt())
+        buffer.putInt(4, version)
+        buffer.putInt(8, tableOffset)
+        buffer.putInt(12, tableBytes)
+        buffer.putInt(16, literals.size)
+        buffer.putInt(20, blobOffset)
+        literals.forEachIndexed { i, _ ->
+            buffer.putInt(tableOffset + i * 4, if (corruptOffsets && i == 2) 999 else offsets[i])
+        }
+        System.arraycopy(blobBytes, 0, buffer.array(), blobOffset, blobBytes.size)
+        return buffer.array()
+    }
+
+    @Test
+    fun `parses the v39 offset-table geometry observed on real Unity 6 metadata`() {
+        val inventory = Il2CppGlobalMetadata.inspect(buildV39Metadata())
+        assertEquals(39, inventory.metadataVersion)
+        assertEquals(5, inventory.literalCount)
+        // Last literal is skipped (no successor bounds it); of the rest,
+        // "Start Game" (space) and "Options" (8 letters) count, the empty
+        // string and the snake_case identifier do not.
+        assertEquals(2, inventory.translatableEnglishCount)
+        assertTrue(inventory.literalDataBytes > 0)
+    }
+
+    @Test
+    fun `refuses a v39-shaped table whose offsets are not monotonic`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Il2CppGlobalMetadata.inspect(buildV39Metadata(corruptOffsets = true))
+        }
+    }
+
     @Test
     fun `parses the string literal table and counts English UI candidates`() {
         val inventory = Il2CppGlobalMetadata.inspect(buildMetadata())

@@ -44,6 +44,26 @@ class RealNeonDropIl2cppPipelineTest {
     }
 
     @Test
+    fun metadataInspectorReadsTheRealV39LiteralTable() {
+        val apk = neonDropApk()
+        val metadataBytes = ZipFile(apk).use { zip ->
+            zip.getInputStream(
+                zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")
+            ).use { it.readBytes() }
+        }
+        val inventory = Il2CppGlobalMetadata.inspect(metadataBytes)
+        assertEquals(39, inventory.metadataVersion)
+        assertEquals(10422, inventory.literalCount)
+        // The heuristic is an upper bound over a table dominated by error
+        // strings, identifiers and paths (see the metadata design doc); only
+        // assert a wide sanity band so the regression signal is the geometry.
+        assertTrue(
+            "English-UI candidate count out of sane band: ${inventory.translatableEnglishCount}",
+            inventory.translatableEnglishCount in 1000..9000
+        )
+    }
+
+    @Test
     fun sceneAndFontStagesLocalizeTheRealIl2cppGame() {
         val apk = neonDropApk()
         val dir = createTempDir("neondrop-pipeline")
