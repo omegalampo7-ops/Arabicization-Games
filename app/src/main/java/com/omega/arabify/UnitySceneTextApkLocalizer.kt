@@ -130,7 +130,12 @@ internal object UnitySceneTextApkLocalizer {
                         val inspection = sceneFile.inputStream().use {
                             UnitySerializedFileInspector.inspect(it, sceneFile.length())
                         } ?: return@forEach
-                        UnityMonoBehaviourSceneText.scanSceneText(sceneFile, inspection, scriptIndex)
+                        val resolvedScriptIndex = UnityMonoScriptReferenceResolver.resolveForScene(
+                            sceneFile, inspection, scriptIndex
+                        ) ?: return@forEach
+                        UnityMonoBehaviourSceneText.scanSceneText(
+                            sceneFile, inspection, resolvedScriptIndex
+                        )
                     } finally {
                         sceneFile.delete()
                     }
