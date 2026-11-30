@@ -249,8 +249,58 @@ private fun resolveIl2CppSceneTextCount(managers: ByteArray?, sceneChunks: List<
     }.getOrNull()
 }
 
+/**
+ * Scene-text-only path for Unity IL2CPP games (design:
+ * docs/IL2CPP-SCENE-TEXT-DESIGN.md, slice 2). Honest narrow scope:
+ * MonoBehaviour UI text inside loose or packed scenes is localized;
+ * global-metadata.dat, native binaries, and font objects are never
+ * touched, and no font coverage is claimed (translated text may not
+ * render if the game's own fonts lack Arabic glyphs). A game with no
+ * safely translatable scene text keeps the honest refusal.
+ */
+private suspend fun localizeIl2cppScenesOnly(
+    context: Context,
+    inputApk: File,
+    unsignedApk: File,
+    signedApk: File,
+    translator: OfflineArabicTranslator,
+): AssetLocalizationReport {
+    val sceneStageApk = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-scenes.apk"
+    )
+    val sceneWorkDir = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-scenework"
+    )
+    val sceneReport = try {
+        UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(
+            inputApk, sceneStageApk, sceneWorkDir,
+            translator::translateEnglishToArabic
+        )
+    } finally {
+        sceneWorkDir.deleteRecursively()
+    }
+    if (sceneReport == null) error(il2cppRefusalMessage(inputApk))
+    try {
+        ApkSigningService.signAndVerify(context, sceneStageApk, signedApk)
+    } finally {
+        sceneStageApk.delete()
+    }
+    return AssetLocalizationReport(
+        null,
+        sceneReport.scenesProcessed,
+        sceneReport.entriesTranslated,
+        sceneReport.entriesTranslated,
+        sceneReport.entriesSkipped,
+        signedApk,
+        sceneFilesTranslated = sceneReport.scenesProcessed,
+        sceneStringsTranslated = sceneReport.entriesTranslated,
+    )
+}
+
 internal fun il2cppRefusalMessage(inputApk: File): String {
-    val base = "هذه اللعبة تستخدم Unity IL2CPP وليست Mono. لم نعدّل أي ملف؛ دعم IL2CPP مرحلة مستقلة."
+    val base = "هذه اللعبة تستخدم Unity IL2CPP. ندعم منها حاليًا ترجمة نصوص الواجهة داخل المشاهد فقط، ولم نجد في هذه اللعبة نصوص مشاهد يمكن ترجمتها بأمان. لم نعدّل أي ملف."
     val inventory = try {
         ZipFile(inputApk).use { zip ->
             val entry = zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")
@@ -275,8 +325,7 @@ internal fun il2cppRefusalMessage(inputApk: File): String {
             "من أصل ${scenes.objectCount} كائنًا."
         scenes.resolvableTextEntries?.let { count ->
             message += " وحللنا هويات سكريبتاتها من globalgamemanagers.assets: " +
-                "$count نص واجهة (UnityEngine.UI.Text أو TextMeshPro) " +
-                "قابل للترجمة في مرحلة IL2CPP المستقلة."
+                "$count نص واجهة (UnityEngine.UI.Text أو TextMeshPro) رصدناها في المشاهد."
         }
     }
     if (details == null && scenes == null) return base
@@ -290,7 +339,7 @@ internal fun il2cppRefusalMessage(inputApk: File): String {
  */
 internal object UnityMonoLocalizer {
     const val supportedScope =
-        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (UnityEngine.UI.Text ومكوّنات TextMeshProUGUI/TextMeshPro؛ نصوص TextMeshPro التي تحمل وسوم Rich Text تُتخطّى بأمان)، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources والخطوط المصدر لأصول خطوط TextMeshPro الديناميكية) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). أطالس TextMeshPro الثابتة غير مدعومة بعد. لا يغيّر Assembly-CSharp.dll ولا يدعم ألعاب IL2CPP."
+        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (UnityEngine.UI.Text ومكوّنات TextMeshProUGUI/TextMeshPro؛ نصوص TextMeshPro التي تحمل وسوم Rich Text تُتخطّى بأمان)، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources والخطوط المصدر لأصول خطوط TextMeshPro الديناميكية) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). أطالس TextMeshPro الثابتة غير مدعومة بعد. لا يغيّر Assembly-CSharp.dll. ولألعاب Unity IL2CPP يدعم نصوص واجهة MonoBehaviour داخل المشاهد (المفكوكة أو المضغوطة داخل data.unity3d) فقط: لا يعدّل global-metadata.dat ولا الملفات التنفيذية، وتغطية الحروف العربية في خطوط اللعبة غير مضمونة بعد لهذه الألعاب."
 
     suspend fun localize(
         context: Context,
@@ -303,7 +352,7 @@ internal object UnityMonoLocalizer {
         when (UnityMonoPackageDetector.detect(inputApk)) {
             UnityRuntimeKind.MONO -> Unit
             UnityRuntimeKind.IL2CPP ->
-                error(il2cppRefusalMessage(inputApk))
+                return localizeIl2cppScenesOnly(context, inputApk, unsignedApk, signedApk, translator)
             UnityRuntimeKind.UNKNOWN ->
                 error("لم نعثر على Assembly-CSharp.dll داخل assets/bin/Data/Managed؛ لا يمكن تأكيد أن هذه نسخة Unity Mono.")
         }
