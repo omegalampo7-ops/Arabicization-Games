@@ -1,6 +1,7 @@
 package com.omega.arabify
 
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipEntry
@@ -55,6 +56,19 @@ class Il2CppRefusalMessageTest {
         assertFalse(message.contains("مشهدًا"))
     }
 
+    @Test
+    fun `refusal ignores metadata when inflated bytes disagree with the ZIP directory`() {
+        val apk = apkWithMetadata(withMetadata = true)
+        corruptCentralDirectoryUncompressedSize(
+            apk,
+            "assets/bin/Data/Managed/Metadata/global-metadata.dat"
+        )
+
+        val message = il2cppRefusalMessage(apk)
+
+        assertFalse(message.contains("جدول النصوص"))
+    }
+
     private fun realUnity6SceneBytes(): ByteArray {
         val stream = javaClass.classLoader.getResourceAsStream(
             "unity6realgame/unity6_neondrop_level1.serializedfile"
@@ -94,4 +108,49 @@ class Il2CppRefusalMessageTest {
         assertFalse(message.contains("جدول النصوص"))
         assertTrue(message.contains("مشهدًا"))
     }
+
+    @Test
+    fun `refusal ignores a scene when inflated bytes disagree with the ZIP directory`() {
+        val apk = apkWithLooseScene(withMetadata = false)
+        corruptCentralDirectoryUncompressedSize(apk, "assets/bin/Data/level0")
+
+        val message = il2cppRefusalMessage(apk)
+
+        assertFalse(message.contains("مشهدًا"))
+    }
+
+    private fun corruptCentralDirectoryUncompressedSize(apk: File, entryName: String) {
+        val bytes = apk.readBytes()
+        var offset = 0
+        while (offset <= bytes.size - 46) {
+            if (readUnsignedInt(bytes, offset) == 0x02014B50L) {
+                val nameLength = readUnsignedShort(bytes, offset + 28)
+                val extraLength = readUnsignedShort(bytes, offset + 30)
+                val commentLength = readUnsignedShort(bytes, offset + 32)
+                val recordEnd = offset + 46 + nameLength + extraLength + commentLength
+                if (recordEnd > bytes.size) break
+                val name = String(bytes, offset + 46, nameLength, Charsets.UTF_8)
+                if (name == entryName) {
+                    RandomAccessFile(apk, "rw").use { file ->
+                        file.seek((offset + 24).toLong())
+                        file.write(byteArrayOf(1, 0, 0, 0))
+                    }
+                    return
+                }
+                offset = recordEnd
+            } else {
+                offset++
+            }
+        }
+        throw AssertionError("ZIP central-directory entry not found: $entryName")
+    }
+
+    private fun readUnsignedShort(bytes: ByteArray, offset: Int): Int =
+        (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
+
+    private fun readUnsignedInt(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xFFL) or
+            ((bytes[offset + 1].toLong() and 0xFFL) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xFFL) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xFFL) shl 24)
 }

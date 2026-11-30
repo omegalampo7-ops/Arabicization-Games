@@ -2,6 +2,7 @@ package com.omega.arabify
 
 import android.content.Context
 import java.io.File
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
@@ -45,12 +46,45 @@ internal object UnityMonoPackageDetector {
  * problem degrades to the plain refusal; the refusal itself never fails
  * because of the inventory.
  */
-private const val MAX_METADATA_INVENTORY_BYTES = 256L * 1024 * 1024
+private const val MAX_METADATA_INVENTORY_BYTES = 64L * 1024 * 1024
 private const val MAX_SCENE_INVENTORY_SCENES = 32
 private const val MAX_SCENE_BYTES = 32L * 1024 * 1024
 private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024 * 1024
 private const val MAX_PACKED_BUNDLE_DECODED_BYTES = 128L * 1024 * 1024
 private val il2cppSceneEntryPattern = Regex("(^|/)level[0-9]+$")
+
+/**
+ * Reads an untrusted APK entry under an actual decompressed-byte limit.
+ * ZIP central-directory sizes are only hints: they may be unknown or
+ * inconsistent with the stream. A known size must match after EOF.
+ */
+private fun readBoundedZipEntry(zip: ZipFile, entry: ZipEntry, maxBytes: Long): ByteArray? {
+    if (entry.size > maxBytes) return null
+    return try {
+        val bytes = zip.getInputStream(entry).use { BoundedArchiveInput.readAll(it, maxBytes) }
+        if (entry.size >= 0L && bytes.size.toLong() != entry.size) null else bytes
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * Copies an untrusted APK entry to a disposable file with an actual byte cap.
+ * A partial file is never consumed: callers delete it when this returns false.
+ */
+private fun copyBoundedZipEntry(zip: ZipFile, entry: ZipEntry, destination: File, maxBytes: Long): Boolean {
+    if (entry.size > maxBytes) return false
+    return try {
+        val copied = zip.getInputStream(entry).use { input ->
+            destination.outputStream().buffered().use { output ->
+                BoundedArchiveInput.copy(input, output, maxBytes)
+            }
+        }
+        entry.size < 0L || copied == entry.size
+    } catch (_: Exception) {
+        false
+    }
+}
 
 internal data class Il2CppSceneInventory(
     val unityVersion: String?,
@@ -106,34 +140,36 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
                 .take(MAX_SCENE_INVENTORY_SCENES)
                 .toList()
             for (entry in loose) {
-                if (entry.size > MAX_SCENE_BYTES) continue
-                runCatching { zip.getInputStream(entry).use { it.readBytes() } }
-                    .getOrNull()?.let(::accumulate)
+                readBoundedZipEntry(zip, entry, MAX_SCENE_BYTES)?.let(::accumulate)
             }
             // Packed scenes (Unity 5.5+ default: everything inside data.unity3d).
             val packed = zip.getEntry("assets/bin/Data/data.unity3d")
             if (packed != null && packed.size <= MAX_PACKED_BUNDLE_BYTES) {
                 val temp = File.createTempFile("arabify-il2cpp-scenes", ".unity3d")
                 try {
-                    zip.getInputStream(packed).use { input ->
-                        temp.outputStream().use { input.copyTo(it) }
-                    }
-                    val decoded = java.io.ByteArrayOutputStream()
-                    val result = UnityFsBundleDecoder.decode(
-                        temp,
-                        decoded,
-                        UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_BUNDLE_DECODED_BYTES)
-                    ) ?: return@use
-                    val blob = decoded.toByteArray()
-                    result.blockInfo.nodes
-                        .filter { il2cppSceneEntryPattern.containsMatchIn(it.path.lowercase()) }
-                        .sortedBy { it.path }
-                        .take(MAX_SCENE_INVENTORY_SCENES)
-                        .forEach { node ->
-                            if (node.size <= 0 || node.size > MAX_SCENE_BYTES) return@forEach
-                            if (node.offset < 0 || node.offset + node.size > blob.size) return@forEach
-                            accumulate(blob.copyOfRange(node.offset.toInt(), (node.offset + node.size).toInt()))
+                    if (copyBoundedZipEntry(zip, packed, temp, MAX_PACKED_BUNDLE_BYTES)) {
+                        val decoded = java.io.ByteArrayOutputStream()
+                        val result = UnityFsBundleDecoder.decode(
+                            temp,
+                            decoded,
+                            UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_BUNDLE_DECODED_BYTES)
+                        )
+                        if (result != null) {
+                            val blob = decoded.toByteArray()
+                            result.blockInfo.nodes
+                                .filter { il2cppSceneEntryPattern.containsMatchIn(it.path.lowercase()) }
+                                .sortedBy { it.path }
+                                .take(MAX_SCENE_INVENTORY_SCENES)
+                                .forEach { node ->
+                                    if (node.size <= 0 || node.size > MAX_SCENE_BYTES) return@forEach
+                                    val blobSize = blob.size.toLong()
+                                    if (node.offset < 0 || node.offset > blobSize ||
+                                        node.size > blobSize - node.offset
+                                    ) return@forEach
+                                    accumulate(blob.copyOfRange(node.offset.toInt(), (node.offset + node.size).toInt()))
+                                }
                         }
+                    }
                 } finally {
                     temp.delete()
                 }
@@ -146,14 +182,15 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
 
 internal fun il2cppRefusalMessage(inputApk: File): String {
     val base = "هذه اللعبة تستخدم Unity IL2CPP وليست Mono. لم نعدّل أي ملف؛ دعم IL2CPP مرحلة مستقلة."
-    val inventory = runCatching {
+    val inventory = try {
         ZipFile(inputApk).use { zip ->
             val entry = zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")
                 ?: return@use null
-            if (entry.size > MAX_METADATA_INVENTORY_BYTES) return@use null
-            zip.getInputStream(entry).use { it.readBytes() }
+            readBoundedZipEntry(zip, entry, MAX_METADATA_INVENTORY_BYTES)
         }
-    }.getOrNull()
+    } catch (_: Exception) {
+        null
+    }
     val details = inventory?.let { runCatching { Il2CppGlobalMetadata.inspect(it) }.getOrNull() }
     var message = base
     if (details != null) {

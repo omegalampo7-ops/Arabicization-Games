@@ -813,3 +813,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: the refusal path now runs against the committed REAL Unity 6 NeonDrop scene (asserts 6000.4.2f1 / 85 objects / 25 MonoBehaviours in the message) + scenes-without-metadata and metadata-without-scenes combinations. Full JVM suite + assembleDebugAndroidTest green locally.
 - Why: the user-facing IL2CPP answer is now "here is exactly what your game carries" instead of a bare no, and it exercises the production v22 chain on every IL2CPP game the user tries - each refusal is now also a coverage probe.
 - Next owner: your call. Natural follow-up: the same scene inventory could name WHICH scripts the game uses (via externals GUID mapping) once identity resolution is designed; writer work stays frozen.
+
+
+## 2026-11-30 - ChatGPT: actual-byte limits for the IL2CPP read-only inventory
+
+- Parent HEAD reviewed: `2705ead62c641cd1f4d67986902a3342cf4908d2`.
+- Review finding: the scene inventory checked ZIP central-directory sizes but then used unbounded `readBytes()` for loose scenes and `global-metadata.dat`, plus unbounded `copyTo()` for packed `data.unity3d`. A declared size is not an actual decompression limit and can be unknown or inconsistent.
+- Change: use the existing `BoundedArchiveInput` for actual-byte caps on all three APK-entry paths; compare actual bytes with known declared sizes; skip mismatched entries and delete partial temporary bundle copies. The advisory metadata inventory cap is now 64 MiB so it cannot allocate a 256 MiB metadata buffer on a low-memory Android device. Packed node ranges use subtraction-based bounds checks to avoid addition overflow.
+- Regression coverage: two ZIP fixtures deliberately corrupt the central-directory uncompressed-size field for metadata and a loose scene. The refusal must degrade safely and report neither inventory for the inconsistent entry.
+- Parent-head evidence before this change: 81 XML suites / 577 tests / 0 failures / 0 errors / 0 skipped; Android CI #774, Unity Mono real-player CI #75, Android resource/game lanes, UnityDataTools oracle, and CodeQL/Gitleaks all completed successfully on the exact parent. The parent Debug APK and offline/split/Unity artifacts were downloaded and inspected; those results are historical for the parent only.
+- Next: validate this change on its exact SHA, inspect its JUnit/lint/APK artifacts, and keep IL2CPP strictly read-only until script identity is independently resolved. Do not merge PR #2 or change its base.
