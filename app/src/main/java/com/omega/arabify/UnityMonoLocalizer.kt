@@ -49,6 +49,7 @@ internal object UnityMonoPackageDetector {
 private const val MAX_METADATA_INVENTORY_BYTES = 64L * 1024 * 1024
 private const val MAX_SCENE_INVENTORY_SCENES = 32
 private const val MAX_SCENE_BYTES = 32L * 1024 * 1024
+private const val MAX_MANAGERS_INVENTORY_BYTES = 64L * 1024 * 1024
 private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024 * 1024
 private const val MAX_PACKED_BUNDLE_DECODED_BYTES = 128L * 1024 * 1024
 private val il2cppSceneEntryPattern = Regex("(^|/)level[0-9]+$")
@@ -90,7 +91,10 @@ internal data class Il2CppSceneInventory(
     val unityVersion: String?,
     val sceneCount: Int,
     val objectCount: Int,
-    val monoBehaviourCount: Int
+    val monoBehaviourCount: Int,
+    // Null when no readable globalgamemanagers.assets was found: the read-only
+    // inventory then reports scene shape only and makes no text claim.
+    val resolvableTextEntries: Int? = null
 )
 
 /**
@@ -117,6 +121,8 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
     var monoBehaviours = 0
     var unityVersion: String? = null
     var totalSceneBytes = 0L
+    val sceneChunks = mutableListOf<ByteArray>()
+    var managersBytes: ByteArray? = null
 
     fun accumulate(bytes: ByteArray) {
         if (scenes >= MAX_SCENE_INVENTORY_SCENES) return
@@ -128,6 +134,7 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
         objectCount += one.objectCount
         monoBehaviours += one.monoBehaviourCount
         if (unityVersion == null) unityVersion = one.unityVersion
+        sceneChunks += bytes
     }
 
     runCatching {
@@ -141,6 +148,11 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
                 .toList()
             for (entry in loose) {
                 readBoundedZipEntry(zip, entry, MAX_SCENE_BYTES)?.let(::accumulate)
+            }
+            zip.getEntry("assets/bin/Data/globalgamemanagers.assets")?.let { entry ->
+                if (!entry.isDirectory && entry.size in 1..MAX_MANAGERS_INVENTORY_BYTES) {
+                    managersBytes = readBoundedZipEntry(zip, entry, MAX_MANAGERS_INVENTORY_BYTES)
+                }
             }
             // Packed scenes (Unity 5.5+ default: everything inside data.unity3d).
             val packed = zip.getEntry("assets/bin/Data/data.unity3d")
@@ -156,18 +168,32 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
                         )
                         if (result != null) {
                             val blob = decoded.toByteArray()
+                            val blobSize = blob.size.toLong()
                             result.blockInfo.nodes
                                 .filter { il2cppSceneEntryPattern.containsMatchIn(it.path.lowercase()) }
                                 .sortedBy { it.path }
                                 .take(MAX_SCENE_INVENTORY_SCENES)
                                 .forEach { node ->
                                     if (node.size <= 0 || node.size > MAX_SCENE_BYTES) return@forEach
-                                    val blobSize = blob.size.toLong()
                                     if (node.offset < 0 || node.offset > blobSize ||
                                         node.size > blobSize - node.offset
                                     ) return@forEach
                                     accumulate(blob.copyOfRange(node.offset.toInt(), (node.offset + node.size).toInt()))
                                 }
+                            if (managersBytes == null) {
+                                result.blockInfo.nodes
+                                    .firstOrNull { it.path.lowercase() == "globalgamemanagers.assets" }
+                                    ?.let { node ->
+                                        if (node.size in 1..MAX_MANAGERS_INVENTORY_BYTES &&
+                                            node.offset >= 0 && node.offset <= blobSize &&
+                                            node.size <= blobSize - node.offset
+                                        ) {
+                                            managersBytes = blob.copyOfRange(
+                                                node.offset.toInt(), (node.offset + node.size).toInt()
+                                            )
+                                        }
+                                    }
+                            }
                         }
                     }
                 } finally {
@@ -177,7 +203,50 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
         }
     }
     if (scenes == 0) return null
-    return Il2CppSceneInventory(unityVersion, scenes, objectCount, monoBehaviours)
+    val resolvableTextEntries = resolveIl2CppSceneTextCount(managersBytes, sceneChunks)
+    return Il2CppSceneInventory(unityVersion, scenes, objectCount, monoBehaviours, resolvableTextEntries)
+}
+
+/**
+ * Read-only: resolves the scene MonoBehaviour script identities against the
+ * MonoScript index of globalgamemanagers.assets and counts the UI text
+ * entries the future IL2CPP stage could translate. Returns null when the
+ * managers file is missing or unreadable, so the inventory simply reports
+ * scene shape without a text claim.
+ */
+private fun resolveIl2CppSceneTextCount(managers: ByteArray?, sceneChunks: List<ByteArray>): Int? {
+    if (managers == null || managers.isEmpty() || sceneChunks.isEmpty()) return null
+    return runCatching {
+        val managersFile = File.createTempFile("arabify-il2cpp-gga", ".assets")
+        try {
+            managersFile.writeBytes(managers)
+            val managersInspection = managersFile.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, managersFile.length())
+            } ?: return null
+            val scriptIndex = UnityMonoBehaviourSceneText.indexMonoScriptClasses(
+                managersFile, managersInspection
+            )
+            if (scriptIndex.isEmpty()) return null
+            var count = 0
+            for (chunk in sceneChunks) {
+                val sceneFile = File.createTempFile("arabify-il2cpp-scene", ".assets")
+                try {
+                    sceneFile.writeBytes(chunk)
+                    val inspection = sceneFile.inputStream().use {
+                        UnitySerializedFileInspector.inspect(it, sceneFile.length())
+                    } ?: continue
+                    count += UnityMonoBehaviourSceneText.scanSceneText(
+                        sceneFile, inspection, scriptIndex
+                    ).size
+                } finally {
+                    sceneFile.delete()
+                }
+            }
+            count
+        } finally {
+            managersFile.delete()
+        }
+    }.getOrNull()
 }
 
 internal fun il2cppRefusalMessage(inputApk: File): String {
@@ -204,6 +273,11 @@ internal fun il2cppRefusalMessage(inputApk: File): String {
         message += " جردنا مشاهد اللعبة قراءة فقط$version: " +
             "${scenes.sceneCount} مشهدًا فيها ${scenes.monoBehaviourCount} مكوّن سكريبت " +
             "من أصل ${scenes.objectCount} كائنًا."
+        scenes.resolvableTextEntries?.let { count ->
+            message += " وحللنا هويات سكريبتاتها من globalgamemanagers.assets: " +
+                "$count نص واجهة (UnityEngine.UI.Text أو TextMeshPro) " +
+                "قابل للترجمة في مرحلة IL2CPP المستقلة."
+        }
     }
     if (details == null && scenes == null) return base
     return message

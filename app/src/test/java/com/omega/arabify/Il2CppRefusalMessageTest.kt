@@ -109,6 +109,77 @@ class Il2CppRefusalMessageTest {
         assertTrue(message.contains("مشهدًا"))
     }
 
+    private val inventoryScripts = listOf(
+        UnityTestFixtures.MonoScriptSpec(100L, "Text"),
+        UnityTestFixtures.MonoScriptSpec(101L, "AudioManager"),
+    )
+    private val inventoryBehaviours = listOf(
+        UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Game Over"),
+        UnityTestFixtures.MonoBehaviourSpec(2L, 101L, "MainTheme"),
+        UnityTestFixtures.MonoBehaviourSpec(3L, 100L, "Quit"),
+    )
+
+    private fun apkWithSceneAndManagers(includeManagers: Boolean): File {
+        val apk = File.createTempFile("il2cpp-refusal-texts", ".apk")
+        apk.deleteOnExit()
+        ZipOutputStream(apk.outputStream()).use { zip ->
+            if (includeManagers) {
+                zip.putNextEntry(ZipEntry("assets/bin/Data/globalgamemanagers.assets"))
+                zip.write(UnityTestFixtures.serializedSceneV17(inventoryScripts, emptyList()))
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("assets/bin/Data/level1"))
+            zip.write(UnityTestFixtures.serializedSceneV17(inventoryScripts, inventoryBehaviours))
+            zip.closeEntry()
+        }
+        return apk
+    }
+
+    @Test
+    fun `refusal counts resolved UI text entries when the managers file parses`() {
+        val message = il2cppRefusalMessage(apkWithSceneAndManagers(includeManagers = true))
+        // "Game Over" and "Quit" belong to UnityEngine.UI.Text; "MainTheme"
+        // belongs to AudioManager and is not UI text.
+        assertTrue(message.contains("نص واجهة"))
+        assertTrue(message.contains("2"))
+    }
+
+    @Test
+    fun `refusal makes no text claim when the managers file is absent`() {
+        val message = il2cppRefusalMessage(apkWithSceneAndManagers(includeManagers = false))
+        assertTrue(message.contains("مشهدًا"))
+        assertFalse(message.contains("نص واجهة"))
+    }
+
+    @Test
+    fun `refusal counts resolved UI text entries inside a packed bundle`() {
+        val bundle = UnityTestFixtures.unityFs(
+            listOf(
+                UnityTestFixtures.NodeSpec(
+                    "globalgamemanagers.assets", 0,
+                    UnityTestFixtures.serializedSceneV17(inventoryScripts, emptyList())
+                ),
+                UnityTestFixtures.NodeSpec(
+                    "level1", 0,
+                    UnityTestFixtures.serializedSceneV17(inventoryScripts, inventoryBehaviours)
+                ),
+            )
+        )
+        val apk = File.createTempFile("il2cpp-refusal-packed", ".apk")
+        apk.deleteOnExit()
+        ZipOutputStream(apk.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("assets/bin/Data/data.unity3d"))
+            zip.write(bundle)
+            zip.closeEntry()
+        }
+
+        val message = il2cppRefusalMessage(apk)
+
+        assertTrue(message.contains("مشهدًا"))
+        assertTrue(message.contains("نص واجهة"))
+        assertTrue(message.contains("2"))
+    }
+
     @Test
     fun `refusal ignores a scene when inflated bytes disagree with the ZIP directory`() {
         val apk = apkWithLooseScene(withMetadata = false)
