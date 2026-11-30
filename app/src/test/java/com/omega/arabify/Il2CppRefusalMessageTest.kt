@@ -52,5 +52,46 @@ class Il2CppRefusalMessageTest {
     fun `refusal stays plain when the metadata entry is absent`() {
         val message = il2cppRefusalMessage(apkWithMetadata(withMetadata = false))
         assertFalse(message.contains("جدول النصوص"))
+        assertFalse(message.contains("مشهدًا"))
+    }
+
+    private fun realUnity6SceneBytes(): ByteArray {
+        val stream = javaClass.classLoader.getResourceAsStream(
+            "unity6realgame/unity6_neondrop_level1.serializedfile"
+        )
+        return stream!!.use { it.readBytes() }
+    }
+
+    private fun apkWithLooseScene(withMetadata: Boolean): File {
+        val apk = File.createTempFile("il2cpp-refusal-scene", ".apk")
+        apk.deleteOnExit()
+        ZipOutputStream(apk.outputStream()).use { zip ->
+            if (withMetadata) {
+                zip.putNextEntry(ZipEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat"))
+                zip.write(minimalMetadata())
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("assets/bin/Data/level0"))
+            zip.write(realUnity6SceneBytes())
+            zip.closeEntry()
+        }
+        return apk
+    }
+
+    @Test
+    fun `refusal inventories a real Unity 6 loose scene read-only`() {
+        val message = il2cppRefusalMessage(apkWithLooseScene(withMetadata = true))
+        // NeonDrop level1: 85 objects, 25 MonoBehaviours, Unity 6000.4.2f1.
+        assertTrue(message.contains("6000.4.2f1"))
+        assertTrue(message.contains("25"))
+        assertTrue(message.contains("85"))
+        assertTrue(message.contains("جدول النصوص"))
+    }
+
+    @Test
+    fun `refusal reports scenes even when the metadata entry is absent`() {
+        val message = il2cppRefusalMessage(apkWithLooseScene(withMetadata = false))
+        assertFalse(message.contains("جدول النصوص"))
+        assertTrue(message.contains("مشهدًا"))
     }
 }

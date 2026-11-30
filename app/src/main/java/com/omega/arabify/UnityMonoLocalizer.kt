@@ -46,6 +46,103 @@ internal object UnityMonoPackageDetector {
  * because of the inventory.
  */
 private const val MAX_METADATA_INVENTORY_BYTES = 256L * 1024 * 1024
+private const val MAX_SCENE_INVENTORY_SCENES = 32
+private const val MAX_SCENE_BYTES = 32L * 1024 * 1024
+private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024 * 1024
+private const val MAX_PACKED_BUNDLE_DECODED_BYTES = 128L * 1024 * 1024
+private val il2cppSceneEntryPattern = Regex("(^|/)level[0-9]+$")
+
+internal data class Il2CppSceneInventory(
+    val unityVersion: String?,
+    val sceneCount: Int,
+    val objectCount: Int,
+    val monoBehaviourCount: Int
+)
+
+/**
+ * Read-only scene inventory for one SerializedFile scene. Returns null on any
+ * parse problem; the refusal degrades rather than fails.
+ */
+private fun inspectIl2CppScene(bytes: ByteArray): Il2CppSceneInventory? {
+    val header = UnitySerializedFileHeaderParser.parse(bytes.copyOf(64), bytes.size.toLong())
+        ?: return null
+    if (header.metadataSize <= 0 || header.headerSize.toLong() + header.metadataSize > bytes.size) return null
+    val metadata = bytes.copyOfRange(header.headerSize, header.headerSize + header.metadataSize.toInt())
+    val prefix = UnitySerializedMetadataPrefixParser.parse(header, metadata) ?: return null
+    val types = UnitySerializedTypeTableParser.parse(header, prefix, metadata) ?: return null
+    val objects = UnitySerializedObjectTableParser.parse(header, types, metadata) ?: return null
+    val monoBehaviours = objects.objects.count { info ->
+        info.typeId >= 0 && types.records.getOrNull(info.typeId)?.classId == 114
+    }
+    return Il2CppSceneInventory(prefix.unityVersion, 1, objects.objects.size, monoBehaviours)
+}
+
+private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
+    var scenes = 0
+    var objectCount = 0
+    var monoBehaviours = 0
+    var unityVersion: String? = null
+    var totalSceneBytes = 0L
+
+    fun accumulate(bytes: ByteArray) {
+        if (scenes >= MAX_SCENE_INVENTORY_SCENES) return
+        if (bytes.isEmpty() || bytes.size.toLong() > MAX_SCENE_BYTES) return
+        if (totalSceneBytes + bytes.size > MAX_PACKED_BUNDLE_DECODED_BYTES) return
+        val one = inspectIl2CppScene(bytes) ?: return
+        totalSceneBytes += bytes.size
+        scenes += 1
+        objectCount += one.objectCount
+        monoBehaviours += one.monoBehaviourCount
+        if (unityVersion == null) unityVersion = one.unityVersion
+    }
+
+    runCatching {
+        ZipFile(inputApk).use { zip ->
+            // Loose scenes (older Unity layout: assets/bin/Data/levelN).
+            val loose = zip.entries().asSequence()
+                .filter { !it.isDirectory && il2cppSceneEntryPattern.containsMatchIn(it.name.replace('\\', '/').lowercase()) }
+                .filter { it.name.startsWith("assets/bin/Data/") }
+                .sortedBy { it.name }
+                .take(MAX_SCENE_INVENTORY_SCENES)
+                .toList()
+            for (entry in loose) {
+                if (entry.size > MAX_SCENE_BYTES) continue
+                runCatching { zip.getInputStream(entry).use { it.readBytes() } }
+                    .getOrNull()?.let(::accumulate)
+            }
+            // Packed scenes (Unity 5.5+ default: everything inside data.unity3d).
+            val packed = zip.getEntry("assets/bin/Data/data.unity3d")
+            if (packed != null && packed.size <= MAX_PACKED_BUNDLE_BYTES) {
+                val temp = File.createTempFile("arabify-il2cpp-scenes", ".unity3d")
+                try {
+                    zip.getInputStream(packed).use { input ->
+                        temp.outputStream().use { input.copyTo(it) }
+                    }
+                    val decoded = java.io.ByteArrayOutputStream()
+                    val result = UnityFsBundleDecoder.decode(
+                        temp,
+                        decoded,
+                        UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_BUNDLE_DECODED_BYTES)
+                    ) ?: return@use
+                    val blob = decoded.toByteArray()
+                    result.blockInfo.nodes
+                        .filter { il2cppSceneEntryPattern.containsMatchIn(it.path.lowercase()) }
+                        .sortedBy { it.path }
+                        .take(MAX_SCENE_INVENTORY_SCENES)
+                        .forEach { node ->
+                            if (node.size <= 0 || node.size > MAX_SCENE_BYTES) return@forEach
+                            if (node.offset < 0 || node.offset + node.size > blob.size) return@forEach
+                            accumulate(blob.copyOfRange(node.offset.toInt(), (node.offset + node.size).toInt()))
+                        }
+                } finally {
+                    temp.delete()
+                }
+            }
+        }
+    }
+    if (scenes == 0) return null
+    return Il2CppSceneInventory(unityVersion, scenes, objectCount, monoBehaviours)
+}
 
 internal fun il2cppRefusalMessage(inputApk: File): String {
     val base = "هذه اللعبة تستخدم Unity IL2CPP وليست Mono. لم نعدّل أي ملف؛ دعم IL2CPP مرحلة مستقلة."
@@ -56,11 +153,23 @@ internal fun il2cppRefusalMessage(inputApk: File): String {
             if (entry.size > MAX_METADATA_INVENTORY_BYTES) return@use null
             zip.getInputStream(entry).use { it.readBytes() }
         }
-    }.getOrNull() ?: return base
-    val details = runCatching { Il2CppGlobalMetadata.inspect(inventory) }.getOrNull() ?: return base
-    return base + " قرأنا بيانات اللعبة الوصفية قراءة فقط: " +
-        "${details.literalCount} نصًا في جدول النصوص (إصدار البيانات ${details.metadataVersion})" +
-        "، منها نحو ${details.translatableEnglishCount} نص واجهة إنجليزي مرشح للترجمة مستقبلًا."
+    }.getOrNull()
+    val details = inventory?.let { runCatching { Il2CppGlobalMetadata.inspect(it) }.getOrNull() }
+    var message = base
+    if (details != null) {
+        message += " قرأنا بيانات اللعبة الوصفية قراءة فقط: " +
+            "${details.literalCount} نصًا في جدول النصوص (إصدار البيانات ${details.metadataVersion})" +
+            "، منها نحو ${details.translatableEnglishCount} نص واجهة إنجليزي مرشح للترجمة مستقبلًا."
+    }
+    val scenes = runCatching { il2cppSceneInventory(inputApk) }.getOrNull()
+    if (scenes != null) {
+        val version = scenes.unityVersion?.let { " (Unity $it)" } ?: ""
+        message += " جردنا مشاهد اللعبة قراءة فقط$version: " +
+            "${scenes.sceneCount} مشهدًا فيها ${scenes.monoBehaviourCount} مكوّن سكريبت " +
+            "من أصل ${scenes.objectCount} كائنًا."
+    }
+    if (details == null && scenes == null) return base
+    return message
 }
 
 /**
