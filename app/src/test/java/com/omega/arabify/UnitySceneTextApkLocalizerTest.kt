@@ -88,6 +88,103 @@ class UnitySceneTextApkLocalizerTest {
         }
     }
 
+    @Test fun localizesScenesPackedInsideDataUnity3d() {
+        val dir = createTempDir("arabify-scene-stage")
+        val managersBytes = UnityTestFixtures.serializedSceneV17(scripts, emptyList())
+        val bundleBytes = UnityTestFixtures.unityFs(
+            listOf(
+                UnityTestFixtures.NodeSpec("globalgamemanagers.assets", 0, managersBytes),
+                UnityTestFixtures.NodeSpec("level1", 0, sceneBytes()),
+            )
+        )
+        val apk = buildApk(
+            dir,
+            mapOf("assets/bin/Data/data.unity3d" to bundleBytes),
+            includeManagers = false,
+        )
+        val output = File(dir, "out.apk")
+
+        val report = runBlocking {
+            UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, output, File(dir, "work"), translate)
+        }
+
+        assertNotNull(report)
+        assertEquals(1, report!!.scenesProcessed)
+        assertEquals(2, report.entriesTranslated)
+        assertEquals(setOf("assets/bin/Data/data.unity3d"), report.rewrittenEntries)
+
+        // The rebuilt bundle decodes: the patched scene carries the shaped
+        // Arabic, and the managers member stayed byte-identical.
+        val outBundle = extractEntry(output, "assets/bin/Data/data.unity3d", File(dir, "out"))
+        val stream = java.io.ByteArrayOutputStream()
+        val decoded = UnityFsBundleDecoder.decode(outBundle, stream)
+        assertNotNull(decoded)
+        val blob = stream.toByteArray()
+        val nodes = decoded!!.blockInfo.nodes.associateBy { it.path }
+        val sceneNode = nodes.getValue("level1")
+        val patchedScene = File(dir, "patched-scene")
+        patchedScene.writeBytes(
+            blob.copyOfRange(sceneNode.offset.toInt(), (sceneNode.offset + sceneNode.size).toInt())
+        )
+        val arabicGameOver = ArabicShaper.toVisual("انتهت اللعبة")
+        assertEquals(arabicGameOver, readTextAt(patchedScene, 1L, textFieldOffsetOf(1L)))
+        val managersNode = nodes.getValue("globalgamemanagers.assets")
+        assertArrayEquals(
+            managersBytes,
+            blob.copyOfRange(managersNode.offset.toInt(), (managersNode.offset + managersNode.size).toInt())
+        )
+        dir.deleteRecursively()
+    }
+
+    private fun textFieldOffsetOf(pathId: Long): Int {
+        val sceneFile = File.createTempFile("arabify-scene-offset", ".assets")
+        try {
+            sceneFile.writeBytes(sceneBytes())
+            val inspection = sceneFile.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, sceneFile.length())
+            }!!
+            val resolved = UnityMonoScriptReferenceResolver.resolveForScene(
+                sceneFile, inspection,
+                run {
+                    val managersFile = File.createTempFile("arabify-gga-offset", ".assets")
+                    try {
+                        managersFile.writeBytes(UnityTestFixtures.serializedSceneV17(scripts, emptyList()))
+                        val managersInspection = managersFile.inputStream().use {
+                            UnitySerializedFileInspector.inspect(it, managersFile.length())
+                        }!!
+                        UnityMonoBehaviourSceneText.indexMonoScriptClasses(managersFile, managersInspection)
+                    } finally {
+                        managersFile.delete()
+                    }
+                }
+            )!!
+            val entries = UnityMonoBehaviourSceneText.scanSceneText(sceneFile, inspection, resolved)
+            return entries.single { it.pathId == pathId }.textFieldOffset
+        } finally {
+            sceneFile.delete()
+        }
+    }
+
+    @Test fun packedBundleWithoutManagersSkipsTheStage() {
+        val dir = createTempDir("arabify-scene-stage")
+        val bundleBytes = UnityTestFixtures.unityFs(
+            listOf(UnityTestFixtures.NodeSpec("level1", 0, sceneBytes()))
+        )
+        val apk = buildApk(
+            dir,
+            mapOf("assets/bin/Data/data.unity3d" to bundleBytes),
+            includeManagers = false,
+        )
+        val output = File(dir, "out.apk")
+
+        val report = runBlocking {
+            UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(apk, output, File(dir, "work"), translate)
+        }
+
+        assertNull(report)
+        dir.deleteRecursively()
+    }
+
     @Test fun refusesToOverwriteTheOriginalApkEvenWhenItContainsTranslatableScenes() {
         val dir = createTempDir("arabify-scene-stage")
         val apk = buildApk(dir, mapOf("assets/bin/Data/level1" to sceneBytes()))

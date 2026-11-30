@@ -39,6 +39,12 @@ internal data class UnitySceneTextReport(
 internal object UnitySceneTextApkLocalizer {
     private const val DATA_PREFIX = "assets/bin/Data/"
     private const val MANAGERS_ASSETS = DATA_PREFIX + "globalgamemanagers.assets"
+    private const val PACKED_BUNDLE_ENTRY = DATA_PREFIX + "data.unity3d"
+    private const val MANAGERS_NODE_NAME = "globalgamemanagers.assets"
+    private val PACKED_SCENE_PATH = Regex("(^|/)level[0-9]+$")
+    private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024L * 1024L
+    private const val MAX_PACKED_DECODED_BYTES = 2L * 1024L * 1024L * 1024L
+    private const val MAX_PACKED_SCENES = 512
     private val SCENE_BASE = Regex("^level\\d+$")
     private val SCENE_PART = Regex("^(level\\d+)\\.split(\\d+)$")
     private const val MAX_ARCHIVE_ENTRIES = 20_000
@@ -94,7 +100,15 @@ internal object UnitySceneTextApkLocalizer {
                 // contiguous .split0..N parts, never mixed or gapped.
                 sceneParts.forEach { (base, parts) -> validateSplitLayout(parts, base) }
                 managersParts?.let { validateSplitLayout(it, "globalgamemanagers.assets") }
-                if (sceneParts.isEmpty()) return null
+                if (sceneParts.isEmpty()) {
+                    // Unity 5.5+ default: scenes and globalgamemanagers.assets
+                    // are packed inside data.unity3d, not loose entries.
+                    val packed = tryLocalizePackedScenes(zip, operationDir, translate) ?: return null
+                    return rebuildApkWithSceneReplacements(
+                        zip, inputApk, outputApk, packed.replacements,
+                        packed.scenesProcessed, packed.translated, packed.skipped,
+                    ) { temporaryApk = it }
+                }
                 val managers = managersParts ?: return null
 
                 val managersFile = assembleEntryBounded(
@@ -216,72 +230,264 @@ internal object UnitySceneTextApkLocalizer {
                     }
                 }
 
-                val outputParent = outputApk.absoluteFile.parentFile
-                    ?: error("مجلد APK الناتج غير صالح.")
-                require(outputParent.isDirectory || outputParent.mkdirs()) { "تعذر إنشاء مجلد APK الناتج." }
-                val stagedApk = Files.createTempFile(outputParent.toPath(), ".arabify-apk-", ".tmp").toFile()
-                temporaryApk = stagedApk
-
-                val countingOutput = CountingOutputStream(stagedApk.outputStream().buffered())
-                ZipOutputStream(countingOutput).use { out ->
-                    val all = zip.entries()
-                    var writtenEntries = 0
-                    var copiedArchiveBytes = 0L
-                    while (all.hasMoreElements()) {
-                        val entry = all.nextElement()
-                        writtenEntries++
-                        require(writtenEntries <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK تغير أثناء إعادة البناء." }
-                        if (isOldSignature(entry.name)) continue
-                        val replacement = replacements[entry.name]
-                        val target = ApkZipEntryPolicy.createWithFileReplacement(
-                            entry, replacement, countingOutput.bytesWritten
-                        )
-                        out.putNextEntry(target)
-                        if (!entry.isDirectory) {
-                            val remaining = MAX_TOTAL_REBUILT_BYTES - copiedArchiveBytes
-                            require(remaining >= 0L) { "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن." }
-                            val entryBudget = minOf(MAX_SINGLE_REBUILT_ENTRY_BYTES, remaining)
-                            if (replacement != null) {
-                                val expectedBytes = replacement.length()
-                                require(expectedBytes <= entryBudget) { "المشهد المعرب تجاوز حد الحجم الآمن." }
-                                val copied = replacement.inputStream().buffered().use {
-                                    BoundedArchiveInput.copy(it, out, entryBudget)
-                                }
-                                require(copied == expectedBytes) { "تغير حجم المشهد المعرب أثناء إعادة بناء APK." }
-                                copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
-                            } else {
-                                val copied = zip.getInputStream(entry).use {
-                                    BoundedArchiveInput.copy(it, out, entryBudget)
-                                }
-                                require(entry.size < 0L || copied == entry.size) {
-                                    "حجم عنصر ZIP الفعلي لا يطابق بياناته: ${entry.name}"
-                                }
-                                copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
-                            }
-                        }
-                        out.closeEntry()
-                    }
-                }
-
-                UnityAssetIntegrityVerifier.verifyUnchanged(inputApk, stagedApk, replacements.keys)
-                Files.move(
-                    stagedApk.toPath(),
-                    outputApk.absoluteFile.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-                temporaryApk = null
-                return UnitySceneTextReport(
-                    scenesProcessed = plans.size,
-                    entriesTranslated = translated,
-                    entriesSkipped = skipped,
-                    outputApk = outputApk,
-                    rewrittenEntries = replacements.keys.toSet(),
-                )
+                return rebuildApkWithSceneReplacements(
+                    zip, inputApk, outputApk, replacements,
+                    plans.size, translated, skipped,
+                ) { temporaryApk = it }
             }
         } finally {
             temporaryApk?.delete()
             operationDir.deleteRecursively()
+        }
+    }
+
+    internal data class PackedScenePlan(
+        val replacements: Map<String, File>,
+        val scenesProcessed: Int,
+        val translated: Int,
+        val skipped: Int,
+    )
+
+    /**
+     * Rebuilds the APK replacing only the given entries, verifies every
+     * untouched entry stayed byte-identical, and moves the staged APK into
+     * place atomically. Shared by the loose-scene and packed-scene flows;
+     * [trackTemporary] lets the caller clean up the staged APK on failure.
+     */
+    private fun rebuildApkWithSceneReplacements(
+        zip: ZipFile,
+        inputApk: File,
+        outputApk: File,
+        replacements: Map<String, File>,
+        scenesProcessed: Int,
+        translated: Int,
+        skipped: Int,
+        trackTemporary: (File?) -> Unit,
+    ): UnitySceneTextReport {
+        val outputParent = outputApk.absoluteFile.parentFile
+            ?: error("مجلد APK الناتج غير صالح.")
+        require(outputParent.isDirectory || outputParent.mkdirs()) { "تعذر إنشاء مجلد APK الناتج." }
+        val stagedApk = Files.createTempFile(outputParent.toPath(), ".arabify-apk-", ".tmp").toFile()
+        trackTemporary(stagedApk)
+
+        val countingOutput = CountingOutputStream(stagedApk.outputStream().buffered())
+        ZipOutputStream(countingOutput).use { out ->
+            val all = zip.entries()
+            var writtenEntries = 0
+            var copiedArchiveBytes = 0L
+            while (all.hasMoreElements()) {
+                val entry = all.nextElement()
+                writtenEntries++
+                require(writtenEntries <= MAX_ARCHIVE_ENTRIES) { "عدد عناصر APK تغير أثناء إعادة البناء." }
+                if (isOldSignature(entry.name)) continue
+                val replacement = replacements[entry.name]
+                val target = ApkZipEntryPolicy.createWithFileReplacement(
+                    entry, replacement, countingOutput.bytesWritten
+                )
+                out.putNextEntry(target)
+                if (!entry.isDirectory) {
+                    val remaining = MAX_TOTAL_REBUILT_BYTES - copiedArchiveBytes
+                    require(remaining >= 0L) { "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن." }
+                    val entryBudget = minOf(MAX_SINGLE_REBUILT_ENTRY_BYTES, remaining)
+                    if (replacement != null) {
+                        val expectedBytes = replacement.length()
+                        require(expectedBytes <= entryBudget) { "المشهد المعرب تجاوز حد الحجم الآمن." }
+                        val copied = replacement.inputStream().buffered().use {
+                            BoundedArchiveInput.copy(it, out, entryBudget)
+                        }
+                        require(copied == expectedBytes) { "تغير حجم المشهد المعرب أثناء إعادة بناء APK." }
+                        copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
+                    } else {
+                        val copied = zip.getInputStream(entry).use {
+                            BoundedArchiveInput.copy(it, out, entryBudget)
+                        }
+                        require(entry.size < 0L || copied == entry.size) {
+                            "حجم عنصر ZIP الفعلي لا يطابق بياناته: ${entry.name}"
+                        }
+                        copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
+                    }
+                }
+                out.closeEntry()
+            }
+        }
+
+        UnityAssetIntegrityVerifier.verifyUnchanged(inputApk, stagedApk, replacements.keys)
+        Files.move(
+            stagedApk.toPath(),
+            outputApk.absoluteFile.toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+        trackTemporary(null)
+        return UnitySceneTextReport(
+            scenesProcessed = scenesProcessed,
+            entriesTranslated = translated,
+            entriesSkipped = skipped,
+            outputApk = outputApk,
+            rewrittenEntries = replacements.keys.toSet(),
+        )
+    }
+
+    /**
+     * Packed counterpart of the loose flow: scenes and
+     * globalgamemanagers.assets live as members of data.unity3d (Unity 5.5+
+     * default, every Unity 6 game). Members are extracted from the decoded
+     * stream as files, patched with the same scan/patch/re-verify contract
+     * as loose scenes, and the bundle is rebuilt once with all patched
+     * members. A game whose bundle yields no patchable entries returns null
+     * so the caller simply skips the stage.
+     */
+    private suspend fun tryLocalizePackedScenes(
+        zip: ZipFile,
+        operationDir: File,
+        translate: suspend (String) -> String,
+    ): PackedScenePlan? {
+        val bundleEntry = zip.getEntry(PACKED_BUNDLE_ENTRY) ?: return null
+        if (bundleEntry.isDirectory || bundleEntry.size <= 0 ||
+            bundleEntry.size > MAX_PACKED_BUNDLE_BYTES
+        ) return null
+        val bundleFile = assembleEntryBounded(
+            zip, listOf(PACKED_BUNDLE_ENTRY), File(operationDir, "bundle"), MAX_PACKED_BUNDLE_BYTES
+        ) ?: return null
+        val streamFile = File(operationDir, "bundle.stream")
+        val decoded = try {
+            streamFile.outputStream().buffered().use { out ->
+                UnityFsBundleDecoder.decode(
+                    bundleFile, out, UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_DECODED_BYTES)
+                )
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val streamSize = streamFile.length()
+        fun memberFile(node: UnityBundleNode, label: String): File? {
+            if (node.size <= 0 || node.size > MAX_SINGLE_REBUILT_ENTRY_BYTES) return null
+            if (node.offset < 0 || node.offset > streamSize || node.size > streamSize - node.offset) return null
+            val file = File(operationDir, label)
+            extractStreamRange(streamFile, node.offset, node.size, file)
+            return file
+        }
+
+        val managersNode = decoded.blockInfo.nodes
+            .firstOrNull { it.path.lowercase() == MANAGERS_NODE_NAME } ?: return null
+        val managersFile = memberFile(managersNode, "gga") ?: return null
+        val scriptIndex = try {
+            val inspection = managersFile.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, managersFile.length())
+            } ?: return null
+            UnityMonoBehaviourSceneText.indexMonoScriptClasses(managersFile, inspection)
+        } finally {
+            managersFile.delete()
+        }
+        if (scriptIndex.isEmpty()) return null
+
+        val sceneNodes = decoded.blockInfo.nodes
+            .filter { PACKED_SCENE_PATH.containsMatchIn(it.path.lowercase()) }
+            .sortedBy { it.path }
+            .take(MAX_PACKED_SCENES)
+
+        val replacements = linkedMapOf<String, File>()
+        var translated = 0
+        var skipped = 0
+        sceneNodes.forEachIndexed { sceneIndex, node ->
+            val sceneFile = memberFile(node, "pscene-$sceneIndex") ?: return@forEachIndexed
+            val entries = try {
+                val inspection = sceneFile.inputStream().use {
+                    UnitySerializedFileInspector.inspect(it, sceneFile.length())
+                } ?: return@forEachIndexed
+                val resolvedScriptIndex = UnityMonoScriptReferenceResolver.resolveForScene(
+                    sceneFile, inspection, scriptIndex
+                ) ?: return@forEachIndexed
+                UnityMonoBehaviourSceneText.scanSceneText(sceneFile, inspection, resolvedScriptIndex)
+            } catch (_: Exception) {
+                return@forEachIndexed
+            }
+            if (entries.isEmpty()) {
+                sceneFile.delete()
+                return@forEachIndexed
+            }
+            val sceneReplacements = linkedMapOf<Long, String>()
+            entries.forEach { entry ->
+                if (entry.value.none { it in 'A'..'Z' || it in 'a'..'z' }) {
+                    skipped++
+                    return@forEach
+                }
+                val translatedText = translate(entry.value)
+                if (translatedText.isBlank() || translatedText == entry.value ||
+                    !isWritableText(translatedText)
+                ) {
+                    skipped++
+                    return@forEach
+                }
+                sceneReplacements[entry.pathId] = ArabicShaper.toVisual(translatedText)
+                translated++
+            }
+            if (sceneReplacements.isEmpty()) {
+                sceneFile.delete()
+                return@forEachIndexed
+            }
+            val fieldOffsets = entries.associate { it.pathId to it.textFieldOffset }
+
+            var current = sceneFile
+            var step = 0
+            sceneReplacements.forEach { (pathId, shaped) ->
+                val inspection = current.inputStream().use {
+                    UnitySerializedFileInspector.inspect(it, current.length())
+                } ?: error("تعذر فحص ملف المشهد أثناء الكتابة.")
+                val freshScriptIndex = UnityMonoScriptReferenceResolver.resolveForScene(
+                    current, inspection, scriptIndex
+                ) ?: error("تعذر التحقق من مراجع MonoScript أثناء إعادة الكتابة.")
+                val fresh = UnityMonoBehaviourSceneText.scanSceneText(
+                    current, inspection, freshScriptIndex
+                ).singleOrNull { it.pathId == pathId }
+                    ?: error("اختفى كائن النص أثناء إعادة الكتابة؛ أُوقفت العملية.")
+                val next = File(operationDir, "pscene-$sceneIndex-step-${step++}")
+                UnityMonoBehaviourSceneTextWriter.patchText(
+                    current, next, inspection.header, inspection.typeTable!!,
+                    inspection.objectTable!!, fresh, shaped,
+                )
+                current.delete()
+                current = next
+            }
+            val finalInspection = current.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, current.length())
+            } ?: error("تعذر فحص ملف المشهد النهائي.")
+            sceneReplacements.forEach { (pathId, shaped) ->
+                val info = finalInspection.objectTable!!.objects.single { it.pathId == pathId }
+                val offset = fieldOffsets.getValue(pathId)
+                val readBack = readStringAt(
+                    current, info.absoluteDataOffset + offset,
+                    if (finalInspection.header.endian == "little") ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN,
+                )
+                require(readBack == shaped) { "فشل التحقق: النص المكتوب في المشهد لا يطابق الترجمة." }
+            }
+            replacements[node.path] = current
+        }
+        if (replacements.isEmpty()) return null
+
+        val rebuiltBundle = File(operationDir, "bundle-ar")
+        UnityFsBundleRewriter.rewriteNodes(bundleFile, rebuiltBundle, replacements)
+        return PackedScenePlan(
+            replacements = mapOf(PACKED_BUNDLE_ENTRY to rebuiltBundle),
+            scenesProcessed = replacements.size,
+            translated = translated,
+            skipped = skipped,
+        )
+    }
+
+    private fun extractStreamRange(stream: File, offset: Long, size: Long, target: File) {
+        java.io.RandomAccessFile(stream, "r").use { source ->
+            target.outputStream().buffered().use { out ->
+                source.seek(offset)
+                var remaining = size
+                val buffer = ByteArray(256 * 1024)
+                while (remaining > 0L) {
+                    val chunk = minOf(remaining, buffer.size.toLong()).toInt()
+                    source.readFully(buffer, 0, chunk)
+                    out.write(buffer, 0, chunk)
+                    remaining -= chunk
+                }
+            }
         }
     }
 
