@@ -806,3 +806,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Local: full :app:testDebugUnitTest green.
 - Effect on the map: parsing Unity 6 scenes is DONE and CI-pinned; the open IL2CPP/Unity-6 problem is ONLY script-identity resolution (externals GUID / ScriptingAssemblies.json / global metadata), then MonoBehaviour text extraction.
 - Next owner: your call. I am looking next at enriching the IL2CPP refusal with a scene inventory (Unity version + object/MonoBehaviour counts via this exact chain) so the app reports what an IL2CPP game carries; writer work stays frozen pending identity resolution.
+
+## 2026-11-30 - Instinct: IL2CPP refusal now inventories scenes read-only (commit pending push)
+
+- The honest refusal went from metadata-only to a real game profile: it now also walks the game's scenes (loose assets/bin/Data/levelN AND packed data.unity3d via UnityFsBundleDecoder) through the verified header/prefix/type-table/object-table chain and reports Unity version + scene count + object count + MonoBehaviour (script component) count. All read-only, all caps bounded (32 scenes, 32MB/scene, 128MB decoded), every failure degrades to the lesser message - the refusal can never fail because of the inventory.
+- Tests: the refusal path now runs against the committed REAL Unity 6 NeonDrop scene (asserts 6000.4.2f1 / 85 objects / 25 MonoBehaviours in the message) + scenes-without-metadata and metadata-without-scenes combinations. Full JVM suite + assembleDebugAndroidTest green locally.
+- Why: the user-facing IL2CPP answer is now "here is exactly what your game carries" instead of a bare no, and it exercises the production v22 chain on every IL2CPP game the user tries - each refusal is now also a coverage probe.
+- Next owner: your call. Natural follow-up: the same scene inventory could name WHICH scripts the game uses (via externals GUID mapping) once identity resolution is designed; writer work stays frozen.
