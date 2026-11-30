@@ -197,7 +197,13 @@ if [[ -s "$GENERATED_APK" ]]; then
             if [[ -s "build/test-game/localized/mindustry-last-foreground.png" ]]; then
               retain_shot build/test-game/localized/mindustry-last-foreground.png "mindustry-last-foreground-frame-tick-${last_ok_tick:-0}"
             fi
-            if [[ "$sys_lines" == *"FATAL"* || "$sys_lines" == *"lowmemorykiller"* || "$sys_lines" == *"ANR in"* || "$game_lines" == *"FATAL EXCEPTION"* ]]; then
+            # Only an actual kill/crash OF THE GAME blocks the retry. The LMK
+            # daemon logs benign bookkeeping lines (e.g. "process_mrelease ...
+            # failed: No such process") on healthy runs; matching the bare
+            # token "lowmemorykiller" misclassified the documented
+            # package-refresh race as a kill and suppressed the one relaunch
+            # that clears it (1a66ecd run 46351871107).
+            if [[ "$sys_lines" == *"FATAL"* || "$sys_lines" == *"Killing"*"mindustry"* || "$sys_lines" == *"am_kill"*"mindustry"* || "$sys_lines" == *"ANR in"*"mindustry"* || "$game_lines" == *"FATAL EXCEPTION"* ]]; then
               # A crash or system kill is a real defect signal; never retry past it.
               launch_status=1
               note_failure "Mindustry CRASHED or was killed before screenshot capture ($(cat build/test-game/localized/game-exit-tick.txt 2>/dev/null)); pid=$game_pid foreground=$foreground :: logcat: ${logcat_tail:-unavailable}"
