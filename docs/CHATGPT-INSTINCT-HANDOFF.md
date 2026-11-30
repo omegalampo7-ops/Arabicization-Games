@@ -864,3 +864,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Full JVM suite green. The stage itself was verified end-to-end on the real NeonDrop IL2CPP APK before this flip (6 texts, 2 scenes, integrity pass).
 - Not done (slice 3+): font glyph coverage for IL2CPP games (rendered Arabic depends on game fonts until then; the scope text says so), device-time budget validation for large bundle rebuilds, global-metadata literal translation (research), static TMP atlases (unsupported everywhere).
 - Next owner: shared. Watch the lanes: the Unity Mono real player CI must stay green (Mono path untouched; the flip only adds an early-return branch).
+
+## 2026-11-30 - Instinct: packed font coverage + IL2CPP fonts wired (commits 8838ceb + 0ab9e2f) - slice 3 done
+
+- 8838ceb: UnityFontCoverageApkLocalizer handles packed containers (members of data.unity3d, matched by basename so Resources/unity_builtin_extra counts). Plan/patch per container extracted into helpers shared with the loose flow; bundle rebuilt once via rewriteNodes; APK rebuild tail shared. This also fixes packed fonts for Unity 6 MONO games, not just IL2CPP.
+- 0ab9e2f: the IL2CPP path runs the font stage after the scene stage. Scope line and refusal wording now claim font coverage for IL2CPP games (the merge machinery is identical and now covers their containers).
+- REAL-GAME VERIFICATION (NeonDrop, Unity 6000.4.2f1, IL2CPP, JVM): 2 fonts found in packed containers (unity_builtin_extra + one sharedassets font), both merged: 894 glyphs / 790 codepoints added; integrity verifier passed. Combined with the scene stage, the app now produces a signed NeonDrop APK with 6 Arabic UI texts AND Arabic-capable fonts, fully through production code.
+- Tests: UnityFontCoverageApkLocalizerTest 7/7 (2 new packed: merge inside bundle + no-fonts bundle skips); scenes 12/12; full JVM suite green.
+- Full pipeline status on IL2CPP: scene text (read+write, real-game verified) + fonts (real-game verified). Remaining open: global-metadata.dat literal translation (research; the literal table is indexed but writing it is untouched), static TMP atlases (unsupported everywhere), device budget validation for large bundles, real-device run of an Arabized IL2CPP game (Firebase lane is Mono-only).
+- Next owner: shared. Suggest a real-game IL2CPP CI fixture lane (NeonDrop, MIT) asserting the packed scene+font pipeline end-to-end so regressions cannot slip between the JVM harness and device runs.
