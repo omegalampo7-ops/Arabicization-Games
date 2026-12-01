@@ -7,13 +7,14 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class GodotApkLocalizerTest {
     @Test fun nonGodotOrMissingInputReturnsNull() {
         val dir = createTempDir("godotnull")
         try {
-            assertNull(GodotApkLocalizer.tryLocalize(File(dir, "nope.apk"), File(dir, "o.apk"), File(dir, "w")) { it })
+            assertNull(runBlocking { GodotApkLocalizer.tryLocalize(File(dir, "nope.apk"), File(dir, "o.apk"), File(dir, "w")) { it } })
         } finally { dir.deleteRecursively() }
     }
 
@@ -24,7 +25,7 @@ class GodotApkLocalizerTest {
         val dir = createTempDir("godotapk")
         try {
             val out = File(dir, "out.apk")
-            val report = GodotApkLocalizer.tryLocalize(input, out, File(dir, "w")) { "ع-" + it }
+            val report = runBlocking { GodotApkLocalizer.tryLocalize(input, out, File(dir, "w")) { "ع-" + it } }
             assertNotNull("stage must run on Ball2Box", report)
             assertEquals(17, report!!.keys)
             assertEquals("assets/assets/i18n/UltimateTossi18n.ar.translation", report.addedEntry)

@@ -1,7 +1,9 @@
 package com.omega.arabify
 
+import android.content.Context
 import java.io.File
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CancellationException
 
 /**
  * Tolerant APK stage for loose-asset Godot 3 games that ship binary
@@ -24,17 +26,43 @@ internal object GodotApkLocalizer {
     private val word = Regex("[A-Za-z][A-Za-z0-9_]{0,60}")
     private val skippedSuffixes = listOf(".ctex", ".png", ".webp", ".jpg", ".ogg", ".wav", ".dex", ".so", ".mp3")
 
-    fun tryLocalize(
+    /**
+     * Product entry: runs the stage into [unsignedApk], signs it into
+     * [signedApk] and returns a report, or null when the stage refuses (the
+     * caller then uses its normal path). Cancellation is never swallowed.
+     */
+    suspend fun localizeAndSign(
+        context: Context,
+        inputApk: File,
+        unsignedApk: File,
+        signedApk: File,
+        translator: OfflineArabicTranslator,
+    ): AssetLocalizationReport? {
+        val work = File(unsignedApk.parentFile, unsignedApk.nameWithoutExtension + "-godotwork")
+        val report = tryLocalize(inputApk, unsignedApk, work) { text ->
+            if (text.isBlank()) text else translator.translateEnglishToArabic(text)
+        } ?: return null
+        try {
+            ApkSigningService.signAndVerify(context, unsignedApk, signedApk)
+        } finally {
+            unsignedApk.delete()
+        }
+        return AssetLocalizationReport(null, 1, 1, report.keys, 0, signedApk)
+    }
+
+    suspend fun tryLocalize(
         inputApk: File,
         outputApk: File,
         workDir: File,
         locale: String = "ar",
-        translate: (String) -> String?,
+        translate: suspend (String) -> String?,
     ): Report? {
         if (!inputApk.isFile || inputApk.canonicalFile == outputApk.canonicalFile) return null
         workDir.mkdirs()
         return try {
             ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, locale, translate) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {
@@ -42,9 +70,9 @@ internal object GodotApkLocalizer {
         }
     }
 
-    private fun run(
+    private suspend fun run(
         zip: ZipFile, inputApk: File, outputApk: File, workDir: File, locale: String,
-        translate: (String) -> String?,
+        translate: suspend (String) -> String?,
     ): Report? {
         val projectEntry = zip.getEntry(PROJECT_BINARY) ?: return null
         val projectBytes = zip.getInputStream(projectEntry).use { it.readBytes() }
