@@ -373,6 +373,34 @@ class RealIl2cppGamePipelineTest {
         }
     }
 
+    @Test
+    fun grownStaticAtlasKeepsEverythingAndLetsArabicSizedGlyphsFitOnBothGames() {
+        val apks = listOf("ARABIFY_NEONDROP_APK", "ARABIFY_FLAPPYBAPPY_APK")
+            .mapNotNull { System.getenv(it) }.map { File(it) }
+        assumeTrue("pinned APKs not provided", apks.isNotEmpty())
+        apks.forEach { apk ->
+            tmpPayloads(apk).filter {
+                it.first.population == UnityTmpFontAssetInspector.AtlasPopulation.STATIC
+            }.forEach { (info, payload) ->
+                val t = UnityTmpStaticFontTables.parse(payload, info.modeOffset, true)!!
+                val grown = UnityTmpAtlasGrowth.growHeight(payload, t, true, t.atlasHeight * 2)
+                assertNotNull("${apk.name} ${info.name}: growth", grown)
+                val g = UnityTmpStaticFontTables.parse(grown!!, info.modeOffset, true)!!
+                assertEquals(payload.size + 16, grown.size)
+                val pad = g.atlasPadding
+                val requests = (0 until 150).map {
+                    UnityTmpAtlasPacker.Request(it, 30 + it % 9 + 2 * pad, 40 + it % 11 + 2 * pad)
+                }
+                val out = UnityTmpAtlasPacker.pack(
+                    g.atlasWidth, g.atlasHeight, g.usedGlyphRects, g.freeGlyphRects, requests
+                )!!
+                assertEquals("${apk.name} ${info.name}: all 150 fit after growth", 0, out.unplaced.size)
+                assertNull(UnityTmpAtlasGrowth.growHeight(payload, t, true, t.atlasHeight))
+                println("GROWTH ${apk.name} ${info.name}: ${t.atlasWidth}x${t.atlasHeight} -> ${g.atlasWidth}x${g.atlasHeight}, placed ${out.placements.size}/150")
+            }
+        }
+    }
+
     private fun tmpPayloads(apk: File): List<Pair<UnityTmpFontAssetInspector.TmpFontAssetInfo, ByteArray>> {
         val dir = createTempDir("tmp-payloads")
         try {
