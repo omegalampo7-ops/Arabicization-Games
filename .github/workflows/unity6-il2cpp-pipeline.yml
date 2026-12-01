@@ -7,6 +7,8 @@ on:
       - "app/src/main/java/com/omega/arabify/UnitySceneTextApkLocalizer.kt"
       - "app/src/main/java/com/omega/arabify/UnityFontCoverageApkLocalizer.kt"
       - "app/src/main/java/com/omega/arabify/UnityFsBundleRewriter.kt"
+      - "app/src/main/java/com/omega/arabify/UnityFsBundleDecoder.kt"
+      - "app/src/main/java/com/omega/arabify/Il2CppGlobalMetadata.kt"
       - "app/src/main/java/com/omega/arabify/UnityMonoLocalizer.kt"
       - "app/src/test/java/com/omega/arabify/RealIl2cppGamePipelineTest.kt"
       - ".github/workflows/unity6-il2cpp-pipeline.yml"
