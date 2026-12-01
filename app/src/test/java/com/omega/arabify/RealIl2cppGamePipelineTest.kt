@@ -145,6 +145,48 @@ class RealIl2cppGamePipelineTest {
     }
 
     @Test
+    fun tmpFontAssetScanReadsPackedContainersOnBothGames() {
+        // Read-only advisory scan, measured on the pinned APKs. Both games
+        // carry TMP_FontAsset objects whose layout the inspector cannot yet
+        // classify (Unity 6 ships a newer TMP serialization), so every
+        // count lands in unknownLayout: the honest "unsupported" signal.
+        val neonDrop = tmpScan(
+            fixtureApk("ARABIFY_NEONDROP_APK", "../build/unity6-game-inputs/NeonDrop.apk"),
+            "neondrop-tmpscan"
+        )
+        assertEquals(5, neonDrop.filesScanned)
+        assertEquals(6, neonDrop.assetsDetected)
+        assertEquals(6, neonDrop.unknownLayoutCount)
+        assertEquals(0, neonDrop.staticCount)
+        assertEquals(0, neonDrop.dynamicCount)
+        val flappyBappy = tmpScan(
+            fixtureApk(
+                "ARABIFY_FLAPPYBAPPY_APK",
+                "../build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk"
+            ),
+            "flappybappy-tmpscan"
+        )
+        assertEquals(5, flappyBappy.filesScanned)
+        assertEquals(2, flappyBappy.assetsDetected)
+        assertEquals(2, flappyBappy.unknownLayoutCount)
+        assertEquals(0, flappyBappy.staticCount)
+        assertEquals(0, flappyBappy.dynamicCount)
+    }
+
+    private fun tmpScan(
+        apk: File,
+        workName: String
+    ): UnityTmpFontAssetInspector.TmpFontAssetApkScan {
+        val dir = createTempDir(workName)
+        try {
+            return UnityTmpFontAssetInspector.inspectApkForTmpFontAssets(apk, dir)
+                ?: error("TMP font asset scan returned no data for ${apk.name}")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun flappyBappyMetadataV31Inventory() {
         val inventory = metadataInventory(
             fixtureApk(

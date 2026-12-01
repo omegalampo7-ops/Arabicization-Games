@@ -59,6 +59,10 @@ internal object UnityTmpFontAssetInspector {
     private const val DATA_PREFIX = "assets/bin/Data/"
     private const val MAX_ARCHIVE_ENTRIES = 20_000
     private const val MAX_SINGLE_CONTAINER_BYTES = 512L * 1024L * 1024L
+    // Packed layout (Unity 5.5+ default): same bounds the scene stage uses.
+    private const val PACKED_BUNDLE_ENTRY = DATA_PREFIX + "data.unity3d"
+    private const val MAX_PACKED_BUNDLE_BYTES = 512L * 1024L * 1024L
+    private const val MAX_PACKED_DECODED_BYTES = 2L * 1024L * 1024L * 1024L
     private val INDEX_NAME = Regex(
         "^globalgamemanagers\\.assets(\\.split(\\d+))?$"
     )
@@ -68,8 +72,9 @@ internal object UnityTmpFontAssetInspector {
 
     /**
      * Read-only APK pass: counts TMP_FontAsset objects by atlas population
-     * across the serialized containers that can hold them. Returns null when
-     * the MonoScript index cannot be built (no globalgamemanagers.assets, or
+     * across the serialized containers that can hold them, loose or packed
+     * inside data.unity3d (Unity 5.5+ default). Returns null when the
+     * MonoScript index cannot be built (no globalgamemanagers.assets, or
      * an unreadable one) - honest absence of data, never a zero. Never
      * rewrites anything; the strict writer stages are untouched.
      */
@@ -102,7 +107,12 @@ internal object UnityTmpFontAssetInspector {
                         }
                     }
                 }
-                if (indexParts.isEmpty()) return null
+                if (indexParts.isEmpty()) {
+                    // Unity 5.5+ default: containers live as members of
+                    // data.unity3d. Mirror the scene/font stages' packed
+                    // path so the scan is not blind on Unity 6 games.
+                    return inspectPackedBundleForTmpFontAssets(zip, operationDir)
+                }
                 UnitySceneTextApkLocalizer.validateSplitLayout(indexParts, "globalgamemanagers.assets")
                 containerParts.forEach { (base, parts) ->
                     UnitySceneTextApkLocalizer.validateSplitLayout(parts, base)
@@ -198,6 +208,94 @@ internal object UnityTmpFontAssetInspector {
             )
         }
         return out
+    }
+
+    /**
+     * Packed counterpart of the loose APK pass: the MonoScript index and
+     * the containers that can hold TMP_FontAsset objects are members of
+     * data.unity3d. Members are matched by basename, decoded once to a
+     * stream file, and extracted as temp files so the same per-file scan
+     * runs unchanged. Returns null on the same honest-absence conditions
+     * as the loose path (no bundle, no index, unreadable index).
+     */
+    private fun inspectPackedBundleForTmpFontAssets(
+        zip: ZipFile,
+        operationDir: File
+    ): TmpFontAssetApkScan? {
+        val bundleEntry = zip.getEntry(PACKED_BUNDLE_ENTRY) ?: return null
+        if (bundleEntry.isDirectory || bundleEntry.size <= 0 ||
+            bundleEntry.size > MAX_PACKED_BUNDLE_BYTES
+        ) return null
+        val bundleFile = UnitySceneTextApkLocalizer.assembleEntryBounded(
+            zip, listOf(PACKED_BUNDLE_ENTRY), File(operationDir, "bundle"),
+            MAX_PACKED_BUNDLE_BYTES,
+        ) ?: return null
+        val streamFile = File(operationDir, "bundle.stream")
+        val decoded = try {
+            streamFile.outputStream().buffered().use { out ->
+                UnityFsBundleDecoder.decode(
+                    bundleFile, out,
+                    UnityFsDecodeLimits(maxTotalDecodedBytes = MAX_PACKED_DECODED_BYTES)
+                )
+            }
+        } catch (failure: Exception) {
+            null
+        } ?: return null
+        val streamSize = streamFile.length()
+        fun memberFile(node: UnityBundleNode, label: String): File? {
+            if (node.size <= 0 || node.size > MAX_SINGLE_CONTAINER_BYTES) return null
+            if (node.offset < 0 || node.offset > streamSize || node.size > streamSize - node.offset) return null
+            val file = File(operationDir, label)
+            UnitySceneTextApkLocalizer.extractStreamRange(streamFile, node.offset, node.size, file)
+            return file
+        }
+        val managersNode = decoded.blockInfo.nodes.firstOrNull {
+            it.path.substringAfterLast('/').lowercase() == "globalgamemanagers.assets"
+        } ?: return null
+        val managersFile = memberFile(managersNode, "gga") ?: return null
+        val monoScriptClasses = try {
+            val inspection = managersFile.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, managersFile.length())
+            } ?: return null
+            UnityMonoBehaviourSceneText.indexMonoScriptClasses(managersFile, inspection)
+        } finally {
+            managersFile.delete()
+        }
+        if (monoScriptClasses.isEmpty()) return null
+        var filesScanned = 0
+        var detected = 0
+        var staticCount = 0
+        var dynamicCount = 0
+        var unknownLayout = 0
+        decoded.blockInfo.nodes
+            .filter { CONTAINER_NAME.matches(it.path.substringAfterLast('/').lowercase()) }
+            .sortedBy { it.path }
+            .forEachIndexed { index, node ->
+                val containerFile = memberFile(node, "scan-$index") ?: return@forEachIndexed
+                try {
+                    val inspection = containerFile.inputStream().use {
+                        UnitySerializedFileInspector.inspect(it, containerFile.length())
+                    } ?: return@forEachIndexed
+                    filesScanned++
+                    inspectTmpFontAssets(containerFile, inspection, monoScriptClasses).forEach { asset ->
+                        detected++
+                        when (asset.population) {
+                            AtlasPopulation.STATIC -> staticCount++
+                            AtlasPopulation.DYNAMIC -> dynamicCount++
+                            AtlasPopulation.UNKNOWN_LAYOUT -> unknownLayout++
+                        }
+                    }
+                } finally {
+                    containerFile.delete()
+                }
+            }
+        return TmpFontAssetApkScan(
+            filesScanned = filesScanned,
+            assetsDetected = detected,
+            staticCount = staticCount,
+            dynamicCount = dynamicCount,
+            unknownLayoutCount = unknownLayout,
+        )
     }
 
     /** Walks one TMP_FontAsset payload; every structural doubt is UNKNOWN_LAYOUT. */

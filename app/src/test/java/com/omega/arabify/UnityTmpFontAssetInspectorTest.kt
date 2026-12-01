@@ -158,6 +158,50 @@ class UnityTmpFontAssetInspectorTest {
         assertEquals(0, result.unknownLayoutCount)
     }
 
+    @Test fun apkPassReadsTmpAssetsPackedInsideDataUnity3d() {
+        val gga = UnityTestFixtures.serializedSceneV17(scripts, emptyList())
+        val shared = UnityTestFixtures.serializedSceneV17(
+            emptyList(), emptyList(),
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(10L, 200L, "Static SDF", atlasPopulationMode = 0),
+                UnityTestFixtures.TmpFontAssetSpec(11L, 200L, "Dynamic SDF", sourceFontPathId = 42L, atlasPopulationMode = 1),
+            ),
+        )
+        val level = UnityTestFixtures.serializedSceneV17(
+            emptyList(),
+            listOf(UnityTestFixtures.MonoBehaviourSpec(1L, 100L, "Play")),
+        )
+        val bundle = UnityTestFixtures.unityFs(
+            listOf(
+                UnityTestFixtures.NodeSpec("globalgamemanagers.assets", 0, gga),
+                UnityTestFixtures.NodeSpec("sharedassets0.assets", 0, shared),
+                UnityTestFixtures.NodeSpec("level0", 0, level),
+            )
+        )
+        val result = scanApk(
+            mapOf("assets/bin/Data/data.unity3d" to bundle),
+        )!!
+        assertEquals(2, result.filesScanned)
+        assertEquals(2, result.assetsDetected)
+        assertEquals(1, result.staticCount)
+        assertEquals(1, result.dynamicCount)
+        assertEquals(0, result.unknownLayoutCount)
+    }
+
+    @Test fun packedBundleWithoutMonoScriptIndexReturnsNull() {
+        val shared = UnityTestFixtures.serializedSceneV17(
+            emptyList(), emptyList(),
+            listOf(UnityTestFixtures.TmpFontAssetSpec(10L, 200L, "Orphan SDF")),
+        )
+        val bundle = UnityTestFixtures.unityFs(
+            listOf(UnityTestFixtures.NodeSpec("sharedassets0.assets", 0, shared))
+        )
+        val result = scanApk(
+            mapOf("assets/bin/Data/data.unity3d" to bundle),
+        )
+        assertEquals(null, result)
+    }
+
     @Test fun apkPassReturnsNullWithoutMonoScriptIndex() {
         val result = scanApk(
             mapOf(
