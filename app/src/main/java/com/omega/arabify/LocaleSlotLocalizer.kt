@@ -69,6 +69,33 @@ internal object LocaleSlotLocalizer {
         val fitWarningSamples: List<String> = emptyList()
     )
 
+    private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
+    private val ttfFieldPattern = Regex("font:\\s*\"?([^\\s\"]+\\.(?:ttf|otf))")
+
+    /**
+     * libGDX skins can bake FreeType fonts from a FIXED `characters` list
+     * (Feudal Tactics: Latin + umlauts only). A font swap alone then draws no
+     * Arabic. Returns the patched skin JSON with every Arabic character the
+     * slot actually uses appended to each `characters` field, or null when
+     * the JSON has no FreeTypeFontGenerator or nothing to add.
+     */
+    internal fun patchSkinCharacters(json: String, slotText: String): String? {
+        if (!json.contains("FreeTypeFontGenerator") || !charactersFieldPattern.containsMatchIn(json)) return null
+        val arabic = slotText.filter { c ->
+            c.code in 0x0600..0x06FF || c.code in 0xFB50..0xFDFF || c.code in 0xFE70..0xFEFF
+        }.toSet()
+        if (arabic.isEmpty()) return null
+        return charactersFieldPattern.replace(json) { m ->
+            val have = m.groupValues[2].toSet()
+            val add = arabic.filter { it !in have }.sorted().joinToString("")
+            m.groupValues[1] + m.groupValues[2] + add + m.groupValues[3]
+        }
+    }
+
+    internal fun skinFontNames(json: String): Set<String> =
+        if (!json.contains("FreeTypeFontGenerator")) emptySet()
+        else ttfFieldPattern.findAll(json).map { it.groupValues[1] }.toSet()
+
     private val mainFontPattern = Regex("(^|/)fonts/font\\.(woff|ttf|otf)$")
 
     // Folder-convention games key translation files by their language DISPLAY
@@ -225,6 +252,40 @@ internal object LocaleSlotLocalizer {
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 
+            // Skin-baked FreeType fonts (patched-file only, not device verified).
+            val skinPatches = mutableMapOf<String, ByteArray>()
+            var skinNote: String? = null
+            if (fonts != null && isGdx && slotText != result.text) {
+                val skinJsons = candidates.filter { it.endsWith(".json") }
+                for (jn in skinJsons) {
+                    val jsonText = zip.getInputStream(zip.getEntry(jn)).use {
+                        BoundedArchiveInput.readAll(it, MAX_BASE_BUNDLE_BYTES)
+                    }.toString(Charsets.UTF_8)
+                    val ttfs = skinFontNames(jsonText)
+                    val patchedJson = patchSkinCharacters(jsonText, slotText) ?: continue
+                    var swapped = 0
+                    for (tn in ttfs) {
+                        val te = candidates.firstOrNull { it.endsWith("/$tn") || it == tn } ?: continue
+                        if (te == fontEntryName || skinPatches.containsKey(te)) continue
+                        val ttfBytes = zip.getInputStream(zip.getEntry(te)).use { BoundedArchiveInput.readAll(it, 16L * 1024L * 1024L) }
+                        try {
+                            val prof = FontAnalyzer.analyze(ttfBytes)
+                            if (prof.hasArabicCore) continue
+                            val role = FontSelector.inferRole(prof, te)
+                            val choice = FontSelector.select(prof, role) { f -> FontAnalyzer.analyze(fonts.fontBytes(f)) }
+                            skinPatches[te] = fonts.fontBytes(choice.font)
+                            swapped++
+                        } catch (error: Exception) {
+                            // keep the original font; the characters patch alone cannot draw Arabic
+                        }
+                    }
+                    if (swapped > 0) {
+                        skinPatches[jn] = patchedJson.toByteArray(Charsets.UTF_8)
+                        skinNote = "تم تحديث قائمة الأحرف في $jn واستبدال $swapped خط/خطوط لا تحتوي حروفاً عربية (مستوى الملف فقط، لم يُجرَّب على جهاز)."
+                    }
+                }
+            }
+
             outputApk.parentFile?.mkdirs()
             val countingOutput = CountingOutputStream(outputApk.outputStream().buffered())
             ZipOutputStream(countingOutput).use { out ->
@@ -240,6 +301,13 @@ internal object LocaleSlotLocalizer {
                         val ft = ApkZipEntryPolicy.create(entry, fontBytes, countingOutput.bytesWritten)
                         out.putNextEntry(ft)
                         out.write(fontBytes)
+                        out.closeEntry()
+                        continue
+                    }
+                    val patch = skinPatches[entry.name]
+                    if (patch != null) {
+                        out.putNextEntry(ApkZipEntryPolicy.create(entry, patch, countingOutput.bytesWritten))
+                        out.write(patch)
                         out.closeEntry()
                         continue
                     }
@@ -265,7 +333,7 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, fontReason, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples)
+            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples)
         }
     }
 

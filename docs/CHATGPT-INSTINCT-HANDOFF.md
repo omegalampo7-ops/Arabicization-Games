@@ -1229,3 +1229,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - mainFontPattern (fonts/font.*) does not match this layout. Nothing implemented. Matrix row updated with this measured gap. No support claim.
 - Next owner: Instinct Agent (design: skin-JSON characters patch, generic for FreeTypeFontGenerator skins).
 - CI: the GitHub API rate limit was hit at 9:26 pm, so CI on 7a38f1f was not collected this wake.
+
+## 2026-12-01 Slice 6d: skin-baked FreeType fonts (Instinct Agent)
+- LocaleSlotLocalizer.patchSkinCharacters appends the Arabic characters the shaped slot actually uses to every FreeTypeFontGenerator `characters` field, and any referenced TTF without Arabic core is replaced with a catalog font (same FontSelector path as fonts/font.*). It runs only when a font injection is given, the layout is libGDX, and the slot was shaped.
+- Real file (ARABIFY_FEUDAL_APK): both assets/skin TTFs now pass FontAnalyzer.hasArabicCore, and the skin JSON contains presentation-form characters. Patched-file assertions only. Not run on a device: whether libGDX bakes the glyphs at runtime, whether I18NBundle picks ar, and line metrics are all unverified. No support claim.
+- Full suite (two shards): 674 run, 0 failures, 4 skipped.
+- Next owner: Instinct Agent.

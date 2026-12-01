@@ -61,3 +61,35 @@ class LibGdxProbeSiblingTest {
         }
     }
 }
+
+class SkinFreeTypePatchTest {
+    @Test
+    fun appendsOnlyUsedArabicCharsToEachCharactersField() {
+        val json = "com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator: {\n A: {\n font: F.ttf\n characters: \"abc\\n\"\n }\n}"
+        val patched = LocaleSlotLocalizer.patchSkinCharacters(json, "k= \uFE91\uFE92 x")!!
+        assertTrue(patched.contains("characters: \"abc\\n\uFE91\uFE92\""))
+        assertEquals(null, LocaleSlotLocalizer.patchSkinCharacters("{}", "\uFE91"))
+        assertEquals(setOf("F.ttf"), LocaleSlotLocalizer.skinFontNames(json))
+    }
+
+    @Test
+    fun realFeudalTacticsGetsArabicCapableSkinFontsAndCharacters() {
+        val path = System.getenv("ARABIFY_FEUDAL_APK")
+        assumeTrue("ARABIFY_FEUDAL_APK not set", path != null)
+        runBlocking {
+            val dir = createTempDir()
+            val out = File(dir, "out.apk")
+            val assets = File("src/main/assets")
+            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val r = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(File(path!!), out, fonts) { "\u0645\u0631\u062D\u0628\u0627" }
+            ZipFile(out).use { z ->
+                fun read(n: String) = z.getInputStream(z.getEntry(n)).readBytes()
+                assertTrue(FontAnalyzer.analyze(read("assets/skin/FreeSans.ttf")).hasArabicCore)
+                assertTrue(FontAnalyzer.analyze(read("assets/skin/FreeSansBold.ttf")).hasArabicCore)
+                val json = String(read("assets/skin/pixthulhu-ui.json"), Charsets.UTF_8)
+                assertTrue(json.any { it.code in 0xFE70..0xFEFF })
+                println("FEUDALSKIN reason=${r.fontReason}")
+            }
+        }
+    }
+}
