@@ -42,11 +42,16 @@ class MindustryVisualArabicInstrumentedTest {
             templateWord = "العربية",
             typefaces = typefaces,
             reportPrefix = "mindustry",
+            expectedPackageName = "io.anuke.mindustry",
             minMatchedLines = 3,
             minF1 = 0.35,
         )
         assertTrue(
-            "expected at least 3 menu lines visibly rendering the shaped Arabic word. ${outcome.report}",
+            "expected the Mindustry package to own the foreground activity and focused window. " + outcome.report,
+            outcome.foregroundVerified,
+        )
+        assertTrue(
+            "expected at least 3 menu lines visibly rendering the shaped Arabic word. " + outcome.report,
             outcome.matchedLines >= 3,
         )
     }

@@ -2,6 +2,7 @@ package com.omega.arabify
 
 import android.content.ContentValues
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -27,7 +28,59 @@ internal object ArabicVisualRenderCheck {
     data class LineMatch(val top: Int, val height: Int, val f1: Double, val fontIndex: Int)
     private data class Band(val top: Int, val bottom: Int)
 
-    data class Outcome(val report: String, val matchedLines: Int, val framesTried: Int)
+    data class Outcome(
+        val report: String,
+        val matchedLines: Int,
+        val framesTried: Int,
+        val foregroundVerified: Boolean,
+    )
+
+    internal data class ForegroundPackages(
+        val activity: String?,
+        val focusedWindow: String?,
+    )
+
+    private val RESUMED_ACTIVITY_PACKAGE = Regex(
+        """(?:topResumedActivity|mResumedActivity|ResumedActivity)\\s*[:=].*?\\bu\\d+\\s+([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*)/"""
+    )
+    private val FOCUSED_WINDOW_PACKAGE = Regex(
+        """mCurrentFocus=Window\\{[^}]*?\\bu\\d+\\s+([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*)/"""
+    )
+
+    internal fun foregroundPackagesFromDumps(
+        activityDump: String,
+        windowDump: String,
+    ): ForegroundPackages = ForegroundPackages(
+        activity = RESUMED_ACTIVITY_PACKAGE.find(activityDump)?.groupValues?.get(1),
+        focusedWindow = FOCUSED_WINDOW_PACKAGE.find(windowDump)?.groupValues?.get(1),
+    )
+
+    internal fun isExpectedForeground(
+        expectedPackageName: String,
+        foreground: ForegroundPackages,
+    ): Boolean = expectedPackageName.isNotBlank() &&
+        foreground.activity == expectedPackageName &&
+        foreground.focusedWindow == expectedPackageName
+
+    private fun shellOutput(
+        instrumentation: android.app.Instrumentation,
+        command: String,
+    ): String {
+        val descriptor = instrumentation.uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+    }
+
+    private fun readForegroundPackages(
+        instrumentation: android.app.Instrumentation,
+    ): ForegroundPackages {
+        val activityDump = runCatching {
+            shellOutput(instrumentation, "dumpsys activity activities")
+        }.getOrDefault("")
+        val windowDump = runCatching {
+            shellOutput(instrumentation, "dumpsys window windows")
+        }.getOrDefault("")
+        return foregroundPackagesFromDumps(activityDump, windowDump)
+    }
 
     fun run(
         context: Context,
@@ -35,10 +88,12 @@ internal object ArabicVisualRenderCheck {
         templateWord: String,
         typefaces: List<Typeface>,
         reportPrefix: String,
+        expectedPackageName: String,
         minMatchedLines: Int,
         minF1: Double,
         maxFrames: Int = 24,
     ): Outcome {
+        require(expectedPackageName.isNotBlank()) { "expected game package must not be blank" }
         val shapedTemplate = ArabicShaper.toVisual(templateWord)
         require(shapedTemplate.any { it.code in 0xFE70..0xFEFF }) {
             "template word must shape to presentation forms, got: $shapedTemplate"
@@ -49,6 +104,10 @@ internal object ArabicVisualRenderCheck {
         var diagFrame: Bitmap? = null
         var diagBands = -1
         var framesTried = 0
+        var foregroundMatchedFrames = 0
+        var foregroundRejectedFrames = 0
+        var lastForegroundActivity: String? = null
+        var lastFocusedWindow: String? = null
         var bandsSeenMax = 0
         var maxRowInkSeen = 0
         var maxInkPctSeen = 0.0
@@ -57,6 +116,16 @@ internal object ArabicVisualRenderCheck {
         var lastMaskBands = ""
 
         for (attempt in 1..maxFrames) {
+            val foreground = readForegroundPackages(instrumentation)
+            lastForegroundActivity = foreground.activity
+            lastFocusedWindow = foreground.focusedWindow
+            if (!isExpectedForeground(expectedPackageName, foreground)) {
+                foregroundRejectedFrames++
+                if (foregroundRejectedFrames >= 3 && foregroundMatchedFrames == 0) break
+                Thread.sleep(2_500)
+                continue
+            }
+            foregroundMatchedFrames++
             val shot = instrumentation.uiAutomation.takeScreenshot()
             if (shot != null) {
                 framesTried++
@@ -89,7 +158,17 @@ internal object ArabicVisualRenderCheck {
 
         val frameForMap = bestFrame ?: diagFrame
         val report = buildString {
-            appendLine("framesTried=$framesTried textBandsSeen=$bandsSeenMax linesMatched=${bestMatches.size} polarity=$lastPolarity maxRowInk=$maxRowInkSeen inkPct=${String.format(java.util.Locale.US, "%.4f", maxInkPctSeen)}")
+            appendLine("expectedPackage=" + expectedPackageName +
+                " foregroundActivity=" + (lastForegroundActivity ?: "<unknown>") +
+                " focusedWindow=" + (lastFocusedWindow ?: "<unknown>") +
+                " foregroundMatchedFrames=" + foregroundMatchedFrames +
+                " foregroundRejectedFrames=" + foregroundRejectedFrames +
+                " framesTried=" + framesTried +
+                " textBandsSeen=" + bandsSeenMax +
+                " linesMatched=" + bestMatches.size +
+                " polarity=" + lastPolarity +
+                " maxRowInk=" + maxRowInkSeen +
+                " inkPct=" + String.format(java.util.Locale.US, "%.4f", maxInkPctSeen))
             if (lastHistogram.isNotEmpty()) appendLine(lastHistogram)
             if (lastMaskBands.isNotEmpty()) appendLine(lastMaskBands)
             bestMatches.take(8).forEach {
@@ -110,7 +189,7 @@ internal object ArabicVisualRenderCheck {
         bestFrame?.recycle()
         diagFrame?.recycle()
         publishText(context, report, "$reportPrefix-visual-report.txt")
-        return Outcome(report, bestMatches.size, framesTried)
+        return Outcome(report, bestMatches.size, framesTried, foregroundMatchedFrames > 0)
     }
 
     fun renderTypefaceFromAsset(context: Context, assetPath: String, cacheName: String): Typeface {

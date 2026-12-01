@@ -2,6 +2,7 @@ package com.omega.arabify
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,12 +39,46 @@ class PixelWheelsVisualArabicInstrumentedTest {
             templateWord = "العربية",
             typefaces = listOf(amiri),
             reportPrefix = "pixelwheels",
+            expectedPackageName = "com.agateau.tinywheels.android",
             minMatchedLines = 3,
             minF1 = 0.35,
         )
         assertTrue(
-            "expected at least 3 menu lines visibly rendering the shaped Arabic word. ${outcome.report}",
+            "expected the Pixel Wheels package to own the foreground activity and focused window. " + outcome.report,
+            outcome.foregroundVerified,
+        )
+        assertTrue(
+            "expected at least 3 menu lines visibly rendering the shaped Arabic word. " + outcome.report,
             outcome.matchedLines >= 3,
         )
     }
+    @Test
+    fun foregroundGateRejectsLauncherAndAndroidCrashDialog() {
+        val expected = "com.agateau.tinywheels.android"
+        val gameActivity = "topResumedActivity=ActivityRecord{abc u0 com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher t1}"
+        val gameWindow = "mCurrentFocus=Window{abc u0 com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher}"
+        assertTrue(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, gameWindow),
+            ),
+        )
+
+        val launcherActivity = "topResumedActivity=ActivityRecord{abc u0 com.android.launcher3/.Launcher t1}"
+        val crashDialogWindow = "mCurrentFocus=Window{abc u0 android/com.android.internal.app.AlertActivity}"
+        assertFalse(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(launcherActivity, crashDialogWindow),
+            ),
+        )
+        assertFalse(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, crashDialogWindow),
+            ),
+        )
+    }
+
+
 }

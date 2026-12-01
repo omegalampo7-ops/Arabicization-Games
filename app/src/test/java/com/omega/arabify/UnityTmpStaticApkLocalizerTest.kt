@@ -1,7 +1,11 @@
 package com.omega.arabify
 
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -63,4 +67,146 @@ class UnityTmpStaticApkLocalizerTest {
             dir.deleteRecursively()
         }
     }
+    private fun limits(
+        maxEntries: Int = 32,
+        maxSingleEntryBytes: Long = 1_024L,
+        maxTotalBytes: Long = 4_096L,
+    ) = UnityTmpStaticApkLocalizer.RebuildLimits(
+        maxEntries = maxEntries,
+        maxSingleEntryBytes = maxSingleEntryBytes,
+        maxTotalBytes = maxTotalBytes,
+        reserveBytes = 0L,
+    )
+
+    private fun writeZip(file: File, entries: List<Pair<String, ByteArray>>) {
+        ZipOutputStream(file.outputStream().buffered()).use { out ->
+            entries.forEach { (name, bytes) ->
+                out.putNextEntry(ZipEntry(name))
+                out.write(bytes)
+                out.closeEntry()
+            }
+        }
+    }
+
+    private fun indexOf(bytes: ByteArray, needle: ByteArray): Int {
+        for (start in 0..bytes.size - needle.size) {
+            if (needle.indices.all { bytes[start + it] == needle[it] }) return start
+        }
+        return -1
+    }
+
+    @Test
+    fun rebuildIsBoundedAndOnlyReplacesTheRequestedEntry() {
+        val dir = createTempDir("tmpstaticrebuild")
+        try {
+            val input = File(dir, "input.apk")
+            val output = File(dir, "output.apk")
+            val replacement = File(dir, "bundle-ar")
+            val stable = "unchanged-unity-resource".toByteArray()
+            writeZip(input, listOf(
+                "assets/bin/Data/data.unity3d" to "old-bundle".toByteArray(),
+                "assets/bin/Data/resources.assets" to stable,
+                "classes.dex" to byteArrayOf(1, 2, 3),
+                "META-INF/MANIFEST.MF" to "old signature".toByteArray(),
+            ))
+            replacement.writeBytes("new-arabic-bundle".toByteArray())
+
+            ZipFile(input).use { zip ->
+                UnityTmpStaticApkLocalizer.rebuildApk(
+                    zip, input, output,
+                    mapOf("assets/bin/Data/data.unity3d" to replacement),
+                    limits(),
+                )
+            }
+
+            ZipFile(output).use { zip ->
+                assertNull(zip.getEntry("META-INF/MANIFEST.MF"))
+                assertArrayEquals(replacement.readBytes(),
+                    zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { it.readBytes() })
+                assertArrayEquals(stable,
+                    zip.getInputStream(zip.getEntry("assets/bin/Data/resources.assets")).use { it.readBytes() })
+                assertArrayEquals(byteArrayOf(1, 2, 3),
+                    zip.getInputStream(zip.getEntry("classes.dex")).use { it.readBytes() })
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun archivePreflightRejectsDuplicateNamesTraversalAndEntryCountOverflow() {
+        val duplicate = listOf(ZipEntry("assets/a"), ZipEntry("assets/a"))
+        assertTrue(runCatching {
+            UnityTmpStaticApkLocalizer.validateArchiveEntries(duplicate, emptyMap(), limits())
+        }.isFailure)
+
+        val traversal = listOf(ZipEntry("../outside").apply { size = 1L })
+        assertTrue(runCatching {
+            UnityTmpStaticApkLocalizer.validateArchiveEntries(traversal, emptyMap(), limits())
+        }.isFailure)
+
+        val tooMany = listOf(
+            ZipEntry("one").apply { size = 1L },
+            ZipEntry("two").apply { size = 1L },
+        )
+        assertTrue(runCatching {
+            UnityTmpStaticApkLocalizer.validateArchiveEntries(tooMany, emptyMap(), limits(maxEntries = 1))
+        }.isFailure)
+    }
+
+    @Test
+    fun archivePreflightRejectsPerEntryAndAggregateExpansionLimits() {
+        val tooLarge = listOf(ZipEntry("large").apply { size = 65L })
+        assertTrue(runCatching {
+            UnityTmpStaticApkLocalizer.validateArchiveEntries(
+                tooLarge, emptyMap(), limits(maxSingleEntryBytes = 64L),
+            )
+        }.isFailure)
+
+        val aggregate = listOf(
+            ZipEntry("one").apply { size = 40L },
+            ZipEntry("two").apply { size = 40L },
+        )
+        assertTrue(runCatching {
+            UnityTmpStaticApkLocalizer.validateArchiveEntries(
+                aggregate, emptyMap(), limits(maxSingleEntryBytes = 64L, maxTotalBytes = 64L),
+            )
+        }.isFailure)
+    }
+
+    @Test
+    fun rebuildRejectsActualInflatedBytesAboveTheLimitEvenWhenZipDirectoryLies() {
+        val dir = createTempDir("tmpstaticzipbomb")
+        try {
+            val input = File(dir, "lying.apk")
+            val output = File(dir, "existing-output.apk")
+            writeZip(input, listOf(
+                "assets/bin/Data/resources.assets" to ByteArray(8_192) { 0x41 },
+            ))
+            val bytes = input.readBytes()
+            val centralDirectory = indexOf(bytes, byteArrayOf(0x50, 0x4b, 0x01, 0x02))
+            assertTrue("central directory signature missing", centralDirectory >= 0)
+            // ZIP central-directory uncompressed-size field is at signature + 24.
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(centralDirectory + 24, 1)
+            input.writeBytes(bytes)
+            output.writeText("preserve-existing-output")
+
+            val failure = runCatching {
+                ZipFile(input).use { zip ->
+                    assertEquals(1L, zip.getEntry("assets/bin/Data/resources.assets").size)
+                    UnityTmpStaticApkLocalizer.rebuildApk(
+                        zip, input, output, emptyMap(),
+                        limits(maxSingleEntryBytes = 64L, maxTotalBytes = 128L),
+                    )
+                }
+            }
+            assertTrue("actual inflated bytes must exceed the copy budget", failure.isFailure)
+            assertEquals("preserve-existing-output", output.readText())
+            assertTrue(dir.listFiles()!!.none { it.name.startsWith(".arabify-tmpstatic-") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }

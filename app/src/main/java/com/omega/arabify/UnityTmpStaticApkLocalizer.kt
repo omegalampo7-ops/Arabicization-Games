@@ -3,6 +3,7 @@ package com.omega.arabify
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
@@ -21,6 +22,9 @@ internal object UnityTmpStaticApkLocalizer {
     private const val BUNDLE_ENTRY = DATA_PREFIX + "data.unity3d"
     private const val MAX_BUNDLE_BYTES = 512L * 1024L * 1024L
     private const val MAX_ENTRIES = 20_000
+    private const val MAX_TOTAL_REBUILT_BYTES = 2L * 1024L * 1024L * 1024L
+    private const val MAX_SINGLE_REBUILT_ENTRY_BYTES = 512L * 1024L * 1024L
+    private const val MIN_FREE_SPACE_RESERVE_BYTES = 32L * 1024L * 1024L
     private val CONTAINER = Regex("^(resources\\.assets|sharedassets\\d+\\.assets)$")
 
     data class Report(
@@ -28,6 +32,13 @@ internal object UnityTmpStaticApkLocalizer {
         val assetsRefused: Int,
         val glyphsAddedPerAsset: Int,
         val outputApk: File,
+    )
+
+    internal data class RebuildLimits(
+        val maxEntries: Int = MAX_ENTRIES,
+        val maxSingleEntryBytes: Long = MAX_SINGLE_REBUILT_ENTRY_BYTES,
+        val maxTotalBytes: Long = MAX_TOTAL_REBUILT_BYTES,
+        val reserveBytes: Long = MIN_FREE_SPACE_RESERVE_BYTES,
     )
 
     fun tryPatchApk(inputApk: File, outputApk: File, workDir: File, fontBytes: ByteArray): Report? {
@@ -93,37 +104,147 @@ internal object UnityTmpStaticApkLocalizer {
         )
     }
 
-    private fun rebuildApk(zip: ZipFile, inputApk: File, outputApk: File, replacements: Map<String, File>) {
+    /**
+     * Validates the complete APK entry set before creating the staged output.
+     * The returned value is the maximum uncompressed output working set.
+     */
+    internal fun validateArchiveEntries(
+        entries: List<ZipEntry>,
+        replacements: Map<String, File>,
+        limits: RebuildLimits,
+    ): Long {
+        require(limits.maxEntries in 1..MAX_ENTRIES)
+        require(limits.maxSingleEntryBytes > 0L)
+        require(limits.maxTotalBytes > 0L)
+        require(limits.reserveBytes >= 0L)
+        require(entries.size <= limits.maxEntries) { "عدد عناصر APK يتجاوز الحد الآمن." }
+        require(replacements.keys.none { isOldSignature(it) }) {
+            "لا يمكن استبدال ملفات توقيع APK القديمة."
+        }
+
+        val names = HashSet<String>(entries.size)
+        var totalBytes = 0L
+        entries.forEach { entry ->
+            require(isSafeApkEntryName(entry.name)) {
+                "مسار عنصر ZIP غير آمن داخل APK: " + entry.name
+            }
+            require(names.add(entry.name)) {
+                "عنصر ZIP مكرر داخل APK: " + entry.name
+            }
+            if (isOldSignature(entry.name)) return@forEach
+
+            val replacement = replacements[entry.name]
+            if (entry.isDirectory) {
+                require(replacement == null) { "لا يمكن استبدال مجلد داخل APK." }
+                return@forEach
+            }
+
+            require(entry.size >= 0L) {
+                "حجم عنصر ZIP غير معروف؛ أُوقفت إعادة بناء APK."
+            }
+            require(entry.size <= limits.maxSingleEntryBytes) {
+                "عنصر ZIP يتجاوز حد الحجم الآمن: " + entry.name
+            }
+            if (replacement != null) {
+                require(replacement.isFile) { "ملف الاستبدال غير موجود: " + entry.name }
+            }
+            val outputSize = replacement?.length() ?: entry.size
+            require(outputSize <= limits.maxSingleEntryBytes) {
+                "عنصر APK الناتج يتجاوز حد الحجم الآمن: " + entry.name
+            }
+            totalBytes = Math.addExact(totalBytes, outputSize)
+            require(totalBytes <= limits.maxTotalBytes) {
+                "الحجم الإجمالي المفكوك لـ APK يتجاوز الحد الآمن."
+            }
+        }
+        require(replacements.keys.all { it in names }) {
+            "عنصر الاستبدال غير موجود داخل APK."
+        }
+        return totalBytes
+    }
+
+    private fun isSafeApkEntryName(name: String): Boolean {
+        if (name.isBlank() || name.length > 4_096 || name.startsWith("/") ||
+            '\\' in name || '\u0000' in name || ':' in name
+        ) return false
+        val path = name.removeSuffix("/")
+        if (path.isEmpty()) return false
+        return path.split('/').all { it.isNotEmpty() && it != "." && it != ".." }
+    }
+
+    internal fun rebuildApk(
+        zip: ZipFile,
+        inputApk: File,
+        outputApk: File,
+        replacements: Map<String, File>,
+        limits: RebuildLimits = RebuildLimits(),
+    ) {
+        require(inputApk.isFile) { "ملف APK الأصلي غير موجود." }
+        require(inputApk.canonicalFile != outputApk.canonicalFile) {
+            "لا يمكن الكتابة فوق APK الأصلي."
+        }
         val parent = outputApk.absoluteFile.parentFile ?: error("output directory invalid")
         require(parent.isDirectory || parent.mkdirs())
+
+        // Do not trust ZipFile.size() alone: enumerate and cap before retaining
+        // entries, then reject duplicate names before any output is created.
+        val entries = ArrayList<ZipEntry>()
+        val all = zip.entries()
+        while (all.hasMoreElements()) {
+            require(entries.size < limits.maxEntries) { "عدد عناصر APK يتجاوز الحد الآمن." }
+            entries += all.nextElement()
+        }
+        val outputBytes = validateArchiveEntries(entries, replacements, limits)
+        require(BoundedArchiveInput.hasSufficientSpace(
+            parent.usableSpace,
+            outputBytes,
+            limits.maxTotalBytes,
+            limits.reserveBytes,
+        )) {
+            "المساحة المتاحة لا تكفي لإعادة بناء APK بأمان."
+        }
+
         val staged = Files.createTempFile(parent.toPath(), ".arabify-tmpstatic-", ".tmp").toFile()
         try {
             val counting = CountingOutputStream(staged.outputStream().buffered())
+            var copiedArchiveBytes = 0L
             ZipOutputStream(counting).use { out ->
-                var written = 0
-                val all = zip.entries()
-                while (all.hasMoreElements()) {
-                    val entry = all.nextElement()
-                    require(++written <= MAX_ENTRIES)
-                    val upper = entry.name.uppercase()
-                    if (upper.startsWith("META-INF/") && (upper.endsWith(".SF") || upper.endsWith(".RSA") ||
-                            upper.endsWith(".DSA") || upper.endsWith(".EC") || upper == "META-INF/MANIFEST.MF")
-                    ) continue
+                entries.forEach { entry ->
+                    if (isOldSignature(entry.name)) return@forEach
                     val replacement = replacements[entry.name]
-                    out.putNextEntry(ApkZipEntryPolicy.createWithFileReplacement(entry, replacement, counting.bytesWritten))
+                    out.putNextEntry(
+                        ApkZipEntryPolicy.createWithFileReplacement(entry, replacement, counting.bytesWritten)
+                    )
                     if (!entry.isDirectory) {
-                        if (replacement != null) {
-                            replacement.inputStream().buffered().use { it.copyTo(out) }
-                        } else {
-                            zip.getInputStream(entry).use { it.copyTo(out) }
+                        val remaining = limits.maxTotalBytes - copiedArchiveBytes
+                        require(remaining >= 0L) {
+                            "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن."
                         }
+                        val entryBudget = minOf(limits.maxSingleEntryBytes, remaining)
+                        val expectedBytes = replacement?.length() ?: entry.size
+                        require(expectedBytes <= entryBudget) {
+                            "عنصر APK يتجاوز حد الحجم المتبقي: " + entry.name
+                        }
+                        val input = replacement?.inputStream()?.buffered() ?: zip.getInputStream(entry)
+                        val copied = input.use { BoundedArchiveInput.copy(it, out, entryBudget) }
+                        require(copied == expectedBytes) {
+                            "حجم عنصر ZIP الفعلي لا يطابق بياناته: " + entry.name
+                        }
+                        copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
                     }
                     out.closeEntry()
                 }
             }
+            require(copiedArchiveBytes == outputBytes) {
+                "الحجم الفعلي لإعادة بناء APK لا يطابق فحص الحدود المسبق."
+            }
             UnityAssetIntegrityVerifier.verifyUnchanged(inputApk, staged, replacements.keys)
-            Files.move(staged.toPath(), outputApk.absoluteFile.toPath(),
-                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(
+                staged.toPath(),
+                outputApk.absoluteFile.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
         } finally {
             staged.delete()
         }

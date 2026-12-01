@@ -33,12 +33,17 @@ class UncivVisualArabicInstrumentedTest {
             templateWord = "عر",
             typefaces = listOf(Typeface.DEFAULT, Typeface.DEFAULT_BOLD),
             reportPrefix = "unciv",
+            expectedPackageName = "com.unciv.app",
             minMatchedLines = 3,
             minF1 = 0.35,
             maxFrames = 36,
         )
         assertTrue(
-            "expected at least 3 menu lines visibly rendering the shaped Arabic pseudo word. ${outcome.report}",
+            "expected the Unciv package to own the foreground activity and focused window. " + outcome.report,
+            outcome.foregroundVerified,
+        )
+        assertTrue(
+            "expected at least 3 menu lines visibly rendering the shaped Arabic pseudo word. " + outcome.report,
             outcome.matchedLines >= 3,
         )
     }
