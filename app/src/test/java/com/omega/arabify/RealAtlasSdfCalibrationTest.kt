@@ -159,4 +159,73 @@ class RealAtlasSdfCalibrationTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun objectReplacerGrowsTmpAssetAndPatchesTextureInRealResourcesAssets() {
+        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
+        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+        val dir = createTempDir("obj-replace")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(File(apkPath!!)).use { zip ->
+                zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { UnityFsBundleDecoder.decode(bundle, it) }!!
+            var assets: File? = null
+            decoded.blockInfo.nodes.forEachIndexed { index, node ->
+                if (node.size <= 0 || node.path.substringAfterLast('/').lowercase() != "resources.assets") return@forEachIndexed
+                assets = File(dir, "m$index").also {
+                    UnitySceneTextApkLocalizer.extractStreamRange(streamFile, node.offset, node.size, it)
+                }
+            }
+            val file = assets!!
+            fun inspect(f: File) = f.inputStream().use { UnitySerializedFileInspector.inspect(it, f.length()) }!!
+            val before = inspect(file)
+            val tmpObj = before.objectTable!!.objects.first { it.pathId == 1379L }
+            val tmpPayload = UnityMonoBehaviourSceneText.readPayload(file, tmpObj)!!
+            val modeOffset = (0..600).first { UnityTmpStaticFontTables.parse(tmpPayload, it, true) != null }
+            val tables = UnityTmpStaticFontTables.parse(tmpPayload, modeOffset, true)!!
+            val grownTmp = UnityTmpAtlasGrowth.growHeight(tmpPayload, tables, true, 2048)!!
+
+            val step1 = File(dir, "step1.assets")
+            assertTrue(UnitySerializedObjectReplacer.replacePayload(
+                file, step1, before.header, before.typeTable!!, before.objectTable!!, 1379L, grownTmp
+            ))
+            assertEquals(file.length() + 16, step1.length())
+
+            val mid = inspect(step1)
+            val texObj = mid.objectTable!!.objects.first { it.pathId == 13L }
+            val texPayload = UnityMonoBehaviourSceneText.readPayload(step1, texObj)!!
+            val texInfo = UnityTexture2DStreamed.parse(texPayload)!!
+            val grownTex = UnityTexture2DStreamed.withHeight(texPayload, texInfo, 2048, 1_048_576L * 3)!!
+            val step2 = File(dir, "step2.assets")
+            assertTrue(UnitySerializedObjectReplacer.replacePayload(
+                step1, step2, mid.header, mid.typeTable!!, mid.objectTable!!, 13L, grownTex
+            ))
+            assertEquals(step1.length(), step2.length())
+
+            val after = inspect(step2)
+            val reread = UnityMonoBehaviourSceneText.readPayload(
+                step2, after.objectTable!!.objects.first { it.pathId == 1379L }
+            )!!
+            val t2 = UnityTmpStaticFontTables.parse(reread, modeOffset, true)!!
+            assertEquals(2048, t2.atlasHeight)
+            assertEquals(tables.glyphs, t2.glyphs)
+            assertEquals(2048, UnityTexture2DStreamed.parse(
+                UnityMonoBehaviourSceneText.readPayload(
+                    step2, after.objectTable!!.objects.first { it.pathId == 13L }
+                )!!
+            )!!.height)
+            // a bad replacement size is refused
+            assertTrue(!UnitySerializedObjectReplacer.replacePayload(
+                file, File(dir, "bad.assets"), before.header, before.typeTable!!, before.objectTable!!,
+                1379L, tmpPayload + ByteArray(8),
+            ))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
