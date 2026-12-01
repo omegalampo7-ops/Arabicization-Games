@@ -18,7 +18,7 @@ import kotlinx.coroutines.CancellationException
  * partial locale.
  */
 internal object GodotApkLocalizer {
-    data class Report(val sourceEntry: String, val addedEntry: String, val keys: Int, val outputApk: File)
+    data class Report(val sourceEntry: String, val addedEntry: String, val keys: Int, val outputApk: File, val unrecoveredKeys: Int = 0)
 
     private const val PROJECT_BINARY = "assets/project.binary"
     private const val MAX_SCAN_ENTRY_BYTES = 3L * 1024 * 1024
@@ -95,7 +95,12 @@ internal object GodotApkLocalizer {
             if (entry.isDirectory || entry.size > MAX_SCAN_ENTRY_BYTES) continue
             scanned += entry.size
             if (scanned > MAX_SCAN_TOTAL_BYTES) break
-            val text = String(zip.getInputStream(entry).use { it.readBytes() }, Charsets.ISO_8859_1)
+            var bytes = zip.getInputStream(entry).use { it.readBytes() }
+            if (name.endsWith(".gdc") && bytes.size > 12 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "GDSC") {
+                // Godot 4 compressed script: 12-byte header, then a zstd frame.
+                bytes = ZstdDecoder.decompress(bytes.copyOfRange(12, bytes.size)) ?: continue
+            }
+            val text = String(bytes, Charsets.ISO_8859_1)
             for (m in word.findAll(text)) {
                 for (candidate in listOf(m.value, m.value.uppercase())) {
                     if (candidate in recovered) continue
@@ -104,7 +109,10 @@ internal object GodotApkLocalizer {
                 }
             }
         }
-        if (recovered.size != source.entries.size) return null
+        // Keys the engine hash cannot confirm stay out of the new file; the
+        // engine then falls back to the source locale for them. Refuse when
+        // fewer than two thirds are confirmed.
+        if (recovered.isEmpty() || recovered.size * 3 < source.entries.size * 2) return null
 
         val translated = LinkedHashMap<String, String>()
         for ((key, value) in recovered) translated[key] = translate(value) ?: return null
@@ -119,6 +127,6 @@ internal object GodotApkLocalizer {
             replacements = mapOf(PROJECT_BINARY to projectFile),
             additions = mapOf(addedName to localeFile),
         )
-        return Report(sourceName, addedName, recovered.size, outputApk)
+        return Report(sourceName, addedName, recovered.size, outputApk, source.entries.size - recovered.size)
     }
 }
