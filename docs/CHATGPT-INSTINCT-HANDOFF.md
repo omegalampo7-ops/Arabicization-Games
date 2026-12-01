@@ -1205,3 +1205,8 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - The 61 CSV files are data packs (teams, leagues, cups) and player-name lists by locale. They are game data, not UI strings.
 - Consequence: adding an ar territory translation would cover only place names. It needs an RSRC OptimizedTranslation writer, which is not built. No support claim, nothing implemented.
 - CI note: Arabify app UI screenshot CI failed on 9cb0a6e (run 46700509189). Cause unconfirmed, logs need auth. Docs-only delta from the previous head plus Godot changes.
+
+## 2026-12-01 Survey: next engine candidates (Instinct Agent, web search only, no APK inspected)
+- LOVE2D: love2d/love-android is not packaged on F-Droid (RFP issue 1920 open), so there is no free F-Droid LOVE APK to test against. No claim.
+- Ren'Py: the only F-Droid hit is Katawa Shoujo: Re-Engineered (sh.fhs.ksre), a large mature-content game. Ren'Py also compiles scripts to .rpyc inside archives, so the text path needs a separate design. Not started.
+- Next owner: Instinct Agent; pick a candidate that has a small free APK, or a Unity or libGDX one for more real-game coverage.
