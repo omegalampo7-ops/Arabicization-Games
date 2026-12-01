@@ -325,9 +325,17 @@ class RealAtlasSdfCalibrationTest {
     }
 
     @Test
-    fun bundlePatcherWritesArabicStaticAtlasIntoRealNeonDropBundleAndRereadsIt() {
-        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
-        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+    fun bundlePatcherWritesArabicStaticAtlasIntoRealNeonDropBundleAndRereadsIt() =
+        patchAndReread("ARABIFY_NEONDROP_APK", "resources.assets", 1379L)
+
+    // Flappy Bappy (pinned): static LiberationSans SDF is pid 23 in sharedassets0.assets.
+    @Test
+    fun bundlePatcherWritesArabicStaticAtlasIntoRealFlappyBappyBundleAndRereadsIt() =
+        patchAndReread("ARABIFY_FLAPPYBAPPY_APK", "sharedassets0.assets", 23L)
+
+    private fun patchAndReread(envName: String, memberName: String, pid: Long) {
+        val apkPath = System.getenv(envName)
+        assumeTrue("$envName not set", apkPath != null)
         val dir = createTempDir("bundle-patch")
         try {
             val bundle = File(dir, "data.unity3d")
@@ -339,7 +347,7 @@ class RealAtlasSdfCalibrationTest {
             val amiri = File("src/main/assets/fonts/catalog/amiri-regular.ttf").readBytes()
             val out = File(dir, "patched.unity3d")
             val report = UnityTmpStaticBundlePatcher.patch(
-                bundle, out, "resources.assets", 1379L, amiri, ArabicShaper.emittedCodepoints,
+                bundle, out, memberName, pid, amiri, ArabicShaper.emittedCodepoints,
                 File(dir, "work"),
             )!!
             assertEquals(125, report.addedUnicodes.size)
@@ -353,17 +361,19 @@ class RealAtlasSdfCalibrationTest {
                     UnitySceneTextApkLocalizer.extractStreamRange(stream, node.offset, node.size, it)
                 }
             }
-            val assets = member("resources.assets")
-            val resS = member("resources.assets.resS")
+            val assets = member(memberName)
             val insp = assets.inputStream().use { UnitySerializedFileInspector.inspect(it, assets.length()) }!!
             val objs = insp.objectTable!!.objects.associateBy { it.pathId }
-            val tmp = UnityMonoBehaviourSceneText.readPayload(assets, objs.getValue(1379L))!!
+            val tmp = UnityMonoBehaviourSceneText.readPayload(assets, objs.getValue(pid))!!
             val modeOffset = (0..600).first { UnityTmpStaticFontTables.parse(tmp, it, true) != null }
             val t = UnityTmpStaticFontTables.parse(tmp, modeOffset, true)!!
             assertEquals(2048, t.atlasHeight)
             assertEquals(250 + 125, t.glyphs.size)
-            val tex = UnityTexture2DStreamed.parse(UnityMonoBehaviourSceneText.readPayload(assets, objs.getValue(13L))!!)!!
+            val tex = UnityTexture2DStreamed.parse(
+                UnityMonoBehaviourSceneText.readPayload(assets, objs.getValue(t.atlasTextures.single().pathId))!!
+            )!!
             assertEquals(2048, tex.height)
+            val resS = member(tex.streamPath)
             assertTrue(tex.streamOffset + tex.streamSize <= resS.length())
             val atlas = ByteArray(tex.streamSize)
             java.io.RandomAccessFile(resS, "r").use { it.seek(tex.streamOffset); it.readFully(atlas) }
@@ -372,9 +382,13 @@ class RealAtlasSdfCalibrationTest {
             val centre = atlas[(g.rectY + g.rectHeight / 2) * 1024 + g.rectX + g.rectWidth / 2].toInt() and 0xFF
             assertTrue("alif centre $centre", centre > 128)
             // the old atlas location in resS is untouched (other users of it stay valid)
-            val oldAtlas = ByteArray(1024 * 1024)
-            java.io.RandomAccessFile(resS, "r").use { it.seek(7232); it.readFully(oldAtlas) }
-            assertTrue(oldAtlas.any { it.toInt() != 0 })
+            val originalStream = File(dir, "orig.stream")
+            val origDecoded = originalStream.outputStream().use { UnityFsBundleDecoder.decode(bundle, it) }!!
+            val origNode = origDecoded.blockInfo.nodes.first { it.path.substringAfterLast('/').equals(tex.streamPath, true) }
+            val origResS = File(dir, "orig.resS").also {
+                UnitySceneTextApkLocalizer.extractStreamRange(originalStream, origNode.offset, origNode.size, it)
+            }
+            assertTrue("resS keeps every original byte", origResS.readBytes().contentEquals(resS.readBytes().copyOf(origResS.length().toInt())))
             println("BUNDLE bytes ${bundle.length()} -> ${out.length()}, atlas at ${tex.streamOffset}")
         } finally {
             dir.deleteRecursively()
