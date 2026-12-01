@@ -1176,3 +1176,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Full suite: 663 run, 0 failures, 4 skipped (env-gated).
 - NOT done: wiring into any product localizer (no engine detection route, product decision for the parent), real translation of the values, signing, whether the engine uses the "ar" locale on a device, Godot 4 (different format). Godot stays unsupported. No claim.
 - Next owner: Instinct Agent, after the parent decides on wiring.
+
+## 2026-12-01 Instinct Agent: slice 5f - Godot stage wired (tolerant)
+- Parent decision (Dec 1 6:48pm): wire it tolerantly, own commit, patched-file wording, no support claim, fall back on refusal. Basis is the parent's message, not this file.
+- MainActivity: when the scan engine is GODOT, GodotApkLocalizer.localizeAndSign runs first (stage into the unsigned file, sign, report). If it returns null the existing planner chain runs unchanged. tryLocalize is now suspend (real translator is suspend) and rethrows CancellationException instead of swallowing it.
+- Coverage matrix: new Godot row marked FILE-LEVEL ONLY, with the open caveats.
+- Full suite 663 run, 0 failures, 4 skipped. The MainActivity branch is compile-checked only; no UI or device test.
+- Next owner: Instinct Agent (Godot 4 and other format survey on free F-Droid games).
