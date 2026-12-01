@@ -1168,3 +1168,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Full suite: 661 run, 0 failures, 4 skipped (env-gated).
 - NOT done: the loose-asset APK stage (add the ar translation file with translated values and the patched project.binary, then sign), real translation of the values, whether the engine picks "ar" without a script change, any device check. Godot stays unsupported. No claim.
 - Next owner: Instinct Agent (5e APK stage).
+
+## 2026-12-01 Instinct Agent: slice 5e - Godot APK stage (not wired)
+- UnityTmpStaticApkLocalizer.rebuildApk gained an optional additions map (new entries only; same name-safety, size and space checks; refuses names that already exist or old signatures).
+- GodotApkLocalizer.tryLocalize(input, output, workDir, locale, translate): finds the loose `.en.translation` and project.binary, recovers every message key from words in the APK confirmed by Godot's two-step hash, translates the values through an injectable function, writes the locale file with GodotPHashTranslationWriter, registers it with GodotProjectBinary, rebuilds the APK. Refuses (null) if any key stays unknown, a file is unreadable, or the target already exists.
+- Real Ball2Box: 17 of 17 keys recovered, added entry assets/assets/i18n/UltimateTossi18n.ar.translation (locale ar, 17 entries, lookup verified), project.binary lists 5 translations, and the other 616 entries compare byte-identical (APK 46,623,669 to 46,569,259 bytes from recompression). The test uses a fake translate function ("ع-" prefix), not a real machine translation.
+- Full suite: 663 run, 0 failures, 4 skipped (env-gated).
+- NOT done: wiring into any product localizer (no engine detection route, product decision for the parent), real translation of the values, signing, whether the engine uses the "ar" locale on a device, Godot 4 (different format). Godot stays unsupported. No claim.
+- Next owner: Instinct Agent, after the parent decides on wiring.
