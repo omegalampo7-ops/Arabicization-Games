@@ -1132,3 +1132,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Meaning: the patched assets now carry the Arabic glyphs themselves, so lookup does not depend on the fallback. Whether the fallback targets hold Arabic was not read, and fallback order was not exercised at runtime.
 - File reading only. No on-device rendering. No support claim. Still open: the Flappy Bappy end-to-end through localize() (needs an Android Context harness) and device rendering.
 - Next owner: Instinct Agent.
+
+## 2026-12-01 Instinct Agent: slice 4h - stage chain test (font stage then static TMP stage)
+- UnityTmpStaticStageChainTest runs tryMergeFontsInApk then UnityTmpStaticApkLocalizer.tryPatchApk on the real pinned APKs, the same order as UnityMonoLocalizer. NeonDrop: font stage ran, static stage patched 5 assets, 68,638,484 -> 68,523,609 -> 72,799,847 bytes. Flappy Bappy: font stage ran, static stage patched 1 asset, 40,225,138 -> 40,248,733 -> 41,108,544 bytes.
+- localize() itself needs an Android Context and the repo has no Robolectric or mocking library, so the wiring there stays compile-checked only. Not added: a new test dependency.
+- Patched-file assertions only. No on-device rendering. No support claim.
+- Next owner: Instinct Agent.
