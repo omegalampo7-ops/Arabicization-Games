@@ -1199,3 +1199,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Evidence is patched-file only (Libre Memory: 34 msgids, 33 translated with a fake translator, 452 other entries identical). No device verification, no support claim. Font coverage and locale selection are unknown.
 - Full suite: 667 run, 0 failures, 4 skipped.
 - Next owner: Instinct Agent (99Managers .translation and CSV survey).
+
+## 2026-12-01 Survey: 99Managers .translation and CSV files (Instinct Agent)
+- The 15 .translation files are Godot binary RSRC resources (magic RSRC, type Translation), one per locale, all named territories_translations.<lang>. They hold territory names only (about 19 to 26 KB each). There is no ar file and no English one; the English source is not shipped (only a .csv.import stub).
+- The 61 CSV files are data packs (teams, leagues, cups) and player-name lists by locale. They are game data, not UI strings.
+- Consequence: adding an ar territory translation would cover only place names. It needs an RSRC OptimizedTranslation writer, which is not built. No support claim, nothing implemented.
+- CI note: Arabify app UI screenshot CI failed on 9cb0a6e (run 46700509189). Cause unconfirmed, logs need auth. Docs-only delta from the previous head plus Godot changes.
