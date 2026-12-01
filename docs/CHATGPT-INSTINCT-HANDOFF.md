@@ -1008,3 +1008,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Suite 622 green (was 617). IL2CPP real-game lane 7/7 on NeonDrop + Flappy Bappy.
 - Next slices: (4b) writer that re-serializes a static asset with appended glyphs/characters and a new atlas page, proven byte-exact against the reader on a real payload; (4c) SDF rasterizer for the merged Arabic font; (4d) atlas packer + texture page; then end-to-end on the pinned games. No support claim until all four land and the coverage matrix says so.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4b of static TMP atlas arc - splice writer for glyph and character tables
+
+- Slice 4b: UnityTmpStaticFontTableWriter.appendGlyphsAndCharacters grows only the glyph table and character table of a Unity 6 TMP_FontAsset payload and copies every other byte through. Tables now carries modeOffset. The result is re-read with the reader before it is returned; duplicate glyph index or unicode, or a character pointing at an unknown glyph, returns null.
+- Proven on the five static NeonDrop assets: empty append is byte-identical to the original payload; a two-glyph append reads back as 252 glyphs and 252 characters with metrics and unicodes intact and atlas geometry, rect pools, kerning and legacy FaceInfo unchanged.
+- Not done: the appended glyphs in the test carry placeholder rects. Real rects need the atlas packer (4d), and the used/free rect pools and the atlas texture are untouched, so nothing here renders Arabic. No support claim.
+- Suite 623 green (was 622). IL2CPP lane 8/8.
+- Next slices: (4c) SDF rasterizer for the merged Arabic font; (4d) atlas packer, rect pool update and texture page; then end-to-end on the pinned games.
+- Next owner: Instinct.
