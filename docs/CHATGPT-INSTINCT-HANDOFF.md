@@ -1138,3 +1138,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - localize() itself needs an Android Context and the repo has no Robolectric or mocking library, so the wiring there stays compile-checked only. Not added: a new test dependency.
 - Patched-file assertions only. No on-device rendering. No support claim.
 - Next owner: Instinct Agent.
+
+## 2026-12-01 Instinct Agent: slice 5a - Godot APK anatomy (research, no code, two real free F-Droid APKs)
+- Inspected Revengate 2.0.13 (org.revengate.revengate, 84 MB) and Ball2Box build 68 (com.simondalvai.ball2box, 46 MB), both downloaded from f-droid.org/repo. They are free and open source. Nothing pirated and no DRM touched. The APKs stay in /tmp, not in git.
+- Finding 1: neither APK contains a GDPC .pck. The Godot Android gradle export stores the project as loose files under assets/ (.gd.remap, .tscn, .gdc, .godot/imported/*.ctex, project.binary). Our engine map says Godot needs a .pck unpack. For these games that is wrong, and a loose-asset path applies instead.
+- Finding 2: Revengate has only dialogue-addon .po files (en, es, uk, zh, zh_TW) and assets/assets/rooms.json. The .po files translate the addon editor, not the game. A GettextPoLocalizer pass over them would touch addon strings, not the game text, so no claim.
+- Finding 3: Ball2Box ships binary Godot translations: assets/assets/i18n/UltimateTossi18n.{de,en,es,it}.translation (RSRC resources of type PHashTranslation, 933 to 992 bytes). The CSV source is only referenced by a .import file. The locale list is registered in assets/project.binary. These are not .po. Adding Arabic means writing a PHashTranslation (perfect-hash tables plus compressed strings) and registering the locale in project.binary. The hash and compression details are unverified, so a reader must be built against these real files first.
+- Not done: reader, writer, any test. Nothing supported. Honest status: Godot stays unsupported. Proposed staged slices: 5b RSRC header and PHashTranslation reader checked against the 4 real files; 5c writer with round-trip; 5d project.binary locale registration; 5e APK stage plus a test on Ball2Box; then Godot 3/4 differences.
+- Next owner: Instinct Agent.
