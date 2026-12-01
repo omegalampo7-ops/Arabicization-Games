@@ -63,6 +63,11 @@ jobs:
             --tests com.omega.arabify.RealIl2cppGamePipelineTest \
             --stacktrace
 
+      - name: Annotate public JUnit failures
+        if: failure()
+        shell: bash
+        run: python3 .github/scripts/junit-failure-annotations.py
+
       - name: Upload JUnit evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
