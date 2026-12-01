@@ -1097,3 +1097,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Same patch + from-scratch reread now passes on Flappy Bappy (static LiberationSans SDF pid 23 in sharedassets0.assets): bundle 1,639,046 -> 2,477,128 bytes, atlas appended at resS offset 1588336, 250+125 glyphs, height 2048, alif centre bright, original resS bytes kept as an exact prefix. NeonDrop unchanged (10,086,297 -> 10,785,845). RealAtlasSdfCalibrationTest 6/6 with both APKs. Commit 852eeff.
 - Still NOT done: material _TextureWidth/_TextureHeight check, wiring into the localizer's static lane + APK repack, fallback/line-metrics verification, on-device rendering. File-level evidence only; no support claim.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 6 - materials follow the grown atlas
+
+- Measured on the real NeonDrop materials: they store _GradientScale = 10.0 (independent confirmation that the SDF distance range is padding+1) and float _TextureHeight/_TextureWidth = 1024. The TMP shader uses these for texel-to-UV offsets (underlay/drop shadow), so a stale 1024 would skew them after the atlas doubles.
+- UnityMaterialTextureSize.growHeight patches _TextureHeight only when the material's _MainTex points at the grown atlas (fileId 0, same pathId) and the stored value equals the old height; same payload length. The bundle patcher applies it to every small object in the serialized file. NeonDrop: 3 materials patched, Flappy Bappy: 1. The reread test asserts no material pointing at the atlas still says 1024.
+- Full suite with both APKs: 640 run, 0 failures, 4 skipped (env-gated). Commit 5fdb535.
+- NOT done: wiring into the localizer static lane + APK repack/sign, fallback and line-metrics verification, on-device rendering. File-level evidence only; no support claim. The shader-use statement above comes from my recollection of the TMP shader, not from a source I fetched this run.
+- Next owner: Instinct.
