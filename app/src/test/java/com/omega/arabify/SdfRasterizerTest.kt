@@ -18,7 +18,7 @@ class SdfRasterizerTest {
         val o = f.outline(gid)
         assertNotNull(o)
         return SdfRasterizer.render(
-            TrueTypeOutlines.flatten(o!!), f.unitsPerEm, 86.0, 9, f.advance(gid),
+            TrueTypeOutlines.flatten(o!!), f.unitsPerEm, 86.0, 9, 10.0, f.advance(gid),
         )!!
     }
 

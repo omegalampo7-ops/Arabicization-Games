@@ -348,7 +348,7 @@ internal class TrueTypeOutlines private constructor(
     }
 }
 
-/** Signed distance field of one glyph, 0..255 with 128 near the edge. */
+/** Signed distance field of one glyph, 0..255 with 128 near the edge, rows bottom-up like a Unity texture. */
 internal object SdfRasterizer {
     class Sdf(
         val width: Int,
@@ -362,19 +362,29 @@ internal object SdfRasterizer {
     )
 
     /**
-     * Rasterizes [segments] (font units) at [pointSize] with [spread] pixels
-     * of padding on every side. Value 255 is deep inside, 0 is [spread] or
-     * more pixels outside, about 128 sits on the outline. Returns null for an
-     * empty outline.
+     * Rasterizes [segments] (font units) at [pointSize]. [margin] pixels of
+     * padding surround the glyph bounding box; [distanceRange] is the
+     * distance in pixels that maps from 0.5 to 0 or 1, and measured against
+     * the real Unity TMP atlas it equals padding + 1 (padding 9 gives 10).
+     * Value 255 is deep inside, 0 is [distanceRange] or more outside, about
+     * 128 sits on the outline. The window starts [margin] pixels before
+     * the bounding box minimum rounded down to a whole pixel, which is how
+     * the real atlas places glyphs. The inner
+     * size defaults to the bounding box rounded up; pass [innerWidth] and
+     * [innerHeight] to match an existing atlas rect. Returns null
+     * for an empty outline.
      */
     fun render(
         segments: List<TrueTypeOutlines.Segment>,
         unitsPerEm: Int,
         pointSize: Double,
-        spread: Int,
+        margin: Int,
+        distanceRange: Double,
         advanceUnits: Int,
+        innerWidth: Int? = null,
+        innerHeight: Int? = null,
     ): Sdf? {
-        if (segments.isEmpty() || spread < 1) return null
+        if (segments.isEmpty() || margin < 0 || distanceRange <= 0.0) return null
         val scale = pointSize / unitsPerEm
         var minX = Double.MAX_VALUE; var minY = Double.MAX_VALUE
         var maxX = -Double.MAX_VALUE; var maxY = -Double.MAX_VALUE
@@ -382,12 +392,13 @@ internal object SdfRasterizer {
             minX = minOf(minX, it.x0, it.x1); maxX = maxOf(maxX, it.x0, it.x1)
             minY = minOf(minY, it.y0, it.y1); maxY = maxOf(maxY, it.y0, it.y1)
         }
-        val left = Math.floor(minX * scale) - spread
-        val bottom = Math.floor(minY * scale) - spread
-        val right = Math.ceil(maxX * scale) + spread
-        val top = Math.ceil(maxY * scale) + spread
-        val width = (right - left).toInt()
-        val height = (top - bottom).toInt()
+        val left = Math.floor(minX * scale) - margin
+        val bottom = Math.floor(minY * scale) - margin
+        val innerW = innerWidth ?: (Math.ceil(maxX * scale) - Math.floor(minX * scale)).toInt()
+        val innerH = innerHeight ?: (Math.ceil(maxY * scale) - Math.floor(minY * scale)).toInt()
+        val width = innerW + 2 * margin
+        val height = innerH + 2 * margin
+        val top = bottom + height
         if (width <= 0 || height <= 0 || width > 4096 || height > 4096) return null
         val sx0 = DoubleArray(segments.size) { segments[it].x0 * scale }
         val sy0 = DoubleArray(segments.size) { segments[it].y0 * scale }
@@ -395,7 +406,7 @@ internal object SdfRasterizer {
         val sy1 = DoubleArray(segments.size) { segments[it].y1 * scale }
         val alpha = ByteArray(width * height)
         for (row in 0 until height) {
-            val py = top - row - 0.5 // image rows run top to bottom
+            val py = bottom + row + 0.5 // row 0 is the bottom, as in a Unity Alpha8 texture
             for (col in 0 until width) {
                 val px = left + col + 0.5
                 var best = Double.MAX_VALUE
@@ -415,7 +426,7 @@ internal object SdfRasterizer {
                 }
                 val dist = Math.sqrt(best)
                 val signed = if (winding != 0) dist else -dist
-                val v = 0.5 + signed / (2.0 * spread)
+                val v = 0.5 + signed / (2.0 * distanceRange)
                 alpha[row * width + col] = (v.coerceIn(0.0, 1.0) * 255.0 + 0.5).toInt().toByte()
             }
         }

@@ -1,0 +1,117 @@
+package com.omega.arabify
+import java.io.File
+import java.util.zip.ZipFile
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+/**
+ * Calibrates SdfRasterizer against the real Unity TMP atlas of the pinned
+ * NeonDrop APK (static LiberationSans SDF, padding 9, point size 86). Skipped
+ * unless ARABIFY_NEONDROP_APK points at the pinned APK.
+ */
+class RealAtlasSdfCalibrationTest {
+    private fun i32(b: ByteArray, o: Int) =
+        (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or
+            ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
+
+    @Test
+    fun rasterizerMatchesRealLiberationSdfAtlasWithinFourLevels() {
+        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
+        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+        val apk = File(apkPath!!)
+        val dir = createTempDir("sdf-calibration")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(apk).use { zip ->
+                zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { UnityFsBundleDecoder.decode(bundle, it) }!!
+            val members = HashMap<String, File>()
+            decoded.blockInfo.nodes.forEachIndexed { index, node ->
+                if (node.size <= 0) return@forEachIndexed
+                val file = File(dir, "member-$index")
+                UnitySceneTextApkLocalizer.extractStreamRange(streamFile, node.offset, node.size, file)
+                members[node.path.substringAfterLast('/').lowercase()] = file
+            }
+            val assets = members.getValue("resources.assets")
+            val inspection = assets.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, assets.length())
+            }!!
+            val objects = inspection.objectTable!!.objects.associateBy { it.pathId }
+            // Pinned APK: pathId 1379 is the static LiberationSans SDF TMP asset.
+            val payload = UnityMonoBehaviourSceneText.readPayload(assets, objects.getValue(1379L))!!
+            val tables = (0..600).firstNotNullOf { UnityTmpStaticFontTables.parse(payload, it, true) }
+            assertEquals(9, tables.atlasPadding)
+            assertEquals(1024, tables.atlasWidth)
+
+            val texObj = objects.getValue(tables.atlasTextures.first().pathId)
+            val tex = UnityMonoBehaviourSceneText.readPayload(assets, texObj)!!
+            val nameLen = i32(tex, 0)
+            val p = (4 + nameLen + 3) and 3.inv()
+            assertEquals(1024, i32(tex, p + 4))
+            assertEquals(1024, i32(tex, p + 8))
+            assertEquals(1024 * 1024, i32(tex, p + 12))
+            assertEquals(1, i32(tex, p + 20)) // Alpha8 (after m_MipsStripped)
+            val pathLen = 21 // "resources.assets.resS"
+            val tail = tex.size - (4 + ((pathLen + 3) and 3.inv()))
+            assertEquals(pathLen, i32(tex, tail))
+            assertEquals("resources.assets.resS", String(tex, tail + 4, pathLen))
+            val streamSize = i32(tex, tail - 4)
+            val streamOffset = i32(tex, tail - 12)
+            assertEquals(1024 * 1024, streamSize)
+            val atlas = ByteArray(streamSize)
+            java.io.RandomAccessFile(members.getValue("resources.assets.ress"), "r").use {
+                it.seek(streamOffset.toLong()); it.readFully(atlas)
+            }
+
+            val liberation = members.filterKeys { Regex("^(resources|sharedassets\\d+)\\.assets$").matches(it) }
+                .values.flatMap { file ->
+                    val insp = file.inputStream().use {
+                        UnitySerializedFileInspector.inspect(it, file.length())
+                    } ?: return@flatMap emptyList()
+                    if (insp.typeTable == null || insp.objectTable == null) return@flatMap emptyList()
+                    UnitySerializedFontPatcher.scanEmbeddedFonts(
+                        file, insp.header, insp.typeTable!!, insp.objectTable!!
+                    )
+                }.first { it.name.contains("Liberation", ignoreCase = true) }
+            val font = TrueTypeOutlines.parse(liberation.fontBytes)!!
+            val glyphsByIndex = tables.glyphs.associateBy { it.index }
+            val report = StringBuilder()
+            listOf('H', 'O', 'l', 'a', 'g').forEach { ch ->
+                val character = tables.characters.first { it.unicode == ch.code }
+                val g = glyphsByIndex.getValue(character.glyphIndex)
+                val gid = font.glyphId(ch.code)
+                val sdf = SdfRasterizer.render(
+                    TrueTypeOutlines.flatten(font.outline(gid)!!), font.unitsPerEm,
+                    86.0, tables.atlasPadding, tables.atlasPadding + 1.0, font.advance(gid),
+                    g.rectWidth, g.rectHeight,
+                )!!
+                assertEquals("$ch width", g.rectWidth + 2 * tables.atlasPadding, sdf.width)
+                assertEquals("$ch height", g.rectHeight + 2 * tables.atlasPadding, sdf.height)
+                var sum = 0L
+                for (row in 0 until sdf.height) for (col in 0 until sdf.width) {
+                    val ax = g.rectX - tables.atlasPadding + col
+                    val ay = g.rectY - tables.atlasPadding + row
+                    val real = atlas[ay * 1024 + ax].toInt() and 0xFF
+                    val mine = sdf.alpha[row * sdf.width + col].toInt() and 0xFF
+                    sum += kotlin.math.abs(real - mine)
+                }
+                val mean = sum.toDouble() / (sdf.width * sdf.height)
+                report.append("$ch mean=${"%.2f".format(mean)} ")
+                assertTrue("$ch mean abs error $mean over 4.0 levels", mean < 4.0)
+            }
+            println("SDF calibration: $report")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}
