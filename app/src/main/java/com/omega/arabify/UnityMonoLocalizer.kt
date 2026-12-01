@@ -319,12 +319,39 @@ private suspend fun localizeIl2cppScenesOnly(
         fontWorkDir.deleteRecursively()
     }
     if (sceneReport == null && fontReport == null) error(il2cppRefusalMessage(inputApk, context.cacheDir))
-    val finalInput = if (fontReport != null) fontStageApk else fontInput
+    // Static TMP SDF atlases: tolerant stage, any refusal keeps the output
+    // above. Patched-file evidence only; on-device rendering is unverified.
+    val tmpStaticInput = if (fontReport != null) fontStageApk else fontInput
+    val tmpStaticStageApk = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-tmpstatic.apk"
+    )
+    val tmpStaticWorkDir = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-tmpstaticwork"
+    )
+    val tmpStaticReport = try {
+        val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
+        val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
+        UnityTmpStaticApkLocalizer.tryPatchApk(
+            tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes
+        )
+    } catch (_: Exception) {
+        null
+    } finally {
+        tmpStaticWorkDir.deleteRecursively()
+    }
+    val finalInput = when {
+        tmpStaticReport != null -> tmpStaticStageApk
+        fontReport != null -> fontStageApk
+        else -> fontInput
+    }
     try {
         ApkSigningService.signAndVerify(context, finalInput, signedApk)
     } finally {
         if (sceneReport != null) sceneStageApk.delete()
         if (fontReport != null) fontStageApk.delete()
+        if (tmpStaticReport != null) tmpStaticStageApk.delete()
     }
     return AssetLocalizationReport(
         null,
@@ -338,6 +365,7 @@ private suspend fun localizeIl2cppScenesOnly(
         fontFilesPatched = fontReport?.filesScanned,
         fontFontsPatched = fontReport?.fontsPatched,
         fontGlyphsAdded = fontReport?.glyphsAdded,
+        tmpStaticAssetsPatched = tmpStaticReport?.assetsPatched,
     )
 }
 
@@ -465,8 +493,9 @@ internal object UnityMonoLocalizer {
         } finally {
             fontWorkDir.deleteRecursively()
         }
-        // TMP font asset detection (read-only, advisory): static TMP atlases
-        // are unsupported; dynamic ones are covered by the font stage above.
+        // TMP font asset detection (read-only, advisory): dynamic ones are
+        // covered by the font stage above; static ones get the atlas stage
+        // below (patched-file evidence only).
         // Runs on the ORIGINAL APK since no stage ever rewrites TMP_FontAsset
         // objects. Advisory only: a scan failure hides the counts, never the
         // pipeline.
@@ -483,7 +512,35 @@ internal object UnityMonoLocalizer {
         } catch (_: Exception) {
             null
         }
-        val looseInput = if (fontReport != null) fontStageApk else fontInput
+        // Stage 1.7: static TMP SDF atlases. Tolerant like the stages above:
+        // any refusal or failure keeps the font stage output untouched.
+        // Evidence level is patched-file assertions only; on-device Arabic
+        // rendering of static TMP is not verified.
+        val tmpStaticInput = if (fontReport != null) fontStageApk else fontInput
+        val tmpStaticStageApk = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-tmpstatic.apk"
+        )
+        val tmpStaticWorkDir = File(
+            unsignedApk.parentFile,
+            unsignedApk.nameWithoutExtension + "-tmpstaticwork"
+        )
+        val tmpStaticReport = try {
+            val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
+            val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
+            UnityTmpStaticApkLocalizer.tryPatchApk(
+                tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            tmpStaticWorkDir.deleteRecursively()
+        }
+        val looseInput = when {
+            tmpStaticReport != null -> tmpStaticStageApk
+            fontReport != null -> fontStageApk
+            else -> fontInput
+        }
 
         // Stage 2: loose text files (existing pipeline, signs at the end).
         val report = try {
@@ -500,13 +557,14 @@ internal object UnityMonoLocalizer {
             // When only the bundle stage produced translations, sign that
             // stage's APK directly instead of failing on missing loose text.
             val noLooseText = failure.message?.startsWith("لم يتم العثور على نصوص قابلة للترجمة") == true
-            if ((bundleReport == null && sceneReport == null && fontReport == null) || !noLooseText) throw failure
+            if ((bundleReport == null && sceneReport == null && fontReport == null && tmpStaticReport == null) || !noLooseText) throw failure
             try {
                 ApkSigningService.signAndVerify(context, looseInput, signedApk)
             } finally {
                 if (bundleReport != null) bundleStageApk.delete()
                 if (sceneReport != null) sceneStageApk.delete()
                 if (fontReport != null) fontStageApk.delete()
+                if (tmpStaticReport != null) tmpStaticStageApk.delete()
             }
             return AssetLocalizationReport(
                 null,
@@ -524,7 +582,8 @@ internal object UnityMonoLocalizer {
                 fontGlyphsAdded = fontReport?.glyphsAdded,
                 tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
                 tmpFontAssetsStatic = tmpFontScan?.staticCount,
-                tmpFontAssetsDynamic = tmpFontScan?.dynamicCount
+                tmpFontAssetsDynamic = tmpFontScan?.dynamicCount,
+                tmpStaticAssetsPatched = tmpStaticReport?.assetsPatched
             )
         }
         val merged = report.copy(
@@ -545,7 +604,8 @@ internal object UnityMonoLocalizer {
             fontGlyphsAdded = fontReport?.glyphsAdded,
             tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
             tmpFontAssetsStatic = tmpFontScan?.staticCount,
-            tmpFontAssetsDynamic = tmpFontScan?.dynamicCount
+            tmpFontAssetsDynamic = tmpFontScan?.dynamicCount,
+            tmpStaticAssetsPatched = tmpStaticReport?.assetsPatched
         )
         // Stage 2 (loose text) must leave every protected Unity binary
         // untouched; compare against the bundle stage's output when it ran,
@@ -558,6 +618,7 @@ internal object UnityMonoLocalizer {
             if (bundleReport != null) bundleStageApk.delete()
             if (sceneReport != null) sceneStageApk.delete()
             if (fontReport != null) fontStageApk.delete()
+            if (tmpStaticReport != null) tmpStaticStageApk.delete()
         }
         return merged
     }

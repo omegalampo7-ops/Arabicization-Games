@@ -29,6 +29,7 @@ internal data class AssetLocalizationReport(
  val tmpFontAssetsDetected: Int? = null,
  val tmpFontAssetsStatic: Int? = null,
  val tmpFontAssetsDynamic: Int? = null,
+ val tmpStaticAssetsPatched: Int? = null,
  val fitWarnings: Int = 0,
  val fitWarningSamples: List<String> = emptyList(),
  val stringsRepaired: Int = 0,
