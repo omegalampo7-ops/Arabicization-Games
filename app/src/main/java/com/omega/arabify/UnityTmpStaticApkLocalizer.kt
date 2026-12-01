@@ -1,6 +1,8 @@
 package com.omega.arabify
 
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
@@ -166,13 +168,30 @@ internal object UnityTmpStaticApkLocalizer {
                 "مسار عنصر مضاف غير آمن: " + name
             }
             require(name !in names) { "العنصر المضاف موجود مسبقًا: " + name }
-            require(file.isFile && file.length() <= limits.maxSingleEntryBytes) { "ملف العنصر المضاف غير صالح: " + name }
+            require(file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() <= limits.maxSingleEntryBytes) { "ملف العنصر المضاف غير صالح: " + name }
             totalBytes = Math.addExact(totalBytes, file.length())
             require(totalBytes <= limits.maxTotalBytes) {
                 "الحجم الإجمالي المفكوك لـ APK يتجاوز الحد الآمن."
             }
         }
         return totalBytes
+    }
+
+    /** Copy an added APK entry under both its declared-size and actual-byte budgets. */
+    internal fun copyBoundedAddition(
+        input: InputStream,
+        output: OutputStream,
+        expectedBytes: Long,
+        maxBytes: Long,
+    ): Long {
+        require(expectedBytes >= 0L && maxBytes >= 0L && expectedBytes <= maxBytes) {
+            "عنصر APK المضاف يتجاوز حد الحجم الآمن."
+        }
+        val copied = BoundedArchiveInput.copy(input, output, maxBytes)
+        require(copied == expectedBytes) {
+            "حجم عنصر APK المضاف الفعلي لا يطابق الحجم المعلن."
+        }
+        return copied
     }
 
     private fun isSafeApkEntryName(name: String): Boolean {
@@ -248,10 +267,21 @@ internal object UnityTmpStaticApkLocalizer {
                     out.closeEntry()
                 }
                 additions.forEach { (name, file) ->
+                    val remaining = limits.maxTotalBytes - copiedArchiveBytes
+                    require(remaining >= 0L) {
+                        "الحجم المفكوك للأرشيف تجاوز حد إعادة البناء الآمن."
+                    }
+                    val entryBudget = minOf(limits.maxSingleEntryBytes, remaining)
+                    val expectedBytes = file.length()
+                    require(expectedBytes <= entryBudget) {
+                        "عنصر APK المضاف يتجاوز حد الحجم المتبقي: " + name
+                    }
                     out.putNextEntry(ZipEntry(name))
-                    file.inputStream().buffered().use { it.copyTo(out) }
+                    val copied = file.inputStream().buffered().use {
+                        copyBoundedAddition(it, out, expectedBytes, entryBudget)
+                    }
                     out.closeEntry()
-                    copiedArchiveBytes = Math.addExact(copiedArchiveBytes, file.length())
+                    copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
                 }
             }
             require(copiedArchiveBytes == outputBytes) {

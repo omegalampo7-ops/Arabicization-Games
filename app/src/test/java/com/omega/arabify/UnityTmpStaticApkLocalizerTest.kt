@@ -1,6 +1,8 @@
 package com.omega.arabify
 
 import java.io.File
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipEntry
@@ -205,6 +207,63 @@ class UnityTmpStaticApkLocalizerTest {
             assertTrue("actual inflated bytes must exceed the copy budget", failure.isFailure)
             assertEquals("preserve-existing-output", output.readText())
             assertTrue(dir.listFiles()!!.none { it.name.startsWith(".arabify-tmpstatic-") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun addedEntryCopyRejectsActualOverflowAndDeclaredSizeMismatch() {
+        val overflowOutput = ByteArrayOutputStream()
+        val overflow = runCatching {
+            UnityTmpStaticApkLocalizer.copyBoundedAddition(
+                ByteArrayInputStream(ByteArray(65) { 0x41 }),
+                overflowOutput,
+                expectedBytes = 1L,
+                maxBytes = 64L,
+            )
+        }
+        assertTrue("actual bytes above the budget must be rejected", overflow.isFailure)
+        assertEquals("the over-budget chunk must not be written", 0, overflowOutput.size())
+
+        val truncatedOutput = ByteArrayOutputStream()
+        val truncated = runCatching {
+            UnityTmpStaticApkLocalizer.copyBoundedAddition(
+                ByteArrayInputStream(ByteArray(10) { 0x42 }),
+                truncatedOutput,
+                expectedBytes = 11L,
+                maxBytes = 64L,
+            )
+        }
+        assertTrue("fewer bytes than declared must be rejected", truncated.isFailure)
+        assertEquals(10, truncatedOutput.size())
+    }
+
+    @Test
+    fun oversizedAddedEntryIsRejectedBeforeReplacingExistingOutput() {
+        val dir = createTempDir("tmpstaticadditionbudget")
+        try {
+            val input = File(dir, "input.apk")
+            val output = File(dir, "existing-output.apk")
+            val addition = File(dir, "addition.bin").apply { writeBytes(ByteArray(65) { 0x43 }) }
+            writeZip(input, listOf("classes.dex" to byteArrayOf(1, 2, 3)))
+            output.writeText("keep-existing-output")
+
+            val failure = runCatching {
+                ZipFile(input).use { zip ->
+                    UnityTmpStaticApkLocalizer.rebuildApk(
+                        zip,
+                        input,
+                        output,
+                        replacements = emptyMap(),
+                        limits = limits(maxSingleEntryBytes = 64L, maxTotalBytes = 128L),
+                        additions = mapOf("assets/new.bin" to addition),
+                    )
+                }
+            }
+            assertTrue("oversized additions must fail preflight", failure.isFailure)
+            assertEquals("keep-existing-output", output.readText())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.startsWith(".arabify-tmpstatic-") })
         } finally {
             dir.deleteRecursively()
         }
