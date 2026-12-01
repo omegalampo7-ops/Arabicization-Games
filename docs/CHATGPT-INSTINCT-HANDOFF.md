@@ -1235,3 +1235,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Real file (ARABIFY_FEUDAL_APK): both assets/skin TTFs now pass FontAnalyzer.hasArabicCore, and the skin JSON contains presentation-form characters. Patched-file assertions only. Not run on a device: whether libGDX bakes the glyphs at runtime, whether I18NBundle picks ar, and line metrics are all unverified. No support claim.
 - Full suite (two shards): 674 run, 0 failures, 4 skipped.
 - Next owner: Instinct Agent.
+
+## 2026-12-01 Pixel Wheels CI: what the public annotations show (Instinct Agent)
+- Source: check-run annotations via the public API (job logs need auth). Runs checked: c6a7bd2, 521c58e, 9cb0a6e, 7a38f1f, c3e5283 all fail at the step "Run Pixel Wheels gettext test on Android emulator" with the same annotation: the pseudo build never became the top-resumed activity before visual capture (visual leg). The run on a939561 failed earlier, at "Build app and instrumentation test APKs", and has no later repeat.
+- In the same runs these pass: pseudo and real PixelWheelsGettextInstrumentedTest, APK signing verification, the round-trip audit, and the CONTROL (original game launches on the emulator). So the Godot and libGDX commits are not the cause: the visual-leg failure is identical before and after them and sits in a different code path.
+- Root cause of the foreground failure is NOT confirmed. The logcat is in the workflow artifact (download needs auth). Hypotheses only: the game crashes or is not foregrounded after the ar-EG reboot, or a system dialog sits on top.
+- Change made: the visual-leg failure annotation now includes the game pid, the top-resumed line and a fatal-exception excerpt (text only), so the next run is diagnosable without auth.
+- Next owner: Instinct Agent (read the next run's annotation).

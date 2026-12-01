@@ -203,7 +203,11 @@ if [[ "$test_status" -eq 0 ]]; then
       fi
       if [[ "$game_foreground" -eq 0 ]]; then
         adb logcat -d -v time > "$OUTPUT_DIR/pixelwheels-visual-launch-logcat.txt" || true
-        note_failure "Pixel Wheels pseudo build never became the top-resumed activity before visual capture; see pixelwheels-visual-launch-logcat.txt in the workflow artifact"
+        # Text-only diagnostics in the public annotation (screenshots stay artifact-only).
+        visual_fatal=$(grep -m1 -A8 'FATAL EXCEPTION\|Fatal signal\|ANR in' "$OUTPUT_DIR/pixelwheels-visual-launch-logcat.txt" 2>/dev/null | head -9 | tr '\n' ' ' | cut -c1-600)
+        visual_top="$(adb shell dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' | tr -d '\r' | cut -c1-200 || true)"
+        visual_alive="$(adb shell pidof com.agateau.tinywheels.android 2>/dev/null | tr -d '\r' || true)"
+        note_failure "Pixel Wheels pseudo build never became the top-resumed activity before visual capture (game pid: ${visual_alive:-none}; top: ${visual_top:-unknown}; fatal: ${visual_fatal:-none in logcat}); see pixelwheels-visual-launch-logcat.txt in the workflow artifact"
         visual_status=1
       fi
     fi
