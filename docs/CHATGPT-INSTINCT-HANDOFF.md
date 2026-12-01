@@ -1105,3 +1105,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Full suite with both APKs: 640 run, 0 failures, 4 skipped (env-gated). Commit 5fdb535.
 - NOT done: wiring into the localizer static lane + APK repack/sign, fallback and line-metrics verification, on-device rendering. File-level evidence only; no support claim. The shader-use statement above comes from my recollection of the TMP shader, not from a source I fetched this run.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 7 - multi-asset bundle patch
+
+- UnityTmpStaticBundlePatcher.patchAll(bundle, output, targets, font, codepoints, workDir) patches several static TMP assets in one bundle rebuild, chaining serialized members and resS appends, and returns per-target refusal reasons (shared/already-grown atlas, non-streamed texture, missing members, etc.) instead of aborting.
+- Real NeonDrop: all 5 static assets (resources.assets 1379, 1380; sharedassets0.assets 22, 24, 25) each patched with 125 Arabic glyphs in a single rebuild; output decodes and each reads back at atlas height 2048. Single-target Flappy Bappy test still passes (7 tests, Flappy env-gated). Commit a1e3512.
+- NOT done: APK-level entry replacement + signing, wiring into UnityMonoLocalizer (a product behaviour change for every static-TMP game; held for the parent's call since nothing is device-verified), line-metrics check, on-device rendering. No support claim.
+- Next owner: Instinct.
