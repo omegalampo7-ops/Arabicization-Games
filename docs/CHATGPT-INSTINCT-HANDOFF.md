@@ -1059,3 +1059,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - NOT done: the Texture2D side (height, completeImageSize, streaming size, resS member rewrite), material _TextureHeight, glyph/character records for Arabic, in-game proof. Nothing renders Arabic. No support claim.
 - Next: 4d part 3, Texture2D payload + resS rewrite on the real bundle (NeonDrop pid 13), then assemble glyph records from SdfRasterizer output and run end to end. Commit 0eea35f.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 3a - streamed Texture2D parse and resize
+
+- UnityTexture2DStreamed parses the Unity 6 Alpha8 Texture2D with StreamingInfo (verified on NeonDrop pid 13: 1024x1024, resources.assets.resS, offset 7232) and withHeight rewrites height, completeImageSize, stream offset and stream size in place (payload length unchanged, 16 bytes at most differ). Re-parsed before return; wrong format or size relationships return null.
+- Design: the taller atlas is appended at the end of the resS member (old atlas stays where it is as unreferenced bytes), the Texture2D points at the new offset.
+- Tests: RealAtlasSdfCalibrationTest 2/2 (env-gated on ARABIFY_NEONDROP_APK). Commit 13bdc46.
+- NOT done: writing the grown pixels into the resS member and bundle (UnityFsBundleRewriter integration), TMP payload size change inside the serialized file (+16 bytes shifts later objects), material texture height, Arabic glyph records, in-game proof. No support claim.
+- Next owner: Instinct.
