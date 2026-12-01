@@ -53,3 +53,33 @@ class GodotProjectBinaryTest {
         }
     }
 }
+
+class GodotProjectBinaryGodot4Test {
+    @Test fun patchesGodot4PackedStringArrayKeepingItsType() {
+        val key = GodotProjectBinary.TRANSLATIONS_KEY_GODOT4
+        val data = GodotProjectBinary.write(listOf(GodotProjectBinary.Setting(key, GodotProjectBinary.encodeStringArray(listOf("res://locale/fr.po"), 34))))
+        val patched = GodotProjectBinary.withTranslation(data, "res://locale/ar.po")!!
+        assertEquals(listOf("res://locale/fr.po", "res://locale/ar.po"), GodotProjectBinary.translations(patched))
+        val value = GodotProjectBinary.parse(patched)!!.single().value
+        assertEquals(34, java.nio.ByteBuffer.wrap(value).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0))
+    }
+
+    @Test fun patchesTheRealLibreMemoryProjectBinary() {
+        val path = System.getenv("ARABIFY_LIBREMEMORY_APK")
+        assumeTrue("ARABIFY_LIBREMEMORY_APK not set", path != null)
+        ZipFile(File(path!!)).use { zip ->
+            val data = zip.getInputStream(zip.getEntry("assets/project.binary")).use { it.readBytes() }
+            val before = GodotProjectBinary.parse(data)!!
+            assertEquals(25, before.size)
+            assertEquals(12, GodotProjectBinary.translations(data)!!.size)
+            assertArrayEquals(data, GodotProjectBinary.write(before))
+            val patched = GodotProjectBinary.withTranslation(data, "res://locale/ar.po")!!
+            val after = GodotProjectBinary.parse(patched)!!
+            before.zip(after).forEach { (a, b) ->
+                assertEquals(a.key, b.key)
+                if (a.key != GodotProjectBinary.TRANSLATIONS_KEY_GODOT4) assertArrayEquals(a.value, b.value)
+            }
+            assertEquals("res://locale/ar.po", GodotProjectBinary.translations(patched)!!.last())
+        }
+    }
+}

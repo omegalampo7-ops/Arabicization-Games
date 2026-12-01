@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Godot 3.x `project.binary` (ECFG) reader and a narrow patcher for the
+ * Godot 3.x and 4.x `project.binary` (ECFG) reader and a narrow patcher for the
  * `locale/translations` setting. Layout from Godot 3.5
  * core/project_settings.cpp (_load/_save_settings_binary), checked on the real
  * Ball2Box build 68 file: "ECFG", u32 count, then per setting a u32-length key
@@ -15,8 +15,11 @@ import java.nio.ByteOrder
  * returns null so the caller keeps the original file.
  */
 internal object GodotProjectBinary {
-    private const val POOL_STRING_ARRAY = 23
-    const val TRANSLATIONS_KEY = "locale/translations"
+    private const val POOL_STRING_ARRAY = 23 // Godot 3
+    private const val PACKED_STRING_ARRAY = 34 // Godot 4
+    const val TRANSLATIONS_KEY = "locale/translations" // Godot 3
+    const val TRANSLATIONS_KEY_GODOT4 = "internationalization/locale/translations"
+    private val translationKeys = listOf(TRANSLATIONS_KEY, TRANSLATIONS_KEY_GODOT4)
 
     data class Setting(val key: String, val value: ByteArray)
 
@@ -58,7 +61,7 @@ internal object GodotProjectBinary {
     fun decodeStringArray(value: ByteArray): List<String>? {
         try {
             val b = ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN)
-            if (b.getInt(0) != POOL_STRING_ARRAY) return null
+            if (b.getInt(0) != POOL_STRING_ARRAY && b.getInt(0) != PACKED_STRING_ARRAY) return null
             val n = b.getInt(4)
             if (n < 0 || n > 100_000) return null
             var p = 8
@@ -75,10 +78,10 @@ internal object GodotProjectBinary {
         }
     }
 
-    fun encodeStringArray(values: List<String>): ByteArray {
+    fun encodeStringArray(values: List<String>, variantType: Int = POOL_STRING_ARRAY): ByteArray {
         val out = ByteArrayOutputStream()
         fun int(v: Int) { out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array()) }
-        int(POOL_STRING_ARRAY); int(values.size)
+        int(variantType); int(values.size)
         for (v in values) {
             val bytes = v.toByteArray(Charsets.UTF_8)
             int(bytes.size); out.write(bytes)
@@ -88,7 +91,7 @@ internal object GodotProjectBinary {
     }
 
     fun translations(data: ByteArray): List<String>? =
-        parse(data)?.firstOrNull { it.key == TRANSLATIONS_KEY }?.value?.let(::decodeStringArray)
+        parse(data)?.firstOrNull { it.key in translationKeys }?.value?.let(::decodeStringArray)
 
     /**
      * Adds [path] to `locale/translations`, keeping every other setting
@@ -97,12 +100,13 @@ internal object GodotProjectBinary {
      */
     fun withTranslation(data: ByteArray, path: String): ByteArray? {
         val settings = parse(data) ?: return null
-        val index = settings.indexOfFirst { it.key == TRANSLATIONS_KEY }
+        val index = settings.indexOfFirst { it.key in translationKeys }
         if (index < 0) return null
         val current = decodeStringArray(settings[index].value) ?: return null
         if (path in current) return data
+        val type = ByteBuffer.wrap(settings[index].value).order(ByteOrder.LITTLE_ENDIAN).getInt(0)
         val patched = settings.toMutableList()
-        patched[index] = Setting(TRANSLATIONS_KEY, encodeStringArray(current + path))
+        patched[index] = Setting(settings[index].key, encodeStringArray(current + path, type))
         val result = write(patched)
         return if (translations(result) == current + path) result else null
     }
