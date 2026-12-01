@@ -114,4 +114,49 @@ class RealAtlasSdfCalibrationTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun streamedTexture2DParsesAndResizesOnRealNeonDropAtlas() {
+        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
+        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+        val dir = createTempDir("tex-resize")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(File(apkPath!!)).use { zip ->
+                zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { UnityFsBundleDecoder.decode(bundle, it) }!!
+            var assets: File? = null
+            decoded.blockInfo.nodes.forEachIndexed { index, node ->
+                if (node.size <= 0 || node.path.substringAfterLast('/').lowercase() != "resources.assets") return@forEachIndexed
+                assets = File(dir, "m$index").also {
+                    UnitySceneTextApkLocalizer.extractStreamRange(streamFile, node.offset, node.size, it)
+                }
+            }
+            val file = assets!!
+            val inspection = file.inputStream().use { UnitySerializedFileInspector.inspect(it, file.length()) }!!
+            val obj = inspection.objectTable!!.objects.first { it.pathId == 13L }
+            val payload = UnityMonoBehaviourSceneText.readPayload(file, obj)!!
+            val info = UnityTexture2DStreamed.parse(payload)!!
+            assertEquals(1024, info.width)
+            assertEquals(1024, info.height)
+            assertEquals("resources.assets.resS", info.streamPath)
+            assertEquals(7232L, info.streamOffset)
+            val grown = UnityTexture2DStreamed.withHeight(payload, info, 2048, 1_048_576L * 3)!!
+            assertEquals(payload.size, grown.size)
+            val after = UnityTexture2DStreamed.parse(grown)!!
+            assertEquals(2048, after.height)
+            assertEquals(2048 * 1024, after.streamSize)
+            assertEquals(1_048_576L * 3, after.streamOffset)
+            // only the four patched fields differ
+            val diff = payload.indices.count { payload[it] != grown[it] }
+            assertTrue("changed bytes $diff", diff in 1..16)
+            assertNull(UnityTexture2DStreamed.withHeight(payload, info, 1024, 0))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
