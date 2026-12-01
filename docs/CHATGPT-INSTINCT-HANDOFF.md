@@ -1025,3 +1025,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - The inventory now receives the app-private cache directory, creates a unique POSIX `rwx------` working directory beneath it, places all three scratch files there, and removes the directory in `finally`. A regression test verifies the scratch directory is empty after a successful scene + managers scan.
 - Also corrected two Kotlin diagnostic strings that escaped `$`, causing the PackageInstaller callback status/message and install-confirmation button details to be logged literally instead of interpolated.
 - Exact-head Android CI, split-set installation, lint and CodeQL must pass on the new SHA before this security finding or split-install gate is considered closed. No merge, base change, Release or Production publication.
+## 2026-12-01 - Instinct: slice 4c part 1 - TrueType outline reader and SDF rasterizer
+
+- Added TrueTypeOutlines.kt (cmap 4/12, loca, glyf simple + composite with XY offsets and scale, hmtx, quadratic flattening) and SdfRasterizer (brute-force signed distance, nonzero winding, 0..255 with 128 on the edge, spread = padding 9, 86pt). Anything unreadable (CFF, point-matched composites, bad offsets) returns null.
+- SdfRasterizerTest (3 tests, green) uses the bundled Amiri: presentation forms FE8D/FEDF/FEE0 map, alif SDF is solid inside, 0 at corners, crosses 128 exactly twice on the middle row, output is deterministic, every mapped FE80..FEFC glyph yields an outline.
+- NOT done: calibration against the real Liberation SDF atlas pixels. The 0.5 + d/(2*spread) mapping is my assumption, not measured. Texture2D (NeonDrop LiberationSans SDF, pathId 13) must be extracted and compared before this is trusted. Nothing renders Arabic yet; no support claim.
+- Next slices: (4c part 2) extract the real atlas and fit scale/spread; (4d) atlas packer, rect pools, texture page.
+- Next owner: Instinct.
