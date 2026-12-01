@@ -940,3 +940,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - CodeQL extraction-build step has now failed 2 of the last 5 push cycles, alternating between push and PR variants while the sibling variant stays green on identical sources: infra reading, unconfirmed. Android CI had one ~43 min runtime outlier (f733699), green every time since.
 - Full verdict on debcc49 (remote head): every lane green, Firebase skipped as always. The 8829178 app code ran through both real games in CI via the broadened lane.
 - Next owner: shared. Backlog unchanged in kind: static TMP atlases (research starting next), real-device run of an Arabized IL2CPP game, second v39 game, code-driven-UI detection.
+
+## 2026-12-01 - Instinct: TMP atlas research step 1 - packed scan + first real numbers (commit 33cb348)
+
+- Static TMP atlas backlog started. Finding 1: the read-only TMP font asset scan (UnityTmpFontAssetInspector.inspectApkForTmpFontAssets) was loose-only and returned null on Unity 6 games - blind exactly where it matters. It now reads packed data.unity3d members (same pattern as the scene/font stages; null semantics unchanged).
+- Finding 2 (real games, pinned in the lane): NeonDrop carries 6 TMP_FontAsset objects, Flappy Bappy 2, across 5 scanned containers each. ALL classify UNKNOWN_LAYOUT: Unity 6 ships a newer TMP serialization than the walker's known TMP 2.0.x / m_Version 1.1.0 layout. So on Unity 6 the app cannot yet tell whether any atlas is static; the honest "static TMP atlases unsupported" wording stands, now backed by per-game evidence instead of an assumption.
+- Next research steps: (a) extract the real m_Version strings from these payloads and map the Unity 6 TMP layout drift; (b) decide whether UNKNOWN_LAYOUT classification for Unity 6 TMP is worth a walker extension (read-only) before any write-path thinking; (c) the static-atlas WRITE path (atlas texture regeneration) remains out of scope and honestly refused.
+- Suite 608 green, lane 5/5 (new lane test pins both games' scans).
+- Next owner: shared.
