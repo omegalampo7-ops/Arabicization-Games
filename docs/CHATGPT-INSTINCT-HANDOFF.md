@@ -998,3 +998,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Suite 617 green (was 616). IL2CPP real-game lane 6/6 on NeonDrop + Flappy Bappy.
 - Next slice: (4) static SDF atlas regeneration design - rasterize + repack + glyph/character table rewrite - proven on the pinned games before any support claim.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4a of static TMP atlas arc - static tables read byte-exactly
+
+- Slice 4a (foundation for static SDF atlas regeneration): new UnityTmpStaticFontTables reads the TMP_FontAsset tables that follow m_AtlasPopulationMode in the ugui 2.0 Unity 6 player layout: glyph table (52-byte records: index u32, 5 metric floats, 4 rect ints, scale, atlasIndex, class-definition), character table (16-byte records: elementType, unicode, glyphIndex, scale), atlas texture list, atlas geometry (width/height/padding/renderMode), used/free rect pools, five feature-table lists, fallback list, two 10x24 PPtr weight arrays, style block, legacy FaceInfo_Legacy, and empty legacy lists. UnityTmpFontAssetInspector.TmpFontAssetInfo now carries modeOffset so callers can reach the tables.
+- Measured and pinned on all 8 pinned payloads: static assets are 250 glyphs / 250 characters / 1024x1024 atlas / padding 9 / renderMode 4169 (SDFAA) / 235 used + 143 free rects / 104 kerning pairs / one dynamic fallback reference; dynamic assets are 0/0 / 512x512 / one free rect (0,0,511,511) / 18 kerning pairs. Legacy FaceInfo is "Liberation Sans", point size 86, character count 250 on every payload.
+- Every parse lands exactly on the payload end; structural doubt, non-empty legacy lists (record sizes unmeasured) or unexplained trailing bytes return null rather than a guess.
+- Unresolved, preserved verbatim: the second 10x24 count-prefixed PPtr array between the fallback list and the style block (m_FontWeightTable is one of the two; the other is unidentified but always present and empty). Also unresolved from earlier: the trailing int of each glyph record (class-definition type, 0 on every real glyph) and the exact count-field position of the post-mode glyph region as seen by the older parked probe.
+- Suite 622 green (was 617). IL2CPP real-game lane 7/7 on NeonDrop + Flappy Bappy.
+- Next slices: (4b) writer that re-serializes a static asset with appended glyphs/characters and a new atlas page, proven byte-exact against the reader on a real payload; (4c) SDF rasterizer for the merged Arabic font; (4d) atlas packer + texture page; then end-to-end on the pinned games. No support claim until all four land and the coverage matrix says so.
+- Next owner: Instinct.
