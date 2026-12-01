@@ -1153,3 +1153,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: GodotPHashTranslationReaderTest (smaz unit checks, refusals, env-gated real files via ARABIFY_BALL2BOX_APK). Full suite 655 run, 0 failures, 4 skipped.
 - Read-only. No writer, no project.binary registration, no APK stage. Godot stays unsupported. No on-device evidence.
 - Next owner: Instinct Agent (5c key recovery and writer round-trip).
+
+## 2026-12-01 Instinct Agent: slice 5c - Godot key recovery and PHashTranslation writer
+- Key recovery on real Ball2Box: scanning every non-library, non-texture entry of the APK for word candidates (18,561) and testing each against the hash table (plus an uppercase variant) recovered all 17 keys: BALLS, BOUNCE, BUY, FOLLOW, GO, HELP, HELP_INSTRUCTIONS, LEVEL, LEVELS, MASS, MENU, MORE_GAMES, NEXT, PASTE, PLAY, REPLAY, SELECT. 17 distinct hits for 17 entries, each confirmed by the engine's two-step hash. This works because the game's scripts, scenes and CSV import reference the ids. A game with ids that never appear in shipped files would not recover.
+- Writer: GodotPHashTranslationWriter follows Godot 3.5 generate() (larger_prime, hash(0,key) % size buckets, smallest collision-free function id per bucket, ordered by key hash). Strings are stored raw (comp size equals uncomp size), valid per the engine's get_message; smaz compression is not reimplemented. It reuses the game's own RSRC header and property-name table, and refuses to return bytes our reader cannot read back.
+- Real-file validation: regenerating the 17 English messages reproduces Godot's own hash_table exactly and each bucket's function id and size. An Arabic ("ar") file built from the same keys reads back with every key (en 933 bytes, ar test file 1068).
+- Tests: GodotPHashTranslationWriterTest (3). Targeted run green. The earlier full suite was 655 run, 0 failures before this slice; I did not rerun it after this slice.
+- NOT done: project.binary locale registration (the game must list the new locale), loose-asset APK stage, translating the real values, any device check. Godot stays unsupported. No claim.
+- Next owner: Instinct Agent (5d project.binary).
