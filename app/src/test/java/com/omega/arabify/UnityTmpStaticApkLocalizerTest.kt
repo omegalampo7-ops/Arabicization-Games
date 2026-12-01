@@ -9,6 +9,7 @@ import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -135,7 +136,7 @@ class UnityTmpStaticApkLocalizerTest {
 
     @Test
     fun archivePreflightRejectsDuplicateNamesTraversalAndEntryCountOverflow() {
-        val duplicate = listOf(ZipEntry("assets/a"), ZipEntry("assets/a"))
+        val duplicate = listOf(ZipEntry("assets/a").apply { size = 1L }, ZipEntry("assets/a").apply { size = 1L })
         assertTrue(runCatching {
             UnityTmpStaticApkLocalizer.validateArchiveEntries(duplicate, emptyMap(), limits())
         }.isFailure)

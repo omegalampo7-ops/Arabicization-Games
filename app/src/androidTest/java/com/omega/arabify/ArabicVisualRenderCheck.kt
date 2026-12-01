@@ -41,10 +41,10 @@ internal object ArabicVisualRenderCheck {
     )
 
     private val RESUMED_ACTIVITY_PACKAGE = Regex(
-        """(?:topResumedActivity|mResumedActivity|ResumedActivity)\\s*[:=].*?\\bu\\d+\\s+([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*)/"""
+        """(?:topResumedActivity|mResumedActivity|ResumedActivity)\s*[:=].*?\bu\d+\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/"""
     )
     private val FOCUSED_WINDOW_PACKAGE = Regex(
-        """mCurrentFocus=Window\\{[^}]*?\\bu\\d+\\s+([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*)/"""
+        """mCurrentFocus=Window\{[^}]*?\bu\d+\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/"""
     )
 
     internal fun foregroundPackagesFromDumps(
@@ -121,7 +121,6 @@ internal object ArabicVisualRenderCheck {
             lastFocusedWindow = foreground.focusedWindow
             if (!isExpectedForeground(expectedPackageName, foreground)) {
                 foregroundRejectedFrames++
-                if (foregroundRejectedFrames >= 3 && foregroundMatchedFrames == 0) break
                 Thread.sleep(2_500)
                 continue
             }
