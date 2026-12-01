@@ -124,3 +124,37 @@ internal object UnityTmpStaticFontTableWriter {
     }
 
 }
+
+/** Replaces the used and free glyph-rect pools of a static TMP asset, leaving every other byte. */
+internal fun UnityTmpStaticFontTableWriter.replaceRectPools(
+    payload: ByteArray,
+    tables: UnityTmpStaticFontTables.Tables,
+    longIds: Boolean,
+    used: List<UnityTmpStaticFontTables.Rect>,
+    free: List<UnityTmpStaticFontTables.Rect>,
+): ByteArray? {
+    if (tables.endOffset != payload.size) return null
+    val usedCountOffset = tables.usedRectsOffset - 4
+    val freeEnd = tables.freeRectsOffset +
+        tables.freeGlyphRects.size * UnityTmpStaticFontTables.GLYPH_RECT_BYTES
+    if (usedCountOffset < 0 || freeEnd > payload.size) return null
+    val buf = java.io.ByteArrayOutputStream()
+    fun int(v: Int) = buf.write(
+        java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(v).array()
+    )
+    int(used.size)
+    used.forEach { int(it.x); int(it.y); int(it.width); int(it.height) }
+    int(free.size)
+    free.forEach { int(it.x); int(it.y); int(it.width); int(it.height) }
+    val out = java.io.ByteArrayOutputStream()
+    out.write(payload, 0, usedCountOffset)
+    out.write(buf.toByteArray())
+    out.write(payload, freeEnd, payload.size - freeEnd)
+    val result = out.toByteArray()
+    val back = UnityTmpStaticFontTables.parse(result, tables.modeOffset, longIds) ?: return null
+    if (back.usedGlyphRects != used || back.freeGlyphRects != free ||
+        back.glyphs != tables.glyphs || back.characters != tables.characters ||
+        back.atlasHeight != tables.atlasHeight
+    ) return null
+    return result
+}

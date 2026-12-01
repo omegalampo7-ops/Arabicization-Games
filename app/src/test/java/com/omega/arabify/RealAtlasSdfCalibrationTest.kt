@@ -241,4 +241,86 @@ class RealAtlasSdfCalibrationTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun builderAddsShapedArabicGlyphsToRealNeonDropAtlas() {
+        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
+        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+        val dir = createTempDir("builder")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(File(apkPath!!)).use { zip ->
+                zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { UnityFsBundleDecoder.decode(bundle, it) }!!
+            val members = HashMap<String, File>()
+            decoded.blockInfo.nodes.forEachIndexed { index, node ->
+                if (node.size <= 0) return@forEachIndexed
+                members[node.path.substringAfterLast('/').lowercase()] = File(dir, "m$index").also {
+                    UnitySceneTextApkLocalizer.extractStreamRange(streamFile, node.offset, node.size, it)
+                }
+            }
+            val assets = members.getValue("resources.assets")
+            val inspection = assets.inputStream().use { UnitySerializedFileInspector.inspect(it, assets.length()) }!!
+            val objects = inspection.objectTable!!.objects.associateBy { it.pathId }
+            val payload = UnityMonoBehaviourSceneText.readPayload(assets, objects.getValue(1379L))!!
+            val tex = UnityMonoBehaviourSceneText.readPayload(assets, objects.getValue(13L))!!
+            val texInfo = UnityTexture2DStreamed.parse(tex)!!
+            val atlas = ByteArray(texInfo.streamSize)
+            java.io.RandomAccessFile(members.getValue("resources.assets.ress"), "r").use {
+                it.seek(texInfo.streamOffset); it.readFully(atlas)
+            }
+            val amiri = File("src/main/assets/fonts/catalog/amiri-regular.ttf").readBytes()
+            val result = UnityTmpStaticAtlasBuilder.build(
+                payload, true, atlas, amiri, ArabicShaper.emittedCodepoints, 2048
+            )!!
+            println("BUILDER added=${result.addedUnicodes.size} skipped=${result.skipped.size} of ${ArabicShaper.emittedCodepoints.size}")
+            assertTrue(result.addedUnicodes.size > 100)
+            assertTrue("every skipped codepoint must be explained", result.skipped.isEmpty())
+            assertEquals(1024 * 2048, result.atlas.size)
+
+            val modeOffset = (0..600).first { UnityTmpStaticFontTables.parse(payload, it, true) != null }
+            val before = UnityTmpStaticFontTables.parse(payload, modeOffset, true)!!
+            val after = UnityTmpStaticFontTables.parse(result.tmpPayload, modeOffset, true)!!
+            assertEquals(before.glyphs.size + result.addedUnicodes.size, after.glyphs.size)
+            assertEquals(before.characters.size + result.addedUnicodes.size, after.characters.size)
+            assertEquals(before.glyphs, after.glyphs.take(before.glyphs.size))
+            assertEquals(before.usedGlyphRects, after.usedGlyphRects.take(before.usedGlyphRects.size))
+            val newGlyphs = after.glyphs.drop(before.glyphs.size)
+            // old pixels are untouched everywhere except inside the newly used cells
+            val newCells = after.usedGlyphRects.drop(before.usedGlyphRects.size)
+            var changedOutside = 0
+            for (i in atlas.indices) {
+                if (atlas[i] == result.atlas[i]) continue
+                val x = i % 1024; val y = i / 1024
+                if (newCells.none { x >= it.x && x < it.x + it.width && y >= it.y && y < it.y + it.height }) changedOutside++
+            }
+            assertEquals("old atlas pixels changed outside new cells", 0, changedOutside)
+            newGlyphs.forEach { g ->
+                assertTrue(g.rectX >= 0 && g.rectY >= 0 && g.rectX + g.rectWidth <= 1024 && g.rectY + g.rectHeight <= 2048)
+            }
+            for (i in newGlyphs.indices) for (j in i + 1 until newGlyphs.size) {
+                val a = newGlyphs[i]; val b = newGlyphs[j]
+                assertTrue(
+                    "glyph rects $i $j overlap",
+                    a.rectX + a.rectWidth <= b.rectX || b.rectX + b.rectWidth <= a.rectX ||
+                        a.rectY + a.rectHeight <= b.rectY || b.rectY + b.rectHeight <= a.rectY,
+                )
+            }
+            // the alif glyph carries real pixels: inside is bright, a pixel beside its box is dark
+            val alif = after.characters.first { it.unicode == 0xFE8D }
+            val ag = after.glyphs.first { it.index == alif.glyphIndex }
+            val cx = ag.rectX + ag.rectWidth / 2
+            val cy = ag.rectY + ag.rectHeight / 2
+            assertTrue((result.atlas[cy * 1024 + cx].toInt() and 0xFF) > 128)
+            assertTrue((result.atlas[cy * 1024 + (ag.rectX - 5)].toInt() and 0xFF) < 128)
+            // dump for eyeballing (artifact only, /tmp)
+            File("/tmp/atlas-new.pgm").writeBytes("P5 1024 2048 255\n".toByteArray() + result.atlas)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
