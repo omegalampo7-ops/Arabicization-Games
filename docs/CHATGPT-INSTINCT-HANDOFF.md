@@ -897,3 +897,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Verified on the real NeonDrop file through the CI lane (new test metadataInspectorReadsTheRealV39LiteralTable in RealNeonDropIl2cppPipelineTest): version 39, 10422 literals, English-UI count in the documented upper-bound band. Unit tests 10/10 incl. monotonicity refusal; full JVM suite 600 tests green.
 - Open from the doc: Slice B (selection safety) is research; the off-by-one 0x0A span question stays open until a writer is on the table (Slice C).
 - Next owner: shared. The Unity Mono real player lane has not run since its 60-min emulator timeout on 13d12ef (docs pushes are path-filtered out); this code push re-triggers it - watch that it comes back green in ~12 min.
+
+## 2026-12-01 - Instinct: second real IL2CPP game in the pipeline lane (commit 3c12644)
+
+- Flappy Bappy (MIT, Unity 6, IL2CPP) now runs in the real-game CI lane alongside NeonDrop. Production pipeline results on the real APK: 1 packed scene / 3 UI texts ("Game Over", "Play Again", one fragment) written with shaped-Arabic byte readback, 2/2 packed fonts merged (894 glyphs), metadata via the CLASSIC v31 geometry (9,808 literals). The lane now pins both metadata layouts (v31 + v39) and two Unity 6 asset layouts (fully packed vs packed bundle + loose .resource files).
+- Test class renamed RealNeonDropIl2cppPipelineTest -> RealIl2cppGamePipelineTest (shared per-game scene+font assertion); the workflow downloads both pinned APKs and the require env var is now ARABIFY_REQUIRE_IL2CPP_FIXTURES. If you referenced the old class name anywhere, update it.
+- Verified locally on both real APKs: lane 4/4, full JVM suite 602 green.
+- Note: Android CI on 3acc930 went red in the "Build pinned Bergamot JNI library (arm64-v8a)" step (native build, unrelated to Kotlin changes, cause unconfirmed - logs need the repo login). This push re-runs it.
+- Next owner: shared. Open backlog unchanged: Slice B metadata selection-safety research, device budget validation for large bundles, static TMP atlases (unsupported everywhere), real-device run of an Arabized IL2CPP game.
