@@ -2,6 +2,7 @@ package com.omega.arabify
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,19 @@ class PixelWheelsVisualArabicInstrumentedTest {
                 ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, gameWindow),
             ),
         )
+        // Android 15 may omit mCurrentFocus while the game remains top-resumed.
+        assertTrue(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, ""),
+            ),
+        )
+        val focusedApp = ArabicVisualRenderCheck.foregroundPackagesFromDumps(
+            gameActivity,
+            "mFocusedApp=ActivityRecord{abc u0 com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher t1}",
+        )
+        assertEquals(expected, focusedApp.focusedWindow)
+        assertTrue(ArabicVisualRenderCheck.isExpectedForeground(expected, focusedApp))
 
         val launcherActivity = "topResumedActivity=ActivityRecord{abc u0 com.android.launcher3/.Launcher t1}"
         val crashDialogWindow = "mCurrentFocus=Window{abc u0 android/com.android.internal.app.AlertActivity}"
@@ -76,6 +90,12 @@ class PixelWheelsVisualArabicInstrumentedTest {
             ArabicVisualRenderCheck.isExpectedForeground(
                 expected,
                 ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, crashDialogWindow),
+            ),
+        )
+        assertFalse(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(launcherActivity, ""),
             ),
         )
     }
