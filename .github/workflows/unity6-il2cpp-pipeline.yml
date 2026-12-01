@@ -8,7 +8,7 @@ on:
       - "app/src/main/java/com/omega/arabify/UnityFontCoverageApkLocalizer.kt"
       - "app/src/main/java/com/omega/arabify/UnityFsBundleRewriter.kt"
       - "app/src/main/java/com/omega/arabify/UnityMonoLocalizer.kt"
-      - "app/src/test/java/com/omega/arabify/RealNeonDropIl2cppPipelineTest.kt"
+      - "app/src/test/java/com/omega/arabify/RealIl2cppGamePipelineTest.kt"
       - ".github/workflows/unity6-il2cpp-pipeline.yml"
   workflow_dispatch:
 
@@ -35,7 +35,7 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      - name: Download pinned MIT Unity 6 IL2CPP game release
+      - name: Download pinned MIT Unity 6 IL2CPP game releases
         shell: bash
         run: |
           set -euo pipefail
@@ -43,16 +43,22 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors \
             "https://github.com/alitutkac/NeonDrop/releases/download/v1.0.0/NeonDrop.apk" \
             --output build/unity6-game-inputs/NeonDrop.apk
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/ShadowXPA/Flappy-Bappy/releases/download/v1.0.0/Flappy.Bappy.arm64-v8a.apk" \
+            --output build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk
           printf '%s  %s\n' \
             '75c6c3c56a42dc3fa553117a46ec2dda8823dfc03ba6eb426085d2a8bc642d55' \
             'build/unity6-game-inputs/NeonDrop.apk' | sha256sum --check -
+          printf '%s  %s\n' \
+            '291e19123ddc43d77d69291f60b064400db931d433c7866ec37a34ab6c0d9c19' \
+            'build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk' | sha256sum --check -
 
       - name: Run the real IL2CPP scene and font pipeline test
         env:
-          ARABIFY_REQUIRE_NEONDROP_FIXTURE: "true"
+          ARABIFY_REQUIRE_IL2CPP_FIXTURES: "true"
         run: |
           gradle :app:testDebugUnitTest \
-            --tests com.omega.arabify.RealNeonDropIl2cppPipelineTest \
+            --tests com.omega.arabify.RealIl2cppGamePipelineTest \
             --stacktrace
 
       - name: Upload JUnit evidence
