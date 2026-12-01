@@ -208,6 +208,27 @@ class UnityFontCoverageApkLocalizerTest {
     }
 
     @Test
+    fun rejectsCatalogFontMissingPresentationForms() {
+        // Cairo covers the Arabic core but omits the isolated presentation
+        // forms ArabicShaper emits (U+FE80 etc.); Unity text engines do not
+        // shape, so the merge would drop those glyphs silently. The stage
+        // must refuse instead. Amiri, which covers the full set, still passes.
+        val container = fontContainer(
+            listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))
+        )
+        val apk = buildApk(mapOf("assets/bin/Data/unity default resources" to container))
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        val failure = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+                apk, out,
+                File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+                catalog("cairo"),
+            )
+        }
+        org.junit.Assert.assertTrue(failure.message!!.contains("الأشكال التقديمية"))
+    }
+
+    @Test
     fun rejectsNonArabicCatalogFont() {
         val container = fontContainer(
             listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))

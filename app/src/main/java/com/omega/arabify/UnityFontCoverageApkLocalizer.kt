@@ -71,6 +71,12 @@ internal object UnityFontCoverageApkLocalizer {
         // The catalog font must be a real Arabic font before anything runs.
         val catalogProfile = FontAnalyzer.analyze(catalogFont)
         require(catalogProfile.hasArabicCore) { "خط الفهرس لا يغطي العربية؛ أُوقفت العملية." }
+        // Unity text engines we serve do not shape Arabic, so translations go
+        // out pre-shaped (ArabicShaper.toVisual). A catalog font missing the
+        // presentation forms would drop those glyphs silently at render time.
+        require(ArabicShaper.emittedCodepoints.all(catalogProfile::supports)) {
+            "خط الفهرس لا يغطي الأشكال التقديمية العربية؛ أُوقفت العملية."
+        }
         val operationDir = File(workingDir, "fonts-${System.nanoTime()}")
         require(operationDir.mkdirs() || operationDir.isDirectory) { "تعذر تجهيز مجلد العمل." }
         var temporaryApk: File? = null
