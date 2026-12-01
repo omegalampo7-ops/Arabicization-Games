@@ -25,6 +25,10 @@ internal object GodotPHashTranslationReader {
         val resourceOffset: Int = -1,
         /** The file's property-name table (indices used by property records). */
         val propertyNames: List<String> = emptyList(),
+        /** True for Godot 4 (RSRC format 6, OptimizedTranslation). */
+        val godot4: Boolean = false,
+        /** Offset just after the resource's last property; the file tail follows. */
+        val resourceEnd: Int = -1,
     ) {
         /** Verifies a candidate key the way Godot does (two hashes) and returns its value. */
         fun lookup(key: String): String? {
@@ -121,7 +125,7 @@ internal object GodotPHashTranslationReader {
                     entries += Entry(key, String(bytes, Charsets.UTF_8).trimEnd('\u0000'))
                 }
             }
-            return Translation(locale, entries, ht, bt, offset, names)
+            return Translation(locale, entries, ht, bt, offset, names, godot4, p)
         } catch (_: IllegalArgumentException) {
             return null
         } catch (_: IndexOutOfBoundsException) {

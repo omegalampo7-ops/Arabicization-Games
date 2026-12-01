@@ -88,15 +88,33 @@ internal object GodotPHashTranslationWriter {
         out.write(template, 0, parsed.resourceOffset)
         fun int(v: Int) { out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array()) }
         fun string(s: String) { val b = s.toByteArray(Charsets.UTF_8); int(b.size + 1); out.write(b); out.write(0) }
-        string("PHashTranslation")
         val localeText = locale?.takeIf { it.isNotEmpty() }
-        int(if (localeText != null) 4 else 3)
-        if (localeText != null) { int(iLocale); int(5); string(localeText) }
-        int(iHash); int(32); int(hashTable.size); hashTable.forEach { int(it) }
-        int(iBucket); int(32); int(bucketWords.size); bucketWords.forEach { int(it) }
-        int(iStrings); int(31); int(strings.size); out.write(strings)
-        repeat((4 - strings.size % 4) % 4) { out.write(0) }
-        out.write("RSRC".toByteArray(Charsets.ISO_8859_1))
+        if (parsed.godot4) {
+            // Godot 4 layout as observed in a real file: same five properties
+            // the game's own file has (ending in the nil script property), then
+            // the file tail after resourceEnd copied verbatim.
+
+            val iScript = names.indexOf("script")
+            if (localeText == null || iScript < 0 || parsed.resourceEnd <= 0 || parsed.resourceEnd > template.size) return null
+            string("OptimizedTranslation")
+            int(5)
+            int(iLocale); int(5); string(localeText)
+            int(iHash); int(32); int(hashTable.size); hashTable.forEach { int(it) }
+            int(iBucket); int(32); int(bucketWords.size); bucketWords.forEach { int(it) }
+            int(iStrings); int(31); int(strings.size); out.write(strings)
+            repeat((4 - strings.size % 4) % 4) { out.write(0) }
+            int(iScript); int(1)
+            out.write(template, parsed.resourceEnd, template.size - parsed.resourceEnd)
+        } else {
+            string("PHashTranslation")
+            int(if (localeText != null) 4 else 3)
+            if (localeText != null) { int(iLocale); int(5); string(localeText) }
+            int(iHash); int(32); int(hashTable.size); hashTable.forEach { int(it) }
+            int(iBucket); int(32); int(bucketWords.size); bucketWords.forEach { int(it) }
+            int(iStrings); int(31); int(strings.size); out.write(strings)
+            repeat((4 - strings.size % 4) % 4) { out.write(0) }
+            out.write("RSRC".toByteArray(Charsets.ISO_8859_1))
+        }
         val result = out.toByteArray()
         // Never return bytes our own reader cannot read back.
         val back = GodotPHashTranslationReader.parse(result) ?: return null
