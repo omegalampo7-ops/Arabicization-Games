@@ -194,6 +194,7 @@ class RealAtlasSdfCalibrationTest {
             assertTrue(UnitySerializedObjectReplacer.replacePayload(
                 file, step1, before.header, before.typeTable!!, before.objectTable!!, 1379L, grownTmp
             ))
+            assertEquals(0L, (step1.length() - file.length()) % 8L)
             assertEquals(file.length() + 16, step1.length())
 
             val mid = inspect(step1)
@@ -219,10 +220,22 @@ class RealAtlasSdfCalibrationTest {
                     step2, after.objectTable!!.objects.first { it.pathId == 13L }
                 )!!
             )!!.height)
-            // a bad replacement size is refused
+            // an odd-sized payload (not a multiple of 8) is padded and still reads back exactly
+            val odd = grownTmp + ByteArray(5)
+            val oddFile = File(dir, "odd.assets")
+            assertTrue(UnitySerializedObjectReplacer.replacePayload(
+                file, oddFile, before.header, before.typeTable!!, before.objectTable!!, 1379L, odd,
+            ))
+            assertEquals(0L, (oddFile.length() - file.length()) % 8L)
+            val oddInspect = inspect(oddFile)
+            assertEquals(
+                odd.size.toLong(),
+                oddInspect.objectTable!!.objects.first { it.pathId == 1379L }.byteSize,
+            )
+            // unknown object is refused
             assertTrue(!UnitySerializedObjectReplacer.replacePayload(
                 file, File(dir, "bad.assets"), before.header, before.typeTable!!, before.objectTable!!,
-                1379L, tmpPayload + ByteArray(8),
+                -5L, tmpPayload,
             ))
         } finally {
             dir.deleteRecursively()

@@ -10,8 +10,9 @@ import java.nio.file.StandardCopyOption
  * Replaces the payload of one object in a SerializedFile and fixes the
  * object table, the later objects' offsets and the file size. Reuses the
  * offset-shift routines proven by the text and font patchers. The new
- * payload size may differ from the old one only by a multiple of 16 so every
- * later object keeps its alignment. The output is re-inspected and every
+ * payload size may change freely: the object is zero-padded to the file's
+ * object alignment (8 when every object starts on 8, else the call is
+ * refused) so every later object keeps its alignment. The output is re-inspected and every
  * other object must still read back byte-identical, or nothing is written.
  */
 internal object UnitySerializedObjectReplacer {
@@ -30,8 +31,17 @@ internal object UnitySerializedObjectReplacer {
         val order = if (header.endian == "little") ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN
         val target = objectTable.objects.singleOrNull { it.pathId == pathId } ?: return false
         if (newPayload.isEmpty() || target.byteSize !in 1L..Int.MAX_VALUE.toLong()) return false
-        val delta = newPayload.size.toLong() - target.byteSize
-        if (delta % 16L != 0L || Math.abs(delta) > 16L * 1024 * 1024) return false
+        val align = 8L
+        if (objectTable.objects.any { it.byteStart % align != 0L }) return false
+        fun up(v: Long) = (v + align - 1) / align * align
+        val oldEndAbsolute = header.dataOffset + target.byteStart + target.byteSize
+        val isLast = objectTable.objects.none { it.byteStart > target.byteStart }
+        val oldTotal = if (isLast) target.byteSize else up(target.byteSize)
+        val newTotal = if (isLast) newPayload.size.toLong() else up(newPayload.size.toLong())
+        val delta = newTotal - oldTotal
+        if (Math.abs(delta) > 16L * 1024 * 1024 || oldEndAbsolute > header.fileSize) return false
+        if (!isLast && header.dataOffset + target.byteStart + oldTotal > header.fileSize) return false
+        val padded = newPayload.copyOf(newTotal.toInt())
         val absolute = Math.addExact(header.dataOffset, target.byteStart)
         if (absolute != target.absoluteDataOffset) return false
         val metadata = ByteArray(header.metadataSize.toInt())
@@ -51,7 +61,7 @@ internal object UnitySerializedObjectReplacer {
         try {
             UnityTextAssetSerializedPatcher.writePatchedFile(
                 input, temp, header, header.fileSize + delta, patchedMetadata,
-                absolute, target.byteSize, newPayload
+                absolute, oldTotal, padded
             )
             // Verify: same objects, target payload replaced, all others identical.
             val inspection = temp.inputStream().use {
