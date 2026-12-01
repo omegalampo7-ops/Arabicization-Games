@@ -176,6 +176,127 @@ class RealIl2cppGamePipelineTest {
     }
 
     @Test
+    fun staticTmpTablesParseByteExactOnBothGames() {
+        // Slice 4 foundation: the static SDF atlas tables must be readable
+        // byte-exactly before anything can regenerate them. Every pinned
+        // static asset parses to an exact payload end with the measured
+        // geometry (250 glyphs/characters, 1024x1024 atlas, SDFAA render
+        // mode, 235 used + 143 free rects, 104 kerning pairs, the dynamic
+        // fallback referenced from the fallback list).
+        val neonDrop = tmpPayloads(
+            fixtureApk("ARABIFY_NEONDROP_APK", "../build/unity6-game-inputs/NeonDrop.apk")
+        )
+        val flappyBappy = tmpPayloads(
+            fixtureApk(
+                "ARABIFY_FLAPPYBAPPY_APK",
+                "../build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk"
+            )
+        )
+        assertEquals(6, neonDrop.size)
+        assertEquals(2, flappyBappy.size)
+        val all = neonDrop + flappyBappy
+        assertEquals(6, all.count { it.first.population == UnityTmpFontAssetInspector.AtlasPopulation.STATIC })
+        assertEquals(2, all.count { it.first.population == UnityTmpFontAssetInspector.AtlasPopulation.DYNAMIC })
+
+        all.forEach { (info, payload) ->
+            val tables = UnityTmpStaticFontTables.parse(payload, info.modeOffset, true)
+            assertNotNull("static tables must parse for ${info.name}", tables)
+            tables!!
+            assertEquals(
+                "walk must land exactly on the payload end for ${info.name}",
+                payload.size, tables.endOffset
+            )
+            if (info.population == UnityTmpFontAssetInspector.AtlasPopulation.STATIC) {
+                assertEquals("${info.name} glyphs", 250, tables.glyphs.size)
+                assertEquals("${info.name} characters", 250, tables.characters.size)
+                assertEquals("${info.name} atlas width", 1024, tables.atlasWidth)
+                assertEquals("${info.name} atlas height", 1024, tables.atlasHeight)
+                assertEquals("${info.name} padding", 9, tables.atlasPadding)
+                assertEquals("${info.name} render mode", 4169, tables.atlasRenderMode)
+                assertEquals("${info.name} used rects", 235, tables.usedGlyphRects.size)
+                assertEquals("${info.name} free rects", 143, tables.freeGlyphRects.size)
+                assertEquals("${info.name} kerning pairs", 104, tables.glyphPairAdjustmentRecords)
+                assertEquals("${info.name} fallbacks", 1, tables.fallbackFontAssets.size)
+                assertEquals("${info.name} weight table", 10, tables.fontWeightTableCount)
+                assertEquals("${info.name} legacy name", "Liberation Sans", tables.legacyFaceInfoName)
+                assertEquals("${info.name} legacy point size", 86f, tables.legacyPointSize)
+                assertEquals("${info.name} legacy character count", 250, tables.legacyCharacterCount)
+                // Every character maps onto a glyph record the table carries.
+                val glyphIndexes = tables.glyphs.map { it.index }.toSet()
+                assertTrue(
+                    "${info.name}: character glyph indices must resolve in the glyph table",
+                    tables.characters.all { it.glyphIndex in glyphIndexes }
+                )
+                // Character table covers ASCII printable plus Latin-1 letters.
+                val unicodes = tables.characters.map { it.unicode }.toSet()
+                assertTrue("${info.name}: must cover 'A'", 'A'.code in unicodes)
+                assertTrue("${info.name}: must cover Arabic-shaped slot absent", 0xFE80 !in unicodes)
+            } else {
+                assertEquals("${info.name} dynamic glyphs", 0, tables.glyphs.size)
+                assertEquals("${info.name} dynamic atlas width", 512, tables.atlasWidth)
+                assertEquals("${info.name} dynamic free rects", 1, tables.freeGlyphRects.size)
+                assertEquals(UnityTmpStaticFontTables.Rect(0, 0, 511, 511), tables.freeGlyphRects[0])
+            }
+        }
+    }
+
+    private fun tmpPayloads(apk: File): List<Pair<UnityTmpFontAssetInspector.TmpFontAssetInfo, ByteArray>> {
+        val dir = createTempDir("tmp-payloads")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(apk).use { zip ->
+                val entry = zip.getEntry("assets/bin/Data/data.unity3d")
+                    ?: error("no data.unity3d in ${apk.name}")
+                zip.getInputStream(entry).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { out ->
+                UnityFsBundleDecoder.decode(bundle, out)
+            } ?: error("bundle decode failed for ${apk.name}")
+            val membersDir = File(dir, "members").apply { mkdirs() }
+            val members = decoded.blockInfo.nodes.mapIndexedNotNull { index, node ->
+                if (node.size <= 0) return@mapIndexedNotNull null
+                val file = File(membersDir, "member-$index")
+                UnitySceneTextApkLocalizer.extractStreamRange(
+                    streamFile, node.offset, node.size, file
+                )
+                node.path.substringAfterLast('/').lowercase() to file
+            }
+            val managers = members.firstOrNull { it.first == "globalgamemanagers.assets" }
+                ?: error("no globalgamemanagers.assets in ${apk.name}")
+            val managersInspection = managers.second.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, managers.second.length())
+            } ?: error("managers not inspectable in ${apk.name}")
+            val monoScriptClasses = UnityMonoBehaviourSceneText.indexMonoScriptClasses(
+                managers.second, managersInspection
+            )
+            val containerName = Regex(
+                "^(resources\\.assets|sharedassets\\d+\\.assets|level\\d+)(\\.split\\d+)?$"
+            )
+            val out = mutableListOf<Pair<UnityTmpFontAssetInspector.TmpFontAssetInfo, ByteArray>>()
+            members.filter { containerName.matches(it.first) }.forEach { (_, file) ->
+                val inspection = file.inputStream().use {
+                    UnitySerializedFileInspector.inspect(it, file.length())
+                } ?: return@forEach
+                UnityTmpFontAssetInspector.inspectTmpFontAssets(file, inspection, monoScriptClasses)
+                    .forEach { info ->
+                        val obj = inspection.objectTable?.objects?.firstOrNull {
+                            it.pathId == info.pathId
+                        } ?: return@forEach
+                        val payload = UnityMonoBehaviourSceneText.readPayload(file, obj)
+                            ?: return@forEach
+                        out += info to payload
+                    }
+            }
+            return out
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun dynamicTmpFallbackSourceFontsCoverShapedFormsAfterMergeOnBothGames() {
         // Dynamic TMP font assets rasterize glyphs from their
         // m_SourceFontFile at runtime, so the Arabic font merge can serve

@@ -57,6 +57,8 @@ internal object UnityTmpFontAssetInspector {
         val population: AtlasPopulation,
         /** m_SourceFontFile target pathId (0 = no source font reference). */
         val sourceFontPathId: Long,
+        /** Payload offset of the m_AtlasPopulationMode int (-1 when unknown). */
+        val modeOffset: Int = -1,
     )
 
     private const val MONO_BEHAVIOUR_CLASS_ID = 114
@@ -487,10 +489,14 @@ internal object UnityTmpFontAssetInspector {
         offset = sourcePath.second
         if (offset + 4 > payload.size) return unknown(name, sourceFontPathId)
         return when (buffer.getInt(offset)) {
-            0 -> TmpFontAssetInfo(info.pathId, name, AtlasPopulation.STATIC, sourceFontPathId)
+            0 -> TmpFontAssetInfo(
+                info.pathId, name, AtlasPopulation.STATIC, sourceFontPathId, offset
+            )
             // DynamicOS (2) populates its atlas at runtime from the OS font:
             // for Arabic reachability it behaves like a dynamic asset.
-            1, 2 -> TmpFontAssetInfo(info.pathId, name, AtlasPopulation.DYNAMIC, sourceFontPathId)
+            1, 2 -> TmpFontAssetInfo(
+                info.pathId, name, AtlasPopulation.DYNAMIC, sourceFontPathId, offset
+            )
             else -> unknown(name, sourceFontPathId)
         }
     }
