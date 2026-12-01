@@ -98,7 +98,8 @@ internal object GodotApkLocalizer {
             var bytes = zip.getInputStream(entry).use { it.readBytes() }
             if (name.endsWith(".gdc") && bytes.size > 12 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "GDSC") {
                 // Godot 4 compressed script: 12-byte header, then a zstd frame.
-                bytes = ZstdDecoder.decompress(bytes.copyOfRange(12, bytes.size)) ?: continue
+                // Other Godot versions keep their own script layout: scan raw bytes then.
+                bytes = ZstdDecoder.decompress(bytes.copyOfRange(12, bytes.size)) ?: bytes
             }
             val text = String(bytes, Charsets.ISO_8859_1)
             for (m in word.findAll(text)) {
