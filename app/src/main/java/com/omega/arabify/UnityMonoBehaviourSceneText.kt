@@ -417,14 +417,18 @@ internal object UnityMonoBehaviourSceneText {
 
     internal fun readPayload(file: File, info: UnitySerializedObjectInfo): ByteArray? {
         if (info.byteSize !in 1..MAX_OBJECT_PAYLOAD_BYTES) return null
-        return runCatching {
+        // Catch Exception only: an OutOfMemoryError while sizing this buffer
+        // must surface as the real cause, never read back as "no payload".
+        return try {
             val data = ByteArray(info.byteSize.toInt())
             RandomAccessFile(file, "r").use { source ->
                 source.seek(info.absoluteDataOffset)
                 source.readFully(data)
             }
             data
-        }.getOrNull()
+        } catch (failure: Exception) {
+            null
+        }
     }
 
     internal fun byteOrderOf(header: UnitySerializedHeader): ByteOrder = when (header.endian) {

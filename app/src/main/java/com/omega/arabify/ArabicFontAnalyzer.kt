@@ -31,11 +31,25 @@ internal object ArabicFontAnalyzer {
         path.substringAfterLast('.', "").lowercase() in setOf("ttf", "otf")
 
     fun inspect(path: String, bytes: ByteArray): ArabicFontAssessment {
-        val mapped = runCatching { mappedCodePoints(bytes) }.getOrDefault(emptySet())
+        // Catch Exception only: an OutOfMemoryError mid-parse must surface,
+        // never degrade to "this font covers no Arabic".
+        val mapped = try {
+            mappedCodePoints(bytes)
+        } catch (failure: Exception) {
+            emptySet()
+        }
         val count = arabicLetters.count { it in mapped }
         val percent = if (arabicLetters.isEmpty()) 0 else count * 100 / arabicLetters.size
-        val shapingTables = runCatching { hasArabicShapingTables(bytes) }.getOrDefault(false)
-        val metadata = runCatching { readFontMetadata(bytes) }.getOrDefault(FontMetadata())
+        val shapingTables = try {
+            hasArabicShapingTables(bytes)
+        } catch (failure: Exception) {
+            false
+        }
+        val metadata = try {
+            readFontMetadata(bytes)
+        } catch (failure: Exception) {
+            FontMetadata()
+        }
         val ext = path.substringAfterLast('.', "font").uppercase()
         return ArabicFontAssessment(
             path = path,
