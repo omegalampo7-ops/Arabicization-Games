@@ -150,10 +150,14 @@ internal object Il2CppGlobalMetadata {
      * game): the literal table is 4-byte blob-relative offsets, pair 1's
      * count field carries the blob's file offset (adjacent to the table),
      * and pair 1's offset field carries the entry count. Literals are raw
-     * concatenated bytes; each span runs from one byte after its offset to
-     * the next offset, so the final entry is skipped (no successor bounds
-     * it). Every invariant is checked per file; anything off falls back to
-     * the classic error.
+     * concatenated bytes with NO per-literal separator or prefix byte:
+     * literal i spans [offsets[i], offsets[i+1]) inside the blob (an
+     * earlier reading of a one-byte lead-in was an extraction artifact;
+     * known strings such as "BEST : " match [offset, next offset)
+     * exactly). The final literal spans [offsets[last], blobEnd) where
+     * blobEnd is the smallest header pair offset field beyond the blob:
+     * the next section's start. Every invariant is checked per file;
+     * anything off falls back to the classic error.
      */
     private fun inspectV39Geometry(
         bytes: ByteArray,
@@ -185,7 +189,6 @@ internal object Il2CppGlobalMetadata {
             "global-metadata.dat v39 literal sections are out of bounds."
         }
         var previous = -1
-        var translatable = 0
         for (index in 0 until literalCount) {
             val offset = buffer.getInt(literalTableOffset + index * 4)
             require(offset >= 0 && (index == 0 || offset >= previous)) {
@@ -196,22 +199,47 @@ internal object Il2CppGlobalMetadata {
                     "global-metadata.dat v39 literal table does not start at zero."
                 }
             }
-            if (index > 0 && blobOffset.toLong() + offset <= bytes.size) {
-                val start = blobOffset + previous + 1
-                val length = offset - previous - 1
-                if (length >= 0 && start >= 0 &&
-                    start.toLong() + length <= bytes.size &&
-                    looksLikeEnglishUiString(bytes, start, length)
-                ) {
-                    translatable++
-                }
-            }
             previous = offset
+        }
+        val lastOffset = previous
+        // The blob runs until the next section starts: the smallest header
+        // pair offset field beyond the blob's last literal. Sections may
+        // point inside the blob (a real file carries one that does), so
+        // only fields past the final literal's start qualify.
+        var blobEnd = -1
+        var pairStart = 8
+        while (pairStart + 8 <= literalTableOffset) {
+            val field = buffer.getInt(pairStart)
+            if (field > blobOffset + lastOffset && (blobEnd < 0 || field < blobEnd)) {
+                blobEnd = field
+            }
+            pairStart += 8
+        }
+        require(blobEnd >= 0 && blobEnd <= bytes.size &&
+            blobEnd.toLong() - blobOffset <= MAX_LITERAL_BYTES
+        ) {
+            "global-metadata.dat v39 literal blob end is not derivable."
+        }
+        var translatable = 0
+        for (index in 0 until literalCount) {
+            val start = buffer.getInt(literalTableOffset + index * 4)
+            val end = if (index + 1 < literalCount) {
+                buffer.getInt(literalTableOffset + (index + 1) * 4)
+            } else {
+                blobEnd - blobOffset
+            }
+            val length = end - start
+            if (length >= 0 &&
+                blobOffset.toLong() + start + length <= bytes.size &&
+                looksLikeEnglishUiString(bytes, blobOffset + start, length)
+            ) {
+                translatable++
+            }
         }
         return Inventory(
             metadataVersion = version,
             literalCount = literalCount,
-            literalDataBytes = previous.toLong(),
+            literalDataBytes = blobEnd.toLong() - blobOffset,
             translatableEnglishCount = translatable
         )
     }
