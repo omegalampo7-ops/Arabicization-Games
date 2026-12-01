@@ -47,7 +47,7 @@ internal object GettextPoLocalizer {
 
     internal class FontInjection(val fontBytes: (SelectableFont) -> ByteArray)
 
-    private data class PotEntry(
+    internal data class PotEntry(
         val comments: List<String>,
         val msgctxt: String?,
         val msgid: String,
@@ -305,7 +305,7 @@ internal object GettextPoLocalizer {
 
     // ---- .po ---------------------------------------------------------------
 
-    private fun parsePot(pot: String): List<PotEntry> {
+    internal fun parsePot(pot: String): List<PotEntry> {
         val entries = ArrayList<PotEntry>()
         var comments = ArrayList<String>()
         var msgctxt: String? = null
@@ -341,14 +341,14 @@ internal object GettextPoLocalizer {
         return entries
     }
 
-    private suspend fun translateValue(text: String, tx: suspend (String) -> String): AssetTextTransformer.SingleResult {
+    internal suspend fun translateValue(text: String, tx: suspend (String) -> String): AssetTextTransformer.SingleResult {
         if (text.isBlank()) return AssetTextTransformer.SingleResult(text, false, "not_translatable")
         // Keep gettext on the same reviewed path as loose assets: exact glossary,
         // placeholder/tag protection, and the conservative Arabic quality gate.
         return AssetTextTransformer.transformValue(text, tx)
     }
 
-    private fun buildArPo(
+    internal fun buildArPo(
         entries: List<Pair<PotEntry, Pair<String?, String?>>>,
         shaped: Boolean,
     ): String {
