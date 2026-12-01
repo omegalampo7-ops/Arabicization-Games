@@ -2,6 +2,8 @@ package com.omega.arabify
 
 import android.content.Context
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -115,7 +117,18 @@ private fun inspectIl2CppScene(bytes: ByteArray): Il2CppSceneInventory? {
     return Il2CppSceneInventory(prefix.unityVersion, 1, objects.objects.size, monoBehaviours)
 }
 
-private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
+private fun createPrivateIl2CppInventoryDirectory(privateCacheDir: File): File {
+    require(privateCacheDir.isDirectory) { "مجلد ذاكرة التطبيق المؤقتة غير متاح." }
+    require(!Files.isSymbolicLink(privateCacheDir.toPath())) { "مجلد العمل المؤقت لا يجوز أن يكون رابطًا رمزيًا." }
+    val ownerOnly = PosixFilePermissions.asFileAttribute(
+        PosixFilePermissions.fromString("rwx------")
+    )
+    return Files.createTempDirectory(
+        privateCacheDir.toPath(), "arabify-il2cpp-inventory-", ownerOnly
+    ).toFile()
+}
+
+private fun il2cppSceneInventory(inputApk: File, workingDir: File): Il2CppSceneInventory? {
     var scenes = 0
     var objectCount = 0
     var monoBehaviours = 0
@@ -157,7 +170,7 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
             // Packed scenes (Unity 5.5+ default: everything inside data.unity3d).
             val packed = zip.getEntry("assets/bin/Data/data.unity3d")
             if (packed != null && packed.size <= MAX_PACKED_BUNDLE_BYTES) {
-                val temp = File.createTempFile("arabify-il2cpp-scenes", ".unity3d")
+                val temp = File.createTempFile("arabify-il2cpp-scenes", ".unity3d", workingDir)
                 try {
                     if (copyBoundedZipEntry(zip, packed, temp, MAX_PACKED_BUNDLE_BYTES)) {
                         val decoded = java.io.ByteArrayOutputStream()
@@ -203,7 +216,7 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
         }
     }
     if (scenes == 0) return null
-    val resolvableTextEntries = resolveIl2CppSceneTextCount(managersBytes, sceneChunks)
+    val resolvableTextEntries = resolveIl2CppSceneTextCount(managersBytes, sceneChunks, workingDir)
     return Il2CppSceneInventory(unityVersion, scenes, objectCount, monoBehaviours, resolvableTextEntries)
 }
 
@@ -214,10 +227,14 @@ private fun il2cppSceneInventory(inputApk: File): Il2CppSceneInventory? {
  * managers file is missing or unreadable, so the inventory simply reports
  * scene shape without a text claim.
  */
-private fun resolveIl2CppSceneTextCount(managers: ByteArray?, sceneChunks: List<ByteArray>): Int? {
+private fun resolveIl2CppSceneTextCount(
+    managers: ByteArray?,
+    sceneChunks: List<ByteArray>,
+    workingDir: File
+): Int? {
     if (managers == null || managers.isEmpty() || sceneChunks.isEmpty()) return null
     return runCatching {
-        val managersFile = File.createTempFile("arabify-il2cpp-gga", ".assets")
+        val managersFile = File.createTempFile("arabify-il2cpp-gga", ".assets", workingDir)
         try {
             managersFile.writeBytes(managers)
             val managersInspection = managersFile.inputStream().use {
@@ -229,7 +246,7 @@ private fun resolveIl2CppSceneTextCount(managers: ByteArray?, sceneChunks: List<
             if (scriptIndex.isEmpty()) return null
             var count = 0
             for (chunk in sceneChunks) {
-                val sceneFile = File.createTempFile("arabify-il2cpp-scene", ".assets")
+                val sceneFile = File.createTempFile("arabify-il2cpp-scene", ".assets", workingDir)
                 try {
                     sceneFile.writeBytes(chunk)
                     val inspection = sceneFile.inputStream().use {
@@ -301,7 +318,7 @@ private suspend fun localizeIl2cppScenesOnly(
     } finally {
         fontWorkDir.deleteRecursively()
     }
-    if (sceneReport == null && fontReport == null) error(il2cppRefusalMessage(inputApk))
+    if (sceneReport == null && fontReport == null) error(il2cppRefusalMessage(inputApk, context.cacheDir))
     val finalInput = if (fontReport != null) fontStageApk else fontInput
     try {
         ApkSigningService.signAndVerify(context, finalInput, signedApk)
@@ -324,7 +341,7 @@ private suspend fun localizeIl2cppScenesOnly(
     )
 }
 
-internal fun il2cppRefusalMessage(inputApk: File): String {
+internal fun il2cppRefusalMessage(inputApk: File, privateCacheDir: File): String {
     val base = "هذه اللعبة تستخدم Unity IL2CPP. ندعم منها حاليًا ترجمة نصوص الواجهة داخل المشاهد وتغطية الحروف العربية في الخطوط المدمجة، ولم نجد في هذه اللعبة ما يمكن تحسينه بأمان. لم نعدّل أي ملف."
     val inventory = try {
         ZipFile(inputApk).use { zip ->
@@ -342,7 +359,14 @@ internal fun il2cppRefusalMessage(inputApk: File): String {
             "${details.literalCount} نصًا في جدول النصوص (إصدار البيانات ${details.metadataVersion})" +
             "، منها نحو ${details.translatableEnglishCount} نص واجهة إنجليزي مرشح للترجمة مستقبلًا."
     }
-    val scenes = runCatching { il2cppSceneInventory(inputApk) }.getOrNull()
+    val scenes = runCatching {
+        val workingDir = createPrivateIl2CppInventoryDirectory(privateCacheDir)
+        try {
+            il2cppSceneInventory(inputApk, workingDir)
+        } finally {
+            workingDir.deleteRecursively()
+        }
+    }.getOrNull()
     if (scenes != null) {
         val version = scenes.unityVersion?.let { " (Unity $it)" } ?: ""
         message += " جردنا مشاهد اللعبة قراءة فقط$version: " +

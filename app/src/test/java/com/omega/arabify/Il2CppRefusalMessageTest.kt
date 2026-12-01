@@ -2,6 +2,8 @@ package com.omega.arabify
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipEntry
@@ -11,6 +13,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Il2CppRefusalMessageTest {
+
+    private fun privateWorkingDirectory(): File {
+        val ownerOnly = PosixFilePermissions.asFileAttribute(
+            PosixFilePermissions.fromString("rwx------")
+        )
+        return Files.createTempDirectory("il2cpp-refusal-work-", ownerOnly).toFile()
+    }
+
+    private fun refusalMessage(apk: File): String {
+        val workingDir = privateWorkingDirectory()
+        return try {
+            il2cppRefusalMessage(apk, workingDir)
+        } finally {
+            workingDir.deleteRecursively()
+        }
+    }
 
     private fun minimalMetadata(): ByteArray {
         val literal = "Start Game".toByteArray(Charsets.US_ASCII)
@@ -44,14 +62,14 @@ class Il2CppRefusalMessageTest {
 
     @Test
     fun `refusal includes the read-only literal inventory when metadata parses`() {
-        val message = il2cppRefusalMessage(apkWithMetadata(withMetadata = true))
+        val message = refusalMessage(apkWithMetadata(withMetadata = true))
         assertTrue(message.contains("1"))
         assertTrue(message.length > "هذه اللعبة تستخدم Unity IL2CPP".length)
     }
 
     @Test
     fun `refusal stays plain when the metadata entry is absent`() {
-        val message = il2cppRefusalMessage(apkWithMetadata(withMetadata = false))
+        val message = refusalMessage(apkWithMetadata(withMetadata = false))
         assertFalse(message.contains("جدول النصوص"))
         assertFalse(message.contains("مشهدًا"))
     }
@@ -64,7 +82,7 @@ class Il2CppRefusalMessageTest {
             "assets/bin/Data/Managed/Metadata/global-metadata.dat"
         )
 
-        val message = il2cppRefusalMessage(apk)
+        val message = refusalMessage(apk)
 
         assertFalse(message.contains("جدول النصوص"))
     }
@@ -94,7 +112,7 @@ class Il2CppRefusalMessageTest {
 
     @Test
     fun `refusal inventories a real Unity 6 loose scene read-only`() {
-        val message = il2cppRefusalMessage(apkWithLooseScene(withMetadata = true))
+        val message = refusalMessage(apkWithLooseScene(withMetadata = true))
         // NeonDrop level1: 85 objects, 25 MonoBehaviours, Unity 6000.4.2f1.
         assertTrue(message.contains("6000.4.2f1"))
         assertTrue(message.contains("25"))
@@ -104,7 +122,7 @@ class Il2CppRefusalMessageTest {
 
     @Test
     fun `refusal reports scenes even when the metadata entry is absent`() {
-        val message = il2cppRefusalMessage(apkWithLooseScene(withMetadata = false))
+        val message = refusalMessage(apkWithLooseScene(withMetadata = false))
         assertFalse(message.contains("جدول النصوص"))
         assertTrue(message.contains("مشهدًا"))
     }
@@ -136,8 +154,22 @@ class Il2CppRefusalMessageTest {
     }
 
     @Test
+    fun `refusal inventory removes its private scratch directory after scanning`() {
+        val workingDir = privateWorkingDirectory()
+        try {
+            val message = il2cppRefusalMessage(
+                apkWithSceneAndManagers(includeManagers = true), workingDir
+            )
+            assertTrue(message.contains("نص واجهة"))
+            assertTrue("IL2CPP inventory left temporary files behind", workingDir.listFiles().orEmpty().isEmpty())
+        } finally {
+            workingDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `refusal counts resolved UI text entries when the managers file parses`() {
-        val message = il2cppRefusalMessage(apkWithSceneAndManagers(includeManagers = true))
+        val message = refusalMessage(apkWithSceneAndManagers(includeManagers = true))
         // "Game Over" and "Quit" belong to UnityEngine.UI.Text; "MainTheme"
         // belongs to AudioManager and is not UI text.
         assertTrue(message.contains("نص واجهة"))
@@ -146,7 +178,7 @@ class Il2CppRefusalMessageTest {
 
     @Test
     fun `refusal makes no text claim when the managers file is absent`() {
-        val message = il2cppRefusalMessage(apkWithSceneAndManagers(includeManagers = false))
+        val message = refusalMessage(apkWithSceneAndManagers(includeManagers = false))
         assertTrue(message.contains("مشهدًا"))
         assertFalse(message.contains("نص واجهة"))
     }
@@ -173,7 +205,7 @@ class Il2CppRefusalMessageTest {
             zip.closeEntry()
         }
 
-        val message = il2cppRefusalMessage(apk)
+        val message = refusalMessage(apk)
 
         assertTrue(message.contains("مشهدًا"))
         assertTrue(message.contains("نص واجهة"))
@@ -185,7 +217,7 @@ class Il2CppRefusalMessageTest {
         val apk = apkWithLooseScene(withMetadata = false)
         corruptCentralDirectoryUncompressedSize(apk, "assets/bin/Data/level0")
 
-        val message = il2cppRefusalMessage(apk)
+        val message = refusalMessage(apk)
 
         assertFalse(message.contains("مشهدًا"))
     }

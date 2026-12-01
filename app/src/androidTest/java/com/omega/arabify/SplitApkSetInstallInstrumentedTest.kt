@@ -76,7 +76,7 @@ class SplitApkSetInstallInstrumentedTest {
                 if (target != null) {
                     Log.i(
                         "SplitSetInstall",
-                        "stage=install-confirm button=${'$'}{target.text} class=${'$'}{target.className}"
+                        "stage=install-confirm button=${target.text} class=${target.className}"
                     )
                     target.performAction(
                         android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK

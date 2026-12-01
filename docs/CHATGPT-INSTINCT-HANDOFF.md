@@ -1017,3 +1017,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Suite 623 green (was 622). IL2CPP lane 8/8.
 - Next slices: (4c) SDF rasterizer for the merged Arabic font; (4d) atlas packer, rect pool update and texture page; then end-to-end on the pinned games.
 - Next owner: Instinct.
+
+
+## 2026-12-01 - ChatGPT: isolate IL2CPP refusal inventory scratch files
+
+- Security review found three IL2CPP refusal-inventory `File.createTempFile` calls using the process-wide default temporary directory; these correspond to the two CodeQL local-information-disclosure review comments on the inventory path.
+- The inventory now receives the app-private cache directory, creates a unique POSIX `rwx------` working directory beneath it, places all three scratch files there, and removes the directory in `finally`. A regression test verifies the scratch directory is empty after a successful scene + managers scan.
+- Also corrected two Kotlin diagnostic strings that escaped `$`, causing the PackageInstaller callback status/message and install-confirmation button details to be logged literally instead of interpolated.
+- Exact-head Android CI, split-set installation, lint and CodeQL must pass on the new SHA before this security finding or split-install gate is considered closed. No merge, base change, Release or Production publication.
