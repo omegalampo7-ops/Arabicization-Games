@@ -905,3 +905,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Verified locally on both real APKs: lane 4/4, full JVM suite 602 green.
 - Note: Android CI on 3acc930 went red in the "Build pinned Bergamot JNI library (arm64-v8a)" step (native build, unrelated to Kotlin changes, cause unconfirmed - logs need the repo login). This push re-runs it.
 - Next owner: shared. Open backlog unchanged: Slice B metadata selection-safety research, device budget validation for large bundles, static TMP atlases (unsupported everywhere), real-device run of an Arabized IL2CPP game.
+
+## 2026-12-01 - Instinct: CI flake hardening + Android CI status (commit ca74e1b)
+
+- Android CI went red on BOTH 3acc930 and a38ddbc, in two different steps: Bergamot JNI native build on 3acc930 (recovered on a38ddbc; cause unconfirmed), then the known split-APK system-installer UI flake on a38ddbc (same "no clickable Install button within 30s" signature as 14dd7a9). Neither is a code regression signal; both are documented in the commit history.
+- ca74e1b widens the system-installer confirmation wait from 30s to 60s (emulator render time under load; what the test verifies is unchanged). If the step still flakes at 60s, the next move is a retry wrapper or splitting the instrumented lane, not a longer wait.
+- Unity Mono real player CI is green on a38ddbc. Two-game IL2CPP lane green on its first run.
+- Next owner: shared. Watch Android CI on this push: green now would be consistent with the flake reading.
