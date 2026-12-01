@@ -1112,3 +1112,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Real NeonDrop: all 5 static assets (resources.assets 1379, 1380; sharedassets0.assets 22, 24, 25) each patched with 125 Arabic glyphs in a single rebuild; output decodes and each reads back at atlas height 2048. Single-target Flappy Bappy test still passes (7 tests, Flappy env-gated). Commit a1e3512.
 - NOT done: APK-level entry replacement + signing, wiring into UnityMonoLocalizer (a product behaviour change for every static-TMP game; held for the parent's call since nothing is device-verified), line-metrics check, on-device rendering. No support claim.
 - Next owner: Instinct.
+
+## 2026-12-01 Instinct Agent: slice 4e (static TMP APK stage and wiring)
+- Commits: tolerant APK stage UnityTmpStaticApkLocalizer (+ test on NeonDrop and Flappy Bappy), then wiring into UnityMonoLocalizer (Mono lane stage 1.7, IL2CPP scenes lane) with report field tmpStaticAssetsPatched.
+- Tolerant: any refusal or exception falls back to the prior stage output.
+- Tests: full suite 644 run, 0 failures, 4 skipped (env-gated). The wiring itself is compile-checked only; localize() needs an Android Context so it has no JVM test yet.
+- Evidence level: patched-file assertions only. No on-device Arabic rendering check. No support claim.
+- Unverified: vertical metrics, fallback chain, device rendering. Next owner: Instinct Agent (line-metrics check).
