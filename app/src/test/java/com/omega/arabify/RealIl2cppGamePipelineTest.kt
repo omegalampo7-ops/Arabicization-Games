@@ -338,6 +338,41 @@ class RealIl2cppGamePipelineTest {
         }
     }
 
+    @Test
+    fun staticAtlasPackerFitsArabicSizedGlyphsIntoRealFreeRectsOnBothGames() {
+        val apks = listOf("ARABIFY_NEONDROP_APK", "ARABIFY_FLAPPYBAPPY_APK")
+            .mapNotNull { System.getenv(it) }.map { File(it) }
+        assumeTrue("pinned APKs not provided", apks.isNotEmpty())
+        apks.forEach { apk ->
+            val statics = tmpPayloads(apk).filter {
+                it.first.population == UnityTmpFontAssetInspector.AtlasPopulation.STATIC
+            }
+            assertTrue("${apk.name}: static TMP assets expected", statics.isNotEmpty())
+            statics.forEach { (info, payload) ->
+                val t = UnityTmpStaticFontTables.parse(payload, info.modeOffset, true)!!
+                val pad = t.atlasPadding
+                val requests = (0 until 60).map {
+                    UnityTmpAtlasPacker.Request(it, 30 + it % 9 + 2 * pad, 40 + it % 11 + 2 * pad)
+                }
+                val out = UnityTmpAtlasPacker.pack(
+                    t.atlasWidth, t.atlasHeight, t.usedGlyphRects, t.freeGlyphRects, requests
+                )
+                assertNotNull("${apk.name} ${info.name}: real pools must be consistent", out)
+                out!!
+                val ps = out.placements.map { UnityTmpStaticFontTables.Rect(it.x, it.y, it.width, it.height) }
+                ps.forEach { p ->
+                    t.usedGlyphRects.forEach { u ->
+                        assertTrue("${info.name} hits a used rect", !UnityTmpAtlasPacker.overlaps(p, u))
+                    }
+                }
+                for (i in ps.indices) for (j in i + 1 until ps.size) {
+                    assertTrue(!UnityTmpAtlasPacker.overlaps(ps[i], ps[j]))
+                }
+                println("PACKER ${apk.name} ${info.name}: placed ${out.placements.size}/60, free ${t.freeGlyphRects.size}->${out.freeRects.size}")
+            }
+        }
+    }
+
     private fun tmpPayloads(apk: File): List<Pair<UnityTmpFontAssetInspector.TmpFontAssetInfo, ByteArray>> {
         val dir = createTempDir("tmp-payloads")
         try {
