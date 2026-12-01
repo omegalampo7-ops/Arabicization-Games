@@ -1242,3 +1242,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Root cause of the foreground failure is NOT confirmed. The logcat is in the workflow artifact (download needs auth). Hypotheses only: the game crashes or is not foregrounded after the ar-EG reboot, or a system dialog sits on top.
 - Change made: the visual-leg failure annotation now includes the game pid, the top-resumed line and a fatal-exception excerpt (text only), so the next run is diagnosable without auth.
 - Next owner: Instinct Agent (read the next run's annotation).
+
+## 2026-12-01 Pixel Wheels CI: cause found (Instinct Agent)
+- The diagnostic annotation on run 46741883302 (head 614ab99) shows the game process dead with FATAL EXCEPTION on the GL thread: java.lang.AssertionError "No sound named loop_<Arabic-Indic digit 1>_0.wav". Top activity was the launcher.
+- Upstream source (agateau/pixelwheels master, not the pinned v33 itself): Assets.java line 178 builds the file name with StringUtils.format("loop_%d_0.wav", i + 1), and StringUtils.format uses String.format(Locale.getDefault(), ...). Under ar-EG, %d prints Arabic-Indic digits, so the asset is not found. This is a game bug triggered by the locale, independent of Arabify. The unmodified game would very likely crash under ar-EG too (not tested; the control leg only runs the English locale).
+- Product consequence: any Arabized game that formats asset names with a locale-sensitive %d can crash on ar-EG or ar-SA devices. Arabify cannot fix that without patching code. Noted as a limit, not fixed.
+- CI change: visual and activation legs now switch to ar-MA (Latin digits by default in CLDR; unverified on the emulator until the run). That changes the evidence from "ar-EG" to "ar-MA" and the notice says so.
+- Next owner: Instinct Agent reads the next Pixel Wheels run.

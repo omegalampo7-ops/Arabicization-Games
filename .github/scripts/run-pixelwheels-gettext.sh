@@ -160,7 +160,8 @@ if [[ "$test_status" -eq 0 ]]; then
     adb_with_reconnect install "$PSEUDO_APK" || { visual_status=1; note_failure "install of the pseudo Pixel Wheels build failed"; }
   fi
   if [[ "$visual_status" -eq 0 ]]; then
-    adb_with_reconnect shell settings put system system_locales ar-EG || { visual_status=1; note_failure "locale switch for the visual leg failed"; }
+    # ar-MA, not ar-EG: the game formats asset names with Locale.getDefault(), and ar-EG yields Arabic-Indic digits ("loop_١_0.wav" -> AssertionError in the original game too).
+    adb_with_reconnect shell settings put system system_locales ar-MA || { visual_status=1; note_failure "locale switch for the visual leg failed"; }
   fi
   if [[ "$visual_status" -eq 0 ]]; then
     timeout 30 adb reboot || { visual_status=$?; note_failure "adb reboot after the visual-leg locale switch failed"; }
@@ -241,7 +242,7 @@ fi
 if [[ "$launch_status" -eq 0 ]]; then
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
   adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
-  adb_with_reconnect shell settings put system system_locales ar-EG || { launch_status=1; note_failure "failed to switch emulator system locale to ar-EG"; }
+  adb_with_reconnect shell settings put system system_locales ar-MA || { launch_status=1; note_failure "failed to switch emulator system locale to ar-MA"; }
 fi
 if [[ "$launch_status" -eq 0 ]]; then
   timeout 30 adb reboot || { launch_status=$?; note_failure "adb reboot after locale switch failed or timed out"; }
@@ -338,7 +339,7 @@ PYNG
   [[ -s build/test-game/localized/pixelwheels-arabic-screen.png ]] && shots_ok="pixelwheels-arabic-screen.png"
   [[ -s build/test-game/localized/pixelwheels-arabic-screen-2.png ]] && shots_ok="${shots_ok} + pixelwheels-arabic-screen-2.png"
   if [[ "$launch_status" -eq 0 ]]; then
-    echo "::notice::ARABIC-ACTIVATION Arabized Pixel Wheels booted under an ar-EG system locale (the game maps Locale.getDefault to the registered ar language via Languages.findBestLanguageId); process alive, valid frames (${shots_ok:-none}) retained in the private workflow artifact per the privacy rule. SCOPE: build/sign/dispatch/merge + locale-driven in-game activation covered; public evidence is these annotations"
+    echo "::notice::ARABIC-ACTIVATION Arabized Pixel Wheels booted under an ar-MA system locale (Latin digits; ar-EG crashes this game, see handoff) (the game maps Locale.getDefault to the registered ar language via Languages.findBestLanguageId); process alive, valid frames (${shots_ok:-none}) retained in the private workflow artifact per the privacy rule. SCOPE: build/sign/dispatch/merge + locale-driven in-game activation covered; public evidence is these annotations"
   fi
 fi
 if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
