@@ -100,7 +100,10 @@ principle, but glyph coverage on a real IL2CPP game has not been verified
 and is NOT claimed by slices 1-2. Without it, translated Arabic may render
 as missing glyphs in games whose fonts lack Arabic; the stage must say so
 honestly in its report rather than claim display success. Static TMP
-atlases remain unsupported everywhere.
+SDF atlases now have a tolerant stage (slice 4d to 4e: Arabic glyphs
+rasterized from Amiri into a grown atlas, patched in the bundle). Evidence is
+patched-file assertions on two real APKs only. On-device rendering is not
+verified and no support is claimed.
 
 ## Open questions
 

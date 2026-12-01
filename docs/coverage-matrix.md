@@ -25,6 +25,7 @@ Every row names its verification level. Levels, strongest first:
 | Unity Mono - split APK sets (text assets) | Rebuild every member, one-key sign, ZIP export, session install | FIXTURE (JVM); device signing CI-emulator-covered only via existing paths | SplitApkSetLocalizerTest; 8c204af |
 | Unity IL2CPP - global-metadata string literals | Patch string literals in global-metadata.dat | DESIGNED (research next) | not implemented |
 | Unity IL2CPP - managed strings in blueprints | - | UNSUPPORTED | - |
+| Unity (Mono and IL2CPP) - static TextMeshPro SDF atlases | Rasterize Amiri Arabic glyphs to SDF, grow the atlas, patch glyph tables, materials and bundle, rebuild APK; tolerant stage that falls back on any refusal | FILE-LEVEL ONLY (JVM patched-file assertions, NOT device-verified) | NeonDrop 5 assets and Flappy Bappy 1 asset patched and read back; line metrics stay Liberation (Amiri glyphs exceed them); localize() wiring compile-checked only. No support claim. Commits 6f51e21, af86fa3, a939561. |
 | Unreal Engine - .locres / pak IoStore | Parse + patch locres string tables | DESIGNED (issue #7) | not implemented |
 | Godot - .pck / CSV translations | CSV translation import is text; pck repack | DESIGNED | loose CSVs already covered by asset path |
 | Cocos2d - JSON/plist strings | Mostly JSON text assets | PARTIAL via asset path | covered when stored as supported text |
