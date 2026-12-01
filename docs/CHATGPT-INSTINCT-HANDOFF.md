@@ -1042,3 +1042,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - NOT done: packer, rect pool update, texture page write, PPtr, any in-game rendering. No support claim.
 - Next slice: 4d atlas packer (place Arabic glyph SDFs into the free rects, update used/free pools, write a second atlas page or patch the Alpha8 data) with real-asset round trip.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 1 - atlas packer, and the real atlas has almost no room
+
+- UnityTmpAtlasPacker: MaxRects best-short-side-fit over the asset's free rects. Measured fact: TMP's free rects are maximal and overlap each other on the real assets, so a guillotine packer is wrong (my first version failed on real data for that reason and was replaced). Rejects pools with rects outside the atlas or free rects overlapping used ones.
+- Synthetic tests (3): no overlap, free pixels conserved minus what was placed, unfit requests are returned not shrunk, inconsistent pools rejected. Real-asset lane: pools of all 5 NeonDrop static assets and the Flappy Bappy static asset parse as consistent.
+- KEY FINDING: packing 60 Arabic-sized bitmaps (about 48-58 px plus 18 padding) into the real free rects places only 2 of 60 on every static asset. The existing 1024x1024 page cannot hold the Arabic glyph set. 4d needs more atlas space.
+- Plan (not implemented): grow the Alpha8 atlas upward. Rows are bottom-up, so doubling the height to 2048 leaves the old pixels as a byte-identical prefix; add one free rect (0,1024,1024,1024), update m_AtlasHeight and the Texture2D height/size/stream size, patch the resS member (UnityFsBundleRewriter) and the material _TextureHeight. Alternative is a second Texture2D page via multi-atlas PPtrs, which needs a new object. Choosing the first because it avoids creating serialized objects. Unverified until a real round trip is tested.
+- Suite: packer tests 3/3, lane 9/9 with both APKs. Commit c78819b.
+- Next owner: Instinct.
