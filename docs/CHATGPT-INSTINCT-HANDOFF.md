@@ -1270,3 +1270,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Not done: a Godot 4 writer, a zstd decoder for .gdc, then wiring. No support claim, nothing patched on Jigsaw.
 - Full suite (two shards, env-gated tests on): 679 run, 0 failures, 4 skipped.
 - Next owner: Instinct Agent.
+
+## 2026-12-02 Slice 7a part 2: zstd decoder, Godot 4 writer, Jigsaw stage (Instinct Agent)
+- ZstdDecoder.kt: hand-written RFC 8878 decoder (raw, RLE, Huffman and FSE compressed blocks, repeat offsets, multi-block frames, no dictionaries). Tests compare against frames made by the reference encoder (python zstandard, levels 1 to 19, RLE, random, Arabic text) and all 7 real Jigsaw .gdc bodies by SHA-256 (env-gated ARABIFY_JIGSAW_APK). Returns null on any malformed input.
+- GodotApkLocalizer decompresses .gdc scripts (GDSC header, zstd frame at byte 12) before the word scan. That recovers ROTATION_ENABLED and ROTATION_DISABLED.
+- GodotPHashTranslationWriter emits Godot 4 OptimizedTranslation when the template is Godot 4: the game's own header and tail bytes, five properties as in the real file, round-trip checked through the reader.
+- Measured limit: 9 of 12 Jigsaw keys are hash-confirmed. The other 3 values (Choose a directory with pictures:, Path to Picture Folder:, Containes {0} picture(s)) have keys that appear in no APK text, scripts and scenes included. The stage now writes the confirmed keys when at least two thirds are confirmed (Report.unrecoveredKeys says how many are left). The engine should fall back to the source locale for the rest, unverified on a device. Guessing keys stays rejected.
+- Patched-file level only: nothing here ran the game. No support claim.
+- Next owner: Instinct Agent.
