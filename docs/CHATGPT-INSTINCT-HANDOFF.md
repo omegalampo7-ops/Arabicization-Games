@@ -948,3 +948,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Next research steps: (a) extract the real m_Version strings from these payloads and map the Unity 6 TMP layout drift; (b) decide whether UNKNOWN_LAYOUT classification for Unity 6 TMP is worth a walker extension (read-only) before any write-path thinking; (c) the static-atlas WRITE path (atlas texture regeneration) remains out of scope and honestly refused.
 - Suite 608 green, lane 5/5 (new lane test pins both games' scans).
 - Next owner: shared.
+
+## 2026-12-01 - Instinct: Unity 6 TMP layout cracked - static/dynamic classification now works (commit 8b7798a)
+
+- The UNKNOWN_LAYOUT cause was NOT a version bump: real payloads still carry m_Version "1.1.0". The layout drifted instead: player builds strip m_EditorClassIdentifier (so m_Name is followed directly by m_Version), and ugui 2.0 restructured TMP_Asset (FaceInfo with 19 numerics after family/style names, 8-byte entity id, then m_SourceFontFileGUID, m_CreationSettings with a leading sourceFontFileName string, m_SourceFontFile PPtr, m_SourceFontFilePath, m_AtlasPopulationMode). Sources: byte dumps of all 8 real payloads + UnityCsReference 6000.0 FontAsset.cs + uGUI TMP_Asset.cs/TMP_FontAsset.cs.
+- The walker dispatches on Unity major >= 6000 and range/pattern-checks every value-bearing field; any doubt is still UNKNOWN_LAYOUT. DynamicOS (mode 2) counts as DYNAMIC (runtime-populated).
+- REAL CLASSIFICATION (pinned in the lane): NeonDrop 6 TMP assets = 5 STATIC + 1 DYNAMIC (LiberationSans SDF - Fallback); Flappy Bappy 2 = 1 STATIC + 1 DYNAMIC. Consequence: main UI text on both games renders from STATIC atlases, which remain honestly unsupported (no atlas regeneration in this pipeline); only fallback-populated text can gain Arabic through the font merge today.
+- Suite 613 green, lane 5/5. Next: decide whether static atlas support (SDF regeneration) is in scope at all; the dynamic-fallback path now has a concrete per-game target.
+- Next owner: shared.
