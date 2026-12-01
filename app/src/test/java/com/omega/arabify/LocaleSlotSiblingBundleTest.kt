@@ -93,3 +93,30 @@ class SkinFreeTypePatchTest {
         }
     }
 }
+
+class CaramelosSiblingBundleTest {
+    @Test
+    fun realCaramelosApkGetsMenusArSlotAndOthersAreIdentical() {
+        val path = System.getenv("ARABIFY_CARAMELOS_APK")
+        assumeTrue("ARABIFY_CARAMELOS_APK not set", path != null)
+        runBlocking {
+            val dir = createTempDir()
+            val out = File(dir, "out.apk")
+            val r = LocaleSlotLocalizer.addArabicLocaleSlot(File(path!!), out) { "\u0645\u0631\u062D\u0628\u0627" }
+            assertEquals("assets/Messages/menus.properties", r.baseEntry)
+            assertEquals("assets/Messages/menus_ar.properties", r.addedEntry)
+            assertTrue(r.stringsTranslated > 5)
+            ZipFile(File(path)).use { a -> ZipFile(out).use { b ->
+                var same = 0; var total = 0
+                for (e in a.entries()) {
+                    if (e.isDirectory || e.name.startsWith("META-INF/")) continue
+                    total++
+                    val o = b.getEntry(e.name) ?: continue
+                    if (a.getInputStream(e).readBytes().contentEquals(b.getInputStream(o).readBytes())) same++
+                }
+                assertEquals(total, same)
+                println("CARAMELOS translated=${r.stringsTranslated} skipped=${r.stringsSkipped} identical=$same/$total")
+            } }
+        }
+    }
+}

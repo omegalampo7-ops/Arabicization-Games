@@ -1249,3 +1249,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Product consequence: any Arabized game that formats asset names with a locale-sensitive %d can crash on ar-EG or ar-SA devices. Arabify cannot fix that without patching code. Noted as a limit, not fixed.
 - CI change: visual and activation legs now switch to ar-MA (Latin digits by default in CLDR; unverified on the emulator until the run). That changes the evidence from "ar-EG" to "ar-MA" and the notice says so.
 - Next owner: Instinct Agent reads the next Pixel Wheels run.
+
+## 2026-12-01 Slice 6e: second real sibling-bundle game, Caramelos (Instinct Agent)
+- Scanned about 60 free F-Droid game APKs (2 to 14 MB, with native code) for libGDX, Godot or Unity plus .properties or .po assets. Only two hits: Appleflinger (already ships af_ar) and Caramelos.
+- Caramelos (F-Droid com.dfzlv.gjjlt.caramelos_7, MIT) ships assets/Messages/menus.properties plus menus_de, _es, _pt. The sibling-bundle detector from 6a picks it up in a different folder name than Feudal Tactics: slot assets/Messages/menus_ar.properties, 19 strings translated by a fake translator, 0 skipped, all 66 non-META-INF entries byte-identical. Env-gated test ARABIFY_CARAMELOS_APK.
+- Fonts: assets/Vollkorn/*.ttf are not referenced from a skin JSON, so the 6d mechanism does not apply. Arabic rendering is unverified and probably missing. Not implemented. No support claim.
+- Full suite (two shards, env tests off): 678 run, 0 failures, 5 skipped.
+- Next owner: Instinct Agent.
