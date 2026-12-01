@@ -138,7 +138,16 @@ internal object UnityFsBundleDecoder {
                 output.flush()
                 UnityFsDecodeResult(header, blockInfo, totalDecoded)
             }
-        }.getOrNull()
+        }.let { result ->
+            // Format and budget failures degrade to null so callers can skip
+            // or refuse honestly, but an OutOfMemoryError must stay loud: it
+            // means the device could not finish the job, never that the
+            // bundle was undecodable.
+            result.exceptionOrNull()?.let { failure ->
+                if (failure is OutOfMemoryError) throw failure
+            }
+            result.getOrNull()
+        }
     }
 
     internal const val FLAG_BLOCK_INFO_NEEDS_PADDING_AT_START = 0x200L

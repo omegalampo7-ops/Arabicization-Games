@@ -5,6 +5,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -296,6 +297,29 @@ class UnityFsBundleDecoderTest {
             assertTrue(scratch.listFiles()!!.isEmpty())
         } finally {
             parent.deleteRecursively()
+        }
+    }
+
+    @Test fun outOfMemoryInsideDecodePropagatesInsteadOfReadingAsUndecodable() {
+        // Device-budget honesty: a heap-exhausted device must surface OOM,
+        // never the silent null that means "not a decodable bundle". The
+        // sink fails the way a real heap does mid-stream.
+        val payload = "UnityFS bundle payload — مرحباً بالعالم".toByteArray(Charsets.UTF_8)
+        val bundle = makeBundle(payload, infoAtEnd = true)
+        val file = File.createTempFile("unityfs-fixture", ".bundle")
+        try {
+            file.writeBytes(bundle)
+            val failingSink = object : java.io.OutputStream() {
+                override fun write(b: Int) { throw OutOfMemoryError("simulated heap exhaustion") }
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    throw OutOfMemoryError("simulated heap exhaustion")
+                }
+            }
+            assertThrows(OutOfMemoryError::class.java) {
+                UnityFsBundleDecoder.decode(file, failingSink)
+            }
+        } finally {
+            file.delete()
         }
     }
 }
