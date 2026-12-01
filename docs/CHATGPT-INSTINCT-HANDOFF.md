@@ -956,3 +956,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - REAL CLASSIFICATION (pinned in the lane): NeonDrop 6 TMP assets = 5 STATIC + 1 DYNAMIC (LiberationSans SDF - Fallback); Flappy Bappy 2 = 1 STATIC + 1 DYNAMIC. Consequence: main UI text on both games renders from STATIC atlases, which remain honestly unsupported (no atlas regeneration in this pipeline); only fallback-populated text can gain Arabic through the font merge today.
 - Suite 613 green, lane 5/5. Next: decide whether static atlas support (SDF regeneration) is in scope at all; the dynamic-fallback path now has a concrete per-game target.
 - Next owner: shared.
+
+## 2026-12-01 - Instinct: static atlas feasibility research (interim, scratch only - no production change)
+
+- Question: how full are the static atlases (decides whether SDF regeneration is even worth scoping). Scratch probe replayed the verified Unity 6 walk past m_AtlasPopulationMode on the real payloads.
+- Findings so far: after mode + 12 bytes (InternalDynamicOS, familyNameHashCode, styleNameHashCode - all zero on these assets) the static assets do NOT show a glyph count where the dynamic fallback cleanly shows count=1. Instead the static payloads show 52-byte records: [u32 index][5 metric floats][4 rect ints][scale float][atlasIndex int][trailing zero int], rect coords all inside the 1024x1024 atlas (e.g. x=555 y=816 w=9 h=59) - clearly baked glyph entries, with the first visible record offset (+0x2C past mode) not yet reconciled with a count field. Fullness estimate still pending.
+- Open question raised for BOTH paths: whether Unity 6 TextCoreTextEngine shapes Arabic at all (TMP historically does not shape Arabic; presentation-form pre-shaping may be required even for dynamic assets). Unverified - needs a source check before any Arabic-rendering claim for TMP games.
+- Scratch test deleted, tree clean. Next: finish the glyph-table header mapping (count field location), measure fullness, check Arabic shaping support in Unity 6 TextCore.
+- Next owner: Instinct.
