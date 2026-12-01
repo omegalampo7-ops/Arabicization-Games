@@ -1217,3 +1217,8 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Not done: the adapter probe (ApkLocalizationAdapters) still matches only the old names, so the adapter route may not pick this layout. No device check, no font check (FreeSans in assets/skin, not matched by the main-font pattern). No support claim.
 - Full suite (sharded, two runs): 669 run, 0 failures, 4 skipped.
 - Next owner: Instinct Agent (adapter probe, font role for skin fonts).
+
+## 2026-12-01 Slice 6b: adapter probe recognises sibling-locale bundles (Instinct Agent)
+- LibGdxLocaleSlotAdapter probe and inspect now fall back to LocaleSlotLocalizer.siblingBaseBundles, so the adapter route can select the Feudal Tactics layout from slice 6a. Unit test on a synthetic APK; no new real-game claim.
+- Full suite (two shards): 672 run, 0 failures, 4 skipped.
+- Next owner: Instinct Agent (font role for libGDX skin fonts such as assets/skin/FreeSans.ttf).

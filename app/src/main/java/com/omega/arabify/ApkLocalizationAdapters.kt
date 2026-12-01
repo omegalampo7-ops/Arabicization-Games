@@ -96,6 +96,24 @@ private suspend fun scanApk(input: ArtifactRef, budget: ResourceBudget, keep: (S
     return ApkMarkers(matches, truncated)
 }
 
+/** Default .properties bundles that have locale siblings (libGDX I18NBundle layout). */
+private suspend fun scanSiblingBundles(input: ArtifactRef, budget: ResourceBudget): List<String> {
+    val file = artifactToFile(input)
+    budget.requireInputWithinLimit(file.length())
+    val names = mutableListOf<String>()
+    ZipFile(file).use { zip ->
+        var count = 0
+        val entries = zip.entries()
+        while (entries.hasMoreElements()) {
+            count++
+            budget.requireEntryCountWithinLimit(count)
+            val e = entries.nextElement()
+            if (!e.isDirectory && e.name.endsWith(".properties") && names.size < 5000) names += e.name
+        }
+    }
+    return LocaleSlotLocalizer.siblingBaseBundles(names).take(8)
+}
+
 internal abstract class ApkProbeAdapter : LocalizationAdapter {
     override suspend fun probe(input: ArtifactRef, budget: ResourceBudget): AdapterProbe {
         if (input.kind != ArtifactKind.APK && input.kind != ArtifactKind.UNKNOWN) {
@@ -140,7 +158,7 @@ internal class LibGdxLocaleSlotAdapter(private val deps: AdapterRuntimeDeps? = n
         val markers = scanApk(input, budget) { name, _ ->
             // Mirrors LocaleSlotLocalizer.baseBundlePattern / translationFolderPattern.
             name.endsWith("bundle.properties") || name.endsWith("translations/English.properties")
-        }
+        }.let { m -> if (m.names.isNotEmpty()) m else ApkMarkers(scanSiblingBundles(input, budget), false) }
         return AdapterProbe(
             descriptor.id,
             matched = markers.names.isNotEmpty(),
@@ -152,7 +170,7 @@ internal class LibGdxLocaleSlotAdapter(private val deps: AdapterRuntimeDeps? = n
     override suspend fun inspect(input: ArtifactRef, budget: ResourceBudget): AdapterReport {
         val markers = scanApk(input, budget) { name, _ ->
             name.endsWith("bundle.properties") || name.endsWith("translations/English.properties")
-        }
+        }.let { m -> if (m.names.isNotEmpty()) m else ApkMarkers(scanSiblingBundles(input, budget), false) }
         return AdapterReport(
             descriptor.id, AdapterOperation.INSPECT,
             processed = markers.names.size, succeeded = 0, skipped = 0,

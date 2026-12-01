@@ -43,3 +43,21 @@ class LocaleSlotSiblingBundleTest {
         }
     }
 }
+
+class LibGdxProbeSiblingTest {
+    @Test
+    fun probeMatchesSiblingBundleLayout() {
+        runBlocking {
+            val f = File.createTempFile("sib", ".apk")
+            java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+                for (n in listOf("assets/i18n/strings.properties", "assets/i18n/strings_de.properties")) {
+                    z.putNextEntry(java.util.zip.ZipEntry(n)); z.write("a=b\n".toByteArray()); z.closeEntry()
+                }
+            }
+            val ref = ArtifactRef(id = f.name, displayName = f.name, uri = f.absolutePath, kind = ArtifactKind.APK, sizeBytes = f.length())
+            val p = LibGdxLocaleSlotAdapter().probe(ref, ResourceBudget())
+            assertTrue(p.matched)
+            assertEquals(listOf("assets/i18n/strings.properties"), p.evidence)
+        }
+    }
+}
