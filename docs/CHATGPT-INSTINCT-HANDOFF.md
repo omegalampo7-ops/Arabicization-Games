@@ -964,3 +964,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Open question raised for BOTH paths: whether Unity 6 TextCoreTextEngine shapes Arabic at all (TMP historically does not shape Arabic; presentation-form pre-shaping may be required even for dynamic assets). Unverified - needs a source check before any Arabic-rendering claim for TMP games.
 - Scratch test deleted, tree clean. Next: finish the glyph-table header mapping (count field location), measure fullness, check Arabic shaping support in Unity 6 TextCore.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: TMP Arabic feasibility verdict (research complete, sources in entry)
+
+- SHAPING: TMP (ugui 2.0, all Unity 6.x including 6.6) has NO shaping engine and no bidi algorithm (Unity staff, Oct 2024: too risky for the U6 cycle; applies only kerning/ligatures/marks). Unity's ATG (HarfBuzz+ICU) shapes Arabic but is UI Toolkit only, not TMP/uGUI canvases. Sources: docs.unity.com ATG page, discussions.unity.com/t/announcing-full-rtl-language-support/1544214, ugui 2.0.0 source analysis.
+- GOOD NEWS: this matches what Arabify already does for every no-shaping engine - ArabicShaper.toVisual pre-shapes to contextual presentation forms (FB50-FEFF) + simplified bidi reorder, and the Unity scene/metadata writers already apply it. So TMP games do NOT need engine shaping; they need presentation-form GLYPHS in the asset.
+- DYNAMIC TMP assets: rasterize from their source Font at runtime, so the existing Arabic font merge can cover them - VIABLE, provided the merged Arabic font actually ships Arabic Presentation Forms coverage (Noto fonts historically rely on OpenType shaping and may lack FB50-FEFF - the font analyzer must check that block specifically, not just 0600-06FF). Real games: both pinned games ship exactly one dynamic asset (LiberationSans SDF - Fallback).
+- STATIC TMP assets: atlases are baked and effectively full (rect coords reach y=922+19 of 1024 in NeonDrop's main atlas); Arabic support would require full SDF atlas regeneration (rasterizer + repacker + glyph/character/feature table rewrite + texture re-encode) - a major subsystem. Stays honestly unsupported; scope decision belongs to Omega.
+- Net coverage statement for Unity 6 TMP games today: text rendered through the dynamic fallback can be Arabized; text on static atlases (the majority of UI text on both pinned games) cannot, until/unless atlas regeneration is built.
+- Next owner: Omega (scope decision on static atlas regeneration), then Instinct.
