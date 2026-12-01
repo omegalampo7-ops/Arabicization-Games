@@ -1032,3 +1032,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - NOT done: calibration against the real Liberation SDF atlas pixels. The 0.5 + d/(2*spread) mapping is my assumption, not measured. Texture2D (NeonDrop LiberationSans SDF, pathId 13) must be extracted and compared before this is trusted. Nothing renders Arabic yet; no support claim.
 - Next slices: (4c part 2) extract the real atlas and fit scale/spread; (4d) atlas packer, rect pools, texture page.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4c part 2 - SDF rasterizer calibrated on the real NeonDrop atlas
+
+- Measured on the pinned NeonDrop static LiberationSans SDF (resources.assets pid 1379, atlas Texture2D pid 13): Alpha8 1024x1024, pixels in resources.assets.resS at the StreamingInfo offset, rows bottom-up. Texture2D layout (Unity 6): name, fallback int, width, height, completeImageSize, m_MipsStripped, format.
+- Calibrated model: value = 0.5 + signedDistance / (2 * (padding + 1)), i.e. distance range 10 px for padding 9, edge at ~128, 86 pt scale 1:1. Glyph window starts floor(bbox min) - padding (x and y); real rect sizes sometimes differ by one pixel from my bbox (hinting), so render takes optional inner sizes.
+- RealAtlasSdfCalibrationTest (env-gated on ARABIFY_NEONDROP_APK, skipped otherwise) renders H, O, l, a, g from the APK's own embedded Liberation font and compares to real atlas pixels: mean abs error 1.22 / 1.02 / 1.30 / 2.91 / 2.50 of 255. Threshold 4.0. Not pixel-exact: FreeType hinting and its curve flattening differ.
+- Suite 629 run, 0 failures (4 skipped, env-gated). IL2CPP lane still green. Commit ed08d45.
+- NOT done: packer, rect pool update, texture page write, PPtr, any in-game rendering. No support claim.
+- Next slice: 4d atlas packer (place Arabic glyph SDFs into the free rects, update used/free pools, write a second atlas page or patch the Alpha8 data) with real-asset round trip.
+- Next owner: Instinct.
