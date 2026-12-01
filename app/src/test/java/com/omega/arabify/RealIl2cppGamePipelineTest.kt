@@ -175,6 +175,123 @@ class RealIl2cppGamePipelineTest {
         assertEquals(1, flappyBappy.dynamicCount)
     }
 
+    @Test
+    fun dynamicTmpFallbackSourceFontsCoverShapedFormsAfterMergeOnBothGames() {
+        // Dynamic TMP font assets rasterize glyphs from their
+        // m_SourceFontFile at runtime, so the Arabic font merge can serve
+        // them only if the merged source font carries the pre-shaped
+        // codepoints ArabicShaper emits (U+FE80-FEFC). This is the
+        // end-to-end check for the dynamic path on the pinned games: run
+        // the real merge, then resolve every dynamic asset's source font in
+        // the rewritten bundle and require full shaped-forms coverage.
+        // Static atlases stay honestly unsupported (no atlas regeneration).
+        assertDynamicTmpFontsCoverShapedForms(
+            fixtureApk("ARABIFY_NEONDROP_APK", "../build/unity6-game-inputs/NeonDrop.apk"),
+            "neondrop-tmpdynamic"
+        )
+        assertDynamicTmpFontsCoverShapedForms(
+            fixtureApk(
+                "ARABIFY_FLAPPYBAPPY_APK",
+                "../build/unity6-game-inputs/Flappy.Bappy.arm64-v8a.apk"
+            ),
+            "flappybappy-tmpdynamic"
+        )
+    }
+
+    private fun assertDynamicTmpFontsCoverShapedForms(apk: File, workName: String) {
+        val dir = createTempDir(workName)
+        try {
+            val fontOut = File(dir, "fonts.apk")
+            val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+                apk, fontOut, File(dir, "font-work"), catalog("amiri-regular")
+            )
+            assertNotNull("font merge must run on ${apk.name}", report)
+            report!!
+            assertTrue("expected at least one patched font", report.fontsPatched > 0)
+
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(fontOut).use { zip ->
+                val entry = zip.getEntry("assets/bin/Data/data.unity3d")
+                    ?: error("merged APK lost data.unity3d")
+                zip.getInputStream(entry).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val streamFile = File(dir, "bundle.stream")
+            val decoded = streamFile.outputStream().use { out ->
+                UnityFsBundleDecoder.decode(bundle, out)
+            } ?: error("merged data.unity3d no longer decodes")
+            val membersDir = File(dir, "members").apply { mkdirs() }
+            val members = decoded.blockInfo.nodes.mapIndexedNotNull { index, node ->
+                if (node.size <= 0) return@mapIndexedNotNull null
+                val file = File(membersDir, "member-$index")
+                UnitySceneTextApkLocalizer.extractStreamRange(
+                    streamFile, node.offset, node.size, file
+                )
+                node.path.substringAfterLast('/').lowercase() to file
+            }
+            val managers = members.firstOrNull { it.first == "globalgamemanagers.assets" }
+                ?: error("merged bundle lost globalgamemanagers.assets")
+            val managersInspection = managers.second.inputStream().use {
+                UnitySerializedFileInspector.inspect(it, managers.second.length())
+            } ?: error("globalgamemanagers.assets no longer inspectable after merge")
+            val monoScriptClasses = UnityMonoBehaviourSceneText.indexMonoScriptClasses(
+                managers.second, managersInspection
+            )
+
+            val containerName = Regex(
+                "^(resources\\.assets|sharedassets\\d+\\.assets|level\\d+)(\\.split\\d+)?$"
+            )
+            val dynamicAssets = mutableListOf<Triple<String, String, Long>>()
+            val fontsByContainer = LinkedHashMap<String, Map<Long, UnityEmbeddedFont>>()
+            members.filter { containerName.matches(it.first) }.forEach { (name, file) ->
+                val inspection = file.inputStream().use {
+                    UnitySerializedFileInspector.inspect(it, file.length())
+                } ?: return@forEach
+                if (inspection.typeTable == null || inspection.objectTable == null) {
+                    return@forEach
+                }
+                UnityTmpFontAssetInspector.inspectTmpFontAssets(
+                    file, inspection, monoScriptClasses
+                ).filter {
+                    it.population == UnityTmpFontAssetInspector.AtlasPopulation.DYNAMIC
+                }.forEach { dynamicAssets += Triple(name, it.name, it.sourceFontPathId) }
+                fontsByContainer[name] = UnitySerializedFontPatcher.scanEmbeddedFonts(
+                    file, inspection.header, inspection.typeTable, inspection.objectTable
+                ).associateBy { it.pathId }
+            }
+
+            assertTrue(
+                "${apk.name}: expected at least one dynamic TMP asset after merge",
+                dynamicAssets.isNotEmpty()
+            )
+            dynamicAssets.forEach { (container, name, sourcePathId) ->
+                assertTrue(
+                    "dynamic TMP asset $name in $container has no source font reference",
+                    sourcePathId != 0L
+                )
+                val candidates = fontsByContainer.entries.mapNotNull { (where, fonts) ->
+                    fonts[sourcePathId]?.let { where to it }
+                }
+                assertEquals(
+                    "source font resolution for $name must be unambiguous",
+                    1, candidates.size
+                )
+                val (where, font) = candidates.single()
+                val missing = ArabicShaper.emittedCodepoints.count { cp ->
+                    !font.profile.supports(cp)
+                }
+                assertEquals(
+                    "dynamic TMP source font ${font.name} ($where) for $name must " +
+                        "cover every pre-shaped codepoint after the merge",
+                    0, missing
+                )
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private fun tmpScan(
         apk: File,
         workName: String
