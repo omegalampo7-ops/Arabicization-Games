@@ -475,6 +475,10 @@ internal object UnityTestFixtures {
         val sourceFontPathId: Long = 0L,
         val atlasPopulationMode: Int = 0,
         val trailingBytes: Int = 16,
+        /** ugui 2.0 (Unity 6) layout instead of the TMP 2.0.x layout. */
+        val unity6Layout: Boolean = false,
+        val familyName: String = "Liberation Sans",
+        val styleName: String = "Regular",
     )
 
     /**
@@ -484,6 +488,71 @@ internal object UnityTestFixtures {
      * m_AtlasPopulationMode int32.
      */
     private fun tmpFontAssetPayload(spec: TmpFontAssetSpec, absoluteStart: Long): ByteArray {
+        if (spec.unity6Layout) return tmpFontAssetPayloadUnity6(spec, absoluteStart)
+        return tmpFontAssetPayloadTmp20(spec, absoluteStart)
+    }
+
+    /**
+     * TMP_FontAsset payload (ugui 2.0 / Unity 6 layout): MonoBehaviour base
+     * with NO m_EditorClassIdentifier (player builds strip it), m_Version
+     * directly after m_Name, FaceInfo (faceIndex, familyName, styleName,
+     * 19 numerics), 8-byte entity id, m_SourceFontFileGUID, m_CreationSettings
+     * (sourceFontFileName, sourceFontFileGUID, 9 int32s, characterSequence,
+     * referencedFontAssetGUID, referencedTextAssetGUID, fontStyle,
+     * fontStyleModifier, renderMode, includeFontFeatures), m_SourceFontFile
+     * PPtr, m_SourceFontFilePath, m_AtlasPopulationMode int32. Mirrors the
+     * byte layout verified on both pinned Unity 6 games.
+     */
+    private fun tmpFontAssetPayloadUnity6(spec: TmpFontAssetSpec, absoluteStart: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(le(0))            // m_GameObject fileID
+        out.write(leLong(0))        // m_GameObject pathID (null)
+        out.write(1)                // m_Enabled
+        out.write(ByteArray(3))     // align
+        out.write(le(0))            // m_Script fileID (in-file)
+        out.write(leLong(spec.scriptPathId))
+        fun writeString(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            out.write(le(bytes.size))
+            out.write(bytes)
+            val pad = ((4L - ((absoluteStart + out.size()) % 4L)) % 4L).toInt()
+            repeat(pad) { out.write(0) }
+        }
+        writeString(spec.name)      // m_Name, then m_Version directly
+        writeString(spec.version)
+        out.write(le(0))            // FaceInfo.faceIndex
+        writeString(spec.familyName)
+        writeString(spec.styleName)
+        repeat(19) { out.write(le(0)) } // FaceInfo numerics
+        out.write(leLong(0))        // entity id
+        writeString(spec.sourceFontFileGuid)
+        writeString("")             // creationSettings.sourceFontFileName
+        writeString(spec.sourceFontFileGuid)
+        out.write(le(0))            // faceIndex
+        out.write(le(0))            // pointSizeSamplingMode
+        out.write(le(86))           // pointSize
+        out.write(le(9))            // padding
+        out.write(le(0))            // paddingMode
+        out.write(le(4))            // packingMode
+        out.write(le(1024))         // atlasWidth
+        out.write(le(1024))         // atlasHeight
+        out.write(le(1))            // characterSetSelectionMode
+        writeString("32 - 126")     // characterSequence
+        writeString("")             // referencedFontAssetGUID
+        writeString("")             // referencedTextAssetGUID
+        out.write(le(0))            // fontStyle
+        out.write(le(0))            // fontStyleModifier (float 0)
+        out.write(le(4169))         // renderMode (SDFAA)
+        out.write(le(1))            // includeFontFeatures
+        out.write(le(0))            // m_SourceFontFile fileID
+        out.write(leLong(spec.sourceFontPathId))
+        writeString("")             // m_SourceFontFilePath
+        out.write(le(spec.atlasPopulationMode))
+        out.write(ByteArray(spec.trailingBytes))
+        return out.toByteArray()
+    }
+
+    private fun tmpFontAssetPayloadTmp20(spec: TmpFontAssetSpec, absoluteStart: Long): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(le(0))            // m_GameObject fileID
         out.write(leLong(0))        // m_GameObject pathID (null)
@@ -519,9 +588,10 @@ internal object UnityTestFixtures {
         tmpFontAssets: List<TmpFontAssetSpec> = emptyList(),
         /** Release games ship enableTypeTree=0; false mirrors that shape. */
         embedTypeTrees: Boolean = true,
+        unityVersion: String = "2019.4.40f1",
     ): ByteArray {
         val metadata = ByteArrayOutputStream()
-        metadata.write("2019.4.40f1".toByteArray(Charsets.US_ASCII))
+        metadata.write(unityVersion.toByteArray(Charsets.US_ASCII))
         metadata.write(0)
         metadata.write(le(13))
         metadata.write(if (embedTypeTrees) 1 else 0)

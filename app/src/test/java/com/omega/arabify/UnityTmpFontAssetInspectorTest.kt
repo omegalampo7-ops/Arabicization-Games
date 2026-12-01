@@ -10,8 +10,11 @@ class UnityTmpFontAssetInspectorTest {
     private fun inspect(
         scripts: List<UnityTestFixtures.MonoScriptSpec>,
         assets: List<UnityTestFixtures.TmpFontAssetSpec>,
+        unityVersion: String = "2019.4.40f1",
     ): List<UnityTmpFontAssetInspector.TmpFontAssetInfo> {
-        val bytes = UnityTestFixtures.serializedSceneV17(scripts, emptyList(), assets)
+        val bytes = UnityTestFixtures.serializedSceneV17(
+            scripts, emptyList(), assets, unityVersion = unityVersion
+        )
         val file = File.createTempFile("arabify-tmp-font-asset", ".assets")
         file.writeBytes(bytes)
         val inspection = file.inputStream().use { UnitySerializedFileInspector.inspect(it, file.length()) }!!
@@ -101,6 +104,96 @@ class UnityTmpFontAssetInspectorTest {
             ),
         )
         assertTrue(result.isEmpty())
+    }
+
+    private val unity6 = "6000.0.38f1"
+
+    @Test fun detectsUnity6StaticAndDynamicFontAssets() {
+        val result = inspect(
+            scripts,
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(
+                    10L, 200L, "LiberationSans SDF",
+                    sourceFontFileGuid = "e3265ab4bf004d28a9537516768c1c75",
+                    sourceFontPathId = 0L, atlasPopulationMode = 0,
+                    unity6Layout = true,
+                ),
+                UnityTestFixtures.TmpFontAssetSpec(
+                    11L, 200L, "LiberationSans SDF - Fallback",
+                    sourceFontFileGuid = "e3265ab4bf004d28a9537516768c1c75",
+                    sourceFontPathId = 15L, atlasPopulationMode = 1,
+                    unity6Layout = true,
+                ),
+            ),
+            unityVersion = unity6,
+        )
+        assertEquals(2, result.size)
+        val static = result.single { it.pathId == 10L }
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.STATIC, static.population)
+        assertEquals(0L, static.sourceFontPathId)
+        val dynamic = result.single { it.pathId == 11L }
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.DYNAMIC, dynamic.population)
+        assertEquals(15L, dynamic.sourceFontPathId)
+    }
+
+    @Test fun unity6DynamicOsCountsAsDynamic() {
+        val result = inspect(
+            scripts,
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(
+                    10L, 200L, "OS SDF",
+                    sourceFontFileGuid = "e3265ab4bf004d28a9537516768c1c75",
+                    atlasPopulationMode = 2, unity6Layout = true,
+                ),
+            ),
+            unityVersion = unity6,
+        )
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.DYNAMIC, result[0].population)
+    }
+
+    @Test fun unity6UnknownVersionYieldsHonestUnknownLayout() {
+        val result = inspect(
+            scripts,
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(
+                    10L, 200L, "Future SDF", version = "1.2.0",
+                    sourceFontFileGuid = "e3265ab4bf004d28a9537516768c1c75",
+                    unity6Layout = true,
+                ),
+            ),
+            unityVersion = unity6,
+        )
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.UNKNOWN_LAYOUT, result[0].population)
+        assertEquals("Future SDF", result[0].name)
+    }
+
+    @Test fun unity6MalformedGuidYieldsHonestUnknownLayout() {
+        val result = inspect(
+            scripts,
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(
+                    10L, 200L, "Bad Guid SDF", sourceFontFileGuid = "not-a-guid",
+                    unity6Layout = true,
+                ),
+            ),
+            unityVersion = unity6,
+        )
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.UNKNOWN_LAYOUT, result[0].population)
+    }
+
+    @Test fun unity6UnrecognizedModeYieldsHonestUnknownLayout() {
+        val result = inspect(
+            scripts,
+            listOf(
+                UnityTestFixtures.TmpFontAssetSpec(
+                    10L, 200L, "Mode Seven SDF",
+                    sourceFontFileGuid = "e3265ab4bf004d28a9537516768c1c75",
+                    atlasPopulationMode = 7, unity6Layout = true,
+                ),
+            ),
+            unityVersion = unity6,
+        )
+        assertEquals(UnityTmpFontAssetInspector.AtlasPopulation.UNKNOWN_LAYOUT, result[0].population)
     }
 
     private fun buildApk(entries: Map<String, ByteArray>): File {

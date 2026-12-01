@@ -147,18 +147,20 @@ class RealIl2cppGamePipelineTest {
     @Test
     fun tmpFontAssetScanReadsPackedContainersOnBothGames() {
         // Read-only advisory scan, measured on the pinned APKs. Both games
-        // carry TMP_FontAsset objects whose layout the inspector cannot yet
-        // classify (Unity 6 ships a newer TMP serialization), so every
-        // count lands in unknownLayout: the honest "unsupported" signal.
+        // carry TMP_FontAsset objects in the ugui 2.0 (Unity 6) layout, which
+        // the inspector classifies: NeonDrop ships 5 static atlases plus one
+        // dynamic fallback, Flappy Bappy one static plus one dynamic fallback.
+        // Static atlases stay honestly unsupported (no atlas regeneration);
+        // the dynamic fallbacks are reachable through the font merge.
         val neonDrop = tmpScan(
             fixtureApk("ARABIFY_NEONDROP_APK", "../build/unity6-game-inputs/NeonDrop.apk"),
             "neondrop-tmpscan"
         )
         assertEquals(5, neonDrop.filesScanned)
         assertEquals(6, neonDrop.assetsDetected)
-        assertEquals(6, neonDrop.unknownLayoutCount)
-        assertEquals(0, neonDrop.staticCount)
-        assertEquals(0, neonDrop.dynamicCount)
+        assertEquals(0, neonDrop.unknownLayoutCount)
+        assertEquals(5, neonDrop.staticCount)
+        assertEquals(1, neonDrop.dynamicCount)
         val flappyBappy = tmpScan(
             fixtureApk(
                 "ARABIFY_FLAPPYBAPPY_APK",
@@ -168,9 +170,9 @@ class RealIl2cppGamePipelineTest {
         )
         assertEquals(5, flappyBappy.filesScanned)
         assertEquals(2, flappyBappy.assetsDetected)
-        assertEquals(2, flappyBappy.unknownLayoutCount)
-        assertEquals(0, flappyBappy.staticCount)
-        assertEquals(0, flappyBappy.dynamicCount)
+        assertEquals(0, flappyBappy.unknownLayoutCount)
+        assertEquals(1, flappyBappy.staticCount)
+        assertEquals(1, flappyBappy.dynamicCount)
     }
 
     private fun tmpScan(
