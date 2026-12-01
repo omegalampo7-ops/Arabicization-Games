@@ -179,7 +179,37 @@ if [[ "$test_status" -eq 0 ]]; then
   fi
   if [[ "$visual_status" -eq 0 ]]; then
     adb shell monkey -p com.agateau.tinywheels.android 1 || { visual_status=1; note_failure "monkey launch of the pseudo Pixel Wheels build failed"; }
-    run_connected_test com.omega.arabify.PixelWheelsVisualArabicInstrumentedTest || visual_status=$?
+    if [[ "$visual_status" -eq 0 ]]; then
+      game_foreground=0
+      for attempt in $(seq 1 12); do
+        sleep 5
+        fg_dump="$(adb shell dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' || true)"
+        if [[ "$fg_dump" == *"com.agateau.tinywheels.android"* ]]; then
+          game_foreground=1
+          break
+        fi
+      done
+      if [[ "$game_foreground" -eq 0 ]]; then
+        echo "::notice::Pixel Wheels pseudo build was not top-resumed after monkey launch; retrying its explicit launcher activity"
+        adb shell am start -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher || true
+        for attempt in $(seq 1 12); do
+          sleep 5
+          fg_dump="$(adb shell dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' || true)"
+          if [[ "$fg_dump" == *"com.agateau.tinywheels.android"* ]]; then
+            game_foreground=1
+            break
+          fi
+        done
+      fi
+      if [[ "$game_foreground" -eq 0 ]]; then
+        adb logcat -d -v time > "$OUTPUT_DIR/pixelwheels-visual-launch-logcat.txt" || true
+        note_failure "Pixel Wheels pseudo build never became the top-resumed activity before visual capture; see pixelwheels-visual-launch-logcat.txt in the workflow artifact"
+        visual_status=1
+      fi
+    fi
+    if [[ "$visual_status" -eq 0 ]]; then
+      run_connected_test com.omega.arabify.PixelWheelsVisualArabicInstrumentedTest || visual_status=$?
+    fi
   fi
   adb_with_reconnect pull /sdcard/Download/ARABIFY/pixelwheels-visual-frame.png "$OUTPUT_DIR/pixelwheels-visual-frame.png" || true
   adb_with_reconnect pull /sdcard/Download/ARABIFY/pixelwheels-visual-report.txt "$OUTPUT_DIR/pixelwheels-visual-report.txt" || true
