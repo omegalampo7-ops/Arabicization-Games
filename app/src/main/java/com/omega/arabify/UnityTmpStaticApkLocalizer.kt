@@ -118,7 +118,7 @@ internal object UnityTmpStaticApkLocalizer {
         require(limits.maxTotalBytes > 0L)
         require(limits.reserveBytes >= 0L)
         require(entries.size <= limits.maxEntries) { "عدد عناصر APK يتجاوز الحد الآمن." }
-        require(replacements.keys.none { isOldSignature(it) }) {
+        require(replacements.keys.none { AndroidAssetLocalizer.isOldSignature(it) }) {
             "لا يمكن استبدال ملفات توقيع APK القديمة."
         }
 
@@ -131,7 +131,7 @@ internal object UnityTmpStaticApkLocalizer {
             require(names.add(entry.name)) {
                 "عنصر ZIP مكرر داخل APK: " + entry.name
             }
-            if (isOldSignature(entry.name)) return@forEach
+            if (AndroidAssetLocalizer.isOldSignature(entry.name)) return@forEach
 
             val replacement = replacements[entry.name]
             if (entry.isDirectory) {
@@ -210,7 +210,7 @@ internal object UnityTmpStaticApkLocalizer {
             var copiedArchiveBytes = 0L
             ZipOutputStream(counting).use { out ->
                 entries.forEach { entry ->
-                    if (isOldSignature(entry.name)) return@forEach
+                    if (AndroidAssetLocalizer.isOldSignature(entry.name)) return@forEach
                     val replacement = replacements[entry.name]
                     out.putNextEntry(
                         ApkZipEntryPolicy.createWithFileReplacement(entry, replacement, counting.bytesWritten)
