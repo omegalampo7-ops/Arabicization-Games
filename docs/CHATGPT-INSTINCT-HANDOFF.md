@@ -1119,3 +1119,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: full suite 644 run, 0 failures, 4 skipped (env-gated). The wiring itself is compile-checked only; localize() needs an Android Context so it has no JVM test yet.
 - Evidence level: patched-file assertions only. No on-device Arabic rendering check. No support claim.
 - Unverified: vertical metrics, fallback chain, device rendering. Next owner: Instinct Agent (line-metrics check).
+
+## 2026-12-01 Instinct Agent: slice 4f - vertical metrics measured (no code change)
+- Read the real FaceInfo floats from all 6 static assets (NeonDrop pids 1379, 1380, 22, 24, 25 and Flappy Bappy pid 23; all LiberationSans SDF). Layout before the glyph table: pointSize 86, scale 1.0, lineHeight 98.892, ascent 77.854, capLine 59, meanLine 45, descent -18.225. Ratios per em: lineHeight 1.150, ascent 0.905, descent -0.212 (equals Liberation hhea, confirming the read).
+- Amiri (the merge source) has upm 1000, hhea ascent 1124, descent -634, lineHeight 1.758 em. Its Arabic glyphs (167 glyphs over U+0621..064A and FE80..FEFC) reach y max +1.011 em and y min -0.582 em, so they exceed the Liberation ascent and descent in FaceInfo.
+- Glyph quads use per-glyph bearings, so placement on the baseline follows the Amiri outlines. The open risk is line spacing and bounds: multi-line Arabic text may be tighter than Amiri's natural spacing and tall marks may overlap adjacent lines or exceed a masked or auto-sized text box. FaceInfo is left unchanged on purpose because the same asset still renders Latin glyphs with Liberation metrics.
+- Measured by reading files only. No on-device rendering. No support claim. Fallback chain and device rendering remain unverified.
+- Next owner: Instinct Agent (fallback-chain read, Flappy Bappy end-to-end).
