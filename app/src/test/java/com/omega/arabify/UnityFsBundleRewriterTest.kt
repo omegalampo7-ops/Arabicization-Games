@@ -479,6 +479,36 @@ class UnityFsBundleRewriterTest {
   output.delete()
  }
 
+ @Test fun refusesWhenCompressedInputUnderstatesTheFileBackedWorkingSet() {
+  // The first storage block is raw and the second is highly compressible.
+  // The old 4x-compressed-input estimate passed this budget even though the
+  // original + rebuilt + compressed-data + output + verification files do not fit.
+  val node = FixtureNode("CAB-disk-working-set", 4, ByteArray(64 * 1024) { 0 })
+  val bundle = buildBundle(listOf(node))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-disk-working-set-output", ".unity3d")
+  output.writeText("keep existing output")
+  val replacement = ByteArray(64 * 1024) { 7 }
+  val simulatedFreeBytes = maxOf(bundle.length() * 4L + 1L, node.data.size.toLong() * 3L)
+
+  assertTrue("Fixture must expose the old compressed-size underestimation",
+   simulatedFreeBytes > bundle.length() * 4L)
+  assertTrue("The budget must still be below the actual decoded working set",
+   simulatedFreeBytes < node.data.size.toLong() * 4L)
+
+  val failure = assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNode(
+    bundle, output, node.path, replacement, availableDiskBytes = simulatedFreeBytes
+   )
+  }
+
+  assertTrue(failure.message?.contains("مساحة التخزين") == true)
+  assertEquals("keep existing output", output.readText())
+  assertTrue("The source bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
+  bundle.delete()
+  output.delete()
+ }
+
  @Test fun rewriteAboveTheOldHeapDerivedCapSucceedsFileBacked() {
   // The retired in-memory writer capped decoded streams at 16 MiB (heap/64);
   // the file-backed writer rebuilds an 18 MiB stream with constant heap.

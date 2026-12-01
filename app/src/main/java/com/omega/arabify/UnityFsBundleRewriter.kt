@@ -40,9 +40,9 @@ internal data class UnityFsRewriteReport(
  * Memory profile: decoded streams, the rebuilt stream and the compressed data
  * region all live in temporary files next to the output, so heap use stays at
  * one compression chunk (a few MiB) plus the directory tables, whatever the
- * bundle size. The guardrail moved from a heap-derived stream cap to a free
- * disk-space gate (about 4x the input size) plus the caller's hard decoded
- * ceiling; per-block and directory-table limits stay heap-derived.
+ * bundle size. Before rebuilding, the disk-space gate accounts for the actual
+ * decoded size and the four concurrent file-backed stream copies used by
+ * rebuild and verification, plus bounded block-info/header overhead.
  *
  * The 16-byte block-info hash slot is written as truncated SHA-256 of the
  * decompressed stream. Unity uses this field as a cache hint; neither the
@@ -53,8 +53,6 @@ internal object UnityFsBundleRewriter {
     private const val BLOCK_CHUNK_BYTES = 4 * 1024 * 1024
     private const val COPY_BUFFER_BYTES = 1024 * 1024
     private const val MAX_NODE_BYTES = 256L * 1024L * 1024L
-    /** original stream + rebuilt stream + data region + output temp. */
-    private const val DISK_SPACE_MULTIPLIER = 4L
 
     /** One member replacement: heap bytes or a backing file (never both). */
     internal class NodeReplacement private constructor(
@@ -146,9 +144,10 @@ internal object UnityFsBundleRewriter {
         require(outputParent.isDirectory || outputParent.mkdirs()) {
             "تعذر تجهيز مجلد الملف الناتج."
         }
-        val freeDiskBytes = availableDiskBytes ?: outputParent.usableSpace
-        val requiredDiskBytes = Math.multiplyExact(input.length(), DISK_SPACE_MULTIPLIER)
-        require(freeDiskBytes >= requiredDiskBytes) {
+        // availableDiskBytes is a test seam representing free space at entry.
+        // The exact decoded working set is not known until UnityFS block info is
+        // parsed, so the definitive preflight runs after originalStream is built.
+        require((availableDiskBytes ?: outputParent.usableSpace) > 0L) {
             "مساحة التخزين المتاحة غير كافية لإعادة بناء الحزمة بأمان."
         }
 
@@ -178,24 +177,8 @@ internal object UnityFsBundleRewriter {
                 "حجم البيانات المفكوكة بعد إعادة البناء يتجاوز الحد الآمن."
             }
 
-            // Rebuild the decompressed stream as a file with only the target
-            // range replaced.
-            val newStream = File(workDir, "new.stream")
-            newStream.outputStream().buffered().use { streamOut ->
-                var cursor = 0L
-                targets.forEach { (repl, target) ->
-                    require(target.offset >= cursor) { "ترتيب العقد داخل الحزمة الأصلية غير آمن." }
-                    copyFileRange(originalStream, cursor, target.offset - cursor, streamOut)
-                    repl.writeTo(streamOut)
-                    cursor = target.offset + target.size
-                }
-                copyFileRange(originalStream, cursor, originalStreamSize - cursor, streamOut)
-            }
-            require(newStream.length() == newStreamSize) { "حجم التدفق المعاد بناؤه غير متوقع." }
-
-            // New directory: replaced nodes get their new size; every node
-            // after a replaced one shifts by the cumulative delta, computed
-            // in offset order while the directory keeps its original order.
+            // Calculate the rewritten directory before creating more files.
+            // Its encoded size is deterministic from the block count and paths.
             val newNodeByPath = HashMap<String, UnityBundleNode>(blockInfo.nodes.size)
             run {
                 var delta = 0L
@@ -215,6 +198,40 @@ internal object UnityFsBundleRewriter {
             require(UnityBundleNodeSafety.validateNodeLayout(newNodes, newStreamSize)) {
                 "تخطيط العقد الجديد داخل الحزمة غير آمن."
             }
+
+            val infoCodec = unityCompressionCodecFromFlags(header.flags)
+                ?: error("ترميز بيانات الحزمة غير مدعوم.")
+            val newBlockCount = 1L + (newStreamSize - 1L) / BLOCK_CHUNK_BYTES
+            val estimatedInfoBytes = estimateBlockInfoBytes(newBlockCount, newNodes)
+            require(estimatedInfoBytes in 1L..rewriteLimits.maxBlockInfoBytes) {
+                "جدول فهرس الحزمة المعاد بناؤه يتجاوز الحد الآمن."
+            }
+            val compressedInfoUpperBound = estimateCompressedBlockInfoBytes(estimatedInfoBytes, infoCodec)
+            val requiredRemainingDiskBytes = Math.addExact(
+                Math.multiplyExact(newStreamSize, 4L),
+                Math.addExact(compressedInfoUpperBound, header.headerSize.toLong() + 32L)
+            )
+            val availableAfterOriginal = availableDiskBytes?.let {
+                (it - originalStreamSize).coerceAtLeast(0L)
+            } ?: outputParent.usableSpace
+            require(availableAfterOriginal >= requiredRemainingDiskBytes) {
+                "مساحة التخزين المتاحة لا تكفي لملفات إعادة البناء والتحقق المؤقتة."
+            }
+
+            // Rebuild the decompressed stream as a file with only the target
+            // range replaced.
+            val newStream = File(workDir, "new.stream")
+            newStream.outputStream().buffered().use { streamOut ->
+                var cursor = 0L
+                targets.forEach { (repl, target) ->
+                    require(target.offset >= cursor) { "ترتيب العقد داخل الحزمة الأصلية غير آمن." }
+                    copyFileRange(originalStream, cursor, target.offset - cursor, streamOut)
+                    repl.writeTo(streamOut)
+                    cursor = target.offset + target.size
+                }
+                copyFileRange(originalStream, cursor, originalStreamSize - cursor, streamOut)
+            }
+            require(newStream.length() == newStreamSize) { "حجم التدفق المعاد بناؤه غير متوقع." }
 
             // Re-chunk and compress storage blocks into a temp data file,
             // keeping only the small block table in heap.
@@ -251,14 +268,15 @@ internal object UnityFsBundleRewriter {
             // SHA-256 truncated to the field width keeps it deterministic.
             val hash = sha256OfFile(newStream).copyOf(16)
             val infoBytes = buildBlockInfo(hash, newBlocks, newNodes)
+            require(infoBytes.size.toLong() == estimatedInfoBytes) {
+                "حجم جدول فهرس الحزمة لا يطابق تقدير مساحة التخزين."
+            }
             require(infoBytes.size.toLong() <= rewriteLimits.maxBlockInfoBytes) {
                 "جدول فهرس الحزمة المعاد بناؤه يتجاوز الحد الآمن."
             }
 
             // Compress the block info with the original codec where we support
             // writing it.
-            val infoCodec = unityCompressionCodecFromFlags(header.flags)
-                ?: error("ترميز بيانات الحزمة غير مدعوم.")
             val compressedInfo = when (infoCodec) {
                 UnityCompressionCodec.NONE -> infoBytes
                 UnityCompressionCodec.LZ4_BLOCK -> {
@@ -269,6 +287,9 @@ internal object UnityFsBundleRewriter {
                 }
                 UnityCompressionCodec.LZMA_ALONE ->
                     lzmaCompressUnityBlockInfo(infoBytes, rewriteLimits.maxLzmaMemoryBytes)
+            }
+            require(compressedInfo.size.toLong() <= compressedInfoUpperBound) {
+                "حجم فهرس UnityFS المضغوط تجاوز حد مساحة التخزين المتوقع."
             }
 
             // File layout (block info at start or at end), computed before
@@ -392,6 +413,31 @@ internal object UnityFsBundleRewriter {
             ?: error("ترويسة UnityFS غير صالحة.")
         require(header.signature == "UnityFS") { "إعادة البناء مدعومة لحزم UnityFS فقط." }
         return header to prefix.copyOf(header.headerSize)
+    }
+
+    private fun estimateBlockInfoBytes(
+        blockCount: Long,
+        nodes: List<UnityBundleNode>
+    ): Long {
+        require(blockCount > 0L)
+        var size = Math.addExact(24L, Math.multiplyExact(blockCount, 10L))
+        nodes.forEach { node ->
+            val pathBytes = node.path.toByteArray(Charsets.UTF_8).size.toLong()
+            size = Math.addExact(size, Math.addExact(21L, pathBytes))
+        }
+        return size
+    }
+
+    private fun estimateCompressedBlockInfoBytes(
+        infoBytes: Long,
+        codec: UnityCompressionCodec
+    ): Long = when (codec) {
+        UnityCompressionCodec.NONE -> infoBytes
+        UnityCompressionCodec.LZ4_BLOCK ->
+            Math.addExact(infoBytes, Math.addExact(infoBytes / 255L, 16L))
+        // Conservative bound for the raw LZMA1 block-info encoder output.
+        UnityCompressionCodec.LZMA_ALONE ->
+            Math.addExact(Math.multiplyExact(infoBytes, 2L), 64L)
     }
 
     private fun buildBlockInfo(
