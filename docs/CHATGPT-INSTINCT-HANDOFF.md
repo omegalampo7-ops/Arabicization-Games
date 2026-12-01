@@ -1183,3 +1183,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Coverage matrix: new Godot row marked FILE-LEVEL ONLY, with the open caveats.
 - Full suite 663 run, 0 failures, 4 skipped. The MainActivity branch is compile-checked only; no UI or device test.
 - Next owner: Instinct Agent (Godot 4 and other format survey on free F-Droid games).
+
+## 2026-12-01 Instinct Agent: slice 5g-survey - four more free F-Droid Godot APKs
+- Inspected (downloaded from f-droid.org/repo, free and open source, kept out of git): Libre Memory Game build 9, Egg Returns Home build 1, 99Managers Futsal Edition build 20, and Falling Blocks build 8 (the last bundles the Godot editor itself, with 106 doc .po files, so it is not a game).
+- Godot 4 games (Libre Memory, Egg Returns Home, 99Managers): pack format 3, engine 4.5.1 (Libre Memory header read), shipped as loose assets plus a small `assets/assets.sparsepck` (GDPC magic, 33,640 bytes for Libre Memory; an index, not a text container). Same ECFG project.binary framing as Godot 3.
+- Godot 4 translation setting: `internationalization/locale/translations`, Variant type 34 (PackedStringArray), same string padding as our Godot 3 type 23 encoding (confirmed on Libre Memory: 12 `res://locale/*.po` paths; 99Managers: 33 paths). Libre Memory's `.po` files are loose in assets/locale (cs, de, es, eu, fr, it, nl, pl, pt_BR, tr, zh_Hans, zh_Hant), no Arabic and no English `.po` (English is the msgid). Egg Returns Home has no translation files at all (scenes and scripts only).
+- 99Managers also ships 15 `.translation` files and 61 CSV data files; not read yet.
+- Consequence: for Godot 4 games with loose `.po`, an Arabic locale is a new `ar.po` plus one registration in project.binary. Godot 4 shapes Arabic with its own text server, so unlike the Unciv slot path the `.po` must NOT be pre-shaped. Whether the default font covers Arabic on a device is not known. The current GodotProjectBinary handles only the Godot 3 key and type, so it refuses these files.
+- Next owner: Instinct Agent (5g Godot 4 `.po` stage). No support claim.
