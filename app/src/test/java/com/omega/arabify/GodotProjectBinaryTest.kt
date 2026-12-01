@@ -39,6 +39,10 @@ class GodotProjectBinaryTest {
             val before = GodotProjectBinary.parse(data)!!
             assertEquals(32, before.size)
             assertEquals(4, GodotProjectBinary.translations(data)!!.size)
+            assertEquals("res://assets/i18n/UltimateTossi18n.de.translation", GodotProjectBinary.translations(data)!!.first())
+            // decode then encode must reproduce the original setting bytes exactly
+            val orig = before.first { it.key == GodotProjectBinary.TRANSLATIONS_KEY }.value
+            assertArrayEquals(orig, GodotProjectBinary.encodeStringArray(GodotProjectBinary.translations(data)!!))
             assertArrayEquals(data, GodotProjectBinary.write(before)) // byte-exact round trip
             val ar = "res://assets/i18n/UltimateTossi18n.ar.translation"
             val patched = GodotProjectBinary.withTranslation(data, ar)!!
@@ -72,6 +76,9 @@ class GodotProjectBinaryGodot4Test {
             val before = GodotProjectBinary.parse(data)!!
             assertEquals(25, before.size)
             assertEquals(12, GodotProjectBinary.translations(data)!!.size)
+            assertEquals("res://locale/fr.po", GodotProjectBinary.translations(data)!!.first())
+            val orig4 = before.first { it.key == GodotProjectBinary.TRANSLATIONS_KEY_GODOT4 }.value
+            assertArrayEquals(orig4, GodotProjectBinary.encodeStringArray(GodotProjectBinary.translations(data)!!, 34))
             assertArrayEquals(data, GodotProjectBinary.write(before))
             val patched = GodotProjectBinary.withTranslation(data, "res://locale/ar.po")!!
             val after = GodotProjectBinary.parse(patched)!!

@@ -11,7 +11,7 @@ import java.nio.ByteOrder
  * Ball2Box build 68 file: "ECFG", u32 count, then per setting a u32-length key
  * and a u32-length encoded Variant. `locale/translations` is a
  * POOL_STRING_ARRAY (Variant type 23): u32 type, u32 count, then per string a
- * u32 length, UTF-8 bytes, zero padding to 4 bytes. Anything unexpected
+ * u32 length (counting a terminating NUL), UTF-8 bytes plus NUL, zero padding to 4 bytes. Anything unexpected
  * returns null so the caller keeps the original file.
  */
 internal object GodotProjectBinary {
@@ -69,7 +69,9 @@ internal object GodotProjectBinary {
             repeat(n) {
                 val l = b.getInt(p); p += 4
                 if (l < 0 || p + l > value.size) return null
-                out += String(value, p, l, Charsets.UTF_8)
+                // Godot stores the length including the terminating NUL byte.
+                if (l < 1 || value[p + l - 1].toInt() != 0) return null
+                out += String(value, p, l - 1, Charsets.UTF_8)
                 p += l + (4 - l % 4) % 4
             }
             return if (p == value.size) out else null
@@ -83,7 +85,7 @@ internal object GodotProjectBinary {
         fun int(v: Int) { out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array()) }
         int(variantType); int(values.size)
         for (v in values) {
-            val bytes = v.toByteArray(Charsets.UTF_8)
+            val bytes = v.toByteArray(Charsets.UTF_8) + byteArrayOf(0)
             int(bytes.size); out.write(bytes)
             repeat((4 - bytes.size % 4) % 4) { out.write(0) }
         }
