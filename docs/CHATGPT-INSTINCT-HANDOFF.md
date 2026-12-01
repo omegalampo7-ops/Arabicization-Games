@@ -1126,3 +1126,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Glyph quads use per-glyph bearings, so placement on the baseline follows the Amiri outlines. The open risk is line spacing and bounds: multi-line Arabic text may be tighter than Amiri's natural spacing and tall marks may overlap adjacent lines or exceed a masked or auto-sized text box. FaceInfo is left unchanged on purpose because the same asset still renders Latin glyphs with Liberation metrics.
 - Measured by reading files only. No on-device rendering. No support claim. Fallback chain and device rendering remain unverified.
 - Next owner: Instinct Agent (fallback-chain read, Flappy Bappy end-to-end).
+
+## 2026-12-01 Instinct Agent: slice 4g - fallback chains read (no code change)
+- Read from the pre-patch payloads of the 6 static assets (each 250 glyphs, 250 characters, legacy fallback count 0). Each asset lists exactly one fallback TMP asset: NeonDrop resources.assets 1379 and 1380 point to fileId 2 pathId 23 (an external file, not read); sharedassets0 pids 22, 24, 25 point to local pid 23, which is not one of the patched assets. Flappy Bappy pid 23 points to local pid 22, also unpatched.
+- Meaning: the patched assets now carry the Arabic glyphs themselves, so lookup does not depend on the fallback. Whether the fallback targets hold Arabic was not read, and fallback order was not exercised at runtime.
+- File reading only. No on-device rendering. No support claim. Still open: the Flappy Bappy end-to-end through localize() (needs an Android Context harness) and device rendering.
+- Next owner: Instinct Agent.
