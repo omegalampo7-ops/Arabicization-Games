@@ -1091,3 +1091,9 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Real test (NeonDrop data.unity3d, pid 1379): output bundle decodes, TMP reread shows atlasHeight 2048 and 250+125 glyphs, Texture2D reread shows height 2048 with stream offset 2104384 inside the new resS, the alif glyph centre pixel read through the new texture offset is bright, the old atlas region is intact. Bundle 10,086,297 -> 10,785,845 bytes. RealAtlasSdfCalibrationTest 5/5.
 - NOT done: Material _TextureWidth/_TextureHeight (unchecked whether the shader path cares), wiring into UnityMonoLocalizer's IL2CPP/static lane and APK repack/sign flow, Flappy Bappy run, fallback-chain choice, on-device rendering. FaceInfo metrics are Liberation's while outlines are Amiri's: vertical layout unverified. No support claim; file-level evidence only.
 - Commit 3dc646e. Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 5b - bundle patch round trip on both pinned games
+
+- Same patch + from-scratch reread now passes on Flappy Bappy (static LiberationSans SDF pid 23 in sharedassets0.assets): bundle 1,639,046 -> 2,477,128 bytes, atlas appended at resS offset 1588336, 250+125 glyphs, height 2048, alif centre bright, original resS bytes kept as an exact prefix. NeonDrop unchanged (10,086,297 -> 10,785,845). RealAtlasSdfCalibrationTest 6/6 with both APKs. Commit 852eeff.
+- Still NOT done: material _TextureWidth/_TextureHeight check, wiring into the localizer's static lane + APK repack, fallback/line-metrics verification, on-device rendering. File-level evidence only; no support claim.
+- Next owner: Instinct.
