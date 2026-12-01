@@ -3,7 +3,9 @@ package com.omega.arabify
 import java.io.File
 import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -237,6 +239,102 @@ class RealIl2cppGamePipelineTest {
                 assertEquals("${info.name} dynamic free rects", 1, tables.freeGlyphRects.size)
                 assertEquals(UnityTmpStaticFontTables.Rect(0, 0, 511, 511), tables.freeGlyphRects[0])
             }
+        }
+    }
+
+    @Test
+    fun staticTmpWriterRoundTripsAndAppendsOnRealAssets() {
+        // Slice 4b: the splice writer must reproduce a real static payload
+        // byte for byte when nothing is appended, and must produce a payload
+        // the reader accepts with the two tables grown when Arabic glyphs and
+        // characters are appended. Everything else in the payload stays
+        // untouched until the atlas stage owns it.
+        val payloads = tmpPayloads(
+            fixtureApk("ARABIFY_NEONDROP_APK", "../build/unity6-game-inputs/NeonDrop.apk")
+        ).filter { it.first.population == UnityTmpFontAssetInspector.AtlasPopulation.STATIC }
+        assertEquals(5, payloads.size)
+
+        payloads.forEach { (info, payload) ->
+            val tables = UnityTmpStaticFontTables.parse(payload, info.modeOffset, true)
+            assertNotNull("tables must parse for ${info.name}", tables)
+            tables!!
+
+            val unchanged = UnityTmpStaticFontTableWriter.appendGlyphsAndCharacters(
+                payload, tables, true, emptyList(), emptyList()
+            )
+            assertNotNull(unchanged)
+            assertArrayEquals(
+                "empty append must reproduce the payload byte for byte",
+                payload, unchanged
+            )
+
+            val newGlyphIndexes = tables.glyphs.map { it.index }.toSet()
+            val firstIndex = newGlyphIndexes.max() + 1
+            val newGlyphs = listOf(
+                UnityTmpStaticFontTables.Glyph(
+                    index = firstIndex, width = 12f, height = 20f, bearingX = 1f,
+                    bearingY = 18f, advance = 14f, rectX = 0, rectY = 0,
+                    rectWidth = 12, rectHeight = 20, scale = 1f, atlasIndex = 0,
+                    classDefinitionType = 0,
+                ),
+                UnityTmpStaticFontTables.Glyph(
+                    index = firstIndex + 1, width = 10f, height = 20f, bearingX = 1f,
+                    bearingY = 18f, advance = 12f, rectX = 0, rectY = 0,
+                    rectWidth = 10, rectHeight = 20, scale = 1f, atlasIndex = 0,
+                    classDefinitionType = 0,
+                ),
+            )
+            val newCharacters = listOf(
+                UnityTmpStaticFontTables.Character(1, 0xFE8E, firstIndex, 1f),
+                UnityTmpStaticFontTables.Character(1, 0xFE8F, firstIndex + 1, 1f),
+            )
+            val grown = UnityTmpStaticFontTableWriter.appendGlyphsAndCharacters(
+                payload, tables, true, newGlyphs, newCharacters
+            )
+            assertNotNull("append must succeed for ${info.name}", grown)
+            grown!!
+            assertEquals(
+                payload.size + newGlyphs.size * UnityTmpStaticFontTables.GLYPH_RECORD_BYTES +
+                    newCharacters.size * UnityTmpStaticFontTables.CHARACTER_RECORD_BYTES,
+                grown.size
+            )
+            val reread = UnityTmpStaticFontTables.parse(grown, info.modeOffset, true)
+            assertNotNull("grown payload must read back", reread)
+            reread!!
+            assertEquals(252, reread.glyphs.size)
+            assertEquals(252, reread.characters.size)
+            assertEquals(grown.size, reread.endOffset)
+            assertEquals(
+                "appended glyphs keep their metrics",
+                newGlyphs[0].advance, reread.glyphs[reread.glyphs.size - 2].advance, 0.0001f
+            )
+            assertEquals(newGlyphs[1].index, reread.glyphs.last().index)
+            assertEquals(
+                "appended characters keep their unicode",
+                0xFE8F, reread.characters.last().unicode
+            )
+            assertEquals(tables.atlasWidth, reread.atlasWidth)
+            assertEquals(tables.usedGlyphRects, reread.usedGlyphRects)
+            assertEquals(tables.freeGlyphRects, reread.freeGlyphRects)
+            assertEquals(tables.glyphPairAdjustmentRecords, reread.glyphPairAdjustmentRecords)
+            assertEquals(tables.legacyFaceInfoName, reread.legacyFaceInfoName)
+
+            assertNull(
+                UnityTmpStaticFontTableWriter.appendGlyphsAndCharacters(
+                    payload, tables, true,
+                    listOf(newGlyphs[0].copy(index = tables.glyphs[0].index)), emptyList()
+                )
+            )
+            assertNull(
+                UnityTmpStaticFontTableWriter.appendGlyphsAndCharacters(
+                    payload, tables, true, emptyList(),
+                    listOf(
+                        UnityTmpStaticFontTables.Character(
+                            1, tables.characters[0].unicode, 1L, 1f
+                        )
+                    )
+                )
+            )
         }
     }
 

@@ -68,6 +68,8 @@ internal object UnityTmpStaticFontTables {
     data class Rect(val x: Int, val y: Int, val width: Int, val height: Int)
 
     data class Tables(
+        /** Payload offset of the m_AtlasPopulationMode int this parse started from. */
+        val modeOffset: Int,
         val internalDynamicOs: Boolean,
         val glyphs: List<Glyph>,
         val characters: List<Character>,
@@ -384,6 +386,7 @@ internal object UnityTmpStaticFontTables {
         if (offset != payload.size) return null
 
         return Tables(
+            modeOffset = modeOffset,
             internalDynamicOs = internalDynamicOs,
             glyphs = glyphs,
             characters = characters,
