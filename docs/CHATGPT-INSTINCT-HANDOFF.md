@@ -1067,3 +1067,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: RealAtlasSdfCalibrationTest 2/2 (env-gated on ARABIFY_NEONDROP_APK). Commit 13bdc46.
 - NOT done: writing the grown pixels into the resS member and bundle (UnityFsBundleRewriter integration), TMP payload size change inside the serialized file (+16 bytes shifts later objects), material texture height, Arabic glyph records, in-game proof. No support claim.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 3b - generic object payload replacer
+
+- UnitySerializedObjectReplacer.replacePayload swaps one object's payload in a SerializedFile, reusing the proven text/font patcher offset-shift routines. Size delta must be a multiple of 16 (alignment), the output is re-inspected, and every other object must read back byte-identical, otherwise nothing is written (temp file + atomic move).
+- Real test on NeonDrop resources.assets: TMP asset pid 1379 grown to 2048 (+16 bytes, file +16) then Texture2D pid 13 patched to 2048 height/new stream offset (same size). Reread: atlas height 2048, glyph table unchanged, texture height 2048. A non-multiple-of-16 replacement is refused.
+- RealAtlasSdfCalibrationTest 3/3 (env-gated). Commit 02b1926.
+- NOT done: resS member rewrite with the grown pixels and bundle rewrite (UnityFsBundleRewriter.rewriteNodes), material texture-size properties, Arabic glyph records and pixels, wiring into the Unity pipeline for the static lane, in-game proof. No support claim.
+- Next owner: Instinct.
