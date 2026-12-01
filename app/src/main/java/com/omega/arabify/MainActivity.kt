@@ -557,6 +557,7 @@ private fun ArabifyApp(context: Context) {
     appendLine("تحذيرات احتمال تجاوز العرض (تقدير آلي وليس قياس خط فعلي): ${report.fitWarnings}")
     report.fitWarningSamples.forEach { appendLine("  " + it) }
    }
+   formatTmpStaticAtlasEvidence(report)?.let { appendLine(it) }
   }
   assetError?.let { appendLine("خطأ تعريب الملفات: $it") }
   if(localizeBusy) appendLine("حالة التعريب: ${localizationProgress.first}/${localizationProgress.second}")
@@ -884,6 +885,9 @@ private fun ArabifyApp(context: Context) {
          assetReport?.let { report ->
           Text("الملفات: ${report.filesTranslated} / ${report.filesDiscovered} • النصوص المترجمة: ${report.stringsTranslated} • المتروكة: ${report.stringsSkipped}",color=ArabifyPalette.success,fontSize=13.sp)
           if((report.bundleStringsTranslated ?: 0) > 0) Text("منها داخل حزم UnityFS: ${report.bundleFilesTranslated} ملف نصي، ${report.bundleStringsTranslated} نصًا مترجمًا.",color=ArabifyPalette.success,fontSize=11.sp)
+          formatTmpStaticAtlasEvidence(report)?.let {
+           Text(it,color=ArabifyPalette.warningText,fontSize=11.sp)
+          }
           if(report.outputApk.extension=="zip") {
            ArabifyCtaButton("الخطوة الأخيرة: حفظ ZIP مجموعة Split المعربة",onClick={saveZipLauncher.launch("arabify_splitset_arabic.zip")})
            Text("ثبّت المجموعة من قسم الاستعادة أدناه؛ سيُرسل كل ملفات APK إلى مُثبّت Android في جلسة واحدة.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
