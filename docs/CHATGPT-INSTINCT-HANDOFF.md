@@ -981,3 +981,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Suite 615 green.
 - Next slices: (2) wire the merge stage to refuse/prefer on coversShapedForms so a TMP-targeted merge never picks Cairo/Tajawal/Almarai silently; (3) dynamic TMP end-to-end on a pinned game (fallback asset gets Arabic via merged font; verify bytes + ideally on-device render); (4) atlas regeneration design (SDF rasterize + repack + glyph/character table rewrite) proven on the pinned games.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 2 of static TMP atlas arc - merge stage refuses non-covering fonts
+
+- Slice 2: UnityFontCoverageApkLocalizer.tryMergeFontsInApk now requires the catalog font to cover every codepoint ArabicShaper.emittedCodepoints produces (125, U+FE80-FEFC), not just the broad Arabic core. A font like Cairo or Tajawal (Arabic core yes, isolated presentation forms no) would previously pass the guard and merge, then drop those glyphs silently at render time because Unity text engines do not shape Arabic.
+- Where the selection already was safe (verified, unchanged): ArabicFontCatalog.match and FontSelector both gate candidates on the declared supportsPresentationForms flag, the declared flags match the measured real files (true: Amiri, Noto Naskh, Rooyin regular/bold; false: Cairo, Tajawal x2, Almarai x2), and both the catalog test and FontSelectorTest already assert declaration against actual file cmaps. The Unity pipeline hardcodes amiri-regular as the merge source at both call sites in UnityMonoLocalizer, and Amiri covers the full set. The gap was the guard at the merge boundary itself, which any future font swap or TMP-targeted merge would hit.
+- New test rejectsCatalogFontMissingPresentationForms drives the refusal with the real bundled Cairo file and asserts the Arabic error message; existing Amiri-based merges are unaffected.
+- Suite 616 green (was 615). IL2CPP real-game lane 5/5 on NeonDrop + Flappy Bappy with the new guard active.
+- Next slices: (3) dynamic TMP end-to-end on a pinned game (fallback asset gets Arabic via merged font; verify bytes + ideally on-device render); (4) atlas regeneration design (SDF rasterize + repack + glyph/character table rewrite) proven on the pinned games.
+- Next owner: Instinct.
