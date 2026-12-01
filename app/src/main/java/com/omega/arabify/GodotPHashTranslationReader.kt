@@ -16,7 +16,16 @@ import java.nio.ByteOrder
  */
 internal object GodotPHashTranslationReader {
     data class Entry(val keyHash: Long, val value: String)
-    data class Translation(val locale: String?, val entries: List<Entry>, val hashTable: IntArray, val bucketTable: IntArray) {
+    data class Translation(
+        val locale: String?,
+        val entries: List<Entry>,
+        val hashTable: IntArray,
+        val bucketTable: IntArray,
+        /** Byte offset of the single internal resource inside the file. */
+        val resourceOffset: Int = -1,
+        /** The file's property-name table (indices used by property records). */
+        val propertyNames: List<String> = emptyList(),
+    ) {
         /** Verifies a candidate key the way Godot does (two hashes) and returns its value. */
         fun lookup(key: String): String? {
             if (hashTable.isEmpty()) return null
@@ -108,7 +117,7 @@ internal object GodotPHashTranslationReader {
                     entries += Entry(key, String(bytes, Charsets.UTF_8).trimEnd('\u0000'))
                 }
             }
-            return Translation(locale, entries, ht, bt)
+            return Translation(locale, entries, ht, bt, offset, names)
         } catch (_: IllegalArgumentException) {
             return null
         } catch (_: IndexOutOfBoundsException) {
