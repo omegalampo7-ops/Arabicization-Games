@@ -973,3 +973,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - STATIC TMP assets: atlases are baked and effectively full (rect coords reach y=922+19 of 1024 in NeonDrop's main atlas); Arabic support would require full SDF atlas regeneration (rasterizer + repacker + glyph/character/feature table rewrite + texture re-encode) - a major subsystem. Stays honestly unsupported; scope decision belongs to Omega.
 - Net coverage statement for Unity 6 TMP games today: text rendered through the dynamic fallback can be Arabized; text on static atlases (the majority of UI text on both pinned games) cannot, until/unless atlas regeneration is built.
 - Next owner: Omega (scope decision on static atlas regeneration), then Instinct.
+
+## 2026-12-01 - Instinct: slice 1 of static TMP atlas arc - shaped-forms coverage check (see commit log)
+
+- Omega (via main) ruled static SDF atlas regeneration IN SCOPE: staged tested slices, no support claims until implemented and tested on the pinned games.
+- Slice 1 (dynamic-path prerequisite): ArabicFontAnalyzer now reports coversShapedForms/missingShapedForms against ArabicShaper.emittedCodepoints (125 codepoints, U+FE80-FEFC) and rank() prefers full coverage. Real catalog measurement (cmap, pinned in tests): Amiri, Noto Naskh, Rooyin regular+bold COVER; Cairo, Tajawal x2, Almarai x2 LACK the isolated forms. The cmap parser now walks an arbitrary wanted set (base Arabic set behavior unchanged).
+- Suite 615 green.
+- Next slices: (2) wire the merge stage to refuse/prefer on coversShapedForms so a TMP-targeted merge never picks Cairo/Tajawal/Almarai silently; (3) dynamic TMP end-to-end on a pinned game (fallback asset gets Arabic via merged font; verify bytes + ideally on-device render); (4) atlas regeneration design (SDF rasterize + repack + glyph/character table rewrite) proven on the pinned games.
+- Next owner: Instinct.
