@@ -454,7 +454,7 @@ private fun ArabifyApp(context: Context) {
      // Loose-asset Godot 3 games with binary translations get a tolerant stage
      // first (patched-file evidence only); any refusal falls through to the
      // normal planner chain below.
-     val godotReport=if(scan.engine==GameEngine.GODOT) GodotApkLocalizer.localizeAndSign(context,input!!,unsigned,signed,offlineTranslator) else null
+     val godotReport=if(scan.engine==GameEngine.GODOT) (GodotApkLocalizer.localizeAndSign(context,input!!,unsigned,signed,offlineTranslator) ?: GodotPoApkLocalizer.localizeAndSign(context,input!!,unsigned,signed,offlineTranslator)) else null
      if(godotReport!=null) {
       godotReport
      } else if(scan.engine==GameEngine.UNITY) {
