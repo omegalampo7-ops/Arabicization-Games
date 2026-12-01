@@ -1,0 +1,55 @@
+package com.omega.arabify
+
+import java.io.File
+import java.util.zip.ZipFile
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+class GodotProjectBinaryTest {
+    private fun sample(translations: List<String>?): ByteArray {
+        val settings = mutableListOf(
+            GodotProjectBinary.Setting("application/config/name", GodotProjectBinary.encodeStringArray(listOf("x"))),
+        )
+        if (translations != null) settings += GodotProjectBinary.Setting(GodotProjectBinary.TRANSLATIONS_KEY, GodotProjectBinary.encodeStringArray(translations))
+        return GodotProjectBinary.write(settings)
+    }
+
+    @Test fun roundTripsAndAddsPathWithPadding() {
+        val data = sample(listOf("res://a.translation"))
+        val patched = GodotProjectBinary.withTranslation(data, "res://b.ar.translation")!!
+        assertEquals(listOf("res://a.translation", "res://b.ar.translation"), GodotProjectBinary.translations(patched))
+        assertArrayEquals(data, GodotProjectBinary.withTranslation(data, "res://a.translation"))
+    }
+
+    @Test fun refusesMissingSettingOrBadFile() {
+        assertNull(GodotProjectBinary.withTranslation(sample(null), "res://x"))
+        assertNull(GodotProjectBinary.parse("nope".toByteArray()))
+        assertNull(GodotProjectBinary.parse("ECFG".toByteArray() + byteArrayOf(5, 0, 0, 0)))
+    }
+
+    @Test fun patchesTheRealBall2BoxProjectBinary() {
+        val path = System.getenv("ARABIFY_BALL2BOX_APK")
+        assumeTrue("ARABIFY_BALL2BOX_APK not set", path != null)
+        ZipFile(File(path!!)).use { zip ->
+            val data = zip.getInputStream(zip.getEntry("assets/project.binary")).use { it.readBytes() }
+            val before = GodotProjectBinary.parse(data)!!
+            assertEquals(32, before.size)
+            assertEquals(4, GodotProjectBinary.translations(data)!!.size)
+            assertArrayEquals(data, GodotProjectBinary.write(before)) // byte-exact round trip
+            val ar = "res://assets/i18n/UltimateTossi18n.ar.translation"
+            val patched = GodotProjectBinary.withTranslation(data, ar)!!
+            val after = GodotProjectBinary.parse(patched)!!
+            assertEquals(before.size, after.size)
+            before.zip(after).forEach { (a, b) ->
+                assertEquals(a.key, b.key)
+                if (a.key != GodotProjectBinary.TRANSLATIONS_KEY) assertArrayEquals(a.value, b.value)
+            }
+            assertEquals(5, GodotProjectBinary.translations(patched)!!.size)
+            assertEquals(ar, GodotProjectBinary.translations(patched)!!.last())
+        }
+    }
+}
