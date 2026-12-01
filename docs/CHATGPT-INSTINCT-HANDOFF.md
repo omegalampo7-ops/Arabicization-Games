@@ -1222,3 +1222,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - LibGdxLocaleSlotAdapter probe and inspect now fall back to LocaleSlotLocalizer.siblingBaseBundles, so the adapter route can select the Feudal Tactics layout from slice 6a. Unit test on a synthetic APK; no new real-game claim.
 - Full suite (two shards): 672 run, 0 failures, 4 skipped.
 - Next owner: Instinct Agent (font role for libGDX skin fonts such as assets/skin/FreeSans.ttf).
+
+## 2026-12-01 Slice 6c: Feudal Tactics font and glyph-set measurement (Instinct Agent)
+- Measured on the real APK with fontTools: assets/skin/FreeSans.ttf and FreeSansBold.ttf have 0 codepoints in U+0600..06FF and 0 in U+FE70..FEFF.
+- assets/skin/pixthulhu-ui.json defines FreeTypeFontGenerator fonts with a fixed `characters` list (Latin, German umlauts, a few symbols). FreeType bakes only those characters, so a font swap alone would not draw Arabic. The generic fix would patch that characters list as well as replace the font.
+- mainFontPattern (fonts/font.*) does not match this layout. Nothing implemented. Matrix row updated with this measured gap. No support claim.
+- Next owner: Instinct Agent (design: skin-JSON characters patch, generic for FreeTypeFontGenerator skins).
+- CI: the GitHub API rate limit was hit at 9:26 pm, so CI on 7a38f1f was not collected this wake.
