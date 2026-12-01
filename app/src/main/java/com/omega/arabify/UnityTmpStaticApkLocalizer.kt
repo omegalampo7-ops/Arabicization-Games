@@ -112,6 +112,7 @@ internal object UnityTmpStaticApkLocalizer {
         entries: List<ZipEntry>,
         replacements: Map<String, File>,
         limits: RebuildLimits,
+        additions: Map<String, File> = emptyMap(),
     ): Long {
         require(limits.maxEntries in 1..MAX_ENTRIES)
         require(limits.maxSingleEntryBytes > 0L)
@@ -160,6 +161,17 @@ internal object UnityTmpStaticApkLocalizer {
         require(replacements.keys.all { it in names }) {
             "عنصر الاستبدال غير موجود داخل APK."
         }
+        additions.forEach { (name, file) ->
+            require(isSafeApkEntryName(name) && !name.endsWith("/") && !AndroidAssetLocalizer.isOldSignature(name)) {
+                "مسار عنصر مضاف غير آمن: " + name
+            }
+            require(name !in names) { "العنصر المضاف موجود مسبقًا: " + name }
+            require(file.isFile && file.length() <= limits.maxSingleEntryBytes) { "ملف العنصر المضاف غير صالح: " + name }
+            totalBytes = Math.addExact(totalBytes, file.length())
+            require(totalBytes <= limits.maxTotalBytes) {
+                "الحجم الإجمالي المفكوك لـ APK يتجاوز الحد الآمن."
+            }
+        }
         return totalBytes
     }
 
@@ -178,6 +190,7 @@ internal object UnityTmpStaticApkLocalizer {
         outputApk: File,
         replacements: Map<String, File>,
         limits: RebuildLimits = RebuildLimits(),
+        additions: Map<String, File> = emptyMap(),
     ) {
         require(inputApk.isFile) { "ملف APK الأصلي غير موجود." }
         require(inputApk.canonicalFile != outputApk.canonicalFile) {
@@ -194,7 +207,7 @@ internal object UnityTmpStaticApkLocalizer {
             require(entries.size < limits.maxEntries) { "عدد عناصر APK يتجاوز الحد الآمن." }
             entries += all.nextElement()
         }
-        val outputBytes = validateArchiveEntries(entries, replacements, limits)
+        val outputBytes = validateArchiveEntries(entries, replacements, limits, additions)
         require(BoundedArchiveInput.hasSufficientSpace(
             parent.usableSpace,
             outputBytes,
@@ -233,6 +246,12 @@ internal object UnityTmpStaticApkLocalizer {
                         copiedArchiveBytes = Math.addExact(copiedArchiveBytes, copied)
                     }
                     out.closeEntry()
+                }
+                additions.forEach { (name, file) ->
+                    out.putNextEntry(ZipEntry(name))
+                    file.inputStream().buffered().use { it.copyTo(out) }
+                    out.closeEntry()
+                    copiedArchiveBytes = Math.addExact(copiedArchiveBytes, file.length())
                 }
             }
             require(copiedArchiveBytes == outputBytes) {
