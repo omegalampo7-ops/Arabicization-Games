@@ -1191,3 +1191,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - 99Managers also ships 15 `.translation` files and 61 CSV data files; not read yet.
 - Consequence: for Godot 4 games with loose `.po`, an Arabic locale is a new `ar.po` plus one registration in project.binary. Godot 4 shapes Arabic with its own text server, so unlike the Unciv slot path the `.po` must NOT be pre-shaped. Whether the default font covers Arabic on a device is not known. The current GodotProjectBinary handles only the Godot 3 key and type, so it refuses these files.
 - Next owner: Instinct Agent (5g Godot 4 `.po` stage). No support claim.
+
+## 2026-12-01 Slice 5g: Godot 4 ar.po stage (Instinct Agent)
+- Commits: 34babf6 (project.binary Godot 4 key type 34), 4b734ca (NUL fix), 6260e22 (GodotPoApkLocalizer), plus the MainActivity wiring commit.
+- Finding: my earlier Godot 3 project.binary string-array encoding omitted the terminating NUL Godot writes, so patched path entries were one byte short. Earlier tests were self-consistent and never compared with real bytes. Tests now assert decode then encode reproduces the real bytes.
+- The Godot 4 ar.po is unshaped on purpose, because Godot 4 shapes Arabic itself.
+- Evidence is patched-file only (Libre Memory: 34 msgids, 33 translated with a fake translator, 452 other entries identical). No device verification, no support claim. Font coverage and locale selection are unknown.
+- Full suite: 667 run, 0 failures, 4 skipped.
+- Next owner: Instinct Agent (99Managers .translation and CSV survey).
