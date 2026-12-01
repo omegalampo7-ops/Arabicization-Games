@@ -1075,3 +1075,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - RealAtlasSdfCalibrationTest 3/3 (env-gated). Commit 02b1926.
 - NOT done: resS member rewrite with the grown pixels and bundle rewrite (UnityFsBundleRewriter.rewriteNodes), material texture-size properties, Arabic glyph records and pixels, wiring into the Unity pipeline for the static lane, in-game proof. No support claim.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 4 - atlas builder (pure bytes)
+
+- Object replacer now pads to 8-byte object alignment, so any payload size works (odd-size test passes). Commit fix before this one.
+- Measured cell convention on real NeonDrop data: used rect = glyph rect grown by padding+1 left/bottom and padding right/top (H: glyph 495,407,48,59 -> used 485,397,67,78). The builder follows it: cell = bitmap + 1, bitmap window at cell+1, glyph rect = cell + padding + 1.
+- UnityTmpStaticAtlasBuilder.build(tmpPayload, atlas, fontBytes, codepoints, newHeight): grows atlas, rasterizes SDFs from the TrueType font (Amiri catalog), packs, writes pixels, appends glyph/character records, updates used/free pools (replaceRectPools). Pure bytes in and out.
+- Real test on NeonDrop LiberationSans SDF (pid 1379 + atlas pid 13): all 125 shaped codepoints (ArabicShaper.emittedCodepoints) added, 0 skipped; glyph/char counts +125; old records and old used rects unchanged; no old atlas pixel changed outside the new cells; new glyph rects inside the 1024x2048 atlas and pairwise disjoint; alif centre bright, beside it dark. Eyeballed the dumped atlas: real Arabic SDF letters (artifact only, /tmp, not uploaded).
+- NOT done: writing atlas bytes into the resS member and the Texture2D/TMP objects into the bundle (compose replacer + rewriteNodes), material _TextureHeight check, wiring into the static lane of the pipeline, on-device Arabic. Glyph metrics (Liberation FaceInfo with Amiri outlines) are unverified in rendering. No support claim.
+- Commit 3bcb917. Next owner: Instinct.
