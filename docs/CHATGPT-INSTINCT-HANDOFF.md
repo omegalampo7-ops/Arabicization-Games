@@ -1051,3 +1051,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Plan (not implemented): grow the Alpha8 atlas upward. Rows are bottom-up, so doubling the height to 2048 leaves the old pixels as a byte-identical prefix; add one free rect (0,1024,1024,1024), update m_AtlasHeight and the Texture2D height/size/stream size, patch the resS member (UnityFsBundleRewriter) and the material _TextureHeight. Alternative is a second Texture2D page via multi-atlas PPtrs, which needs a new object. Choosing the first because it avoids creating serialized objects. Unverified until a real round trip is tested.
 - Suite: packer tests 3/3, lane 9/9 with both APKs. Commit c78819b.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 4d part 2 - atlas height growth (TMP payload side)
+
+- UnityTmpAtlasGrowth.growHeight rewrites only m_AtlasHeight (usedRectsOffset - 16) and appends one free rect (0, oldH, width, newH-oldH) to the free list; the result is re-read and must equal the original tables plus that rect, or null is returned. growAlpha8 appends zero rows on top (old bytes stay a prefix, rows are bottom-up).
+- Real lane: all 5 NeonDrop static assets and the Flappy Bappy one grow 1024x1024 -> 1024x2048, payload +16 bytes, and 150 Arabic-sized bitmaps then place 150/150 (300 did not fit: 10 left over, so capacity is roughly 200 glyphs at this size; fine for the shaped-form set).
+- NOT done: the Texture2D side (height, completeImageSize, streaming size, resS member rewrite), material _TextureHeight, glyph/character records for Arabic, in-game proof. Nothing renders Arabic. No support claim.
+- Next: 4d part 3, Texture2D payload + resS rewrite on the real bundle (NeonDrop pid 13), then assemble glyph records from SdfRasterizer output and run end to end. Commit 0eea35f.
+- Next owner: Instinct.
