@@ -44,7 +44,7 @@ internal object ArabicVisualRenderCheck {
         """(?:topResumedActivity|mResumedActivity|ResumedActivity)\s*[:=].*?\bu\d+\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/"""
     )
     private val FOCUSED_WINDOW_PACKAGE = Regex(
-        """mCurrentFocus=Window\{[^}]*?\bu\d+\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/"""
+        """(?:mCurrentFocus=Window\{|mFocusedWindow=Window\{|mFocusedApp=(?:AppWindowToken|ActivityRecord)\{)[^}]*?\bu\d+\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)/"""
     )
 
     internal fun foregroundPackagesFromDumps(
@@ -60,7 +60,11 @@ internal object ArabicVisualRenderCheck {
         foreground: ForegroundPackages,
     ): Boolean = expectedPackageName.isNotBlank() &&
         foreground.activity == expectedPackageName &&
-        foreground.focusedWindow == expectedPackageName
+        // On some Android 15 emulator images dumpsys window omits mCurrentFocus
+        // during/after transitions even while dumpsys activity reports the game
+        // as top-resumed. The resumed activity is mandatory; a parsed, different
+        // focused package remains a hard rejection (dialogs/launcher overlays).
+        (foreground.focusedWindow == null || foreground.focusedWindow == expectedPackageName)
 
     private fun shellOutput(
         instrumentation: android.app.Instrumentation,
