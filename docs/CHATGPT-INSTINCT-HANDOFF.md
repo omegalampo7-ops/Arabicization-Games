@@ -1263,3 +1263,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
   - Jigsaw (io.gitlab.derjosef.jigsaw_10302, Godot): assets/ui/lang.{en,de,hu}.translation are Godot RSRC-wrapped OptimizedTranslation resources (magic RSRC, class name OptimizedTranslation), not the raw PHashTranslation layout my 5b reader handles. GodotApkLocalizer correctly refuses (returns null), so the fallback path is unaffected. project.binary lists the three files under internationalization/locale/translations.
 - Candidate slice 7a: an RSRC OptimizedTranslation reader and writer (hash_table, bucket_table, strings byte arrays) plus key recovery, then wire it into GodotApkLocalizer. Not started. No support claim.
 - Next owner: Instinct Agent.
+
+## 2026-12-01 Slice 7a part 1: Godot 4 RSRC OptimizedTranslation reader (Instinct Agent)
+- GodotPHashTranslationReader now also parses Godot 4 resources (RSRC major 4, format 6, class OptimizedTranslation, nil script property). The Godot 3 path is unchanged. Verified on the real Jigsaw APK (Godot 4.4 export): lang.de.translation has locale de and 12 entries; the hash lookup confirms INFORMATION and PUZZLE_SIZE. Env-gated test ARABIFY_JIGSAW_APK.
+- The product stage still refuses Jigsaw, correctly: (1) key recovery finds only 8 of 12 keys, because the exported GDScript (.gdc) is zstd-compressed (frame magic 28 b5 2f fd) and the missing keys live there; (2) GodotPHashTranslationWriter emits Godot 3 headers only. Guessing keys from values is not a generic mechanism and was not added.
+- Not done: a Godot 4 writer, a zstd decoder for .gdc, then wiring. No support claim, nothing patched on Jigsaw.
+- Full suite (two shards, env-gated tests on): 679 run, 0 failures, 4 skipped.
+- Next owner: Instinct Agent.

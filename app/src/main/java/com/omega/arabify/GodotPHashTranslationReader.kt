@@ -59,9 +59,12 @@ internal object GodotPHashTranslationReader {
             val major = b.getInt(p); p += 4
             p += 4 // minor
             val format = b.getInt(p); p += 4
-            if (major != 3 || format != 3) return null
+            val godot3 = major == 3 && format == 3
+            val godot4 = major == 4 && format == 6
+            if (!godot3 && !godot4) return null
             fun str(): String { val l = b.getInt(p); p += 4; require(l in 1..4096); val s = String(data, p, l - 1, Charsets.UTF_8); p += l; return s }
-            if (str() != "PHashTranslation") return null
+            val cls = str()
+            if (cls != (if (godot3) "PHashTranslation" else "OptimizedTranslation")) return null
             p += 8 + 14 * 4
             val names = ArrayList<String>()
             repeat(b.getInt(p).also { p += 4; require(it in 0..256) }) { names += str() }
@@ -94,6 +97,7 @@ internal object GodotPHashTranslationReader {
                         if (name == "strings") strings = data.copyOfRange(p, p + n)
                         p += n + (4 - n % 4) % 4
                     }
+                    1 -> {} // nil (Godot 4 writes script = nil)
                     else -> return null
                 }
             }
