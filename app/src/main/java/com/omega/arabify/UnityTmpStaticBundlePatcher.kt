@@ -15,6 +15,7 @@ internal object UnityTmpStaticBundlePatcher {
         val skipped: List<Int>,
         val newAtlasWidth: Int,
         val newAtlasHeight: Int,
+        val materialsPatched: Int,
         val outputBytes: Long,
     )
 
@@ -95,11 +96,34 @@ internal object UnityTmpStaticBundlePatcher {
             )
         ) return null
 
+        // Materials sharing the grown atlas carry _TextureHeight; keep them in step.
+        var current = step2
+        var materialsPatched = 0
+        val afterObjects = step2.inputStream().use { UnitySerializedFileInspector.inspect(it, step2.length()) }
+            ?: return null
+        afterObjects.objectTable!!.objects.filter { it.byteSize < 4096 }.forEach { o ->
+            val payload = UnityMonoBehaviourSceneText.readPayload(current, o) ?: return@forEach
+            val patched = UnityMaterialTextureSize.growHeight(
+                payload, atlasRef.pathId, texInfo.height, newHeight
+            ) ?: return null
+            if (patched === payload) return@forEach
+            val insp = current.inputStream().use { UnitySerializedFileInspector.inspect(it, current.length()) }
+                ?: return null
+            val next = File(workDir, "mat-${o.pathId}.assets")
+            if (!UnitySerializedObjectReplacer.replacePayload(
+                    current, next, insp.header, insp.typeTable ?: return null,
+                    insp.objectTable ?: return null, o.pathId, patched
+                )
+            ) return null
+            current = next
+            materialsPatched++
+        }
+
         UnityFsBundleRewriter.rewriteNodes(
             bundle, output,
-            mapOf(serializedNode.path to step2, resSNode.path to newResS),
+            mapOf(serializedNode.path to current, resSNode.path to newResS),
         )
 
-        return Report(built.addedUnicodes, built.skipped, built.atlasWidth, built.atlasHeight, output.length())
+        return Report(built.addedUnicodes, built.skipped, built.atlasWidth, built.atlasHeight, materialsPatched, output.length())
     }
 }

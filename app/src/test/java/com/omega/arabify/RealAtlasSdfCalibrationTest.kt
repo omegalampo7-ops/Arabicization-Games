@@ -352,6 +352,8 @@ class RealAtlasSdfCalibrationTest {
             )!!
             assertEquals(125, report.addedUnicodes.size)
             assertEquals(2048, report.newAtlasHeight)
+            println("MATERIALS patched ${report.materialsPatched} for $envName")
+            assertTrue("materials sharing the atlas must follow its height", report.materialsPatched >= 1)
             // reread the produced bundle from scratch
             val stream = File(dir, "out.stream")
             val decoded = stream.outputStream().use { UnityFsBundleDecoder.decode(out, it) }!!
@@ -374,6 +376,12 @@ class RealAtlasSdfCalibrationTest {
             )!!
             assertEquals(2048, tex.height)
             val resS = member(tex.streamPath)
+            val stillOld = objs.values.count { o ->
+                val pl = UnityMonoBehaviourSceneText.readPayload(assets, o)
+                pl != null && o.byteSize < 4096 &&
+                    UnityMaterialTextureSize.growHeight(pl, t.atlasTextures.single().pathId, 1024, 2048)?.let { it !== pl } ?: false
+            }
+            assertEquals("no material may still say 1024", 0, stillOld)
             assertTrue(tex.streamOffset + tex.streamSize <= resS.length())
             val atlas = ByteArray(tex.streamSize)
             java.io.RandomAccessFile(resS, "r").use { it.seek(tex.streamOffset); it.readFully(atlas) }
