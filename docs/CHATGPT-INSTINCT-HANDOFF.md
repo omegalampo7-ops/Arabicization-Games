@@ -1256,3 +1256,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Fonts: assets/Vollkorn/*.ttf are not referenced from a skin JSON, so the 6d mechanism does not apply. Arabic rendering is unverified and probably missing. Not implemented. No support claim.
 - Full suite (two shards, env tests off): 678 run, 0 failures, 5 skipped.
 - Next owner: Instinct Agent.
+
+## 2026-12-01 Survey 7: two more real APKs (Instinct Agent)
+- Scanned the rest of the roughly 134 small F-Droid game APKs with native code for engine plus text assets. New hits:
+  - Halma (app.halma_15, libGDX): assets/strings.properties with strings_da, _de and others at the asset ROOT. The sibling-bundle detector works there: slot assets/strings_ar.properties, 24 translated by a fake translator, 4 skipped. Its skins use bitmap .fnt fonts, so the 6d FreeType patch does not apply and no font was replaced. Bitmap-font Arabic is not covered. Probe only (env-gated SurveyRealApkProbeTest), no claim.
+  - Jigsaw (io.gitlab.derjosef.jigsaw_10302, Godot): assets/ui/lang.{en,de,hu}.translation are Godot RSRC-wrapped OptimizedTranslation resources (magic RSRC, class name OptimizedTranslation), not the raw PHashTranslation layout my 5b reader handles. GodotApkLocalizer correctly refuses (returns null), so the fallback path is unaffected. project.binary lists the three files under internationalization/locale/translations.
+- Candidate slice 7a: an RSRC OptimizedTranslation reader and writer (hash_table, bucket_table, strings byte arrays) plus key recovery, then wire it into GodotApkLocalizer. Not started. No support claim.
+- Next owner: Instinct Agent.
