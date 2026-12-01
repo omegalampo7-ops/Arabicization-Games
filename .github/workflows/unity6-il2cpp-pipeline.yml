@@ -4,13 +4,11 @@ on:
   push:
     branches: ["feat/unity-mono-streamingassets"]
     paths:
-      - "app/src/main/java/com/omega/arabify/UnitySceneTextApkLocalizer.kt"
-      - "app/src/main/java/com/omega/arabify/UnityFontCoverageApkLocalizer.kt"
-      - "app/src/main/java/com/omega/arabify/UnityFsBundleRewriter.kt"
-      - "app/src/main/java/com/omega/arabify/UnityFsBundleDecoder.kt"
-      - "app/src/main/java/com/omega/arabify/Il2CppGlobalMetadata.kt"
-      - "app/src/main/java/com/omega/arabify/UnityMonoLocalizer.kt"
-      - "app/src/test/java/com/omega/arabify/RealIl2cppGamePipelineTest.kt"
+      # Same trigger shape as the Mono real player lane: any app change
+      # can move this pipeline's behavior, and the lane is the only
+      # real-game end-to-end check for it. A narrow file list already
+      # missed two production changes (decoder OOM fix, v39 span fix).
+      - "app/**"
       - ".github/workflows/unity6-il2cpp-pipeline.yml"
   workflow_dispatch:
 
