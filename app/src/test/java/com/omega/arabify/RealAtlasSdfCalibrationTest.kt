@@ -402,4 +402,48 @@ class RealAtlasSdfCalibrationTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun patchAllHandlesEveryStaticTmpAssetOfNeonDropInOneRebuild() {
+        val apkPath = System.getenv("ARABIFY_NEONDROP_APK")
+        assumeTrue("ARABIFY_NEONDROP_APK not set", apkPath != null)
+        val dir = createTempDir("patch-all")
+        try {
+            val bundle = File(dir, "data.unity3d")
+            ZipFile(File(apkPath!!)).use { zip ->
+                zip.getInputStream(zip.getEntry("assets/bin/Data/data.unity3d")).use { input ->
+                    bundle.outputStream().use { input.copyTo(it) }
+                }
+            }
+            val amiri = File("src/main/assets/fonts/catalog/amiri-regular.ttf").readBytes()
+            val targets = listOf(
+                UnityTmpStaticBundlePatcher.Target("resources.assets", 1379L),
+                UnityTmpStaticBundlePatcher.Target("resources.assets", 1380L),
+                UnityTmpStaticBundlePatcher.Target("sharedassets0.assets", 22L),
+                UnityTmpStaticBundlePatcher.Target("sharedassets0.assets", 24L),
+                UnityTmpStaticBundlePatcher.Target("sharedassets0.assets", 25L),
+            )
+            val out = File(dir, "patched.unity3d")
+            val report = UnityTmpStaticBundlePatcher.patchAll(
+                bundle, out, targets, amiri, ArabicShaper.emittedCodepoints, File(dir, "work")
+            )!!
+            println("PATCHALL patched=${report.patched.map { it.target.tmpPathId to it.addedUnicodes.size }} refused=${report.refused.map { it.first.tmpPathId to it.second }}")
+            assertTrue(report.patched.any { it.target.tmpPathId == 1379L && it.addedUnicodes.size == 125 })
+            assertEquals(targets.size, report.patched.size + report.refused.size)
+            // output must decode and every patched asset must read back grown
+            val stream = File(dir, "out.stream")
+            val decoded = stream.outputStream().use { UnityFsBundleDecoder.decode(out, it) }!!
+            report.patched.forEach { r ->
+                val node = decoded.blockInfo.nodes.first { it.path.substringAfterLast('/').equals(r.target.serializedMemberName, true) }
+                val f = File(dir, "chk-${r.target.tmpPathId}")
+                UnitySceneTextApkLocalizer.extractStreamRange(stream, node.offset, node.size, f)
+                val insp = f.inputStream().use { UnitySerializedFileInspector.inspect(it, f.length()) }!!
+                val payload = UnityMonoBehaviourSceneText.readPayload(f, insp.objectTable!!.objects.first { it.pathId == r.target.tmpPathId })!!
+                val mo = (0..600).first { UnityTmpStaticFontTables.parse(payload, it, true) != null }
+                assertEquals(2048, UnityTmpStaticFontTables.parse(payload, mo, true)!!.atlasHeight)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
