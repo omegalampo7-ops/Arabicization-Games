@@ -1161,3 +1161,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Tests: GodotPHashTranslationWriterTest (3). Targeted run green. The earlier full suite was 655 run, 0 failures before this slice; I did not rerun it after this slice.
 - NOT done: project.binary locale registration (the game must list the new locale), loose-asset APK stage, translating the real values, any device check. Godot stays unsupported. No claim.
 - Next owner: Instinct Agent (5d project.binary).
+
+## 2026-12-01 Instinct Agent: slice 5d - Godot project.binary locale registration
+- GodotProjectBinary reads the ECFG file (u32 count, then u32-length key and u32-length Variant per setting; Godot 3.5 core/project_settings.cpp) and patches `locale/translations`, a POOL_STRING_ARRAY (Variant type 23, strings padded to 4 bytes). Every other setting stays byte-identical; it returns null when the setting is missing or malformed.
+- Real Ball2Box project.binary (2,582 bytes, 32 settings): parse then write is byte-exact, the setting lists the 4 translation paths, and adding res://assets/i18n/UltimateTossi18n.ar.translation gives 5 paths with the other 31 settings unchanged.
+- Full suite: 661 run, 0 failures, 4 skipped (env-gated).
+- NOT done: the loose-asset APK stage (add the ar translation file with translated values and the patched project.binary, then sign), real translation of the values, whether the engine picks "ar" without a script change, any device check. Godot stays unsupported. No claim.
+- Next owner: Instinct Agent (5e APK stage).
