@@ -11,6 +11,14 @@ internal data class ArabicFontAssessment(
     val coveragePercent: Int,
     val hasArabicShapingTables: Boolean,
     val suitableForArabic: Boolean,
+    /**
+     * Covers every presentation-form codepoint ArabicShaper.toVisual can emit
+     * (U+FE80..U+FEFC). Engines without shaping (libGDX, TMP, legacy Unity
+     * text) render the pre-shaped string, so a font missing these drops
+     * glyphs at rasterization even when its base Arabic coverage is perfect.
+     */
+    val coversShapedForms: Boolean,
+    val missingShapedForms: Int,
     val fileSize: Int,
     val familyName: String? = null,
     val subfamilyName: String? = null,
@@ -38,6 +46,11 @@ internal object ArabicFontAnalyzer {
         } catch (failure: Exception) {
             emptySet()
         }
+        val mappedForms = try {
+            mappedCodePoints(bytes, ArabicShaper.emittedCodepoints)
+        } catch (failure: Exception) {
+            emptySet()
+        }
         val count = arabicLetters.count { it in mapped }
         val percent = if (arabicLetters.isEmpty()) 0 else count * 100 / arabicLetters.size
         val shapingTables = try {
@@ -50,6 +63,7 @@ internal object ArabicFontAnalyzer {
         } catch (failure: Exception) {
             FontMetadata()
         }
+        val missingForms = ArabicShaper.emittedCodepoints.count { it !in mappedForms }
         val ext = path.substringAfterLast('.', "font").uppercase()
         return ArabicFontAssessment(
             path = path,
@@ -59,6 +73,8 @@ internal object ArabicFontAnalyzer {
             coveragePercent = percent,
             hasArabicShapingTables = shapingTables,
             suitableForArabic = percent >= 75 && shapingTables,
+            coversShapedForms = missingForms == 0,
+            missingShapedForms = missingForms,
             fileSize = bytes.size,
             familyName = metadata.familyName,
             subfamilyName = metadata.subfamilyName,
@@ -68,7 +84,8 @@ internal object ArabicFontAnalyzer {
     }
 
     fun rank(fonts: List<ArabicFontAssessment>): List<ArabicFontAssessment> =
-        fonts.sortedWith(compareByDescending<ArabicFontAssessment> { it.suitableForArabic }
+        fonts.sortedWith(compareByDescending<ArabicFontAssessment> { it.coversShapedForms }
+            .thenByDescending { it.suitableForArabic }
             .thenByDescending { it.hasArabicShapingTables }
             .thenByDescending { it.coveragePercent }
             .thenBy { it.fileSize })
@@ -219,7 +236,10 @@ internal object ArabicFontAnalyzer {
         return false
     }
 
-    private fun mappedCodePoints(bytes: ByteArray): Set<Int> {
+    private fun mappedCodePoints(
+        bytes: ByteArray,
+        wanted: Set<Int> = arabicLetters,
+    ): Set<Int> {
         require(bytes.size >= 12) { "Invalid font header" }
         val data = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
         val tableCount = u16(data, 4)
@@ -246,14 +266,16 @@ internal object ArabicFontAnalyzer {
             val sub = cmap + subOffset
             if (sub < cmap || sub + 2 > cmap + cmapLength) continue
             when (u16(data, sub)) {
-                4 -> parseFormat4(data, sub, cmap + cmapLength, result)
-                12 -> parseFormat12(data, sub, cmap + cmapLength, result)
+                4 -> parseFormat4(data, sub, cmap + cmapLength, result, wanted)
+                12 -> parseFormat12(data, sub, cmap + cmapLength, result, wanted)
             }
         }
         return result
     }
 
-    private fun parseFormat12(data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>) {
+    private fun parseFormat12(
+        data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>, wanted: Set<Int>,
+    ) {
         require(base + 16 <= limit)
         val groups = data.getInt(base + 12)
         require(groups in 0..100_000 && base.toLong() + 16L + groups * 12L <= limit)
@@ -263,11 +285,13 @@ internal object ArabicFontAnalyzer {
             val end = data.getInt(p + 4)
             val startGlyph = data.getInt(p + 8)
             if (start < 0 || end < start || startGlyph < 0) continue
-            for (cp in arabicLetters) if (cp in start..end && startGlyph + (cp - start) > 0) output += cp
+            for (cp in wanted) if (cp in start..end && startGlyph + (cp - start) > 0) output += cp
         }
     }
 
-    private fun parseFormat4(data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>) {
+    private fun parseFormat4(
+        data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>, wanted: Set<Int>,
+    ) {
         require(base + 14 <= limit)
         val length = u16(data, base + 2)
         require(length >= 16 && base.toLong() + length <= limit)
@@ -285,7 +309,7 @@ internal object ArabicFontAnalyzer {
             val rangeWord = rangeBase + i * 2
             val range = u16(data, rangeWord)
             if (end < start) continue
-            for (cp in arabicLetters) {
+            for (cp in wanted) {
                 if (cp !in start..end || cp > 0xFFFF) continue
                 val glyph = if (range == 0) (cp + delta) and 0xFFFF else {
                     val glyphPos = rangeWord + range + (cp - start) * 2

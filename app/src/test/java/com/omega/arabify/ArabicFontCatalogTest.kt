@@ -8,6 +8,48 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArabicFontCatalogTest {
+    @Test
+    fun catalogShapedFormsCoverageMatchesMeasuredFiles() {
+        // ArabicShaper pre-shapes translations into presentation forms
+        // (U+FE80..U+FEFC) for engines without shaping, so catalog fonts that
+        // omit those blocks silently drop glyphs on exactly those engines.
+        // Measured from the bundled files (cmap) on 2026-12-01.
+        val expected = mapOf(
+            "amiri-regular" to true,
+            "noto-naskh" to true,
+            "rooyin-regular" to true,
+            "rooyin-bold" to true,
+            "cairo" to false,
+            "tajawal-regular" to false,
+            "tajawal-bold" to false,
+            "almarai-regular" to false,
+            "almarai-bold" to false,
+        )
+        ArabicFontCatalog.entries.forEach { entry ->
+            val assessment = ArabicFontAnalyzer.inspect(
+                entry.assetPath, assetFile(entry.assetPath).readBytes()
+            )
+            assertEquals(
+                "${entry.family} shaped-forms coverage",
+                expected[entry.id], assessment.coversShapedForms,
+            )
+            if (assessment.coversShapedForms) {
+                assertEquals(0, assessment.missingShapedForms)
+            } else {
+                assertTrue("${entry.family} missing count", assessment.missingShapedForms > 0)
+            }
+        }
+    }
+
+    @Test
+    fun rankPrefersFontsCoveringShapedForms() {
+        val withoutForms = suitableFont("base-only.ttf")
+            .copy(coversShapedForms = false, missingShapedForms = 36)
+        val withForms = suitableFont("full-forms.ttf")
+        val ranked = ArabicFontAnalyzer.rank(listOf(withoutForms, withForms))
+        assertEquals("full-forms.ttf", ranked.first().path)
+    }
+
     private fun assetFile(relativePath: String): File {
         val direct = File("src/main/assets", relativePath)
         if (direct.isFile) return direct
@@ -18,12 +60,14 @@ class ArabicFontCatalogTest {
 
     private fun unsuitableFont(path: String = "game.ttf") = ArabicFontAssessment(
         path = path, format = "TTF", mappedArabicLetters = 3, totalArabicLetters = 100,
-        coveragePercent = 3, hasArabicShapingTables = false, suitableForArabic = false, fileSize = 1024
+        coveragePercent = 3, hasArabicShapingTables = false, suitableForArabic = false,
+        coversShapedForms = false, missingShapedForms = 125, fileSize = 1024
     )
 
     private fun suitableFont(path: String = "game-ar.ttf") = ArabicFontAssessment(
         path = path, format = "TTF", mappedArabicLetters = 95, totalArabicLetters = 100,
-        coveragePercent = 95, hasArabicShapingTables = true, suitableForArabic = true, fileSize = 2048
+        coveragePercent = 95, hasArabicShapingTables = true, suitableForArabic = true,
+        coversShapedForms = true, missingShapedForms = 0, fileSize = 2048
     )
 
     @Test

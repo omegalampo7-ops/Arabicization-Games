@@ -22,8 +22,8 @@ class ArabicFontAnalyzerTest {
     }
 
     @Test fun ranksArabicSuitableFontAheadOfLatinOnlyFont() {
-        val latin = ArabicFontAssessment("latin.ttf", "TTF", 0, 100, 0, false, false, 1000)
-        val arabic = ArabicFontAssessment("arabic.ttf", "TTF", 95, 100, 95, true, true, 2000)
+        val latin = ArabicFontAssessment("latin.ttf", "TTF", 0, 100, 0, false, false, false, 125, 1000)
+        val arabic = ArabicFontAssessment("arabic.ttf", "TTF", 95, 100, 95, true, true, true, 0, 2000)
         assertEquals("arabic.ttf", ArabicFontAnalyzer.rank(listOf(latin, arabic)).first().path)
     }
 
@@ -49,7 +49,7 @@ class ArabicFontAnalyzerTest {
 
     @Test fun ranksClosestArabicFontStyleAheadOfOtherFamiliesAndWeights() {
         val matching = ArabicFontAssessment(
-            "matching.ttf", "TTF", 90, 100, 90, true, true, 3000,
+            "matching.ttf", "TTF", 90, 100, 90, true, true, true, 0, 3000,
             familyName = "Example Sans", weightClass = 700, italic = true
         )
         val wrongWeight = matching.copy(path = "regular.ttf", weightClass = 400)
