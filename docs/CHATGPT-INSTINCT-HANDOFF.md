@@ -990,3 +990,11 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Suite 616 green (was 615). IL2CPP real-game lane 5/5 on NeonDrop + Flappy Bappy with the new guard active.
 - Next slices: (3) dynamic TMP end-to-end on a pinned game (fallback asset gets Arabic via merged font; verify bytes + ideally on-device render); (4) atlas regeneration design (SDF rasterize + repack + glyph/character table rewrite) proven on the pinned games.
 - Next owner: Instinct.
+
+## 2026-12-01 - Instinct: slice 3 of static TMP atlas arc - dynamic TMP end-to-end proven on both pinned games
+
+- Slice 3: new lane test dynamicTmpFallbackSourceFontsCoverShapedFormsAfterMergeOnBothGames runs the real Arabic font merge on NeonDrop and Flappy Bappy, then inside the rewritten data.unity3d resolves every TMP_FontAsset classified DYNAMIC to its m_SourceFontFile embedded font (by pathId, with an ambiguity check) and requires the merged font to cover all 125 pre-shaped codepoints ArabicShaper emits (U+FE80-FEFC). Both games pass: the dynamic fallback path (LiberationSans SDF - Fallback in each) is reachable through the font merge.
+- What this does NOT prove: on-device rendering of the dynamic fallback (TMP must still rasterize the new glyphs at runtime; that needs a device run), and static atlases, which stay honestly unsupported until slice 4.
+- Suite 617 green (was 616). IL2CPP real-game lane 6/6 on NeonDrop + Flappy Bappy.
+- Next slice: (4) static SDF atlas regeneration design - rasterize + repack + glyph/character table rewrite - proven on the pinned games before any support claim.
+- Next owner: Instinct.
