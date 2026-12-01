@@ -32,6 +32,23 @@ internal object LocaleSlotLocalizer {
     private const val MAX_SINGLE_REBUILT_ENTRY_BYTES = 2L * 1024L * 1024L * 1024L
 
     private val baseBundlePattern = Regex("(^|/)bundle\\.properties$")
+    // libGDX I18NBundle convention: <dir>/<name>.properties is the default
+    // bundle and <dir>/<name>_<lang>.properties are its locale siblings.
+    private val localeSuffixPattern = Regex("_[a-z]{2,3}(_[A-Za-z]{2,4})?$")
+
+    /** Default bundles that have at least one locale sibling, e.g. i18n/strings.properties. */
+    internal fun siblingBaseBundles(names: List<String>): List<String> {
+        val set = names.toHashSet()
+        return names.filter { n ->
+            n.endsWith(".properties") && !n.endsWith("/bundle.properties") && n != "bundle.properties" && run {
+                val stem = n.removeSuffix(".properties")
+                !localeSuffixPattern.containsMatchIn(stem.substringAfterLast('/')) &&
+                    set.any { o -> o != n && o.startsWith(stem + "_") && o.endsWith(".properties") &&
+                        localeSuffixPattern.matches("_" + o.removeSuffix(".properties").removePrefix(stem + "_")) }
+            }
+        }.sorted()
+    }
+
     private val translationFolderPattern = Regex("(^|/)translations/English\\.properties$")
 
     /** Supplies the bytes of a catalog font (app assets on device, files in tests). */
@@ -115,7 +132,8 @@ internal object LocaleSlotLocalizer {
                 .map { it.name }
                 .toList()
             val bases = candidates.filter { baseBundlePattern.containsMatchIn(it) }.sorted() +
-                candidates.filter { translationFolderPattern.containsMatchIn(it) }.sorted()
+                candidates.filter { translationFolderPattern.containsMatchIn(it) }.sorted() +
+                siblingBaseBundles(candidates)
             require(bases.isNotEmpty()) {
                 "لم يتم العثور على ملفات لغة معروفة داخل اللعبة (لا bundle.properties بصيغة libGDX ولا مجلد ترجمات English.properties)."
             }

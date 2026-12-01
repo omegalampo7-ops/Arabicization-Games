@@ -1210,3 +1210,10 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - LOVE2D: love2d/love-android is not packaged on F-Droid (RFP issue 1920 open), so there is no free F-Droid LOVE APK to test against. No claim.
 - Ren'Py: the only F-Droid hit is Katawa Shoujo: Re-Engineered (sh.fhs.ksre), a large mature-content game. Ren'Py also compiles scripts to .rpyc inside archives, so the text path needs a separate design. Not started.
 - Next owner: Instinct Agent; pick a candidate that has a small free APK, or a Unity or libGDX one for more real-game coverage.
+
+## 2026-12-01 Slice 6a: libGDX sibling-bundle detection (Instinct Agent)
+- LocaleSlotLocalizer now also accepts a default bundle that has locale siblings in the same folder (name.properties plus name_<lang>.properties), as a last-priority fallback after bundle.properties and translations/English.properties. The slot is name_ar.properties.
+- Real file: Feudal Tactics (F-Droid de.sesu8642.feudaltactics_20, GPL-3.0). assets/i18n/strings.properties gets strings_ar.properties: 144 translated by a fake translator, 6 skipped, 439 other entries identical. Env-gated test ARABIFY_FEUDAL_APK.
+- Not done: the adapter probe (ApkLocalizationAdapters) still matches only the old names, so the adapter route may not pick this layout. No device check, no font check (FreeSans in assets/skin, not matched by the main-font pattern). No support claim.
+- Full suite (sharded, two runs): 669 run, 0 failures, 4 skipped.
+- Next owner: Instinct Agent (adapter probe, font role for skin fonts).
