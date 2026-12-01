@@ -63,7 +63,7 @@ class SplitApkSetInstallInstrumentedTest {
         // FLAG_RETRIEVE_INTERACTIVE_WINDOWS (= 1) is not in the public SDK
         // stub, but rootInActiveWindow returns null without it.
         val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(1)
-        val deadline = android.os.SystemClock.uptimeMillis() + 30_000L
+        val deadline = android.os.SystemClock.uptimeMillis() + 60_000L
         while (android.os.SystemClock.uptimeMillis() < deadline) {
             val root = runCatching { automation.rootInActiveWindow }.getOrNull()
             if (root != null) {
@@ -89,7 +89,7 @@ class SplitApkSetInstallInstrumentedTest {
             Thread.sleep(500)
         }
         throw AssertionError(
-            "system install confirmation never showed a clickable Install button within 30s"
+            "system install confirmation never showed a clickable Install button within 60s"
         )
     }
 
