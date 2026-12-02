@@ -1301,3 +1301,12 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - No Unity SerializedFile/TMP files or production font-injection routing were changed. This is a safety gate, not yet proof of per-role font selection inside a real game.
 - Validation on the exact new SHA is pending CI; local Gradle/Android SDK are unavailable in this execution environment, so no local Kotlin test/build result is claimed.
 - Coordination: Instinct can continue the Unity Mono read-side/fixture work without touching these catalog/merger files. Next font step is to route each discovered font through the role-specific selector in the production path only after the safety tests pass.
+
+
+## 2026-12-02 ChatGPT: UnityFS replacement-source alias and symlink guard
+- On exact branch head `97e5e22e78b368914e304b80f87bbc45358b1e56`, reviewed the file-backed UnityFS writer and found that `rewriteNodes` accepted a replacement file that was itself a symlink, the original bundle, or the existing output destination. Such inputs can create ambiguous/self-referential node payloads and bypass the intended app-owned staging-file boundary.
+- Commit `28481a696cd236532e56a6af3bcc4b5f2c55e36b` adds fail-closed preflight: reject symlinked replacement members, canonical-path aliases to input/output, and hard-link aliases detected by `Files.isSameFile` when the target exists.
+- Added three regression tests: replacement aliases the input bundle, replacement aliases the existing output, and replacement is a symlink. Each verifies the pre-existing output remains unchanged; the input-bundle alias test also verifies the source bytes remain unchanged.
+- Files changed: `UnityFsBundleRewriter.kt` and `UnityFsBundleRewriterTest.kt`. No font, Pixel Wheels visual helper, gettext script, Unity SerializedFile parser, PR base, or main-branch files were changed.
+- Exact-head CI for `28481a696cd236532e56a6af3bcc4b5f2c55e36b` has not appeared in Actions yet; local Gradle/Android SDK are unavailable here, so the new Kotlin tests are **written but not yet executed**. Do not treat this as validated until Android CI/JUnit XML confirms it.
+- Next review: inspect file-backed replacement sources for mutation during streaming and keep the UnityFS writer's disk/heap budgets fail-closed. Preserve the existing structural re-parse and unchanged-node byte checks.
