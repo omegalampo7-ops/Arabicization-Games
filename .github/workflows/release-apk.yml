@@ -66,6 +66,8 @@ jobs:
      shell: bash
      run: |
       set -euo pipefail
+      trap 'echo "::error::sign step failed at line $LINENO, command: $BASH_COMMAND"' ERR
+      echo "::notice::release outputs: $(find app/build/outputs -name '*.apk' | tr '\n' ' ')"
       ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
       BT="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)")"
       IN="$(ls app/build/outputs/apk/release/*.apk | head -n1)"
