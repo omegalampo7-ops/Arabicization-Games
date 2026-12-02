@@ -530,6 +530,7 @@ private fun ArabifyApp(context: Context) {
    appendLine("ملاحظات الفحص:")
    scan.notes.forEach { appendLine(it) }
    scan.unityAssetInventory?.let { appendLine(it.report) }
+   if(scan.structure.isNotBlank()) { appendLine("بنية الملفات (أسماء وأحجام وأول بايتات فقط، بدون محتوى):"); appendLine(scan.structure) }
    unityDeepReport?.let { deep ->
     appendLine(deep.summary)
     deep.items.forEach { item ->
@@ -1194,6 +1195,7 @@ private fun inspectInstalledPackage(
   candidateFiles=allCandidates.take(200),
   extractedTextSamples=allSamples,
   notes=allNotes,
-  fontAssessments=ArabicFontAnalyzer.rank(allFonts)
+  fontAssessments=ArabicFontAnalyzer.rank(allFonts),
+  structure=scans.joinToString("\n") { it.structure }.take(24000)
  )
 }

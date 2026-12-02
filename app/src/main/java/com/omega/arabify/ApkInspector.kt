@@ -76,7 +76,8 @@ internal data class ApkScanResult(
  val fileName:String,val fileSize:Long,val packageName:String?,val versionName:String?,
  val engine:GameEngine,val entryCount:Int,val dexCount:Int,
  val candidateFiles:List<String>,val extractedTextSamples:List<String>,val notes:List<String>,val fontAssessments:List<ArabicFontAssessment>,
- val unityAssetInventory:UnityAssetInventory? = null
+ val unityAssetInventory:UnityAssetInventory? = null,
+ val structure:String = ""
 )
 internal object ApkInspector {
  private const val MAX_APK_BYTES=1_500L*1024L*1024L
@@ -161,6 +162,12 @@ internal object ApkInspector {
     }
    }
    cancellationCheck()
+   val structure=try{
+    ZipFile(temp).use{z->
+     val infos=z.entries().asSequence().filter{!it.isDirectory}.map{ApkStructureSummary.Entry(it.name,it.size,it.compressedSize)}.toList()
+     ApkStructureSummary.build(name,infos){p->z.getEntry(p)?.let{en->z.getInputStream(en).use{ins->ByteArray(32).let{buf->val n=ins.read(buf);if(n>0)buf.copyOf(n) else null}}}}
+    }
+   }catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){""}
    val engine=EngineDetector.detect(paths)
    val unityInventory=if(engine==GameEngine.UNITY) UnityAssetInventoryScanner.inspect(temp,cancellationCheck=cancellationCheck) else null
    unityInventory?.notes?.forEach { notes += it }
@@ -173,7 +180,7 @@ internal object ApkInspector {
    if(fonts.isEmpty())notes+="لم يتم العثور على ملفات TTF/OTF واضحة يمكن فحص تغطيتها العربية."
    else if(fonts.none{it.suitableForArabic})notes+="الخطوط المفحوصة لا تحتوي تغطية عربية كافية؛ يلزم خط عربي بديل مدمج واختبار ربطه بمحرك اللعبة."
    notes+="فحص أولي للقراءة فقط؛ ليس تعريبًا ولا يثبت اكتمال النصوص."
-   return ApkScanResult(name,copied,info?.packageName,info?.versionName,engine,count,dex,candidates.take(100),samples,notes.distinct(),ArabicFontAnalyzer.rank(fonts),unityInventory)
+   return ApkScanResult(name,copied,info?.packageName,info?.versionName,engine,count,dex,candidates.take(100),samples,notes.distinct(),ArabicFontAnalyzer.rank(fonts),unityInventory,structure)
   }finally{temp.delete()}
  }
 }
