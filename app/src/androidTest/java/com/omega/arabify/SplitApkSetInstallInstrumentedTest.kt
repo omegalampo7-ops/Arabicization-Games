@@ -64,8 +64,28 @@ class SplitApkSetInstallInstrumentedTest {
         // stub, but rootInActiveWindow returns null without it.
         val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(1)
         val deadline = android.os.SystemClock.uptimeMillis() + 60_000L
+        // Text-only diagnostics for the failure message: no screenshots.
+        var nullRoots = 0
+        var rootsSeen = 0
+        var lastSummary = "no window seen"
+        fun summarize(node: android.view.accessibility.AccessibilityNodeInfo, out: MutableList<String>, depth: Int = 0) {
+            if (out.size >= 14 || depth > 12) return
+            val t = node.text?.toString()?.take(24)
+            if (!t.isNullOrBlank() || node.isClickable) {
+                val r = android.graphics.Rect(); node.getBoundsInScreen(r)
+                out += "${node.className?.toString()?.substringAfterLast('.')}:'${t ?: ""}'" +
+                    "${if (node.isClickable) "/c" else ""}${if (node.isEnabled) "" else "/off"}@${r.left},${r.top}"
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { summarize(it, out, depth + 1) }
+        }
         while (android.os.SystemClock.uptimeMillis() < deadline) {
             val root = runCatching { automation.rootInActiveWindow }.getOrNull()
+            if (root == null) nullRoots++ else {
+                rootsSeen++
+                val parts = ArrayList<String>()
+                runCatching { summarize(root, parts) }
+                lastSummary = "pkg=${root.packageName} " + parts.joinToString(" | ")
+            }
             if (root != null) {
                 val matches = root
                     .findAccessibilityNodeInfosByText("Install")
@@ -89,7 +109,8 @@ class SplitApkSetInstallInstrumentedTest {
             Thread.sleep(500)
         }
         throw AssertionError(
-            "system install confirmation never showed a clickable Install button within 60s"
+            "system install confirmation never showed a clickable Install button within 60s " +
+                "(null-root polls=$nullRoots, window polls=$rootsSeen, last window: ${lastSummary.take(420)})"
         )
     }
 
