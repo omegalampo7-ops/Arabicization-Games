@@ -160,6 +160,13 @@ if [[ "$test_status" -eq 0 ]]; then
     adb_with_reconnect install "$PSEUDO_APK" || { visual_status=1; note_failure "install of the pseudo Pixel Wheels build failed"; }
   fi
   if [[ "$visual_status" -eq 0 ]]; then
+    # The Android 15 immersive-mode confirmation is a SystemUI overlay that can
+    # cover the game while its Activity remains top-resumed. Disable it BEFORE
+    # visual capture; the instrumentation gate also rejects unknown/system focus.
+    adb_with_reconnect shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+    adb_with_reconnect shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
+  fi
+  if [[ "$visual_status" -eq 0 ]]; then
     # ar-MA, not ar-EG: the game formats asset names with Locale.getDefault(), and ar-EG yields Arabic-Indic digits ("loop_١_0.wav" -> AssertionError in the original game too).
     adb_with_reconnect shell settings put system system_locales ar-MA || { visual_status=1; note_failure "locale switch for the visual leg failed"; }
   fi
