@@ -1188,6 +1188,7 @@ private fun inspectInstalledPackage(
  val allNotes=scans.flatMap { it.notes }.distinct().toMutableList()
  allNotes += "تم فحص APK الأساسي و${scans.size-1} ملفات Split إضافية للقراءة فقط. تعريب نصوص المجموعة وتصديرها كملف ZIP موقّع متاح من مسار ملفات النصوص."
  return base.copy(
+  engine=EngineDetector.pickForSet(scans.map { it.engine }),
   fileName=app.label,
   fileSize=scans.sumOf { it.fileSize },
   entryCount=scans.sumOf { it.entryCount },

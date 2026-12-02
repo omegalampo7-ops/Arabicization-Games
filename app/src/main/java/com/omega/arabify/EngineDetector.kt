@@ -23,4 +23,11 @@ internal object EngineDetector {
   val name=it.lowercase().substringAfterLast('/')
   (name.startsWith("libgodot") && name.endsWith(".so")) || name.endsWith(".pck") || name=="project.binary"
  }
+ /**
+  * Engine of a split set. The base APK of a Godot or Unity game often holds only the Java
+  * launcher (so it scans as plain Android) while the engine files sit in an asset-pack split.
+  * A specific engine found in any member wins over the generic Android label.
+  */
+ fun pickForSet(engines: List<GameEngine>): GameEngine =
+  engines.firstOrNull { it != GameEngine.ANDROID && it != GameEngine.UNKNOWN } ?: engines.firstOrNull() ?: GameEngine.UNKNOWN
 }

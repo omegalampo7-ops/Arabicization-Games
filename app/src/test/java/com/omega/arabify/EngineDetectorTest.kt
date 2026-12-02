@@ -14,4 +14,7 @@ class EngineDetectorTest {
  @Test fun godotNameInFolderAloneIsNotGodot()=assertEquals(GameEngine.ANDROID,EngineDetector.detect(listOf("assets/godot_notes/readme.txt","classes.dex")))
  @Test fun godotEvidenceNamesThePath()=assertEquals("assets/main.pck",EngineDetector.godotEvidence(listOf("classes.dex","assets/main.pck")))
  @Test fun godotEvidenceNullWhenAbsent()=org.junit.Assert.assertNull(EngineDetector.godotEvidence(listOf("assets/app_version.json")))
+ @Test fun setWithGodotInASplitIsGodotNotAndroid()=assertEquals(GameEngine.GODOT,EngineDetector.pickForSet(listOf(GameEngine.ANDROID,GameEngine.GODOT,GameEngine.UNKNOWN)))
+ @Test fun setOfOnlyAndroidStaysAndroid()=assertEquals(GameEngine.ANDROID,EngineDetector.pickForSet(listOf(GameEngine.ANDROID,GameEngine.UNKNOWN)))
+ @Test fun emptySetIsUnknown()=assertEquals(GameEngine.UNKNOWN,EngineDetector.pickForSet(emptyList()))
 }
