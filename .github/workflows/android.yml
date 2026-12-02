@@ -178,7 +178,7 @@ jobs:
        adb kill-server || true
        adb start-server
        adb devices
-      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072
       disable-animations: true
       script: |
        bash .github/scripts/run-split-set-install.sh

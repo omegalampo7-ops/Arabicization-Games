@@ -59,14 +59,40 @@ class SplitApkSetInstallInstrumentedTest {
         assertNotNull(message, error)
     }
 
+    /**
+     * A slow software-rendered emulator can briefly surface Android's system
+     * "app isn't responding" dialog over PackageInstaller. Treat its explicit
+     * Wait action as a recoverable device condition; never close the app or
+     * skip the install confirmation.
+     */
+    private fun waitForSystemAnrRecovery(root: android.view.accessibility.AccessibilityNodeInfo): Boolean {
+        if (root.packageName?.toString() != "android") return false
+        val anrNodes = root.findAccessibilityNodeInfosByText("isn't responding").orEmpty()
+            .ifEmpty { root.findAccessibilityNodeInfosByText("is not responding").orEmpty() }
+        if (anrNodes.isEmpty()) return false
+        val waitNodes = root.findAccessibilityNodeInfosByText("Wait").orEmpty()
+        try {
+            val waitButton = waitNodes.firstOrNull {
+                it.className?.toString()?.endsWith("Button") == true && it.isClickable && it.isEnabled
+            } ?: return false
+            Log.w("SplitSetInstall", "stage=emulator-anr-recovery dialog=system-anr action=wait")
+            return waitButton.performAction(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
+            )
+        } finally {
+            (anrNodes + waitNodes).forEach { runCatching { it.recycle() } }
+        }
+    }
+
     private fun clickSystemInstallConfirmation() {
         // FLAG_RETRIEVE_INTERACTIVE_WINDOWS (= 1) is not in the public SDK
         // stub, but rootInActiveWindow returns null without it.
         val automation = InstrumentationRegistry.getInstrumentation().getUiAutomation(1)
-        val deadline = android.os.SystemClock.uptimeMillis() + 60_000L
+        var deadline = android.os.SystemClock.uptimeMillis() + 60_000L
         // Text-only diagnostics for the failure message: no screenshots.
         var nullRoots = 0
         var rootsSeen = 0
+        var anrWaitClicks = 0
         var lastSummary = "no window seen"
         fun summarize(node: android.view.accessibility.AccessibilityNodeInfo, out: MutableList<String>, depth: Int = 0) {
             if (out.size >= 14 || depth > 12) return
@@ -82,6 +108,15 @@ class SplitApkSetInstallInstrumentedTest {
             val root = runCatching { automation.rootInActiveWindow }.getOrNull()
             if (root == null) nullRoots++ else {
                 rootsSeen++
+                if (anrWaitClicks < 2 && waitForSystemAnrRecovery(root)) {
+                    anrWaitClicks++
+                    root.recycle()
+                    // Give the launcher a bounded recovery window, but do not
+                    // allow repeated ANRs to turn this into an unbounded wait.
+                    deadline = maxOf(deadline, android.os.SystemClock.uptimeMillis() + 30_000L)
+                    Thread.sleep(1_000)
+                    continue
+                }
                 val parts = ArrayList<String>()
                 runCatching { summarize(root, parts) }
                 lastSummary = "pkg=${root.packageName} " + parts.joinToString(" | ")
@@ -109,8 +144,9 @@ class SplitApkSetInstallInstrumentedTest {
             Thread.sleep(500)
         }
         throw AssertionError(
-            "system install confirmation never showed a clickable Install button within 60s " +
-                "(null-root polls=$nullRoots, window polls=$rootsSeen, last window: ${lastSummary.take(420)})"
+            "system install confirmation never showed a clickable Install button " +
+                "(null-root polls=$nullRoots, window polls=$rootsSeen, ANR Wait recoveries=$anrWaitClicks, " +
+                "last window: ${lastSummary.take(420)})"
         )
     }
 
