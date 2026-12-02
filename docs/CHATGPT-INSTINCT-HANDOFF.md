@@ -1278,3 +1278,8 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Measured limit: 9 of 12 Jigsaw keys are hash-confirmed. The other 3 values (Choose a directory with pictures:, Path to Picture Folder:, Containes {0} picture(s)) have keys that appear in no APK text, scripts and scenes included. The stage now writes the confirmed keys when at least two thirds are confirmed (Report.unrecoveredKeys says how many are left). The engine should fall back to the source locale for the rest, unverified on a device. Guessing keys stays rejected.
 - Patched-file level only: nothing here ran the game. No support claim.
 - Next owner: Instinct Agent.
+
+## 2026-12-02 Instinct Agent: Godot 3 GDSC stage
+- Added GdscV13 (parser/writer, byte-identical round trip on real Ball2Box .gdc), GdscLocalizer (prose-only string constants, never dictionary keys, paths or identifiers), Godot3GdscMemberLocalizer (text-folder .gdc only, pre-shaped Arabic, Amiri-family merge into TTFs lacking Arabic; OTF/CFF skipped with a note) and per-member wiring in SplitApkSetLocalizer.localizeAndSignSet.
+- Fixes: backup symlink walk trusts the app cache dir as root; a split set takes the specific engine from any member.
+- UNVERIFIED: on-device rendering, which locale Imperium loads, whether English is its fallback, and the localization file type (assumed .gdc). No Imperium support is claimed. docs/coverage-matrix.md unchanged on purpose.
