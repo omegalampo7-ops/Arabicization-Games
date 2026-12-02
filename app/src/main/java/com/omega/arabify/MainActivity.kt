@@ -263,7 +263,7 @@ private fun ArabifyApp(context: Context) {
       val files=listOf(app.apkPath)+app.splitApkPaths
       val archive=File(context.cacheDir,"arabify-backup-${System.currentTimeMillis()}.zip")
       try {
-       ApkBackupManager.createBackup(app.packageName,app.label,packageInfo.versionName,files.map(::File),archive)
+       ApkBackupManager.createBackup(app.packageName,app.label,packageInfo.versionName,files.map(::File),archive,context.cacheDir)
        context.contentResolver.openOutputStream(targetUri,"wt")?.use { output -> archive.inputStream().use { it.copyTo(output) } }
         ?: error("تعذر حفظ ملف النسخة الاحتياطية.")
       } finally {
@@ -284,7 +284,7 @@ private fun ArabifyApp(context: Context) {
     try {
      val backup=withContext(Dispatchers.IO) {
       val archive=copyUriToCache(context,uri,ApkBackupManager.MAX_ARCHIVE_BYTES)
-      try { ApkBackupManager.extractAndVerify(archive,restoreDirectory) }
+      try { ApkBackupManager.extractAndVerify(archive,restoreDirectory,context.cacheDir) }
       finally { archive.delete() }
      }
      withContext(Dispatchers.Main) { ApkRestoreInstaller.install(context,backup) }
@@ -337,7 +337,7 @@ private fun ArabifyApp(context: Context) {
          if(localizationJob?.isActive==true) localizationProgress=done to total
         }
        }
-       ApkBackupManager.createBackup(splitResourcesApp.packageName,splitResourcesApp.label,null,signed,zipOut)
+       ApkBackupManager.createBackup(splitResourcesApp.packageName,splitResourcesApp.label,null,signed,zipOut,context.cacheDir)
        AssetLocalizationReport(
         splitResourcesApp.packageName,
         setReport.members.sumOf { it.report.filesDiscovered },
@@ -407,7 +407,7 @@ private fun ArabifyApp(context: Context) {
         if(assetJob?.isActive==true) assetProgress=done to total
        }
       }
-      ApkBackupManager.createBackup(splitApp.packageName,splitApp.label,null,signed,zipOut)
+      ApkBackupManager.createBackup(splitApp.packageName,splitApp.label,null,signed,zipOut,context.cacheDir)
       AssetLocalizationReport(
        splitApp.packageName,
        setReport.members.sumOf { it.report.filesDiscovered },

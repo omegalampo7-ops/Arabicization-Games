@@ -341,4 +341,45 @@ class ApkBackupManagerTest {
         assertFalse(ApkBackupManager.hasSufficientSpace(required, -1L))
     }
 
+
+    /** Android: /data/user/0 is a platform link above the app's cache dir. */
+    @Test fun backupWorksWhenOnlyTheAppRootSitsBehindAPlatformLink() {
+        val root = createTempDir(prefix = "arabify-platform-link-test")
+        try {
+            val real = File(root, "real").apply { mkdirs() }
+            val link = File(root, "link")
+            try { Files.createSymbolicLink(link.toPath(), real.toPath()) } catch (error: Exception) { assumeNoException(error) }
+            val cache = File(link, "cache").apply { mkdirs() }
+            val base = File(cache, "base.apk").apply { writeText("base-apk-content") }
+            val archive = File(cache, "game.backup")
+            try {
+                ApkBackupManager.createBackup("com.example.game", "Game", null, listOf(base), archive)
+                fail("strict mode must still reject the linked ancestor")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("رابط رمزي"))
+            }
+            ApkBackupManager.createBackup("com.example.game", "Game", null, listOf(base), archive, trustedRoot = cache)
+            assertTrue(archive.isFile)
+            val restored = ApkBackupManager.extractAndVerify(archive, File(cache, "restore"), cache)
+            assertEquals("com.example.game", restored.packageName)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun trustedRootStillRejectsALinkBelowIt() {
+        val root = createTempDir(prefix = "arabify-link-below-root-test")
+        try {
+            val cache = File(root, "cache").apply { mkdirs() }
+            val outside = File(root, "outside").apply { mkdirs() }
+            val evil = File(cache, "evil")
+            try { Files.createSymbolicLink(evil.toPath(), outside.toPath()) } catch (error: Exception) { assumeNoException(error) }
+            val base = File(cache, "base.apk").apply { writeText("base-apk-content") }
+            try {
+                ApkBackupManager.createBackup("com.example.game", "Game", null, listOf(base), File(evil, "game.backup"), trustedRoot = cache)
+                fail("link below the trusted root must be rejected")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("رابط رمزي"))
+            }
+            assertFalse(File(outside, "game.backup").exists())
+        } finally { root.deleteRecursively() }
+    }
 }

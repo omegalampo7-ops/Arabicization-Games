@@ -51,7 +51,8 @@ internal object ApkBackupManager {
         appLabel: String,
         versionName: String?,
         apkFiles: List<File>,
-        output: File
+        output: File,
+        trustedRoot: File? = null
     ) {
         require(packageName.isNotBlank()) { "اسم حزمة التطبيق غير صالح." }
         require(apkFiles.isNotEmpty() && apkFiles.size <= MAX_APK_COUNT) { "عدد ملفات APK غير صالح." }
@@ -60,12 +61,12 @@ internal object ApkBackupManager {
         require(total <= MAX_TOTAL_BYTES) { "الحجم الإجمالي للنسخة الاحتياطية يتجاوز 3GB." }
         val outputPath = output.toPath().toAbsolutePath().normalize()
         val outputParent = outputPath.parent ?: error("مسار النسخة الاحتياطية غير صالح.")
-        requireNoSymbolicLinks(outputParent, "مسار النسخة الاحتياطية يحتوي على رابط رمزي غير آمن.")
+        requireNoSymbolicLinks(outputParent, "مسار النسخة الاحتياطية يحتوي على رابط رمزي غير آمن.", trustedRoot?.toPath())
         Files.createDirectories(outputParent)
         // The temporary ZIP and its verification extraction coexist until the
         // atomic replacement succeeds, so reserve space for both worst cases.
         requireSufficientSpace(outputParent.toFile(), Math.multiplyExact(total, 2L))
-        requireNoSymbolicLinks(outputPath, "ملف النسخة الاحتياطية هدفه رابط رمزي غير آمن.")
+        requireNoSymbolicLinks(outputPath, "ملف النسخة الاحتياطية هدفه رابط رمزي غير آمن.", trustedRoot?.toPath())
         val canonicalOutput = output.absoluteFile.canonicalFile
         require(apkFiles.none { it.absoluteFile.canonicalFile == canonicalOutput }) {
             "لا يمكن حفظ النسخة الاحتياطية فوق ملف APK الأصلي."
@@ -108,11 +109,11 @@ internal object ApkBackupManager {
                     }
                 }
 
-                val verified = extractAndVerify(temporaryArchive, verificationDir)
+                val verified = extractAndVerify(temporaryArchive, verificationDir, trustedRoot)
                 check(verified.packageName == packageName && verified.apks.size == apkFiles.size) {
                     "فشل التحقق النهائي من النسخة الاحتياطية."
                 }
-                requireNoSymbolicLinks(outputPath, "ملف النسخة الاحتياطية هدفه رابط رمزي غير آمن.")
+                requireNoSymbolicLinks(outputPath, "ملف النسخة الاحتياطية هدفه رابط رمزي غير آمن.", trustedRoot?.toPath())
                 Files.move(
                     temporaryArchive.toPath(),
                     outputPath,
@@ -127,11 +128,11 @@ internal object ApkBackupManager {
         }
     }
 
-    fun extractAndVerify(archive: File, destination: File): VerifiedApkBackup {
+    fun extractAndVerify(archive: File, destination: File, trustedRoot: File? = null): VerifiedApkBackup {
         require(archive.isFile) { "ملف النسخة الاحتياطية غير موجود." }
         validateArchiveEnvelope(archive)
         val destinationPath = destination.toPath().toAbsolutePath().normalize()
-        requireNoSymbolicLinks(destinationPath, "مجلد الاستعادة يحتوي على رابط رمزي غير آمن.")
+        requireNoSymbolicLinks(destinationPath, "مجلد الاستعادة يحتوي على رابط رمزي غير آمن.", trustedRoot?.toPath())
         val destinationExisted = destination.exists()
         require(!destinationExisted || (destination.isDirectory && destination.list()?.isEmpty() == true)) {
             "مجلد الاستعادة موجود وغير فارغ."
@@ -295,9 +296,25 @@ internal object ApkBackupManager {
         }
     }
 
-    private fun requireNoSymbolicLinks(path: Path, message: String) {
+    /**
+     * Rejects symbolic links on the path. On Android the app's own directories sit under
+     * platform links (/data/user/0 is a link to /data/data), which the strict walk rejected,
+     * so callers pass their own directory as [trustedRoot]: links above and at the root are
+     * accepted, every segment below it must still be a real directory or file.
+     */
+    private fun requireNoSymbolicLinks(path: Path, message: String, trustedRoot: Path? = null) {
         val absolute = path.toAbsolutePath().normalize()
-        var current = absolute.root ?: error(message)
+        val root = trustedRoot?.toAbsolutePath()?.normalize()
+        if (root != null && absolute.startsWith(root)) {
+            var current: Path = root
+            for (segment in root.relativize(absolute)) {
+                if (segment.toString().isEmpty()) continue
+                current = current.resolve(segment)
+                require(!Files.isSymbolicLink(current)) { message }
+            }
+            return
+        }
+        var current: Path = absolute.root ?: error(message)
         for (segment in absolute) {
             current = current.resolve(segment)
             require(!Files.isSymbolicLink(current)) { message }
