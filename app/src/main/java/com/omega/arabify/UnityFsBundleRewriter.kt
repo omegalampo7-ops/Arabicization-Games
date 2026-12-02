@@ -107,8 +107,30 @@ internal object UnityFsBundleRewriter {
         maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
         availableDiskBytes: Long? = null
     ): List<UnityFsRewriteReport> {
+        val inputCanonical = input.canonicalFile
+        val outputCanonical = output.canonicalFile
         val list = replacements.map { (path, file) ->
+            require(!Files.isSymbolicLink(file.toPath())) {
+                "لا يجوز استخدام رابط رمزي كملف عقدة بديلة: $path"
+            }
             require(file.isFile) { "ملف العقدة البديلة غير موجود: $path" }
+            val canonicalFile = file.canonicalFile
+            require(canonicalFile != inputCanonical) {
+                "لا يجوز استخدام حزمة UnityFS الأصلية نفسها كبيانات عقدة بديلة: $path"
+            }
+            require(canonicalFile != outputCanonical) {
+                "لا يجوز استخدام ملف الناتج نفسه كمصدر لعقدة بديلة: $path"
+            }
+            if (input.isFile) {
+                require(!Files.isSameFile(file.toPath(), input.toPath())) {
+                    "ملف العقدة البديلة يشير إلى حزمة UnityFS الأصلية نفسها: $path"
+                }
+            }
+            if (output.exists()) {
+                require(!Files.isSameFile(file.toPath(), output.toPath())) {
+                    "ملف العقدة البديلة يشير إلى وجهة الناتج نفسها: $path"
+                }
+            }
             NodeReplacement.ofFile(path, file)
         }
         return rewriteNodesInternal(input, output, list, limits, maxHeapBytes, availableDiskBytes)

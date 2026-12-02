@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -455,6 +456,62 @@ class UnityFsBundleRewriterTest {
   parent.deleteRecursively()
  }
 
+
+ @Test fun rewriteNodesRejectsReplacementFileAliasingInputBundle() {
+  val node = FixtureNode("CAB-input-alias", 4, ByteArray(128) { 1 })
+  val bundle = buildBundle(listOf(node))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-input-alias-output", ".unity3d")
+  output.writeText("keep existing destination")
+
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNodes(bundle, output, mapOf(node.path to bundle))
+  }
+
+  assertEquals("keep existing destination", output.readText())
+  assertTrue("The original bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun rewriteNodesRejectsReplacementFileAliasingOutputDestination() {
+  val node = FixtureNode("CAB-output-alias", 4, ByteArray(128) { 2 })
+  val bundle = buildBundle(listOf(node))
+  val original = bundle.readBytes()
+  val output = File.createTempFile("arabify-output-alias", ".unity3d")
+  output.writeText("keep existing destination")
+
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNodes(bundle, output, mapOf(node.path to output))
+  }
+
+  assertEquals("keep existing destination", output.readText())
+  assertTrue("The original bundle must remain byte-identical", bundle.readBytes().contentEquals(original))
+  bundle.delete()
+  output.delete()
+ }
+
+ @Test fun rewriteNodesRejectsSymlinkedReplacementFiles() {
+  val node = FixtureNode("CAB-symlink", 4, ByteArray(128) { 3 })
+  val bundle = buildBundle(listOf(node))
+  val replacement = File.createTempFile("arabify-symlink-target", ".bin")
+  replacement.writeBytes(ByteArray(128) { 4 })
+  val link = File.createTempFile("arabify-symlink-source", ".bin")
+  assertTrue(link.delete())
+  Files.createSymbolicLink(link.toPath(), replacement.toPath())
+  val output = File.createTempFile("arabify-symlink-output", ".unity3d")
+  output.writeText("keep existing destination")
+
+  assertThrows(IllegalArgumentException::class.java) {
+   UnityFsBundleRewriter.rewriteNodes(bundle, output, mapOf(node.path to link))
+  }
+
+  assertEquals("keep existing destination", output.readText())
+  bundle.delete()
+  replacement.delete()
+  Files.deleteIfExists(link.toPath())
+  output.delete()
+ }
 
  @Test fun refusesWhenDiskSpaceIsInsufficientAndPreservesDestination() {
   val node = FixtureNode("CAB-disk-budget", 4, ByteArray(100) { 1 })
