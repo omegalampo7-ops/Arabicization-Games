@@ -1,0 +1,94 @@
+name: Release APK
+# Builds a release (non-debug) APK signed with a generated release key and
+# publishes it as a GitHub pre-release. Runs only when release/RELEASE_TRIGGER.txt
+# changes on a feat/** branch. Release approved by the user on 2026-12-02.
+on:
+ push:
+  branches: ["feat/**"]
+  paths: ["release/RELEASE_TRIGGER.txt"]
+concurrency:
+ group: arabify-release
+ cancel-in-progress: false
+permissions:
+ contents: write
+jobs:
+ release:
+  runs-on: ubuntu-latest
+  timeout-minutes: 60
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+   - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+     with:
+      distribution: temurin
+      java-version: "17"
+   - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+     with:
+      gradle-version: "8.13"
+   - name: Install pinned Android NDK and CMake
+     run: |
+      ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+      SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+      test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+      yes | "$SDKMANAGER" --licenses >/dev/null
+      "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.31.6"
+      echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      echo "$ANDROID_HOME/cmake/3.31.6/bin" >> "$GITHUB_PATH"
+   - name: Build pinned Bergamot JNI library (arm64-v8a)
+     run: |
+      NINJA="$ANDROID_HOME/cmake/3.31.6/bin/ninja"
+      if [[ ! -x "$NINJA" ]]; then sudo apt-get update && sudo apt-get install -y ninja-build; fi
+      bash native/bergamot/build-android.sh
+   - name: Build pinned Bergamot JNI library (x86_64)
+     run: ANDROID_ABI=x86_64 bash native/bergamot/build-android.sh
+   - name: Fetch and stage the verified bundled offline model (en-ar)
+     run: |
+      python3 native/bergamot/audit-mozilla-arabic-models.py
+      bash .github/scripts/stage-bundled-model.sh
+   - name: Build release APK (unsigned)
+     run: gradle assembleRelease
+   - name: Restore release key
+     id: keycache
+     uses: actions/cache@v4
+     with:
+      path: release-key
+      key: arabify-release-key-v1
+   - name: Create release key if none exists yet
+     if: steps.keycache.outputs.cache-hit != 'true'
+     run: |
+      mkdir -p release-key
+      openssl rand -hex 24 > release-key/pass.txt
+      keytool -genkeypair -keystore release-key/arabify-release.jks -storetype PKCS12 \
+       -alias arabify -keyalg RSA -keysize 3072 -validity 10000 \
+       -dname "CN=ARABIFY release, O=ARABIFY" \
+       -storepass "$(cat release-key/pass.txt)" -keypass "$(cat release-key/pass.txt)"
+   - name: Align, sign and verify
+     id: sign
+     shell: bash
+     run: |
+      set -euo pipefail
+      ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+      BT="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)")"
+      IN="$(ls app/build/outputs/apk/release/*.apk | head -n1)"
+      "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+      "$BT/apksigner" sign --ks release-key/arabify-release.jks --ks-key-alias arabify \
+       --ks-pass "file:release-key/pass.txt" --key-pass "file:release-key/pass.txt" \
+       --out arabify-0.2.0-preview1.apk aligned.apk
+      "$BT/apksigner" verify --verbose --print-certs arabify-0.2.0-preview1.apk | tee verify.txt
+      grep -q 'CN=Android Debug' verify.txt && { echo "::error::debug certificate found"; exit 1; } || true
+      unzip -Z1 arabify-0.2.0-preview1.apk > entries.txt
+      grep -Fx 'lib/arm64-v8a/libarabify_bergamot.so' entries.txt
+      grep -Fx 'assets/arabify-models/en-ar/manifest.json' entries.txt
+      "$BT/aapt" dump badging arabify-0.2.0-preview1.apk | head -n 3
+      sha256sum arabify-0.2.0-preview1.apk | tee sha256.txt
+      echo "::notice::RELEASE-APK $(stat -c %s arabify-0.2.0-preview1.apk) bytes, $(cat sha256.txt)"
+   - name: Publish GitHub pre-release
+     env:
+      GH_TOKEN: ${{ github.token }}
+     run: |
+      TAG="v0.2.0-preview1"
+      gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+      gh release create "$TAG" arabify-0.2.0-preview1.apk sha256.txt \
+       --target "$GITHUB_SHA" --prerelease \
+       --title "ARABIFY 0.2.0 preview 1" \
+       --notes "Signed release build (generated release key, not the debug key). Preview: tested on the CI emulator and file-level on real games, NOT yet run on a physical phone. Works for the game types listed in docs/coverage-matrix.md only. Includes the offline en-ar model (about 138 MB). SHA-256 in sha256.txt. Commit: $GITHUB_SHA"
+      echo "::notice::RELEASE-URL https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
