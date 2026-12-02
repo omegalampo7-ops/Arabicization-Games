@@ -38,6 +38,7 @@ internal object ArabicVisualRenderCheck {
     internal data class ForegroundPackages(
         val activity: String?,
         val focusedWindow: String?,
+        val accessibilityRoot: String? = null,
     )
 
     private val RESUMED_ACTIVITY_PACKAGE = Regex(
@@ -60,11 +61,13 @@ internal object ArabicVisualRenderCheck {
         foreground: ForegroundPackages,
     ): Boolean = expectedPackageName.isNotBlank() &&
         foreground.activity == expectedPackageName &&
-        // On some Android 15 emulator images dumpsys window omits mCurrentFocus
-        // during/after transitions even while dumpsys activity reports the game
-        // as top-resumed. The resumed activity is mandatory; a parsed, different
-        // focused package remains a hard rejection (dialogs/launcher overlays).
-        (foreground.focusedWindow == null || foreground.focusedWindow == expectedPackageName)
+        // A missing focus owner is not evidence that the game owns the screen.
+        // This deliberately fails closed: system immersive-mode dialogs and
+        // other overlays can leave the game top-resumed underneath them.
+        foreground.focusedWindow == expectedPackageName &&
+        // UiAutomation can expose a system-owned accessibility root even when
+        // WindowManager's focus dump is incomplete; never accept that overlay.
+        (foreground.accessibilityRoot == null || foreground.accessibilityRoot == expectedPackageName)
 
     private fun shellOutput(
         instrumentation: android.app.Instrumentation,
@@ -80,10 +83,25 @@ internal object ArabicVisualRenderCheck {
         val activityDump = runCatching {
             shellOutput(instrumentation, "dumpsys activity activities")
         }.getOrDefault("")
+        // The top-level WindowManager dump carries the current focus owner;
+        // the "windows" subcommand may omit it on some Android 15 images.
         val windowDump = runCatching {
-            shellOutput(instrumentation, "dumpsys window windows")
+            shellOutput(instrumentation, "dumpsys window")
         }.getOrDefault("")
-        return foregroundPackagesFromDumps(activityDump, windowDump)
+        val parsed = foregroundPackagesFromDumps(activityDump, windowDump)
+        val accessibilityRoot = runCatching {
+            instrumentation.uiAutomation.rootInActiveWindow?.let { root ->
+                try {
+                    root.packageName?.toString()
+                } finally {
+                    root.recycle()
+                }
+            }
+        }.getOrNull()
+        return parsed.copy(
+            focusedWindow = parsed.focusedWindow ?: accessibilityRoot,
+            accessibilityRoot = accessibilityRoot,
+        )
     }
 
     fun run(
