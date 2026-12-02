@@ -61,6 +61,12 @@ jobs:
        -alias arabify -keyalg RSA -keysize 3072 -validity 10000 \
        -dname "CN=ARABIFY release, O=ARABIFY" \
        -storepass "$(cat release-key/pass.txt)" -keypass "$(cat release-key/pass.txt)"
+   - name: Read the release tag from the trigger file
+     run: |
+      TAG="$(sed -n 's/^tag: *//p' release/RELEASE_TRIGGER.txt | head -n1 | tr -d '\r ')"
+      echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-preview[0-9]+)?$' || { echo "::error::bad tag in release/RELEASE_TRIGGER.txt"; exit 1; }
+      echo "TAG=$TAG" >> "$GITHUB_ENV"
+      echo "APK_NAME=arabify-${TAG#v}.apk" >> "$GITHUB_ENV"
    - name: Align, sign and verify
      id: sign
      shell: bash
@@ -75,27 +81,26 @@ jobs:
       export KS_PASS="$(tr -d '\r\n' < release-key/pass.txt)"
       if ! "$BT/apksigner" sign --ks release-key/arabify-release.jks --ks-key-alias arabify \
        --ks-pass env:KS_PASS --key-pass env:KS_PASS \
-       --out arabify-0.2.0-preview1.apk aligned.apk > sign.log 2>&1; then
+       --out "$APK_NAME" aligned.apk > sign.log 2>&1; then
         echo "::error::apksigner output: $(tr '\n' ' ' < sign.log | head -c 700)"
         echo "::error::keystore: $(keytool -list -keystore release-key/arabify-release.jks -storepass "$KS_PASS" 2>&1 | tr '\n' ' ' | head -c 400)"
         exit 2
       fi
-      "$BT/apksigner" verify --verbose --print-certs arabify-0.2.0-preview1.apk | tee verify.txt
+      "$BT/apksigner" verify --verbose --print-certs "$APK_NAME" | tee verify.txt
       grep -q 'CN=Android Debug' verify.txt && { echo "::error::debug certificate found"; exit 1; } || true
-      unzip -Z1 arabify-0.2.0-preview1.apk > entries.txt
+      unzip -Z1 "$APK_NAME" > entries.txt
       grep -Fx 'lib/arm64-v8a/libarabify_bergamot.so' entries.txt
       grep -Fx 'assets/arabify-models/en-ar/manifest.json' entries.txt
-      "$BT/aapt" dump badging arabify-0.2.0-preview1.apk | head -n 3
-      sha256sum arabify-0.2.0-preview1.apk | tee sha256.txt
-      echo "::notice::RELEASE-APK $(stat -c %s arabify-0.2.0-preview1.apk) bytes, $(cat sha256.txt)"
+      "$BT/aapt" dump badging "$APK_NAME" | head -n 3
+      sha256sum "$APK_NAME" | tee sha256.txt
+      echo "::notice::RELEASE-APK $(stat -c %s "$APK_NAME") bytes, $(cat sha256.txt)"
    - name: Publish GitHub pre-release
      env:
       GH_TOKEN: ${{ github.token }}
      run: |
-      TAG="v0.2.0-preview1"
       gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-      gh release create "$TAG" arabify-0.2.0-preview1.apk sha256.txt \
+      gh release create "$TAG" "$APK_NAME" sha256.txt \
        --target "$GITHUB_SHA" --prerelease \
-       --title "ARABIFY 0.2.0 preview 1" \
-       --notes "Signed release build (generated release key, not the debug key). Preview: tested on the CI emulator and file-level on real games, NOT yet run on a physical phone. Works for the game types listed in docs/coverage-matrix.md only. Includes the offline en-ar model (about 138 MB). SHA-256 in sha256.txt. Commit: $GITHUB_SHA"
+       --title "ARABIFY ${TAG#v}" \
+       --notes "Signed release build (same release key as preview 1 when the key cache is intact, not the debug key). Preview: tested on the CI emulator and file-level on real games; the scan and export are NOT yet confirmed on a physical phone. Works for the game types listed in docs/coverage-matrix.md only. Includes the offline en-ar model (about 138 MB). SHA-256 in sha256.txt. Commit: $GITHUB_SHA"
       echo "::notice::RELEASE-URL https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
