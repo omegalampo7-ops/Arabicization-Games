@@ -7,6 +7,8 @@ on:
    - "app/src/main/java/com/omega/arabify/ArabifyDesignSystem.kt"
    - "app/src/main/res/**"
    - ".github/scripts/run-arabify-ui-screenshot.sh"
+   - ".github/scripts/anr_dialog_recovery.py"
+   - ".github/scripts/test_anr_dialog_recovery.py"
    - ".github/workflows/arabify-ui.yml"
  workflow_dispatch:
 concurrency:
@@ -22,6 +24,8 @@ jobs:
    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
    - name: Verify screenshot privacy
      run: python3 .github/scripts/test-screenshot-privacy.py
+   - name: Test bounded Android ANR recovery policy
+     run: python3 .github/scripts/test_anr_dialog_recovery.py
    - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
      with:
       distribution: temurin

@@ -28,8 +28,34 @@ dump_hierarchy() {
   [[ -s "$destination" ]]
 }
 
+# A software-rendered emulator can temporarily hang System UI while ARABIFY is
+# foregrounded. Recover only through Android's explicit Wait button, and only
+# twice per run. Never press Close app or continue without ARABIFY's own nodes.
+ANR_RECOVERY_COUNT=0
+ANR_RECOVERY_LOG="build/arabify-ui/anr-recovery.txt"
+
+recover_system_anr() {
+  local xml="$1"
+  local coordinates x y
+  (( ANR_RECOVERY_COUNT < 2 )) || return 1
+  if ! coordinates="$(python3 .github/scripts/anr_dialog_recovery.py "$xml")"; then
+    return 1
+  fi
+  read -r x y <<< "$coordinates"
+  [[ "$x" =~ ^[0-9]+$ && "$y" =~ ^[0-9]+$ ]] || return 1
+  ANR_RECOVERY_COUNT=$((ANR_RECOVERY_COUNT + 1))
+  printf 'recovery=%s action=wait tap=%s,%s\n' "$ANR_RECOVERY_COUNT" "$x" "$y" >> "$ANR_RECOVERY_LOG"
+  adb shell input tap "$x" "$y" >/dev/null 2>&1 || return 1
+  sleep 12
+  dump_hierarchy "$xml"
+}
+
 assert_app_hierarchy() {
   local xml="$1"
+  while ! grep -q 'package="com.omega.arabify"' "$xml"; do
+    if (( ANR_RECOVERY_COUNT >= 2 )); then break; fi
+    if ! recover_system_anr "$xml"; then break; fi
+  done
   if ! grep -q 'package="com.omega.arabify"' "$xml"; then
     adb logcat -d -t 5000 > build/arabify-ui/logcat.txt 2>&1 || true
     adb shell dumpsys activity activities > build/arabify-ui/activity-state.txt 2>&1 || true
