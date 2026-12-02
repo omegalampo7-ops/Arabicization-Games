@@ -65,6 +65,22 @@ adb_with_reconnect() {
   return 1
 }
 
+# A successful settings write is not proof that Android applied the locale.
+# Verify the effective resource configuration after each reboot before
+# interpreting any in-game screenshot as Arabic activation evidence.
+verify_system_locale() {
+  local stage="$1"
+  local config settings locale_prop
+  config="$(adb_with_reconnect shell am get-config 2>/dev/null | tr -d '\\r' || true)"
+  settings="$(adb_with_reconnect shell settings get system system_locales 2>/dev/null | tr -d '\\r' || true)"
+  locale_prop="$(adb_with_reconnect shell getprop persist.sys.locale 2>/dev/null | tr -d '\\r' || true)"
+  echo "::notice::LOCALE ${stage} settings=${settings:-unknown} persist=${locale_prop:-unknown} config=${config:0:240}"
+  if [[ "$config" != *"ar-rMA"* && "$config" != *"ar-MA"* ]]; then
+    note_failure "effective Android configuration did not switch to ar-MA during ${stage} (settings=${settings:-unknown}; persist=${locale_prop:-unknown}; config=${config:0:240})"
+    return 1
+  fi
+}
+
 mkdir -p build/test-game/localized/pulled-evidence
 adb install build/test-game/pixelwheels.apk || { install_rc=$?; note_failure "adb install of pinned Pixel Wheels APK failed (exit $install_rc)"; exit $install_rc; }
 
@@ -184,6 +200,7 @@ if [[ "$test_status" -eq 0 ]]; then
       sleep 2
     done
     if [[ "$BOOTED" != "1" ]]; then note_failure "emulator did not finish booting for the visual leg"; visual_status=1; fi
+    if [[ "$BOOTED" == "1" ]]; then verify_system_locale "visual" || visual_status=1; fi
   fi
   if [[ "$visual_status" -eq 0 ]]; then
     adb shell monkey -p com.agateau.tinywheels.android 1 || { visual_status=1; note_failure "monkey launch of the pseudo Pixel Wheels build failed"; }
@@ -271,6 +288,7 @@ if [[ "$launch_status" -eq 0 ]]; then
     note_failure "emulator did not finish booting after the Arabic locale reboot (sys.boot_completed != 1)"
     launch_status=1
   fi
+  if [[ "$BOOTED" == "1" && "$launch_status" -eq 0 ]]; then verify_system_locale "activation" || launch_status=1; fi
 fi
 if [[ "$launch_status" -eq 0 ]]; then
   adb logcat -c || true
