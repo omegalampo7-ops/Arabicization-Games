@@ -72,9 +72,14 @@ jobs:
       BT="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)")"
       IN="$(ls app/build/outputs/apk/release/*.apk | head -n1)"
       "$BT/zipalign" -f -p 4 "$IN" aligned.apk
-      "$BT/apksigner" sign --ks release-key/arabify-release.jks --ks-key-alias arabify \
-       --ks-pass "file:release-key/pass.txt" --key-pass "file:release-key/pass.txt" \
-       --out arabify-0.2.0-preview1.apk aligned.apk
+      export KS_PASS="$(tr -d '\r\n' < release-key/pass.txt)"
+      if ! "$BT/apksigner" sign --ks release-key/arabify-release.jks --ks-key-alias arabify \
+       --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+       --out arabify-0.2.0-preview1.apk aligned.apk > sign.log 2>&1; then
+        echo "::error::apksigner output: $(tr '\n' ' ' < sign.log | head -c 700)"
+        echo "::error::keystore: $(keytool -list -keystore release-key/arabify-release.jks -storepass "$KS_PASS" 2>&1 | tr '\n' ' ' | head -c 400)"
+        exit 2
+      fi
       "$BT/apksigner" verify --verbose --print-certs arabify-0.2.0-preview1.apk | tee verify.txt
       grep -q 'CN=Android Debug' verify.txt && { echo "::error::debug certificate found"; exit 1; } || true
       unzip -Z1 arabify-0.2.0-preview1.apk > entries.txt
