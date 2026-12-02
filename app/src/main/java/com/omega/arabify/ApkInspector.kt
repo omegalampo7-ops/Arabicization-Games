@@ -166,6 +166,7 @@ internal object ApkInspector {
    unityInventory?.notes?.forEach { notes += it }
    if(paths.any{it=="resources.arsc"})notes+="موارد Android الثنائية موجودة؛ لم يتم فك resources.arsc بعد."
    if(dex>0)notes+="تم العثور على $dex ملف DEX؛ نصوص الكود تحتاج محلل DEX/Smali."
+   if(engine==GameEngine.GODOT)EngineDetector.godotEvidence(paths)?.let{notes+="دليل اكتشاف Godot: $it"}
    if(engine==GameEngine.UNITY)notes+="تم اكتشاف Unity؛ النصوص قد تكون في Assets أو Bundles أو ملفات IL2CPP/Mono."
    if(engine==GameEngine.UNREAL)notes+="تم اكتشاف Unreal؛ ملفات PAK/IoStore قد تكون مضغوطة أو مشفرة."
    if(candidates.isEmpty())notes += "لم يتم العثور على ملفات نصية واضحة في المسارات المدعومة."

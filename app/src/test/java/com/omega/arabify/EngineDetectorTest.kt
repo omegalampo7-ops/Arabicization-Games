@@ -9,4 +9,9 @@ class EngineDetectorTest {
  @Test fun godot()=assertEquals(GameEngine.GODOT,EngineDetector.detect(listOf("assets/game.pck")))
  @Test fun androidDex()=assertEquals(GameEngine.ANDROID,EngineDetector.detect(listOf("classes.dex")))
  @Test fun unknown()=assertEquals(GameEngine.UNKNOWN,EngineDetector.detect(listOf("assets/image.png")))
+ @Test fun godotNativeRuntime()=assertEquals(GameEngine.GODOT,EngineDetector.detect(listOf("lib/arm64-v8a/libgodot_android.so")))
+ @Test fun godotProjectBinary()=assertEquals(GameEngine.GODOT,EngineDetector.detect(listOf("assets/project.binary")))
+ @Test fun godotNameInFolderAloneIsNotGodot()=assertEquals(GameEngine.ANDROID,EngineDetector.detect(listOf("assets/godot_notes/readme.txt","classes.dex")))
+ @Test fun godotEvidenceNamesThePath()=assertEquals("assets/main.pck",EngineDetector.godotEvidence(listOf("classes.dex","assets/main.pck")))
+ @Test fun godotEvidenceNullWhenAbsent()=org.junit.Assert.assertNull(EngineDetector.godotEvidence(listOf("assets/app_version.json")))
 }
