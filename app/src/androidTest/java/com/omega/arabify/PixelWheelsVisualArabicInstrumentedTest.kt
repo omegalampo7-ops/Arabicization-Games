@@ -11,7 +11,8 @@ import org.junit.runner.RunWith
 /**
  * Visual RTL/font proof for the gettext runtime on the REAL Pixel Wheels
  * game. The CI script installs the deterministic pseudo build ("العربية N"
- * labels), reboots into an ar-EG locale and launches the game; this test then
+ * labels), confirms immersive-mode prompts are disabled, reboots into an ar-MA
+ * locale and launches the game; this test then
  * screenshots the running game and checks that rendered menu lines actually
  * contain the shaped Arabic word the pipeline wrote, template-matched against
  * an in-test Canvas render of ArabicShaper.toVisual("العربية") drawn with the
@@ -64,8 +65,9 @@ class PixelWheelsVisualArabicInstrumentedTest {
                 ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, gameWindow),
             ),
         )
-        // Android 15 may omit mCurrentFocus while the game remains top-resumed.
-        assertTrue(
+        // A top-resumed game underneath an unreported system overlay is not
+        // sufficient evidence; unknown focus ownership must fail closed.
+        assertFalse(
             ArabicVisualRenderCheck.isExpectedForeground(
                 expected,
                 ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, ""),
@@ -90,6 +92,33 @@ class PixelWheelsVisualArabicInstrumentedTest {
             ArabicVisualRenderCheck.isExpectedForeground(
                 expected,
                 ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, crashDialogWindow),
+            ),
+        )
+        val immersiveConfirmation = "mCurrentFocus=Window{abc u0 com.android.systemui/com.android.systemui.SomeConfirmationActivity}"
+        assertFalse(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.foregroundPackagesFromDumps(gameActivity, immersiveConfirmation),
+            ),
+        )
+        assertFalse(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.ForegroundPackages(
+                    activity = expected,
+                    focusedWindow = expected,
+                    accessibilityRoot = "com.android.systemui",
+                ),
+            ),
+        )
+        assertTrue(
+            ArabicVisualRenderCheck.isExpectedForeground(
+                expected,
+                ArabicVisualRenderCheck.ForegroundPackages(
+                    activity = expected,
+                    focusedWindow = expected,
+                    accessibilityRoot = expected,
+                ),
             ),
         )
         assertFalse(
