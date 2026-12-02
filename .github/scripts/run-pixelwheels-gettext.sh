@@ -71,9 +71,9 @@ adb_with_reconnect() {
 verify_system_locale() {
   local stage="$1"
   local config settings locale_prop
-  config="$(adb_with_reconnect shell am get-config 2>/dev/null | tr -d '\\r' || true)"
-  settings="$(adb_with_reconnect shell settings get system system_locales 2>/dev/null | tr -d '\\r' || true)"
-  locale_prop="$(adb_with_reconnect shell getprop persist.sys.locale 2>/dev/null | tr -d '\\r' || true)"
+  config="$(adb_with_reconnect shell am get-config 2>/dev/null | tr -d '\r' || true)"
+  settings="$(adb_with_reconnect shell settings get system system_locales 2>/dev/null | tr -d '\r' || true)"
+  locale_prop="$(adb_with_reconnect shell getprop persist.sys.locale 2>/dev/null | tr -d '\r' || true)"
   echo "::notice::LOCALE ${stage} settings=${settings:-unknown} persist=${locale_prop:-unknown} config=${config:0:240}"
   if [[ "$config" != *"ar-rMA"* && "$config" != *"ar-MA"* ]]; then
     note_failure "effective Android configuration did not switch to ar-MA during ${stage} (settings=${settings:-unknown}; persist=${locale_prop:-unknown}; config=${config:0:240})"
