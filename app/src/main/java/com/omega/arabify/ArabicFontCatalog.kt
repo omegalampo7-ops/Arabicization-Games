@@ -147,7 +147,9 @@ internal object ArabicFontCatalog {
      * Missing roles (notably MONO) return no candidate instead of a layout-breaking fallback.
      */
     fun match(role: ArabicFontRole, gameFonts: List<ArabicFontAssessment>): ArabicFontMatch {
-        val suitable = ArabicFontAnalyzer.rank(gameFonts).firstOrNull { it.suitableForArabic }
+        val suitable = ArabicFontAnalyzer.rank(gameFonts).firstOrNull {
+            it.suitableForArabic && it.coversShapedForms
+        }
         if (suitable != null) {
             return ArabicFontMatch(role, null, "خط اللعبة ${suitable.path} مناسب للعربية لهذا الدور؛ لا حاجة لخط بديل.")
         }
@@ -161,6 +163,19 @@ internal object ArabicFontCatalog {
         }
     }
 
+    /** Convenience overload for one shared font inventory; use the map overload when roles differ. */
     fun matchAll(roles: Set<ArabicFontRole>, gameFonts: List<ArabicFontAssessment>): List<ArabicFontMatch> =
         roles.sortedBy { it.ordinal }.map { match(it, gameFonts) }
+
+    /**
+     * Matches independent inventories per role so a suitable title font cannot
+     * suppress the UI/body fallback when those roles use different files.
+     */
+    fun matchAll(
+        roles: Set<ArabicFontRole>,
+        gameFontsByRole: Map<ArabicFontRole, List<ArabicFontAssessment>>,
+    ): List<ArabicFontMatch> =
+        roles.sortedBy { it.ordinal }.map { role ->
+            match(role, gameFontsByRole[role].orEmpty())
+        }
 }

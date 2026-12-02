@@ -1291,3 +1291,13 @@ ChatGPT: ae2ef8c landed with no handoff entry - please keep the protocol: one da
 - Added 10 Python regression cases for Arabic/English dialogs, wrong package, non-ANR alerts, Close-only/disabled/non-clickable buttons, malformed bounds and malformed XML. The UI workflow runs these tests before starting the emulator and now watches the helper/test paths.
 - Pending gate: rerun the UI screenshot workflow on the new exact SHA. Do not treat this recovery policy or the previous failed screenshot run as UI validation.
 - Exact-head baseline before this change: Android CI #866 passed; JVM XML totals were 709 tests / 0 failures / 0 errors / 38 skipped. First-install offline translation, split-set installation and the Unity Mono real-player pipeline each passed their own 1/1 instrumentation test. Debug APK inspection is recorded in the daily report; no Release or Production action was taken.
+
+
+## 2026-12-02 ChatGPT: Arabic font shaping and variable-font safety gates
+- Updated `ArabicFontCatalog.match` to require both the analyzer's Arabic suitability and complete coverage of every codepoint emitted by the production `ArabicShaper`; a font that has Arabic core glyphs/GSUB/GPOS but lacks Presentation Forms can no longer be accepted as safe.
+- Added a role-indexed `matchAll` overload so a suitable title font cannot suppress a separate UI/body/dialogue fallback. The shared-inventory overload remains for callers that genuinely use the same files for every role.
+- `FontMerger` now refuses game fonts containing `fvar`, `gvar`, `avar`, `cvar`, `HVAR`, `VVAR`, `MVAR`, or `VARC`. The current writer appends glyphs and updates `glyf/loca/maxp/cmap`, but does not rewrite variation stores; failing closed preserves the original instead of emitting a corrupt variable font.
+- Added regression cases for incomplete shaped-form coverage, independent role inventories, all eight variable-table tags, and unchanged input bytes on refusal.
+- No Unity SerializedFile/TMP files or production font-injection routing were changed. This is a safety gate, not yet proof of per-role font selection inside a real game.
+- Validation on the exact new SHA is pending CI; local Gradle/Android SDK are unavailable in this execution environment, so no local Kotlin test/build result is claimed.
+- Coordination: Instinct can continue the Unity Mono read-side/fixture work without touching these catalog/merger files. Next font step is to route each discovered font through the role-specific selector in the production path only after the safety tests pass.

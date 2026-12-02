@@ -90,6 +90,27 @@ class FontMergerTest {
         }
     }
 
+    @Test
+    fun refusesVariableGameFontTablesWithoutMutatingTheOriginal() {
+        val staticTables = FontAnalyzer.decodeTables(TinyFont.build("variable-game")).second
+        val variableTags = listOf("fvar", "gvar", "avar", "cvar", "HVAR", "VVAR", "MVAR", "VARC")
+
+        variableTags.forEach { tag ->
+            val tables = LinkedHashMap(staticTables)
+            tables[tag] = byteArrayOf(0, 1, 0, 0)
+            val gameFont = FontMergerSfntTools.toSfnt(tables)
+            val original = gameFont.copyOf()
+
+            val failure = runCatching {
+                FontMerger.mergeArabicInto(gameFont, catalog("amiri-regular"))
+            }.exceptionOrNull()
+
+            assertTrue("$tag must fail closed", failure is FontMerger.FontMergeException)
+            assertTrue("$tag must be named in the refusal", failure?.message.orEmpty().contains(tag))
+            assertTrue("input bytes must remain unchanged for $tag", gameFont.contentEquals(original))
+        }
+    }
+
     // ---- glyph/cmap extraction helpers (independent of FontMerger internals) ----
 
     private fun extractGlyphs(font: ByteArray): List<ByteArray> {

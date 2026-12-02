@@ -108,6 +108,17 @@ class ArabicFontCatalogTest {
     }
 
     @Test
+    fun matchRejectsBaseCoverageWhenTheProductionShaperNeedsPresentationForms() {
+        val baseOnly = suitableFont("base-only.ttf")
+            .copy(coversShapedForms = false, missingShapedForms = 36)
+
+        val result = ArabicFontCatalog.match(ArabicFontRole.UI, listOf(baseOnly))
+
+        assertEquals("Noto Naskh Arabic", result.catalogEntry?.family)
+        assertTrue(result.catalogEntry?.supportsPresentationForms == true)
+    }
+
+    @Test
     fun matchPicksOnlyAFullShapingCandidateForTheRequestedRole() {
         val result = ArabicFontCatalog.match(ArabicFontRole.BODY, listOf(unsuitableFont()))
         assertNotNull(result.catalogEntry)
@@ -140,5 +151,22 @@ class ArabicFontCatalogTest {
         assertEquals(listOf(ArabicFontRole.UI, ArabicFontRole.PIXEL, ArabicFontRole.MONO), results.map { it.role })
         assertNotNull(results.first { it.role == ArabicFontRole.PIXEL }.catalogEntry)
         assertNull(results.first { it.role == ArabicFontRole.MONO }.catalogEntry)
+    }
+
+    @Test
+    fun matchAllUsesOnlyTheInventoryAssignedToEachRole() {
+        val results = ArabicFontCatalog.matchAll(
+            setOf(ArabicFontRole.UI, ArabicFontRole.TITLE),
+            mapOf(
+                ArabicFontRole.TITLE to listOf(suitableFont("title.ttf")),
+                ArabicFontRole.UI to listOf(unsuitableFont("ui.ttf")),
+            )
+        )
+
+        assertNull(results.single { it.role == ArabicFontRole.TITLE }.catalogEntry)
+        assertEquals(
+            "Noto Naskh Arabic",
+            results.single { it.role == ArabicFontRole.UI }.catalogEntry?.family,
+        )
     }
 }

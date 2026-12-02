@@ -19,6 +19,12 @@ internal object FontMerger {
     private const val MAX_CMAP4_SEGMENTS = 4000
     private const val MAX_NEW_GLYPHS = 5000
 
+    // These tables carry glyph/metric variation data indexed by the original
+    // glyph set. The merger appends glyphs but does not rewrite variation stores.
+    private val VARIABLE_FONT_TABLES = setOf(
+        "fvar", "gvar", "avar", "cvar", "HVAR", "VVAR", "MVAR", "VARC"
+    )
+
     class FontMergeException(message: String) : Exception(message)
 
     data class MergeResult(
@@ -33,6 +39,13 @@ internal object FontMerger {
 
     fun mergeArabicInto(gameFont: ByteArray, catalogFont: ByteArray): MergeResult {
         val game = GlyfFont.parse(gameFont, "game")
+        val variableTables = VARIABLE_FONT_TABLES.filter(game.tables::containsKey)
+        if (variableTables.isNotEmpty()) {
+            throw FontMergeException(
+                "game font uses variable-font tables (" + variableTables.joinToString(", ") + "); " +
+                    "variation-aware glyph-count updates are not supported, so preserve the original font"
+            )
+        }
         val catalog = GlyfFont.parse(catalogFont, "catalog")
 
         // Target codepoints: in the catalog, not already in the game font.
