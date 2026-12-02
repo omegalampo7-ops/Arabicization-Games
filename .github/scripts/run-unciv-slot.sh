@@ -4,7 +4,30 @@ cd "$GITHUB_WORKSPACE"
 
 # Surface failures as GitHub check-run annotations so they are readable
 # without Actions log access (annotations are public on public repos).
+CUR_PHASE="start"
+FAILURE_NOTED=0
+phase() {
+  CUR_PHASE="$1"
+  echo "::notice::UNCIV-PHASE ${CUR_PHASE}"
+}
+
+# Text-only diagnostic: when the script exits non-zero without any explicit
+# failure annotation (observed on b91228b: step failed, exit 1, no detail),
+# say which phase it died in and what adb saw. No screenshots, no uploads.
+on_exit() {
+  local rc=$?
+  if [[ "$rc" -ne 0 && "$FAILURE_NOTED" -eq 0 ]]; then
+    local state devs pid
+    state=$(timeout 10 adb get-state 2>&1 | tr -d '\r' | head -c 120)
+    devs=$(timeout 10 adb devices 2>&1 | tr '\n\r' '  ' | head -c 200)
+    pid=$(timeout 10 adb shell pidof com.unciv.app 2>&1 | tr -d '\r' | head -c 40)
+    echo "::error::UNCIV-SILENT-EXIT rc=${rc} phase=${CUR_PHASE} adb_state=${state:-none} devices=${devs:-none} unciv_pid=${pid:-none}"
+  fi
+}
+trap on_exit EXIT
+
 note_failure() {
+  FAILURE_NOTED=1
   local message="$1"
   message="${message//'%'/'%25'}"
   message="${message//$'\n'/'%0A'}"
@@ -26,6 +49,7 @@ retain_shot() {
 run_connected_test() {
   local test_class="$1"
   shift
+  phase "connected-test ${test_class}"
   gradle connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class="$test_class" "$@" --stacktrace && return 0
   local status=$?
   local details
@@ -87,6 +111,7 @@ fi
 # The long connected-test run (ML Kit translating 6.5k strings on
 # swiftshader) can drop the adb connection; observed 2026-11-25: green
 # test, then every pull failed with "device offline". Reconnect first.
+phase "adb-reconnect-after-tests"
 for attempt in $(seq 1 24); do
   adb_state=$(adb get-state 2>/dev/null | tr -d '\r')
   [[ "$adb_state" == "device" ]] && break
@@ -114,6 +139,7 @@ adb_with_reconnect() {
   return 1
 }
 
+phase "pull-evidence"
 OUTPUT_DIR="build/test-game/localized/pulled-evidence"
 mkdir -p "$OUTPUT_DIR"
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-arabic.apk "$OUTPUT_DIR/unciv-arabic.apk" || true
@@ -146,6 +172,7 @@ if [[ "$test_status" -eq 0 && "$visual_status" -ne 0 ]]; then
   test_status=1
 fi
 
+phase "launch-localized-game"
 GENERATED_APK="$OUTPUT_DIR/unciv-arabic.apk"
 launch_status=0
 if [[ -s "$GENERATED_APK" ]]; then
@@ -359,6 +386,7 @@ fi
 # the system typeface (Unciv builds fonts from Android system fonts at
 # runtime). Pixel-level proof that pre-shaped presentation forms produce
 # VISIBLE Arabic glyph shapes; frames stay in the private artifact.
+phase "visual-leg"
 if [[ "$test_status" -eq 0 && "$launch_status" -eq 0 ]]; then
   if [[ "$visual_status" -eq 0 ]]; then
     adb_with_reconnect uninstall com.unciv.app || true
