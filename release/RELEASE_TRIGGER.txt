@@ -1,4 +1,2 @@
-Pushing a change to this file on feat/unity-mono-streamingassets builds a signed release APK and publishes a GitHub Release (user approved a Release on 2026-12-02).
-tag: v0.2.0-preview1
-retry 2: sign-step diagnostics
-retry 3: apksigner output capture, env passwords
+Pushing a change to this file on feat/unity-mono-streamingassets builds a signed release APK and publishes a GitHub pre-release. The tag below names the release.
+tag: v0.2.0-preview2
