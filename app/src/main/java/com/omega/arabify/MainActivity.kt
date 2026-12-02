@@ -402,7 +402,7 @@ private fun ArabifyApp(context: Context) {
     try {
      val report=withContext(Dispatchers.IO) {
       val inputs=listOf(File(splitApp.apkPath))+splitApp.splitApkPaths.map { File(it) }
-      val (setReport,signed)=SplitApkSetLocalizer.localizeAndSignSet(context,inputs,workDir,offlineTranslator) { done,total ->
+      val (setReport,signed)=SplitApkSetLocalizer.localizeAndSignSet(context,inputs,workDir,offlineTranslator,godotFonts={ f -> context.assets.open(f.assetPath).use { it.readBytes() } }) { done,total ->
        if(assetJob?.isActive==true) scope.launch {
         if(assetJob?.isActive==true) assetProgress=done to total
        }

@@ -211,11 +211,22 @@ internal object SplitApkSetLocalizer {
         inputApks: List<File>,
         workDir: File,
         translator: OfflineArabicTranslator,
+        godotFonts: ((SelectableFont) -> ByteArray)? = null,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): Pair<SetReport, List<File>> {
-        val setReport = localizeSet(
-            inputApks, File(workDir, "unsigned"), onProgress
-        ) { value -> translator.translateEnglishToArabic(value) }
+        val tx: suspend (String) -> String = { value -> translator.translateEnglishToArabic(value) }
+        val setReport = if (godotFonts == null) localizeSet(
+            inputApks, File(workDir, "unsigned"), onProgress, tx
+        ) else rebuildSetAtomically(inputApks, File(workDir, "unsigned")) { apk, out ->
+            // Godot 3 .gdc stage first; a member with nothing it can translate takes the generic text rebuild.
+            val gd = Godot3GdscMemberLocalizer.transform(apk, out, godotFonts, tx)
+            if (gd != null) gd.first to true else {
+                val report = AndroidAssetLocalizer.transformToUnsignedApk(
+                    apk, out, onProgress = onProgress, requireTranslations = false, tx = tx
+                )
+                report to (report.stringsTranslated > 0)
+            }
+        }
         val signed = signSet(context, setReport, File(workDir, "signed"))
         return setReport to signed
     }
