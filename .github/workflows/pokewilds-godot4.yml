@@ -1,0 +1,73 @@
+name: Pokewilds Godot 4 emulator check
+on:
+ push:
+  branches: ["feat/**"]
+  paths:
+   - ".github/workflows/pokewilds-godot4.yml"
+   - ".github/scripts/run-pokewilds-godot4.sh"
+ workflow_dispatch:
+concurrency:
+ group: arabify-pokewilds-${{ github.ref }}
+ cancel-in-progress: true
+permissions:
+ contents: read
+jobs:
+ pokewilds:
+  runs-on: ubuntu-latest
+  timeout-minutes: 40
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+   - name: Verify screenshot privacy
+     run: python3 .github/scripts/test-screenshot-privacy.py
+   - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+     with:
+      distribution: temurin
+      java-version: "17"
+   - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+     with:
+      gradle-version: "8.13"
+   - name: Download pinned Pokewilds 0.10 APK (publisher GitHub release)
+     run: |
+      set -euo pipefail
+      mkdir -p build/pokewilds
+      curl --fail --location --retry 3 --retry-all-errors "https://github.com/TryTheSauceBoss/Pokewilds-Godot/releases/download/v0.10/Pokewilds.-.0.10.apk" --output build/pokewilds/pokewilds-orig.apk
+      printf '%s  %s\n' '8d4d9aac2db1f7c0f38e4805c92d0b9e0d9e9ac8267ad7688669bd16e794bb0f' build/pokewilds/pokewilds-orig.apk | sha256sum --check -
+   - name: Rebuild Pokewilds with the Godot 4 script stage (stub Arabic text)
+     env:
+      ARABIFY_POKEWILDS_APK: ${{ github.workspace }}/build/pokewilds/pokewilds-orig.apk
+      ARABIFY_POKEWILDS_OUT: ${{ github.workspace }}/build/pokewilds/pokewilds-ar-unsigned.apk
+     run: gradle :app:testDebugUnitTest --tests 'com.omega.arabify.Godot4GdscRefusalTest.writeStubRebuiltPokewildsForEmulator' --stacktrace
+   - name: Enable KVM access
+     run: |
+      echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+      sudo udevadm control --reload-rules
+      sudo udevadm trigger --name-match=kvm
+   - name: Install and launch rebuilt Pokewilds on Android emulator
+     uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+     with:
+      api-level: 35
+      target: google_apis
+      arch: x86_64
+      profile: pixel_5
+      disable-linux-hw-accel: false
+      pre-emulator-launch-script: |
+       adb kill-server || true
+       adb start-server
+       adb devices
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+      disable-animations: true
+      script: |
+       bash .github/scripts/run-pokewilds-godot4.sh
+   - name: Upload Pokewilds run evidence (frames stay in the artifact)
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-pokewilds-godot4
+      path: |
+       build/pokewilds/frame1.png
+       build/pokewilds/logcat.txt
+       build/pokewilds/ocr-ara.txt
+       build/pokewilds/start.txt
+       build/pokewilds/install.txt
+      if-no-files-found: ignore
+      retention-days: 7
