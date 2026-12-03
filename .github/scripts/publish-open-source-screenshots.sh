@@ -29,5 +29,12 @@ if ! git -C "$WORK/repo" -c user.name="Instinct Agent" -c user.email="instinct-a
   echo "::notice::nothing new to publish"
   exit 0
 fi
-git -C "$WORK/repo" push --quiet "$URL" HEAD:refs/heads/ci-screenshots
+pushed=0
+for attempt in 1 2 3 4; do
+  if git -C "$WORK/repo" push --quiet "$URL" HEAD:refs/heads/ci-screenshots 2>/dev/null; then pushed=1; break; fi
+  # Several jobs may publish at once: fetch, rebase onto the other job's commit, retry.
+  git -C "$WORK/repo" fetch --quiet "$URL" ci-screenshots 2>/dev/null && git -C "$WORK/repo" -c user.name="Instinct Agent" -c user.email="instinct-agent@users.noreply.github.com" rebase --quiet FETCH_HEAD 2>/dev/null || true
+  sleep $((attempt * 3))
+done
+if [[ "$pushed" -ne 1 ]]; then echo "::warning::screenshot publishing: push to ci-screenshots failed after 4 attempts (CI result unaffected)"; exit 0; fi
 echo "::notice::SCREENSHOTS-PUBLISHED branch ci-screenshots path $GAME/${GITHUB_SHA:0:7}"
