@@ -15,6 +15,8 @@ permissions:
 jobs:
  pixelwheels-gettext:
   runs-on: ubuntu-latest
+  permissions:
+   contents: write
   timeout-minutes: 60
   steps:
    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -56,6 +58,11 @@ jobs:
       disable-animations: true
       script: |
        bash .github/scripts/run-pixelwheels-gettext.sh
+   - name: Publish open-source screenshots (off unless .github/screenshot-publish.txt says so)
+     if: always()
+     env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+     run: bash .github/scripts/publish-open-source-screenshots.sh pixelwheels build/test-game/localized
    - name: Upload Pixel Wheels gettext test reports
      if: always()
      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

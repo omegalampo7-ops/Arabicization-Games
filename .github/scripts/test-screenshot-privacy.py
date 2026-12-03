@@ -42,4 +42,14 @@ for relative_script, (relative_workflow, artifact_path) in SCRIPT_WORKFLOWS.item
             raise SystemExit("Unciv no-Arabic UI branch must set launch_status=1 immediately after recording the failure.")
     subprocess.run(["bash", "-n", str(script_path)], check=True)
 
+pub = (ROOT / ".github/scripts/publish-open-source-screenshots.sh").read_text(encoding="utf-8")
+if "unciv|mindustry|pixelwheels" not in pub or "publish:" not in pub:
+    raise SystemExit("publish script must keep the open-source allow-list and the off switch")
+for marker in FORBIDDEN_HOSTS + ("SCREENSHOT-B64", "--upload-file"):
+    if marker in pub:
+        raise SystemExit(f"publish script uses forbidden marker {marker!r}")
+if re.search(r"(?m)^publish:\s*true\s*$", (ROOT / ".github/screenshot-publish.txt").read_text(encoding="utf-8")):
+    print("NOTE: screenshot publishing is ON for open-source games (owner approved)")
+subprocess.run(["bash", "-n", str(ROOT / ".github/scripts/publish-open-source-screenshots.sh")], check=True)
+
 print(f"Screenshot privacy check passed for {len(SCRIPT_WORKFLOWS)} scripts: no third-party uploads or base64 log payloads; artifact paths and shell syntax verified.")
