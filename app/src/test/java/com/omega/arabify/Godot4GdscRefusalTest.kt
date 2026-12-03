@@ -62,4 +62,20 @@ class Godot4GdscRefusalTest {
         assertEquals(report.filesTranslated, changed)
         out.delete()
     }
+
+    /**
+     * CI hook: when ARABIFY_POKEWILDS_APK and ARABIFY_POKEWILDS_OUT are set, write the rebuilt (unsigned) APK.
+     * The translator is a fixed Arabic stub, NOT a real translation: it exists to test rendering on a device.
+     */
+    @Test fun writeStubRebuiltPokewildsForEmulator() {
+        val src = System.getenv("ARABIFY_POKEWILDS_APK")
+        val dst = System.getenv("ARABIFY_POKEWILDS_OUT")
+        assumeTrue("ARABIFY_POKEWILDS_APK/OUT not set", src != null && dst != null)
+        val out = File(dst!!); out.delete()
+        val marker = Regex("%[sd]|\\{[^{}]*\\}|\\[/?[A-Za-z][^\\[\\]]*\\]")
+        val (report, stats) = runBlocking { Godot3GdscMemberLocalizer.transform(File(src!!), out, null) { v -> "عربي تجربة " + marker.findAll(v).joinToString(" ") { m -> m.value } } }!!
+        println("POKESTUB scripts=${stats.godot4Scripts} refused=${stats.godot4Refused} strings=${report.stringsTranslated}")
+        assertEquals(0, stats.godot4Refused)
+        assertTrue(out.length() > 0)
+    }
 }
