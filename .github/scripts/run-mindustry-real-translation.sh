@@ -201,6 +201,7 @@ snap_screen() {
     return 1
   fi
   retain_shot "build/test-game/localized/real/mindustry-tour-${name}.png" "mindustry-tour-${name}"
+  OCR_FRAMES=2 OCR_INTERVAL=3 bash .github/scripts/ocr-annotate.sh "build/test-game/localized/real/mindustry-tour-${name}.png" "mindustry-tour-${name}" || true
   return 0
 }
 

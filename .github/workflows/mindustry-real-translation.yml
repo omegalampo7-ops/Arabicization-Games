@@ -12,6 +12,7 @@ on:
    - "app/src/main/java/com/omega/arabify/PlaceholderProtector.kt"
    - "app/src/main/java/com/omega/arabify/SourceLanguageGuard.kt"
    - ".github/scripts/run-mindustry-real-translation.sh"
+   - ".github/scripts/ocr-annotate.sh"
    - ".github/workflows/mindustry-real-translation.yml"
  workflow_dispatch:
 concurrency:
