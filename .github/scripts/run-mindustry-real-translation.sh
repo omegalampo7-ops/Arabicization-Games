@@ -255,7 +255,12 @@ tour_step() {
     tour_status=1
     return
   fi
-  echo "::warning::in-game tour needed one relaunch before ${name}; capture labeled after-relaunch (no crash evidence: ${evidence})"
+  # A native backtrace (F/DEBUG), a tombstone or "Fatal signal" means the game probably crashed. Never call that "no crash".
+  if [[ "$evidence" == *"F/DEBUG"* || "$evidence" == *"Fatal signal"* || "$evidence" != *"tombstones=none"* ]]; then
+    echo "::warning::CRASH SUSPECTED before ${name}: native backtrace or tombstone present, cause UNCONFIRMED (could also predate this step); game was relaunched once and the capture is labeled after-relaunch :: ${evidence}"
+  else
+    echo "::warning::in-game tour needed one relaunch before ${name}; capture labeled after-relaunch; no native crash signal found in the crash buffer, logcat or tombstones (cause of the foreground loss unknown) :: ${evidence}"
+  fi
   snap_screen "${name}-after-relaunch" || true
 }
 
