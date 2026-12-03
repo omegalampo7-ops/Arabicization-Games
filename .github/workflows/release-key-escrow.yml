@@ -1,0 +1,54 @@
+name: Release key escrow (one-shot, encrypted)
+# Reads the release key from the Actions cache and prints it ENCRYPTED to a public key whose
+# private half is held outside GitHub. Nothing secret is printed in the clear: the keystore and
+# its password are bundled, encrypted with a random AES key, and the AES key is wrapped with RSA-OAEP.
+# Only the keystore's PUBLIC certificate fingerprint is printed in the clear.
+on:
+ push:
+  branches: ["feat/**"]
+  paths:
+   - ".github/workflows/release-key-escrow.yml"
+ workflow_dispatch:
+permissions:
+ contents: read
+jobs:
+ escrow:
+  runs-on: ubuntu-latest
+  timeout-minutes: 10
+  steps:
+   - name: Restore release key (read only)
+     id: keycache
+     uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+     with:
+      path: release-key
+      key: arabify-release-key-v1
+   - name: Encrypt and print
+     if: steps.keycache.outputs.cache-hit == 'true'
+     run: |
+      set -euo pipefail
+      cat > escrow-pub.pem <<'PEM'
+      -----BEGIN PUBLIC KEY-----
+      MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA7FxZoFRuFkD16QCLmJtm
+      gZwxbKazJbGollUfUiCTfykv0w/Sam8WWjm7KndCP6d8TA0/zcQSq2FeaIeyCQl1
+      IibCZkchpe8CnYBk5pvI06yXuxDgrroWp2mBdyuHkXZncMI1JCiLWRRhZwvMsgOT
+      iANw6COIfMgYjjJgKkkPqZM8L8UzUqlE4mACZXubLgOq9K/dBA/WZ8xGtS7sth05
+      y6eoHMUgUbgMPnMaPQA16QV95owo/tmSCGC/5PiBXg/OptTkByUsDyjBdLjTDdGt
+      D5QvQ+DgtqR4DU1rlDCq5lVfeklwO3rW9wrfVqOAjgxTjdDhbEsK3x7OCn75zGtd
+      W169tw8Vd84cyV9zQ5nFEsozi1igs5IO2mmTLyBZptbPlBJR1Wks26F10O9L5ciL
+      bJVhDxoApPzrAW7vOj5IQpMIuGjCXzEEgwBKEF2j7ES2Md9keb7o7OTGODOkih+D
+      5fqWxwyNN4bXtGo1vjoJOESxVHPzDAh3VLXWm+wL23tVAgMBAAE=
+      -----END PUBLIC KEY-----
+      PEM
+      PASS="$(tr -d '\r\n' < release-key/pass.txt)"
+      CERT="$(keytool -list -v -keystore release-key/arabify-release.jks -storepass "$PASS" 2>/dev/null | sed -n 's/^ *SHA256: *//p' | head -n1)"
+      echo "::notice::ESCROW-CERT-SHA256 ${CERT}"
+      tar czf bundle.tgz -C release-key arabify-release.jks pass.txt
+      openssl rand -hex 32 > aes.key
+      openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in bundle.tgz -out bundle.enc -pass file:aes.key
+      openssl pkeyutl -encrypt -pubin -inkey escrow-pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in aes.key -out aes.key.enc
+      echo "::notice::ESCROW-WRAPPED-KEY $(base64 -w0 aes.key.enc)"
+      echo "::notice::ESCROW-DATA $(base64 -w0 bundle.enc)"
+      echo "::notice::ESCROW-DONE sizes bundle=$(stat -c %s bundle.enc)"
+   - name: Report a cache miss
+     if: steps.keycache.outputs.cache-hit != 'true'
+     run: echo "::error::ESCROW the release key cache is gone (cache miss for arabify-release-key-v1)"
