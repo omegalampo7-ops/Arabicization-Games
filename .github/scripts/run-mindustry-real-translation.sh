@@ -106,7 +106,7 @@ if [[ -s build/test-game/localized/real/mindustry-report-real.txt ]]; then
 from pathlib import Path
 
 lines = Path("build/test-game/localized/real/mindustry-report-real.txt").read_text(encoding="utf-8").splitlines()
-counts = [l for l in lines if l.startswith(("translatedStrings=", "skippedStrings=", "skipReasons=", "repairedStrings=", "repairReasons="))]
+counts = [l for l in lines if l.startswith(("translatedStrings=", "skippedStrings=", "skipReasons=", "repairedStrings=", "repairReasons=", "qualitySummary="))]
 try:
     start = lines.index("menuTranslations:") + 1
 except ValueError:
@@ -114,6 +114,20 @@ except ValueError:
 labels = [l for l in lines[start:] if l.strip()][:20]
 encoded = "%0A".join(l.replace("%", "%25") for l in counts + ["---"] + labels)
 print(f"::notice::TRANSLATIONS%0A{encoded}")
+# Quality review samples and the repeated-word diagnostic, one warning each (annotation cap is 10).
+def section(name):
+    if name not in lines:
+        return []
+    out = []
+    for l in lines[lines.index(name) + 1:]:
+        if not l.strip() or l.endswith(":") or "=" in l.split(" ")[0]:
+            break
+        out.append(l)
+    return out
+for l in section("qualitySamples:")[:4]:
+    print("::warning::QUALITY-FLAG " + l.replace("%", "%25").replace("\r", " "))
+for l in section("repeatedTokenInMtOutput:")[:3]:
+    print("::warning::MT-REPEAT " + l.replace("%", "%25").replace("\r", " "))
 PYANN
 fi
 

@@ -82,7 +82,9 @@ class MindustryLocaleSlotInstrumentedTest {
                 val fonts = LocaleSlotLocalizer.FontInjection { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
-                val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(installedGameApk, unsigned, fonts) { text ->
+                val quality = GameQuality(MindustryGlossary.instance)
+                val contentDiagnostic = mutableListOf<String>()
+                val report = LocaleSlotLocalizer.addArabicLocaleSlotWithQuality(installedGameApk, unsigned, fonts, quality) { text ->
                     if (translator != null) {
                         if (text.isBlank()) {
                             text
@@ -106,6 +108,10 @@ class MindustryLocaleSlotInstrumentedTest {
                                 } catch (error: Exception) {
                                     Log.w("MindustrySlot", "round-trip audit sample failed", error)
                                 }
+                            }
+                            // Diagnostic only: does the MT output itself repeat a word? (no rewrite)
+                            if (contentDiagnostic.size < 6 && Regex("(\\S{3,})[\\s.،]+\\1").containsMatchIn(arabic)) {
+                                contentDiagnostic += "${text.trim().take(80)} => ${arabic.trim().take(120)}"
                             }
                             arabic
                         }
@@ -225,6 +231,9 @@ class MindustryLocaleSlotInstrumentedTest {
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
                         "fontReplaced=${report.fontReplaced}\n" +
                         "fontReason=${report.fontReason}\n" +
+                        "qualitySummary=${quality.summary()}\n" +
+                        "qualitySamples:\n" + quality.samples.joinToString("\n") + "\n" +
+                        "repeatedTokenInMtOutput:\n" + contentDiagnostic.joinToString("\n") + "\n" +
                         "signatureVerified=${verification.isVerified}\n" +
                         "menuTranslations:\n" + menuTranslations.joinToString("\n") + "\n"
                 )
