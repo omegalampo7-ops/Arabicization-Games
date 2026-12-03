@@ -50,13 +50,16 @@ if [[ "$status" -eq 0 ]]; then
   state=waiting; last=""
   for i in $(seq 1 60); do
     sleep 15
+    # The progress and result text sits below the fold: scroll down before reading.
+    adb shell input swipe 540 1800 540 600 300 >/dev/null 2>&1 || true
+    adb shell input swipe 540 1800 540 600 300 >/dev/null 2>&1 || true
     texts="$(screen_texts)"
     if [[ "$texts" == *"الملفات:"* || "$texts" == *"اكتمل إنشاء"* ]]; then state=done; last="$texts"; break; fi
     if [[ "$texts" == *"تعذر"* || "$texts" == *"فشل"* || "$texts" == *"خطأ"* ]]; then state=error; last="$texts"; break; fi
     last="$texts"
-    (( i % 8 == 0 )) && note "localization still running after $((i*15))s: ${last:0:300}"
+    (( i % 8 == 0 )) && note "localization still running after $((i*15))s (TAIL of screen text): ${last: -400}"
   done
-  note "localization watch ended: state=$state after about $((i*15))s. Screen: ${last:0:500}"
+  note "localization watch ended: state=$state after about $((i*15))s. Screen head: ${last:0:250} ... TAIL: ${last: -700}"
   [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
 fi
 if [[ "$status" -eq 0 ]]; then run_flow arabify-tap-b-install.yaml b || status=$?; fi
