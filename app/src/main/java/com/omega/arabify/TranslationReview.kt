@@ -54,6 +54,13 @@ internal class GameQuality(val glossary: GameGlossary) {
     val contexts = sortedMapOf<String, Int>()
     var flaggedStrings = 0
     val samples = mutableListOf<String>()
+    /** Per-flag samples ("T:" prefix = the source contained a glossary term). */
+    val flagSamples = sortedMapOf<String, MutableList<String>>()
+    val skipSamples = mutableListOf<String>()
+
+    fun recordSkip(reason: String, sourceText: String, output: String) {
+        if (skipSamples.size < 25) skipSamples += "$reason :: " + sourceText.trim().take(60) + " -> " + output.trim().take(70)
+    }
     val phraseBase by lazy { PhraseTermBase(ArabicUiGlossary.terms + glossary.phraseMap()) }
 
     fun tag(key: String?, value: String): StringContext {
@@ -68,6 +75,11 @@ internal class GameQuality(val glossary: GameGlossary) {
         if (flags.isNotEmpty()) {
             flaggedStrings++
             flags.forEach { flagCounts[it] = (flagCounts[it] ?: 0) + 1 }
+            val tag = if (glossary.termsIn(sourceText).isNotEmpty()) "T:" else "-:"
+            for (f in flags) {
+                val l = flagSamples.getOrPut(f) { mutableListOf() }
+                if (l.size < 30) l += tag + sourceText.trim().take(60) + " -> " + output.trim().take(80)
+            }
             if (samples.size < 12) samples += flags.joinToString("+") + " :: " + sourceText.trim().take(50) + " -> " + output.trim().take(70)
         }
     }

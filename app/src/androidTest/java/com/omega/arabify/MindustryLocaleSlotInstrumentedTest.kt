@@ -233,6 +233,10 @@ class MindustryLocaleSlotInstrumentedTest {
                         "fontReason=${report.fontReason}\n" +
                         "qualitySummary=${quality.summary()}\n" +
                         "qualitySamples:\n" + quality.samples.joinToString("\n") + "\n" +
+                        "flagSamplesLeftover:\n" + (quality.flagSamples["leftover_english"] ?: emptyList<String>()).joinToString("\n") + "\n" +
+                        "flagSamplesMixed:\n" + (quality.flagSamples["mixed_direction"] ?: emptyList<String>()).joinToString("\n") + "\n" +
+                        "flagSamplesGlossary:\n" + (quality.flagSamples["glossary_violation"] ?: emptyList<String>()).joinToString("\n") + "\n" +
+                        "skipSamples:\n" + quality.skipSamples.joinToString("\n") + "\n" +
                         "repeatedTokenInMtOutput:\n" + contentDiagnostic.joinToString("\n") + "\n" +
                         "signatureVerified=${verification.isVerified}\n" +
                         "menuTranslations:\n" + menuTranslations.joinToString("\n") + "\n"

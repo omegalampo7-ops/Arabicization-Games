@@ -245,6 +245,10 @@ internal object AssetTextTransformer {
      // If the engine mangled a term marker, never ship the junk: translate again without term protection.
      if(gq!!.glossary.hasMarkerResidue(result,termProtection)){result=translate(protected.text);effectiveTerms=null}
     }
+    // Restore glossary terms BEFORE the quality gate: a string that is only a term
+    // (marker alone in the engine output) has no Arabic until the term is back.
+    var termsRestored=0
+    if(effectiveTerms!=null){val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second}
     val expectedTokens=protected.markers
     var quality=TranslationQualityGate.review(value,result,expectedTokens)
     // Repair instead of reject, tier 1: ML Kit often mangles the marker text
@@ -270,10 +274,8 @@ internal object AssetTextTransformer {
      val rebuilt=translateSegmented(protected,translate)
      if(rebuilt!=null && !hasRepeatedWord(rebuilt) && TranslationQualityGate.review(value,rebuilt,expectedTokens).accepted){result=rebuilt;repaired++;countRepair("repeat_resegmented")}
     }
-    if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);value}
+    if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);gq?.recordSkip(quality.reason?:"?",value,result);value}
     else {
-     var termsRestored=0
-     if(effectiveTerms!=null){val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second}
      val restored=PlaceholderProtector.restore(result,protected)
      if(restored.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
       translated++;countFit(value,restored)
