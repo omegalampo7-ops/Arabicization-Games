@@ -38,6 +38,10 @@ status=0
 ( cd "$OUT" && timeout 1500 maestro test --format junit --output "$OUT/maestro.xml" --debug-output "$OUT/maestro-debug" "$GITHUB_WORKSPACE/.maestro/flows/arabify-localize-minesweeper.yaml" ) > "$OUT/maestro.log" 2>&1 || status=$?
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 if [[ "$status" -ne 0 ]]; then
+  CRASH="$(adb logcat -b crash -d 2>/dev/null | tail -n 12 | tr '\n' ' ' | cut -c1-700)"
+  APPLOG="$(adb logcat -d 2>/dev/null | grep -E 'AndroidRuntime|FATAL|com.omega.arabify|ANR in' | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
+  STEPS="$(grep -E 'COMPLETED|FAILED|Failed|Error|exception' "$OUT/maestro.log" | head -n 8 | tr '\n' ' ' | cut -c1-600)"
+  fail "maestro steps: ${STEPS}. crash buffer: ${CRASH}. app log: ${APPLOG}."
   fail "maestro flow exit $status. Last maestro output: $(cat "$OUT/maestro-tail.txt"). Screen now shows: $(screen_texts)"
   adb exec-out screencap -p > "$OUT/failure-screen.png" || true
   exit 1
