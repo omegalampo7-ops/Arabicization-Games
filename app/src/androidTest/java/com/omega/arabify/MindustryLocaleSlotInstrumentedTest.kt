@@ -195,7 +195,7 @@ class MindustryLocaleSlotInstrumentedTest {
                         base[key]?.let { english ->
                             // Report what the pipeline actually ships: the reviewed
                             // glossary owns its terms, everything else is raw ML Kit.
-                            val reviewed = ArabicUiGlossary.translateExact(english)
+                            val reviewed = MindustryGlossary.instance.exact(english, StringContext.UI_LABEL) ?: ArabicUiGlossary.translateExact(english)
                             val arabic = reviewed ?: try {
                                 translator.translateEnglishToArabic(english)
                             } catch (error: Exception) {

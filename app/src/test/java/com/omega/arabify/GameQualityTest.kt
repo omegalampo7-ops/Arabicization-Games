@@ -126,4 +126,23 @@ class GameQualityTest {
         assertFalse(g.nativeReviewed)
         assertTrue(GameQuality(g).summary().contains("glossaryNativeReviewed=false"))
     }
+
+    @Test fun leadingTagStringsAreTranslatedAsAPhraseNotGluedToTheMarker() = runBlocking {
+        assertTrue(AssetTextTransformer.startsWithTagsOnly(PlaceholderProtector.protect("[accent]Closing server...")))
+        assertFalse(AssetTextTransformer.startsWithTagsOnly(PlaceholderProtector.protect("The [accent]host[] button")))
+        assertFalse(AssetTextTransformer.startsWithTagsOnly(PlaceholderProtector.protect("Plain text")))
+        val q = GameQuality(g)
+        val seen = mutableListOf<String>()
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "k=[accent]Closing server...", Int.MAX_VALUE, q) { text ->
+            seen += text
+            // Like the real engine: a word glued to a marker stays English, a clean phrase is translated.
+            if (text.contains("__ARABIFY_TOKEN_0__C")) text.lowercase() else "إغلاق الخادم..."
+        }
+        assertTrue(r.text, r.text.contains("[accent]إغلاق الخادم"))
+        assertTrue(seen.none { it.contains("__ARABIFY_TOKEN_0__C") })
+    }
+
+    @Test fun modIsInTheGlossaryNotMinistryOfDefense() {
+        assertEquals("إضافة", g.exact("Mod", StringContext.UI_LABEL))
+    }
 }

@@ -136,7 +136,9 @@ internal object MindustryGlossary {
             t("unit", "وحدة", "الوحدة"), t("units", "وحدات", "الوحدات"),
             t("resource", "مورد", "المورد"), t("resources", "موارد", "الموارد"),
             t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
-            t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات")
+            t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
+            // The engine turned "mod" into "وزارة الدفاع" (ministry of defense). Draft, matches the menu's "إضافات".
+            t("mod", "إضافة", "الإضافة"), t("mods", "إضافات", "الإضافات")
         ),
         verbs = mapOf(
             "launch" to "إطلاق", "research" to "بحث", "load" to "تحميل", "unload" to "تفريغ",

@@ -53,6 +53,11 @@ internal object AssetTextTransformer {
 
   // ML Kit tends to lowercase the marker or inject spaces inside it; map any
   // marker-shaped remnant back to the exact marker the gate expects.
+  fun startsWithTagsOnly(p:ProtectedText):Boolean{
+   if(p.markers.isEmpty()) return false
+   val m=Regex("^(?:\\s*"+Regex.escape(p.markerPrefix)+"\\d+__)+(?=\\s*[A-Za-z])").find(p.text) ?: return false
+   return !p.text.substring(m.range.last+1).contains(p.markerPrefix)
+  }
   fun hasRepeatedWord(text:String):Boolean{
    val t=text.replace(Regex("__ARABIFY_[A-Za-z0-9_]*__")," ").split(Regex("\\s+")).map{it.trim{c->!c.isLetterOrDigit()}}.filter{it.isNotEmpty()}
    for(i in 1 until t.size) if(t[i].length>=3&&t[i]==t[i-1]) return true
@@ -239,7 +244,10 @@ internal object AssetTextTransformer {
    // leaves alone, restore the glossary Arabic afterwards.
    val termProtection=gq?.glossary?.protectTerms(protected.text)
    return try {
-    var result=translate(termProtection?.text ?: protected.text)
+    val sendText=termProtection?.text ?: protected.text
+    // Leading tags glued to a single phrase ("[accent]Closing server..."): the engine mangles the first word
+    // ("closing", "WATING") or leaves it English. Translate the phrase on its own and put the tags back.
+    var result=if(startsWithTagsOnly(protected)) (translateSegmented(protected.copy(text=sendText),translate) ?: translate(sendText)) else translate(sendText)
     var effectiveTerms=termProtection
     if(termProtection!=null){
      // If the engine mangled a term marker, never ship the junk: translate again without term protection.
