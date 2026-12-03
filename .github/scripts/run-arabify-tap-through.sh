@@ -35,7 +35,25 @@ adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell appops set com.omega.arabify REQUEST_INSTALL_PACKAGES allow || note "appops shortcut failed"
 
 status=0
-( cd "$OUT" && timeout 1500 maestro test --format junit --output "$OUT/maestro.xml" --debug-output "$OUT/maestro-debug" "$GITHUB_WORKSPACE/.maestro/flows/arabify-localize-minesweeper.yaml" ) > "$OUT/maestro.log" 2>&1 || status=$?
+run_flow() { # $1 = flow file, $2 = log name
+  ( cd "$OUT" && timeout 1200 maestro test --format junit --output "$OUT/maestro-$2.xml" --debug-output "$OUT/maestro-debug-$2" "$GITHUB_WORKSPACE/.maestro/flows/$1" ) > "$OUT/maestro.log" 2>&1
+}
+run_flow arabify-tap-a-start-localization.yaml a || status=$?
+if [[ "$status" -eq 0 ]]; then
+  # Localization runs inside the app. Watch it from outside (no Maestro running, so uiautomator can dump).
+  state=waiting; last=""
+  for i in $(seq 1 60); do
+    sleep 15
+    texts="$(screen_texts)"
+    if [[ "$texts" == *"الملفات:"* || "$texts" == *"اكتمل إنشاء"* ]]; then state=done; last="$texts"; break; fi
+    if [[ "$texts" == *"تعذر"* || "$texts" == *"فشل"* || "$texts" == *"خطأ"* ]]; then state=error; last="$texts"; break; fi
+    last="$texts"
+    (( i % 8 == 0 )) && note "localization still running after $((i*15))s: ${last:0:300}"
+  done
+  note "localization watch ended: state=$state after about $((i*15))s. Screen: ${last:0:500}"
+  [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
+fi
+if [[ "$status" -eq 0 ]]; then run_flow arabify-tap-b-install.yaml b || status=$?; fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 if [[ "$status" -ne 0 ]]; then
   CRASH="$(adb logcat -b crash -d 2>/dev/null | tail -n 12 | tr '\n' ' ' | cut -c1-700)"

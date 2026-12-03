@@ -3,7 +3,7 @@ on:
  push:
   branches: ["feat/**"]
   paths:
-   - ".maestro/flows/arabify-localize-minesweeper.yaml"
+   - ".maestro/flows/arabify-tap-*.yaml"
    - ".github/scripts/run-arabify-tap-through.sh"
    - ".github/workflows/arabify-tap-through.yml"
    - "app/src/main/java/com/omega/arabify/MainActivity.kt"
