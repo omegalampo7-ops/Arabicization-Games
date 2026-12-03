@@ -52,15 +52,11 @@ jobs:
      with:
       path: release-key
       key: arabify-release-key-v1
-   - name: Create release key if none exists yet
+   - name: Stop if the release key is missing (never generate a new one)
      if: steps.keycache.outputs.cache-hit != 'true'
      run: |
-      mkdir -p release-key
-      openssl rand -hex 24 > release-key/pass.txt
-      keytool -genkeypair -keystore release-key/arabify-release.jks -storetype PKCS12 \
-       -alias arabify -keyalg RSA -keysize 3072 -validity 10000 \
-       -dname "CN=ARABIFY release, O=ARABIFY" \
-       -storepass "$(cat release-key/pass.txt)" -keypass "$(cat release-key/pass.txt)"
+      echo "::error::RELEASE-KEY-MISSING cache arabify-release-key-v1 not found. Refusing to generate a new key: a new key breaks updates for every installed copy. Restore the key from the vault escrow."
+      exit 1
    - name: Read the release tag from the trigger file
      run: |
       TAG="$(sed -n 's/^tag: *//p' release/RELEASE_TRIGGER.txt | head -n1 | tr -d '\r ')"
