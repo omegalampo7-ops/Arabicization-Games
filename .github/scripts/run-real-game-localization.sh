@@ -51,6 +51,8 @@ PYX
   return "$status"
 }
 
+echo_fail() { echo "$1" >&2; note_failure "$1"; }
+
 mkdir -p build/test-game/localized
 # Emulator boot can leave adb flapping; reconnect before installing, and
 # make an install failure loud (observed 2026-11-26 on eb21f61: bare exit 1
@@ -92,7 +94,7 @@ if [[ -s "$GENERATED_APK" ]]; then
         timeout 30 adb reboot || launch_status=$?
         if [[ "$launch_status" -eq 0 ]]; then
           if ! timeout 180 adb wait-for-device; then
-            echo "Emulator did not return to ADB after switching to Arabic." >&2
+            echo_fail "Emulator did not return to ADB after switching to Arabic."
             launch_status=1
           fi
         fi
@@ -104,7 +106,7 @@ if [[ -s "$GENERATED_APK" ]]; then
           done
           BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r')"
           if [[ "$BOOTED" != "1" ]]; then
-            echo "Emulator did not finish booting after switching to Arabic." >&2
+            echo_fail "Emulator did not finish booting after switching to Arabic."
             launch_status=1
           fi
         fi
@@ -137,17 +139,17 @@ if [[ -s "$GENERATED_APK" ]]; then
           # Arabic resource value is asserted separately by RealGameLocalizationInstrumentedTest.
           for required_arabic in "لعبة جديدة" "سهل" "متوسط" "دون تخمين"; do
             if ! grep -q "$required_arabic" "$HIERARCHY_HOST_PATH"; then
-              echo "Required Arabic UI label '$required_arabic' was not visible in the available accessibility hierarchy." >&2
+              echo_fail "Required Arabic UI label '$required_arabic' was not visible in the available accessibility hierarchy."
               launch_status=1
             fi
           done
           if grep -qi 'text="ng"' "$HIERARCHY_HOST_PATH"; then
-            echo "Untranslated compact no-guess badge remains visible." >&2
+            echo_fail "Untranslated compact no-guess badge remains visible."
             launch_status=1
           fi
           for forbidden_english in 'text="Easy"' 'text="Medium"' 'text="Hard"'; do
             if grep -q "$forbidden_english" "$HIERARCHY_HOST_PATH"; then
-              echo "Untranslated difficulty label remains visible: $forbidden_english" >&2
+              echo_fail "Untranslated difficulty label remains visible: $forbidden_english"
               launch_status=1
             fi
           done
@@ -159,7 +161,7 @@ if [[ -s "$GENERATED_APK" ]]; then
         fi
         adb exec-out screencap -p > build/test-game/localized/minesweeper-arabic-screen.png || launch_status=$?
         if [[ ! -s build/test-game/localized/minesweeper-arabic-screen.png ]]; then
-          echo "Localized game screenshot is missing or empty." >&2
+          echo_fail "Localized game screenshot is missing or empty."
           launch_status=1
         else
           python3 - <<'PY'
@@ -183,8 +185,11 @@ PY
     fi
   fi
 else
-  echo "Translated APK was not exported to the shared Downloads collection." >&2
+  echo_fail "Translated APK was not exported to the shared Downloads collection."
   if [[ "$test_status" -eq 0 ]]; then test_status=1; fi
+fi
+if [[ "$launch_status" -ne 0 ]]; then
+  note_failure "phase failed: Minesweeper Arabic launch smoke (launch_status=${launch_status})"
 fi
 if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
   test_status="$launch_status"
@@ -205,15 +210,23 @@ if [[ "$ui_status" -eq 0 ]]; then
     adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/window.xml > build/maestro/window.xml || true
     if ! grep -q "ARABIFY" build/maestro/window.xml; then
-      echo "ARABIFY launcher UI text was not found in the accessibility hierarchy." >&2
+      echo_fail "ARABIFY launcher UI text was not found in the accessibility hierarchy."
       ui_status=1
     fi
     adb logcat -d -v time > build/maestro/launch-logcat.txt || true
     retain_shot build/maestro/arabify-screen.png "arabify-app-screen"
   fi
 fi
+if [[ "$ui_status" -ne 0 ]]; then
+  anr_hint=$(grep -h -m2 -E "ANR in|Application Not Responding|FATAL EXCEPTION" build/maestro/launch-logcat.txt 2>/dev/null | cut -c1-200 | tr '\n' ' ')
+  window_hint=$(grep -o 'text="[^"]*"' build/maestro/window.xml 2>/dev/null | head -8 | tr '\n' ' ')
+  note_failure "phase failed: ARABIFY app reinstall and launch smoke (ui_status=${ui_status}) logcat=[${anr_hint}] window_text=[${window_hint}]"
+fi
 if [[ "$test_status" -eq 0 && "$ui_status" -ne 0 ]]; then
   test_status="$ui_status"
 fi
 
+if [[ "$test_status" -ne 0 ]]; then
+  note_failure "real-game localization script failed: test_status=${test_status} launch_status=${launch_status} ui_status=${ui_status}"
+fi
 exit "$test_status"
