@@ -210,6 +210,30 @@ class MindustryLocaleSlotInstrumentedTest {
                     menuKeys.mapNotNull { key -> slot[key]?.let { "$key => $it" } }
                 }
 
+                // PROBE: which surrogate English word does the real engine translate stably in context,
+                // and every English string that mentions mod/mods (for a reviewed per-game override table).
+                val surrogateProbe = mutableListOf<String>()
+                val modStrings = mutableListOf<String>()
+                if (translator != null) {
+                    val base = ZipFile(installedGameApk).use { bundleValues(it, report.baseEntry) }
+                    base.forEach { (k, v) -> if (Regex("(?i)\\bmods?\\b").containsMatchIn(v)) modStrings += "$k :: " + v.replace("\n", "\\n") + " |" }
+                    val cands = mapOf(
+                        "mod" to Pair(listOf("plugin", "addon", "expansion", "module", "patch"),
+                            listOf("This X is incompatible with the game.", "Never download an X from an unknown source.", "The X could not be loaded.", "You have an X with errors.")),
+                        "mods" to Pair(listOf("plugins", "addons", "expansions", "modules"),
+                            listOf("Some X are missing dependencies.", "You have X with errors.", "These X can run code.", "Disable the X."))
+                    )
+                    for ((term, spec) in cands) {
+                        for (cand in spec.first) {
+                            val alone = try { translator.translateEnglishToArabic(cand).trim() } catch (e: Exception) { "?" }
+                            val outs = spec.second.map { t -> try { translator.translateEnglishToArabic(t.replace("X", cand)).trim() } catch (e: Exception) { "?" } }
+                            val core = alone.removePrefix("ال")
+                            val hits = outs.count { it.contains(core) }
+                            surrogateProbe += "$term/$cand alone=$alone hits=$hits/${outs.size} :: " + outs.joinToString(" | ") { it.take(48) }
+                        }
+                    }
+                }
+
                 // Publish evidence for the CI script: it installs this exact APK,
                 // switches the emulator to ar-EG and checks Arabic on screen.
                 val evidenceDir = File(context.filesDir, "mindustry-slot-test")
@@ -237,6 +261,10 @@ class MindustryLocaleSlotInstrumentedTest {
                         "flagSamplesMixed:\n" + (quality.flagSamples["mixed_direction"] ?: emptyList<String>()).joinToString("\n") + "\n" +
                         "flagSamplesGlossary:\n" + (quality.flagSamples["glossary_violation"] ?: emptyList<String>()).joinToString("\n") + "\n" +
                         "skipSamples:\n" + quality.skipSamples.joinToString("\n") + "\n" +
+                        "surrogateProbe:\n" + surrogateProbe.joinToString("\n") + "\n" +
+                        "modStringsA:\n" + modStrings.take(12).joinToString("\n") + "\n" +
+                        "modStringsB:\n" + modStrings.drop(12).take(12).joinToString("\n") + "\n" +
+                        "modStringsC:\n" + modStrings.drop(24).take(12).joinToString("\n") + "\n" +
                         "repeatedTokenInMtOutput:\n" + contentDiagnostic.joinToString("\n") + "\n" +
                         "signatureVerified=${verification.isVerified}\n" +
                         "menuTranslations:\n" + menuTranslations.joinToString("\n") + "\n"
