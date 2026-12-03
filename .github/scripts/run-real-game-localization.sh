@@ -153,9 +153,12 @@ if [[ -s "$GENERATED_APK" ]]; then
               launch_status=1
             fi
           done
+          arabic_nodes=$(python3 -c "import re,sys;print(' '.join(t for t in re.findall(r'text=\"([^\"]*)\"', open(sys.argv[1],encoding='utf-8',errors='replace').read()) if re.search('[\u0600-\u06FF]', t))[:600])" "$HIERARCHY_HOST_PATH" 2>/dev/null)
+          echo "::notice::ON-SCREEN TEXT from the real game (Minesweeper, rebuilt APK) accessibility hierarchy: ${arabic_nodes:-none found}"
           echo "Accessibility hierarchy captured; initial-screen Arabic labels and untranslated difficulty labels were checked." > build/test-game/localized/ui-smoke-validation.txt
           echo "Hard difficulty Arabic value was verified in the instrumentation resource table; it is not required on the initial screen." >> build/test-game/localized/ui-smoke-validation.txt
         else
+          echo "::notice::ON-SCREEN TEXT: UIAutomator exposed no hierarchy for the launched game on this run, so no on-screen text proof"
           echo "WARNING: Android UIAutomator did not expose a hierarchy for the launched game. Instrumentation already verified Arabic resource values and APK signature; screenshot and foreground-process checks remain required." > build/test-game/localized/ui-smoke-validation.txt
           cat /tmp/arabify-uiautomator-dump.log >> build/test-game/localized/ui-smoke-validation.txt 2>/dev/null || true
         fi
