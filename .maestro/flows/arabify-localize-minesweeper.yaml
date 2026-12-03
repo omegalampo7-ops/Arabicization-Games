@@ -15,21 +15,21 @@ name: ARABIFY end to end on an installed game (Minesweeper), thumb path only
 - tapOn: "ابدأ التعريب"
 # Localization runs on the phone. Wait for the install button to appear.
 - scrollUntilVisible:
-    element: ".*تثبيت النسخة المعربة.*"
+    element: "(الخطوة ٢: )?تثبيت النسخة المعربة"
     direction: DOWN
     timeout: 900000
 - takeScreenshot: "tt-02-localized"
 # The original has a different signature, so the app asks the user to delete it first.
-- tapOn: ".*حذف اللعبة الأصلية.*"
+- tapOn: "(الخطوة ١: )?حذف اللعبة الأصلية.*"
 - extendedWaitUntil:
     visible: "OK"
     timeout: 30000
 - takeScreenshot: "tt-03-system-uninstall-dialog"
 - tapOn: "OK"
 - extendedWaitUntil:
-    visible: ".*تثبيت النسخة المعربة.*"
+    visible: "(الخطوة ٢: )?تثبيت النسخة المعربة"
     timeout: 60000
-- tapOn: ".*تثبيت النسخة المعربة.*"
+- tapOn: "(الخطوة ٢: )?تثبيت النسخة المعربة"
 - extendedWaitUntil:
     visible: "Install"
     timeout: 60000

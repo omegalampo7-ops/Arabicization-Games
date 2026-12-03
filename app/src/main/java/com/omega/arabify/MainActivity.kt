@@ -111,6 +111,7 @@ private fun ArabifyApp(context: Context) {
  var localizationError by remember { mutableStateOf<String?>(null) }
  var exportError by remember { mutableStateOf<String?>(null) }
  var showLocalizationChoice by remember { mutableStateOf(false) }
+ var showInstallPermissionHelp by remember { mutableStateOf(false) }
  var assetBusy by remember { mutableStateOf(false) }
  var assetProgress by remember { mutableStateOf(0 to 0) }
  var assetReport by remember { mutableStateOf<AssetLocalizationReport?>(null) }
@@ -578,9 +579,16 @@ private fun ArabifyApp(context: Context) {
   if(showLocalizationChoice && result!=null) AlertDialog(
    onDismissRequest={showLocalizationChoice=false},
    title={Text("هل تريد بدء تعريب التطبيق؟")},
-   text={Text("تم اختيار ${selectedInstalledApp?.label ?: result?.fileName}. يمكنك بدء التعريب الآن أو المتابعة دون تعديل. لن يتم تغيير التطبيق الأصلي.")},
-   confirmButton={TextButton(onClick={startSelectedLocalization()},enabled=!busy&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&!translationBusy){Text("ابدأ التعريب")}},
+   text={Text(if(HonestyCopy.isSupported(result!!.engine,result!!.candidateFiles)) HonestyCopy.startDialog(selectedInstalledApp?.label ?: result?.fileName ?: "") else HonestyCopy.unsupportedMessage(result!!.engine.displayName))},
+   confirmButton={TextButton(onClick={startSelectedLocalization()},enabled=HonestyCopy.isSupported(result!!.engine,result!!.candidateFiles)&&!busy&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&!translationBusy){Text("ابدأ التعريب")}},
    dismissButton={TextButton(onClick={showLocalizationChoice=false}){Text("ليس الآن")}}
+  )
+  if(showInstallPermissionHelp) AlertDialog(
+   onDismissRequest={showInstallPermissionHelp=false},
+   title={Text(HonestyCopy.INSTALL_PERMISSION_TITLE)},
+   text={Text(HonestyCopy.INSTALL_PERMISSION_BODY)},
+   confirmButton={TextButton(onClick={showInstallPermissionHelp=false;context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}){Text(HonestyCopy.INSTALL_PERMISSION_OPEN)}},
+   dismissButton={TextButton(onClick={showInstallPermissionHelp=false}){Text(HonestyCopy.INSTALL_PERMISSION_LATER)}}
   )
   Surface(Modifier.fillMaxSize(),color=ArabifyPalette.canvas) {
    Box(Modifier.fillMaxSize()) {
@@ -735,7 +743,7 @@ private fun ArabifyApp(context: Context) {
      HextechPanel(containerColor=ArabifyPalette.surfaceAccent, contentPadding=PaddingValues(0.dp)) {
       Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
        Text("نسخة احتياطية آمنة للعبة المختارة",color=ArabifyPalette.accent,fontWeight=FontWeight.Bold,fontSize=17.sp)
-       Text("سيتم حفظ APK الأساسي وكل ملفات Split في ملف ZIP واحد، مع manifest يحتوي SHA-256 والحجم لكل ملف. يتم فحص النسخة بعد إنشائها وقبل السماح باستعادتها.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
+       Text(HonestyCopy.BACKUP_SCOPE+" سيتم حفظ APK الأساسي وكل ملفات Split في ملف ZIP واحد، مع manifest يحتوي SHA-256 والحجم لكل ملف. يتم فحص النسخة بعد إنشائها وقبل السماح باستعادتها.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
        ArabifyCtaButton(if(backupBusy) "جارٍ إنشاء النسخة الاحتياطية..." else "إنشاء وحفظ نسخة احتياطية",onClick={backupLauncher.launch("arabify-${selectedInstalledApp!!.packageName}-backup.zip")},enabled=!backupBusy)
        backupMessage?.let { Text(it,color=ArabifyPalette.success,fontSize=12.sp) }
        backupError?.let { Text(it,color=ArabifyPalette.danger,fontSize=12.sp) }
@@ -749,7 +757,7 @@ private fun ArabifyApp(context: Context) {
        Text("اختر ملف ARABIFY ZIP. سيتحقق التطبيق من manifest والأحجام وSHA-256، ثم يرسل كل ملفات APK إلى مُثبّت Android في جلسة واحدة، بما فيها ملفات Split.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
        ArabifyCtaButton(if(restoreBusy) "جارٍ التحقق والاستعادة..." else "اختيار نسخة احتياطية واستعادتها",onClick={
         if(!context.packageManager.canRequestPackageInstalls()) {
-         context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+         showInstallPermissionHelp=true
         } else restorePicker.launch(arrayOf("application/zip","application/octet-stream"))
        },enabled=!restoreBusy)
        restoreMessage?.let { Text(it,color=ArabifyPalette.success,fontSize=12.sp) }
@@ -899,23 +907,29 @@ private fun ArabifyApp(context: Context) {
            ArabifyCtaButton("الخطوة الأخيرة: حفظ ZIP مجموعة Split المعربة",onClick={saveZipLauncher.launch("arabify_splitset_arabic.zip")})
            Text("ثبّت المجموعة من قسم الاستعادة أدناه؛ سيُرسل كل ملفات APK إلى مُثبّت Android في جلسة واحدة.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
           } else {
-           ArabifyCtaButton("الخطوة الأخيرة: حفظ APK بعد التعريب",onClick={saveLauncher.launch("arabify_assets_arabic.apk")})
            val repackagePkg=report.packageName
            if(!repackagePkg.isNullOrBlank()&&report.outputApk.isFile) {
             val repackageBlocked by produceState<Boolean?>(initialValue=null,repackagePkg,report.outputApk.absolutePath) {
              value=withContext(Dispatchers.IO){runCatching{RepackageInstallHelper.installedOriginalBlocksInstall(context,repackagePkg,report.outputApk)}.getOrDefault(false)}
             }
             if(repackageBlocked==true) {
-             Text("اللعبة الأصلية مثبتة بتوقيعها الخاص، وأندرويد يرفض النسخة المعربة كتحديث لاختلاف التوقيع. احذف اللعبة الأصلية أولًا ثم ثبّت النسخة المعربة. تنبيه: حذف اللعبة يحذف بياناتها المحفوظة محليًا.",color=ArabifyPalette.warningText,fontSize=12.sp)
+             Text("اللعبة الأصلية مثبتة بتوقيعها الخاص، وأندرويد يرفض النسخة المعربة كتحديث لاختلاف التوقيع، لذلك لا بد من إزالة الأصلية أولًا ثم تثبيت المعربة.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
+             Text(HonestyCopy.DELETE_WARNING,color=ArabifyPalette.warningText,fontSize=12.sp,fontWeight=FontWeight.Bold)
+             ArabifyCtaButton(if(backupBusy) "جارٍ إنشاء النسخة الاحتياطية..." else "أولًا: احفظ ملف اللعبة احتياطيًا",onClick={backupLauncher.launch("arabify-${repackagePkg}-backup.zip")},enabled=!backupBusy&&selectedInstalledApp!=null)
+             Text(HonestyCopy.BACKUP_SCOPE,color=ArabifyPalette.textSecondary,fontSize=11.sp)
+             backupMessage?.let { Text(it,color=ArabifyPalette.success,fontSize=12.sp) }
+             backupError?.let { Text(it,color=ArabifyPalette.danger,fontSize=12.sp) }
              ArabifyCtaButton("الخطوة ١: حذف اللعبة الأصلية (بموافقتك في نافذة النظام)",onClick={repackageError=null;runCatching{context.startActivity(RepackageInstallHelper.uninstallIntent(repackagePkg))}.onFailure{repackageError=it.message}})
             }
             ArabifyCtaButton(if(repackageBlocked==true) "الخطوة ٢: تثبيت النسخة المعربة" else "تثبيت النسخة المعربة",onClick={
              repackageError=null
+             if(!context.packageManager.canRequestPackageInstalls()) showInstallPermissionHelp=true else
              runCatching{RepackageInstallHelper.install(context,report.outputApk,repackagePkg)}.onFailure{repackageError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
             })
             Text("التثبيت يتم بموافقتك في نافذة مثبّت أندرويد. النسخة المعربة موقعة بمفتاح ARABIFY وليس بمفتاح اللعبة الأصلية.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
             repackageError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
            }
+           ArabifyCtaButton("اختياري: حفظ نسخة APK المعربة كملف",onClick={saveLauncher.launch("arabify_assets_arabic.apk")})
           }
          }
          assetError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
