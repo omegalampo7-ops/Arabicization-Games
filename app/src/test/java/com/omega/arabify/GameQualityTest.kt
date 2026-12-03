@@ -86,11 +86,44 @@ class GameQualityTest {
         var calls = 0
         val r = AssetTextTransformer.transform("bundle_ar.properties", "d=Protect the core now.", Int.MAX_VALUE, q) { text ->
             calls++
-            if (text.contains("__ARABIFY_TERM_")) "احمِ __arabify_ term_0__ الآن" else "احمِ المركز الآن"
+            if (text.contains("__ARABIFY_TERM_")) "احمِ arabify term الآن" else "احمِ المركز الآن"
         }
         assertFalse(r.text.lowercase().contains("arabify"))
         assertEquals(2, calls)
         assertEquals(1, q.provenance["mt"])
         assertEquals(1, q.flagCounts["glossary_violation"])
+    }
+
+    @Test fun lowercasedSpacedMarkerIsRestoredAndCountsAsMtWithTerms() = runBlocking {
+        val q = GameQuality(g)
+        var calls = 0
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "d=Protect the core now.", Int.MAX_VALUE, q) { text ->
+            calls++
+            "احمِ __arabify_ term_0__ الآن"
+        }
+        assertEquals(1, calls)
+        assertTrue(r.text.contains("النواة"))
+        assertFalse(r.text.lowercase().contains("arabify"))
+        assertEquals(1, q.provenance["mt_with_glossary_terms"])
+    }
+
+    @Test fun restoreSurvivesLowercasedAndSpacedMarkersLikeRealMt() {
+        val p = g.protectTerms("Defend the core from the next wave of enemies.")!!
+        val mangled = "دافع عن __arabify_term_0__ من __ ARABIFY _ TERM_1 __ التالية __arabify_term_2__"
+        val (out, restored) = g.restoreTerms(mangled, p)
+        assertEquals(3, restored)
+        assertFalse(g.hasMarkerResidue(mangled, p))
+        assertTrue(out.contains("النواة"))
+        assertTrue(g.hasMarkerResidue("دافع __arabify term x", p))
+    }
+
+    @Test fun repeatedWordDetectorIgnoresMarkers() {
+        assertTrue(AssetTextTransformer.hasRepeatedWord("تم المستوردة المستوردة."))
+        assertFalse(AssetTextTransformer.hasRepeatedWord("__ARABIFY_TOKEN_0____ARABIFY_TOKEN_1__ المستوردة"))
+    }
+
+    @Test fun glossaryIsMarkedUnreviewed() {
+        assertFalse(g.nativeReviewed)
+        assertTrue(GameQuality(g).summary().contains("glossaryNativeReviewed=false"))
     }
 }

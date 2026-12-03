@@ -47,6 +47,8 @@ internal class TermProtection(val text: String, val replacements: List<Pair<Stri
  */
 internal class GameGlossary(
     val name: String,
+    /** False until a native Arabic speaker has reviewed every entry. Reported in the quality summary. */
+    val nativeReviewed: Boolean = false,
     val terms: List<GlossaryTerm>,
     val verbs: Map<String, String>,
     val keepEnglish: Set<String> = emptySet()
@@ -87,20 +89,33 @@ internal class GameGlossary(
         return TermProtection(out, replacements, definite) { "$markerPrefix${it}__" }
     }
 
-    /** Returns the restored text and how many markers came back. */
+    private fun markerRegex(marker: String, index: Int): Regex {
+        // Real MT lowercases the marker and sometimes pads it with spaces or drops an underscore.
+        val stem = marker.removeSuffix("${index}__").trim('_').split('_').filter { it.isNotEmpty() }
+        return Regex("(?i)_+\\s*" + stem.joinToString("\\s*_?\\s*") { Regex.escape(it) } + "\\s*_?\\s*" + index + "\\s*_+")
+    }
+
+    /** Returns the restored text and how many markers came back (case and spacing tolerant). */
     fun restoreTerms(translated: String, protection: TermProtection): Pair<String, Int> {
         var result = translated
         var restored = 0
         protection.replacements.forEachIndexed { i, (marker, term) ->
             val ar = if (protection.definite[i]) term.arDef else term.ar
-            if (result.contains(marker)) { result = result.replace(marker, ar); restored++ }
+            val re = markerRegex(marker, i)
+            if (re.containsMatchIn(result)) { result = re.replace(result) { ar }; restored++ }
         }
         return result to restored
+    }
+
+    /** True when marker junk is still present after a tolerant restore (the engine really destroyed it). */
+    fun hasMarkerResidue(translated: String, protection: TermProtection): Boolean {
+        val after = restoreTerms(translated, protection).first
+        return Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(after)
     }
 }
 
 /**
- * DRAFT Mindustry terminology. Chosen from common Arabic game/engineering
+ * DRAFT Mindustry terminology (nativeReviewed=false). Chosen from common Arabic game/engineering
  * usage; NOT yet reviewed by a native Arabic speaker, and not taken from an
  * official Mindustry Arabic bundle. Treat as a starting list for review.
  */

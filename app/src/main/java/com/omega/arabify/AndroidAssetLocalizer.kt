@@ -53,6 +53,11 @@ internal object AssetTextTransformer {
 
   // ML Kit tends to lowercase the marker or inject spaces inside it; map any
   // marker-shaped remnant back to the exact marker the gate expects.
+  fun hasRepeatedWord(text:String):Boolean{
+   val t=text.replace(Regex("__ARABIFY_[A-Za-z0-9_]*__")," ").split(Regex("\\s+")).map{it.trim{c->!c.isLetterOrDigit()}}.filter{it.isNotEmpty()}
+   for(i in 1 until t.size) if(t[i].length>=3&&t[i]==t[i-1]) return true
+   return false
+  }
   val mangledMarkerPattern=Regex("(?i)_+\\s*arabify\\s*_?\\s*token\\s*_?\\s*(\\d+)\\s*_+")
   fun recoverMangledMarkers(translated:String,protected:ProtectedText):String {
    var out=translated
@@ -238,9 +243,7 @@ internal object AssetTextTransformer {
     var effectiveTerms=termProtection
     if(termProtection!=null){
      // If the engine mangled a term marker, never ship the junk: translate again without term protection.
-     var probe=result
-     termProtection.replacements.forEach{probe=probe.replace(it.first," ")}
-     if(Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(probe)){result=translate(protected.text);effectiveTerms=null}
+     if(gq!!.glossary.hasMarkerResidue(result,termProtection)){result=translate(protected.text);effectiveTerms=null}
     }
     val expectedTokens=protected.markers
     var quality=TranslationQualityGate.review(value,result,expectedTokens)
@@ -261,6 +264,11 @@ internal object AssetTextTransformer {
       val reQuality=TranslationQualityGate.review(value,rebuilt,expectedTokens)
       if(reQuality.accepted){result=rebuilt;quality=reQuality;repaired++;countRepair("segmented_placeholders")}
      }
+    }
+    // Adjacent placeholders can make the engine echo a word ("المستوردة المستوردة"): re-translate by segments.
+    if(quality.accepted && expectedTokens.size>=2 && hasRepeatedWord(result) && !hasRepeatedWord(value)){
+     val rebuilt=translateSegmented(protected,translate)
+     if(rebuilt!=null && !hasRepeatedWord(rebuilt) && TranslationQualityGate.review(value,rebuilt,expectedTokens).accepted){result=rebuilt;repaired++;countRepair("repeat_resegmented")}
     }
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);value}
     else {

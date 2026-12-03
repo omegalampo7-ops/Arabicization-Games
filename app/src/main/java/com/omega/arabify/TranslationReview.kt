@@ -81,7 +81,7 @@ internal class GameQuality(val glossary: GameGlossary) {
         val total = provenance.values.sum().coerceAtLeast(1)
         fun pct(n: Int) = "%.1f%%".format(100.0 * n / total)
         val glossaryShare = provenance["glossary_exact"]!! + provenance["game_glossary_exact"]!! + provenance["phrase_terms"]!!
-        return "game=${glossary.name} strings=$total glossaryOnly=$glossaryShare(${pct(glossaryShare)}) " +
+        return "game=${glossary.name} glossaryNativeReviewed=${glossary.nativeReviewed} strings=$total glossaryOnly=$glossaryShare(${pct(glossaryShare)}) " +
             "mtWithGlossaryTerms=${provenance["mt_with_glossary_terms"]}(${pct(provenance["mt_with_glossary_terms"]!!)}) " +
             "mtOnly=${provenance["mt"]}(${pct(provenance["mt"]!!)}) flagged=$flaggedStrings(${pct(flaggedStrings)}) " +
             "breakdown=$provenance flags=$flagCounts contexts=$contexts"
