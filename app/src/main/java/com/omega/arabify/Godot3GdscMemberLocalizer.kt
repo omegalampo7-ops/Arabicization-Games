@@ -15,7 +15,10 @@ internal object Godot3GdscMemberLocalizer {
     private const val MAX_FILE = 16L * 1024 * 1024
     private const val MAX_FILES = 5000
 
-    data class Stats(val gdcFound: Int, val gdcTranslated: Int, val strings: Int, val skipped: Int, val fontsMerged: Int, val fontNotes: List<String>)
+    data class Stats(
+        val gdcFound: Int, val gdcTranslated: Int, val strings: Int, val skipped: Int, val fontsMerged: Int, val fontNotes: List<String>,
+        val godot3Scripts: Int = 0, val godot4Scripts: Int = 0, val godot4Refused: Int = 0,
+    )
 
     suspend fun transform(
         inputApk: File,
@@ -27,17 +30,31 @@ internal object Godot3GdscMemberLocalizer {
         try {
             ZipFile(inputApk).use { zip ->
                 val entries = zip.entries().asSequence().filter { !it.isDirectory }.toList()
-                val gdc = entries.filter { it.name.endsWith(".gdc", true) && textFolder.containsMatchIn(it.name) && it.size in 24..MAX_FILE }
-                    .take(MAX_FILES)
+                val gdc = entries.filter { it.name.endsWith(".gdc", true) && it.size in 16..MAX_FILE }.take(MAX_FILES)
                 if (gdc.isEmpty()) return null
                 val replacements = HashMap<String, File>()
                 var translatedFiles = 0
                 var strings = 0
                 var skipped = 0
                 var n = 0
+                var v3 = 0; var v4 = 0; var v4Refused = 0; var v3Translated = 0
                 for (e in gdc) {
                     val bytes = zip.getInputStream(e).use { BoundedArchiveInput.readAll(it, MAX_FILE) }
-                    val r = GdscLocalizer.localize(bytes, tx) { ArabicShaper.toVisual(it) } ?: continue
+                    val inText = textFolder.containsMatchIn(e.name)
+                    val r = when {
+                        GdscV13.isGdsc(bytes) -> {
+                            v3++
+                            if (!inText) continue
+                            GdscLocalizer.localize(bytes, tx) { ArabicShaper.toVisual(it) }
+                        }
+                        // Godot 4 shapes Arabic itself: logical order, no pre-shaping.
+                        GdscV101.isGdsc101(bytes) -> {
+                            v4++
+                            if (GdscV101.parse(bytes) !is GdscV101.Outcome.Ok) { v4Refused++; null } else GdscLocalizer.localizeV101(bytes, !inText, tx)
+                        }
+                        else -> null
+                    } ?: continue
+                    if (r.translated > 0 && GdscV13.isGdsc(bytes)) v3Translated++
                     skipped += r.skipped
                     if (r.translated == 0) continue
                     val f = File(temp, "g${n++}.gdc").also { it.writeBytes(r.bytes) }
@@ -48,7 +65,7 @@ internal object Godot3GdscMemberLocalizer {
                 if (strings == 0) return null
                 var fonts = 0
                 val notes = ArrayList<String>()
-                if (fontBytes != null) {
+                if (fontBytes != null && v3Translated > 0) {
                     for (e in entries.filter { it.name.endsWith(".ttf", true) && it.size in 1..MAX_FILE }) {
                         try {
                             val game = zip.getInputStream(e).use { BoundedArchiveInput.readAll(it, MAX_FILE) }
@@ -76,7 +93,7 @@ internal object Godot3GdscMemberLocalizer {
                     outputApk = outputApk,
                     fontFilesPatched = fonts,
                 )
-                return report to Stats(gdc.size, translatedFiles, strings, skipped, fonts, notes)
+                return report to Stats(gdc.size, translatedFiles, strings, skipped, fonts, notes, v3, v4, v4Refused)
             }
         } finally {
             temp.deleteRecursively()

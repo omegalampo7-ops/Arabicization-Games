@@ -1,6 +1,8 @@
 package com.omega.arabify
 
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,22 +19,47 @@ class Godot4GdscRefusalTest {
         assertNull(GdscV13.parse(header))
     }
 
-    /** Real Pokewilds 0.10 (Godot 4, publisher GitHub release). Local only: the 285 MB APK is not in CI. */
-    @Test fun realPokewildsIsRefusedByEveryGdcAndTheMemberStage() {
+    /** Real Pokewilds 0.10 (Godot 4.5, publisher GitHub release): the Godot 3 parser still refuses every script. Local only (285 MB). */
+    @Test fun realPokewildsIsRefusedByTheV13Parser() {
         val path = System.getenv("ARABIFY_POKEWILDS_APK")
         assumeTrue("ARABIFY_POKEWILDS_APK not set", path != null)
-        val apk = File(path!!)
         var gdc = 0
-        ZipFile(apk).use { z ->
+        ZipFile(File(path!!)).use { z ->
             for (e in z.entries()) {
                 if (e.isDirectory || !e.name.endsWith(".gdc")) continue
-                val b = z.getInputStream(e).use { it.readBytes() }
-                assertNull(e.name, GdscV13.parse(b)); gdc++
+                assertNull(e.name, GdscV13.parse(z.getInputStream(e).use { it.readBytes() })); gdc++
             }
         }
         assertTrue(gdc > 100)
+    }
+
+    /** The member stage on the real Godot 4 game: only .gdc files change, each still parses, markers and keys survive. */
+    @Test fun realPokewildsMemberStageChangesOnlyProseInScripts() {
+        val path = System.getenv("ARABIFY_POKEWILDS_APK")
+        assumeTrue("ARABIFY_POKEWILDS_APK not set", path != null)
+        val apk = File(path!!)
         val out = File.createTempFile("pwild", ".apk"); out.delete()
-        assertNull(runBlocking { Godot3GdscMemberLocalizer.transform(apk, out, null) { "x y z" } })
-        println("POKEWILDS gdc=$gdc all refused")
+        val (report, stats) = runBlocking { Godot3GdscMemberLocalizer.transform(apk, out, null) { v -> "ترجمة طويلة لهذا النص " + Regex("%[sd]|\\{[^{}]*\\}|\\[/?[A-Za-z][^\\[\\]]*\\]").findAll(v).joinToString(" ") { m -> m.value } } }!!
+        println("POKEMEMBER godot4=${stats.godot4Scripts} refused=${stats.godot4Refused} filesTranslated=${report.filesTranslated} strings=${report.stringsTranslated} skipped=${report.stringsSkipped} size=${apk.length()}->${out.length()}")
+        assertEquals(0, stats.godot4Refused)
+        assertTrue(report.stringsTranslated > 100)
+        var changed = 0
+        ZipFile(apk).use { a -> ZipFile(out).use { b ->
+            for (e in a.entries()) {
+                if (e.isDirectory || e.name.uppercase().startsWith("META-INF/")) continue
+                val x = a.getInputStream(e).use { it.readBytes() }
+                val y = b.getInputStream(b.getEntry(e.name)).use { it.readBytes() }
+                if (x.contentEquals(y)) continue
+                assertTrue("only .gdc may change: ${e.name}", e.name.endsWith(".gdc"))
+                val sa = (GdscV101.parse(x) as GdscV101.Outcome.Ok).script
+                val sb = (GdscV101.parse(y) as GdscV101.Outcome.Ok).script
+                assertArrayEquals(e.name, sa.prefix, sb.prefix)
+                assertArrayEquals(e.name, sa.tail, sb.tail)
+                assertEquals(sa.constants.size, sb.constants.size)
+                changed++
+            }
+        } }
+        assertEquals(report.filesTranslated, changed)
+        out.delete()
     }
 }
