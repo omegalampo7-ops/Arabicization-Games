@@ -346,6 +346,7 @@ PYVIS
           cat /tmp/arabify-uiautomator-dump.log >> build/test-game/localized/ui-smoke-validation.txt 2>/dev/null || true
         fi
         adb exec-out screencap -p > build/test-game/localized/unciv-arabic-screen.png || { launch_status=$?; note_failure "screencap of the localized Unciv screen failed (exit $launch_status)"; }
+        bash .github/scripts/ocr-annotate.sh build/test-game/localized/unciv-arabic-screen.png unciv || true
         if [[ ! -s build/test-game/localized/unciv-arabic-screen.png ]]; then
           echo "Localized game screenshot is missing or empty." >&2
           note_failure "localized Unciv screenshot missing or empty after launch"

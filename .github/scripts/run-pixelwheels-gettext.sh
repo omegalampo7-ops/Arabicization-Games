@@ -335,6 +335,7 @@ if [[ "$launch_status" -eq 0 ]]; then
     echo "::notice::ARABIC-ACTIVATION uiautomator hierarchy shows Arabic text on the Pixel Wheels screen"
   fi
   adb exec-out screencap -p > build/test-game/localized/pixelwheels-arabic-screen.png || { launch_status=1; note_failure "screencap of the Arabized Pixel Wheels screen failed"; }
+  bash .github/scripts/ocr-annotate.sh build/test-game/localized/pixelwheels-arabic-screen.png pixelwheels || true
   sleep 8
   adb exec-out screencap -p > build/test-game/localized/pixelwheels-arabic-screen-2.png || true
   for shot in build/test-game/localized/pixelwheels-arabic-screen.png build/test-game/localized/pixelwheels-arabic-screen-2.png; do

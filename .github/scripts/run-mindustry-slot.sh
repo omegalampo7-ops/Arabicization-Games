@@ -242,6 +242,7 @@ if [[ -s "$GENERATED_APK" ]]; then
             adb shell uiautomator dump --compressed "$HIERARCHY_DEVICE_PATH" >/tmp/arabify-uiautomator-dump.log 2>&1 || true
             adb pull "$HIERARCHY_DEVICE_PATH" "$HIERARCHY_HOST_PATH" >/dev/null 2>&1 || true
             adb exec-out screencap -p > build/test-game/localized/mindustry-foreground-screen.png || launch_status=$?
+            bash .github/scripts/ocr-annotate.sh build/test-game/localized/mindustry-foreground-screen.png mindustry || true
             if [[ ! -s build/test-game/localized/mindustry-foreground-screen.png ]]; then
               note_failure "localized Mindustry screenshot missing or empty after foreground verification"
               launch_status=1
