@@ -603,7 +603,9 @@ internal object UnityFsBundleRewriter {
                     val rightRead = rightIn.read(rightBuffer)
                     if (leftRead != rightRead) return false
                     if (leftRead < 0) return true
-                    if (!leftBuffer.copyOf(leftRead).contentEquals(rightBuffer.copyOf(rightRead))) return false
+                    for (index in 0 until leftRead) {
+                        if (leftBuffer[index] != rightBuffer[index]) return false
+                    }
                 }
             }
         }
