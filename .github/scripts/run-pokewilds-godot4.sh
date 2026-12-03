@@ -27,6 +27,23 @@ note "phase sign OK: rebuilt Pokewilds APK aligned and signed with a throwaway C
 ABIS="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 note "emulator ABI list: ${ABIS}; Pokewilds ships arm64-v8a and armeabi-v7a only"
 
+# Control: the UNMODIFIED publisher APK first, so a crash can be attributed to the emulator or to our rebuild.
+adb install -r -t "$OUT/pokewilds-orig.apk" > "$OUT/install-orig.txt" 2>&1
+if grep -q Success "$OUT/install-orig.txt"; then
+  adb logcat -c || true
+  adb shell am start -W -n "$PKG/com.godot.game.GodotAppLauncher" > "$OUT/start-orig.txt" 2>&1 || true
+  sleep 60
+  CPID="$(adb shell pidof "$PKG" | tr -d '\r')"
+  adb logcat -d -v time > "$OUT/logcat-orig.txt" || true
+  CHINT="$(grep -h -m4 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Program linking failed|Vulkan|signal 11|Fatal signal" "$OUT/logcat-orig.txt" | cut -c1-200 | tr '\n' ' ')"
+  note "CONTROL (unmodified publisher APK): pid=${CPID:-none} logcat_hint=[${CHINT}]"
+  adb exec-out screencap -p > "$OUT/frame-orig.png" || true
+  bash .github/scripts/ocr-annotate.sh "$OUT/frame-orig.png" pokewilds-original || true
+else
+  note "CONTROL install failed: $(tr '\n' ' ' < "$OUT/install-orig.txt" | cut -c1-300)"
+fi
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+
 adb install -r -t "$OUT/pokewilds-ar.apk" > "$OUT/install.txt" 2>&1
 if ! grep -q Success "$OUT/install.txt"; then
   fail "phase install FAILED: $(tr '\n' ' ' < "$OUT/install.txt" | cut -c1-400)"
