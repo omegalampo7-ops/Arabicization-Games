@@ -1,0 +1,96 @@
+package com.omega.arabify
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class GameQualityTest {
+    private val g = MindustryGlossary.instance
+
+    @Test fun contextTagsSeparateVerbLabelSentenceAndLore() {
+        assertEquals(StringContext.BUTTON_VERB, StringContextTagger.classify("launch", "Launch"))
+        assertEquals(StringContext.BUTTON_VERB, StringContextTagger.classify("back", "Back"))
+        assertEquals(StringContext.UI_LABEL, StringContextTagger.classify("block.copper-wall.name", "Copper Wall"))
+        assertEquals(StringContext.SENTENCE, StringContextTagger.classify("block.x.description", "Blocks enemy units from reaching the core."))
+        assertEquals(StringContext.LORE, StringContextTagger.classify("sector.x.lore", "They came at night."))
+    }
+
+    @Test fun termsAreProtectedInsideSentencesAndRestoredWithDefiniteForm() {
+        val p = g.protectTerms("Defend the core from the next wave of enemies.")!!
+        assertFalse(p.text.contains("core"))
+        assertFalse(p.text.contains("wave"))
+        val (out, restored) = g.restoreTerms("دافع عن ${p.marker(0)} من ${p.marker(1)} التالية ${p.marker(2)}", p)
+        assertEquals(3, restored)
+        assertTrue(out.contains("النواة"))
+        assertTrue("indefinite after \"the next\" (known limit)", out.contains("موجة"))
+        assertTrue(out.contains("الأعداء") || out.contains("أعداء"))
+    }
+
+    @Test fun termMatchingIsWholeWordAndLongestFirst() {
+        assertNull(g.protectTerms("Powerful engines"))
+        val p = g.protectTerms("Place a launch pad.")!!
+        assertEquals(1, p.replacements.size)
+        assertEquals("launch pad", p.replacements[0].second.en)
+    }
+
+    @Test fun reviewCatchesRepeatedAdjacentToken() {
+        val flags = TranslationReview.review("More content.", "المزيد من المحتوى.\nالمحتوى", null)
+        assertTrue(flags.contains("repeated_adjacent_token"))
+    }
+
+    @Test fun reviewCatchesGlossaryViolationLeftoverEnglishAndMixedDirection() {
+        assertTrue(TranslationReview.review("Protect the core.", "احمِ المركز.", g).contains("glossary_violation"))
+        assertFalse(TranslationReview.review("Protect the core.", "احمِ النواة.", g).contains("glossary_violation"))
+        assertTrue(TranslationReview.review("Open the menu.", "افتح menu الآن", g).contains("leftover_english"))
+        assertTrue(TranslationReview.review("Open the menu.", "افتح menu الآن", g).contains("mixed_direction"))
+        assertTrue(TranslationReview.review("Hello there.", "Hello مرحبا بكم جميعا", g).contains("mixed_direction"))
+    }
+
+    @Test fun cleanArabicAndProtectedSyntaxAreNotFlagged() {
+        assertTrue(TranslationReview.review("Deals %s damage.", "يسبب %s ضررا.", g).isEmpty())
+        assertTrue(TranslationReview.review("[accent]Serpulo[]", "[accent]Serpulo[] قطاع", g).isEmpty())
+    }
+
+    @Test fun transformerUsesGlossaryVerbsExactAndTermsInSentencesAndCountsProvenance() = runBlocking {
+        val q = GameQuality(g)
+        val source = listOf(
+            "launch=Launch",
+            "back=Back",
+            "block.wall.name=Wall",
+            "block.wall.description=Blocks enemy units from reaching the core.",
+            "ui.other=Mission accomplished"
+        ).joinToString("\n")
+        val seen = mutableListOf<String>()
+        val result = AssetTextTransformer.transform("bundle_ar.properties", source, Int.MAX_VALUE, q) { text ->
+            seen += text
+            if (text.contains("__ARABIFY_TERM_")) text.replace(Regex("^.*$"), "تمنع __ARABIFY_TERM_0__ __ARABIFY_TERM_1__ من الوصول إلى __ARABIFY_TERM_2__") else "تمت المهمة"
+        }
+        assertTrue(result.text.contains("launch= إطلاق") || result.text.contains("launch=إطلاق"))
+        assertTrue("sentence reached MT with terms protected", seen.any { it.contains("__ARABIFY_TERM_0__") && !it.contains("core") })
+        assertTrue(result.text.contains("النواة"))
+        assertTrue(q.provenance["game_glossary_exact"]!! >= 2)
+        assertTrue(q.provenance["mt_with_glossary_terms"]!! >= 1)
+        assertEquals(0, q.flaggedStrings)
+        assertTrue(q.summary().contains("glossaryOnly="))
+    }
+
+    @Test fun lostTermMarkerFromMtIsFlaggedNotHidden() = runBlocking {
+        val q = GameQuality(g)
+        AssetTextTransformer.transform("bundle_ar.properties", "d=Protect the core now.", Int.MAX_VALUE, q) { "احمِ المركز الآن" }
+        assertEquals(1, q.flagCounts["glossary_violation"])
+        assertEquals(1, q.provenance["mt"])
+    }
+
+    @Test fun mangledTermMarkerNeverLeaksIntoOutput() = runBlocking {
+        val q = GameQuality(g)
+        var calls = 0
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "d=Protect the core now.", Int.MAX_VALUE, q) { text ->
+            calls++
+            if (text.contains("__ARABIFY_TERM_")) "احمِ __arabify_ term_0__ الآن" else "احمِ المركز الآن"
+        }
+        assertFalse(r.text.lowercase().contains("arabify"))
+        assertEquals(2, calls)
+        assertEquals(1, q.provenance["mt"])
+        assertEquals(1, q.flagCounts["glossary_violation"])
+    }
+}

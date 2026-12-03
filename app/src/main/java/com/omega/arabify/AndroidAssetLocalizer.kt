@@ -163,6 +163,14 @@ internal object AssetTextTransformer {
   source:String,
   maxTranslationCandidates:Int,
   translate:suspend (String)->String
+ ):Result = transform(path,source,maxTranslationCandidates,null,translate)
+
+ suspend fun transform(
+  path:String,
+  source:String,
+  maxTranslationCandidates:Int,
+  gq:GameQuality?,
+  translate:suspend (String)->String
  ):Result {
   require(maxTranslationCandidates>=0) { "حد الترجمات غير صالح." }
   currentCoroutineContext().ensureActive()
@@ -176,6 +184,7 @@ internal object AssetTextTransformer {
   fun countRepair(reason:String){repairReasons[reason]=(repairReasons[reason] ?: 0)+1}
   var fitWarnings=0
   val fitWarningSamples=mutableListOf<String>()
+  var currentKey:String?=null
   fun countFit(source:String,out:String){
    val warning=fitWarningFor(source,out)
    if(warning!=null){fitWarnings++;if(fitWarningSamples.size<10)fitWarningSamples+=warning}
@@ -184,18 +193,35 @@ internal object AssetTextTransformer {
    currentCoroutineContext().ensureActive()
    if(!looksTranslatable(value)){skipped++;countSkip("not_translatable");return value}
    if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
+   val context=gq?.tag(currentKey,value)
+   // Context first: a button verb ("Launch") must not become the noun form.
+   val gameHit=if(gq!=null&&context!=null)gq.glossary.exact(value,context) else null
+   if(gameHit!=null&&context==StringContext.BUTTON_VERB){
+    translated++
+    gq!!.record(GameQuality.Provenance.GAME_EXACT,value,gameHit)
+    countFit(value,gameHit)
+    return value.takeWhile{it.isWhitespace()}+gameHit+value.takeLastWhile{it.isWhitespace()}
+   }
    val glossaryHit=ArabicUiGlossary.translateExact(value)
    if(glossaryHit!=null){
     translated++
+    gq?.record(GameQuality.Provenance.GLOSSARY_EXACT,value,glossaryHit)
     countFit(value,glossaryHit)
     val prefix=value.takeWhile{it.isWhitespace()}
     val suffix=value.takeLastWhile{it.isWhitespace()}
     return prefix+glossaryHit+suffix
    }
-   val phraseHit=phraseTermBase.compose(value.trim())
+   if(gameHit!=null){
+    translated++
+    gq!!.record(GameQuality.Provenance.GAME_EXACT,value,gameHit)
+    countFit(value,gameHit)
+    return value.takeWhile{it.isWhitespace()}+gameHit+value.takeLastWhile{it.isWhitespace()}
+   }
+   val phraseHit=(gq?.phraseBase ?: phraseTermBase).compose(value.trim())
    if(phraseHit!=null){
     translated++
     countRepair("phrase_term_base")
+    gq?.record(GameQuality.Provenance.PHRASE,value,phraseHit.text)
     countFit(value,phraseHit.text)
     val prefix=value.takeWhile{it.isWhitespace()}
     val suffix=value.takeLastWhile{it.isWhitespace()}
@@ -204,8 +230,18 @@ internal object AssetTextTransformer {
    if(translationCandidates>=maxTranslationCandidates){skipped++;countSkip("candidate_cap");return value}
    translationCandidates++
    val protected=PlaceholderProtector.protect(value)
+   // Glossary terms win inside sentences: swap them for markers the MT engine
+   // leaves alone, restore the glossary Arabic afterwards.
+   val termProtection=gq?.glossary?.protectTerms(protected.text)
    return try {
-    var result=translate(protected.text)
+    var result=translate(termProtection?.text ?: protected.text)
+    var effectiveTerms=termProtection
+    if(termProtection!=null){
+     // If the engine mangled a term marker, never ship the junk: translate again without term protection.
+     var probe=result
+     termProtection.replacements.forEach{probe=probe.replace(it.first," ")}
+     if(Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(probe)){result=translate(protected.text);effectiveTerms=null}
+    }
     val expectedTokens=protected.markers
     var quality=TranslationQualityGate.review(value,result,expectedTokens)
     // Repair instead of reject, tier 1: ML Kit often mangles the marker text
@@ -228,8 +264,15 @@ internal object AssetTextTransformer {
     }
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);value}
     else {
+     var termsRestored=0
+     if(effectiveTerms!=null){val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second}
      val restored=PlaceholderProtector.restore(result,protected)
-     if(restored.isBlank()){skipped++;countSkip("blank_after_restore");value}else{translated++;countFit(value,restored);restored}
+     if(restored.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
+      translated++;countFit(value,restored)
+      gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.replacements.size)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,restored)
+      if(context==StringContext.LORE)gq?.flagCounts?.merge("lore_needs_human_review",1,Int::plus)
+      restored
+     }
     }
    }catch(cancelled:CancellationException){throw cancelled}
    catch(_:Exception){skipped++;countSkip("translator_error");value}
@@ -257,6 +300,7 @@ internal object AssetTextTransformer {
       else {
        val prefix=line.substring(0,index+1)
        val value=line.substring(index+1)
+       currentKey=line.substring(0,index).trim()
        output+=prefix+tx(value)
       }
      }

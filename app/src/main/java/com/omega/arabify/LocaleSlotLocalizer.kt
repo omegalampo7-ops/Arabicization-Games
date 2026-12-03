@@ -66,7 +66,8 @@ internal object LocaleSlotLocalizer {
         val stringsRepaired: Int = 0,
         val repairReasons: Map<String, Int> = emptyMap(),
         val fitWarnings: Int = 0,
-        val fitWarningSamples: List<String> = emptyList()
+        val fitWarningSamples: List<String> = emptyList(),
+        val quality: GameQuality? = null
     )
 
     private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
@@ -142,13 +143,23 @@ internal object LocaleSlotLocalizer {
         outputApk: File,
         fonts: FontInjection,
         tx: suspend (String) -> String
-    ): SlotReport = build(inputApk, outputApk, fonts, tx)
+    ): SlotReport = build(inputApk, outputApk, fonts, tx, null)
+
+    /** Same as [addArabicLocaleSlotWithFont] plus per-game glossary, context tags and the review pass. */
+    internal suspend fun addArabicLocaleSlotWithQuality(
+        inputApk: File,
+        outputApk: File,
+        fonts: FontInjection,
+        quality: GameQuality,
+        tx: suspend (String) -> String
+    ): SlotReport = build(inputApk, outputApk, fonts, tx, quality)
 
     private suspend fun build(
         inputApk: File,
         outputApk: File,
         fonts: FontInjection?,
-        txIn: suspend (String) -> String
+        txIn: suspend (String) -> String,
+        quality: GameQuality? = null
     ): SlotReport {
         require(inputApk.isFile) { "ملف APK الأصلي غير موجود." }
         require(inputApk.absoluteFile != outputApk.absoluteFile) { "لا يمكن الكتابة فوق ملف APK الأصلي." }
@@ -247,7 +258,7 @@ internal object LocaleSlotLocalizer {
             val result = if (translationFolderPattern.containsMatchIn(base)) {
                 transformTranslationFolder(source, tx)
             } else {
-                AssetTextTransformer.transform(slotPath, source) { value -> tx(value) }
+                AssetTextTransformer.transform(slotPath, source, Int.MAX_VALUE, quality) { value -> tx(value) }
             }
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
@@ -333,7 +344,7 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples)
+            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality)
         }
     }
 
