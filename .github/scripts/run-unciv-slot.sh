@@ -347,6 +347,21 @@ PYVIS
         fi
         adb exec-out screencap -p > build/test-game/localized/unciv-arabic-screen.png || { launch_status=$?; note_failure "screencap of the localized Unciv screen failed (exit $launch_status)"; }
         bash .github/scripts/ocr-annotate.sh build/test-game/localized/unciv-arabic-screen.png unciv || true
+        # Evidence probe (does not affect pass/fail): what the hierarchy exposed, then one tap and a second look.
+        arabic_of() { python3 -c "import re,sys;t=open(sys.argv[1],encoding='utf-8',errors='replace').read() if len(sys.argv)>1 else '';print(' '.join(x for x in re.findall(r'text=\"([^\"]*)\"',t) if re.search('[\u0600-\u06FF]',x))[:500] or 'none')" "$1" 2>/dev/null; }
+        echo "::warning::UNCIV-HIERARCHY before tap: hierarchy_ready=${hierarchy_ready} arabic_text_nodes=[$(arabic_of "$HIERARCHY_HOST_PATH")]"
+        wm_size="$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)"
+        if [[ -n "$wm_size" ]]; then
+          probe_x=$(( ${wm_size%x*} / 2 )); probe_y=$(( ${wm_size#*x} / 2 ))
+          adb shell input tap "$probe_x" "$probe_y" || true
+          sleep 4
+          adb shell rm -f "$HIERARCHY_DEVICE_PATH" || true
+          adb shell uiautomator dump --compressed "$HIERARCHY_DEVICE_PATH" >/dev/null 2>&1 || true
+          adb pull "$HIERARCHY_DEVICE_PATH" build/test-game/localized/unciv-window-after-tap.xml >/dev/null 2>&1 || true
+          echo "::warning::UNCIV-HIERARCHY after one tap at ${probe_x},${probe_y}: arabic_text_nodes=[$(arabic_of build/test-game/localized/unciv-window-after-tap.xml)]"
+          adb exec-out screencap -p > build/test-game/localized/unciv-after-tap.png || true
+          OCR_FRAMES=3 bash .github/scripts/ocr-annotate.sh build/test-game/localized/unciv-after-tap.png unciv-after-tap || true
+        fi
         if [[ ! -s build/test-game/localized/unciv-arabic-screen.png ]]; then
           echo "Localized game screenshot is missing or empty." >&2
           note_failure "localized Unciv screenshot missing or empty after launch"
