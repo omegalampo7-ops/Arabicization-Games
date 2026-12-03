@@ -187,6 +187,7 @@ internal object AssetTextTransformer {
   var translated=0
   var skipped=0
   var translationCandidates=0
+  val termForms=HashMap<String,String>()
   var repaired=0
   val skipReasons=mutableMapOf<String,Int>()
   val repairReasons=mutableMapOf<String,Int>()
@@ -258,6 +259,20 @@ internal object AssetTextTransformer {
     var termsRestored=0
     if(effectiveTerms!=null){val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second}
     val expectedTokens=protected.markers
+    // The engine rewrote the neighbourhood of a term marker and it did not come back: translate again without
+    // markers and swap the engine's own word for the term with the glossary form (second pass on the finished Arabic).
+    if(effectiveTerms!=null && termsRestored<effectiveTerms.replacements.size){
+     val alt=try{translate(protected.text)}catch(c:CancellationException){throw c}catch(_:Exception){null}
+     if(alt!=null){
+      val altText=recoverMangledMarkers(alt,protected)
+      val occ=gq!!.glossary.termOccurrences(value)
+      for((term,_) in occ){ if(!termForms.containsKey(term.en)) termForms[term.en]=try{translate(term.en)}catch(c:CancellationException){throw c}catch(_:Exception){""} }
+      val edited=gq.glossary.postEdit(altText,occ){term->termForms[term.en]}
+      if(edited.second>termsRestored && TranslationQualityGate.review(value,edited.first,expectedTokens).accepted){
+       result=edited.first;termsRestored=edited.second;countRepair("terms_post_edited");repaired++
+      }
+     }
+    }
     var quality=TranslationQualityGate.review(value,result,expectedTokens)
     // Repair instead of reject, tier 1: ML Kit often mangles the marker text
     // itself (lowercases it or inserts spaces). Recover mangled markers in

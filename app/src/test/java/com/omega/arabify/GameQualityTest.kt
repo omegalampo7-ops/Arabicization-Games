@@ -145,4 +145,34 @@ class GameQualityTest {
     @Test fun modIsInTheGlossaryNotMinistryOfDefense() {
         assertEquals("إضافة", g.exact("Mod", StringContext.UI_LABEL))
     }
+
+    @Test fun lostTermMarkerFallsBackToPostEditWithTheEnginesOwnTermForm() = runBlocking {
+        val q = GameQuality(g)
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "k=This mod is incompatible with the game.", Int.MAX_VALUE, q) { text ->
+            when {
+                text.trim() == "mod" -> "وزارة الدفاع"
+                text.contains("__ARABIFY_TERM_") -> "هذا الدش غير متوافق مع اللعبة."          // marker destroyed
+                else -> "هذه وزارة الدفاع غير متوافقة مع اللعبة."                               // marker-free sentence
+            }
+        }
+        assertTrue(r.text, r.text.contains("إضافة"))
+        assertFalse(r.text, r.text.contains("وزارة الدفاع"))
+        assertEquals(1, q.provenance["mt_with_glossary_terms"])
+    }
+
+    @Test fun postEditLeavesTextAloneWhenTheEngineFormIsNotInTheSentence() {
+        val occ = g.termOccurrences("Protect the core.")
+        val (out, done) = g.postEdit("احمِ المركز.", occ) { "قلب" }
+        assertEquals("احمِ المركز.", out)
+        assertEquals(0, done)
+    }
+
+    @Test fun postEditUsesDefiniteFormAfterTheAndNeverMatchesInsideAnotherWord() {
+        val occ = g.termOccurrences("Protect the core.")
+        val (out, done) = g.postEdit("احمِ قلب الأساس.", occ) { "قلب" }
+        assertEquals("احمِ النواة الأساس.", out)
+        assertEquals(1, done)
+        val (out2, done2) = g.postEdit("احمِ قلبية الأساس.", occ) { "قلب" }
+        assertEquals(0, done2)
+    }
 }

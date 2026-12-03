@@ -107,6 +107,38 @@ internal class GameGlossary(
         return result to restored
     }
 
+
+    /** Each glossary term in [source] with whether it followed "the" (so the definite Arabic applies). */
+    fun termOccurrences(source: String): List<Pair<GlossaryTerm, Boolean>> {
+        val p = pattern ?: return emptyList()
+        return p.findAll(source).mapNotNull { m ->
+            val t = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@mapNotNull null
+            t to m.groupValues[1].isNotEmpty()
+        }.toList()
+    }
+
+    /**
+     * Second pass for when the engine destroyed a term marker: [translated] is the engine's output for the
+     * text WITHOUT markers. For each term, [engineForm] gives the engine's own Arabic for that term translated
+     * alone; if that form stands as a word in the sentence it is swapped for the glossary Arabic. A term whose
+     * glossary form is already there counts as done. Returns the edited text and how many terms are now right.
+     */
+    fun postEdit(translated: String, occurrences: List<Pair<GlossaryTerm, Boolean>>, engineForm: (GlossaryTerm) -> String?): Pair<String, Int> {
+        var result = translated
+        var done = 0
+        val ar = "\\u0600-\\u06FF\\u0750-\\u077F"
+        for ((term, definite) in occurrences) {
+            if (result.contains(term.ar) || result.contains(term.arDef)) { done++; continue }
+            val form = engineForm(term)?.trim()?.trim('.', ':', '،', ' ')?.takeIf { it.length >= 2 && it.split(Regex("\\s+")).size <= term.en.split(' ').size + 1 } ?: continue
+            val re = Regex("(?<![$ar])(ال)?" + Regex.escape(form.removePrefix("ال")) + "(?![$ar])")
+            val m = re.find(result) ?: continue
+            val useDef = definite || m.groupValues[1].isNotEmpty()
+            result = result.replaceRange(m.range, if (useDef) term.arDef else term.ar)
+            done++
+        }
+        return result to done
+    }
+
     /** True when marker junk is still present after a tolerant restore (the engine really destroyed it). */
     fun hasMarkerResidue(translated: String, protection: TermProtection): Boolean {
         val after = restoreTerms(translated, protection).first
