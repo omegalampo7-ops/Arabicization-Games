@@ -1,0 +1,38 @@
+name: Mirror probe (Imperium, one-shot)
+on:
+ push:
+  branches: ["feat/**"]
+  paths:
+   - ".github/workflows/mirror-probe-imperium.yml"
+ workflow_dispatch:
+permissions:
+ contents: read
+jobs:
+ probe:
+  runs-on: ubuntu-latest
+  timeout-minutes: 15
+  steps:
+   - name: One plain request to the mirror, then verify if a file comes back
+     run: |
+      set -u
+      URL="https://d.apkpure.com/b/APK/games.renegade.imperium?version=latest"
+      mkdir -p /tmp/probe
+      # One honest request with the default curl client. No user-agent spoofing, no retries around a block page.
+      code=$(curl -sS -L -o /tmp/probe/imperium.bin -D /tmp/probe/headers.txt -w '%{http_code}' --max-time 300 "$URL" || echo curlfail)
+      ctype=$(grep -i '^content-type:' /tmp/probe/headers.txt | tail -1 | tr -d '\r' | cut -c1-80)
+      size=$(stat -c %s /tmp/probe/imperium.bin 2>/dev/null || echo 0)
+      echo "::warning::MIRROR-PROBE apkpure direct download: http_status=${code} content_type=[${ctype}] bytes=${size}"
+      if [[ "$code" == "200" && "$size" -gt 1000000 && "$(head -c 2 /tmp/probe/imperium.bin)" == "PK" ]]; then
+        BT="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '3*' | sort -V | tail -n1)"
+        sha=$(sha256sum /tmp/probe/imperium.bin | cut -d' ' -f1)
+        echo "::warning::MIRROR-PROBE file sha256=${sha}"
+        mv /tmp/probe/imperium.bin /tmp/probe/imperium.apk
+        if unzip -l /tmp/probe/imperium.apk | grep -q 'AndroidManifest.xml'; then
+          "$BT/aapt2" dump badging /tmp/probe/imperium.apk | grep -E "^package|^uses-permission|native-code|targetSdk" | cut -c1-160 | head -40 | tr '\n' '|' | sed 's/%/%25/g' | xargs -0 -I{} echo "::warning::MIRROR-PROBE badging {}"
+          "$BT/apksigner" verify --print-certs /tmp/probe/imperium.apk 2>&1 | grep -E "Signer #1 certificate (DN|SHA-256)|Verifies|DOES NOT" | head -4 | tr '\n' '|' | xargs -0 -I{} echo "::warning::MIRROR-PROBE signer {}"
+        else
+          echo "::warning::MIRROR-PROBE the file is a bundle (XAPK), not a plain APK: $(unzip -l /tmp/probe/imperium.apk | awk 'NR>3{print $4}' | head -8 | tr '\n' ' ')"
+        fi
+      else
+        echo "::warning::MIRROR-PROBE no usable file came back; stopping. Mirrors are dropped for tonight."
+      fi
