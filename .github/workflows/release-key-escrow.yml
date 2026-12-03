@@ -47,7 +47,9 @@ jobs:
       openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in bundle.tgz -out bundle.enc -pass file:aes.key
       openssl pkeyutl -encrypt -pubin -inkey escrow-pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in aes.key -out aes.key.enc
       echo "::notice::ESCROW-WRAPPED-KEY $(base64 -w0 aes.key.enc)"
-      echo "::notice::ESCROW-DATA $(base64 -w0 bundle.enc)"
+      base64 -w0 bundle.enc | fold -w 3000 > chunks.txt
+      n=0; while IFS= read -r line; do n=$((n+1)); echo "::notice::ESCROW-DATA-$n $line"; done < chunks.txt
+      echo "::notice::ESCROW-CHUNKS $n"
       echo "::notice::ESCROW-DONE sizes bundle=$(stat -c %s bundle.enc)"
    - name: Report a cache miss
      if: steps.keycache.outputs.cache-hit != 'true'
