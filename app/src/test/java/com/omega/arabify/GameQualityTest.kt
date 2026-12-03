@@ -175,4 +175,38 @@ class GameQualityTest {
         val (out2, done2) = g.postEdit("احمِ قلبية الأساس.", occ) { "قلب" }
         assertEquals(0, done2)
     }
+
+    @Test fun surrogateWordReplacesModBeforeMtAndTheGlossaryFormComesBack() = runBlocking {
+        val q = GameQuality(g)
+        val seen = mutableListOf<String>()
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "k=This mod is incompatible with the game.", Int.MAX_VALUE, q) { text ->
+            seen += text
+            when {
+                text.trim() == "addon" -> "الملحق"
+                text.contains("addon") -> "هذا الملحق غير متوافق مع اللعبة."
+                else -> "هذا الدش غير متوافق مع اللعبة."   // what the real engine did with "mod"
+            }
+        }
+        assertTrue(seen.any { it.contains("addon") && !it.contains("mod") })
+        assertTrue(r.text, r.text.contains("إضافة"))
+        assertFalse(r.text, r.text.contains("الدش"))
+        assertEquals(1, q.provenance["mt_with_glossary_terms"])
+    }
+
+    @Test fun surrogateKeepsCapitalAndThe() {
+        val p = g.protectTerms("Mods can run code. Disable the mods.")!!
+        assertTrue(p.text, p.text.startsWith("Plugins can run code"))
+        assertTrue(p.text, p.text.contains("Disable the plugins"))
+        assertEquals(2, p.surrogateUses.size)
+        assertEquals(0, p.replacements.size)
+    }
+
+    @Test fun gameOverrideAppliesByKeyOnlyWhileTheEnglishStillMatches() = runBlocking {
+        val q = GameQuality(g)
+        val r = AssetTextTransformer.transform("bundle_ar.properties", "mods.none=[lightgray]No mods found!\nmods.name=Mod:\nmods.update.all=Update Everything", Int.MAX_VALUE, q) { "ترجمة آلية" }
+        assertTrue(r.text, r.text.contains("mods.none=[lightgray]لم يتم العثور على إضافات!"))
+        assertTrue(r.text, r.text.contains("mods.name=الإضافة:"))
+        assertTrue("changed English must not take the override", r.text.contains("mods.update.all=ترجمة آلية"))
+        assertEquals(2, q.provenance["game_override"])
+    }
 }

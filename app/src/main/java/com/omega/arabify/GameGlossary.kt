@@ -34,9 +34,16 @@ internal object StringContextTagger {
 }
 
 /** [ar] is the indefinite form, [arDef] the form after English "the". */
-internal data class GlossaryTerm(val en: String, val ar: String, val arDef: String)
+internal data class GlossaryTerm(val en: String, val ar: String, val arDef: String, val surrogate: String? = null)
 
-internal class TermProtection(val text: String, val replacements: List<Pair<String, GlossaryTerm>>, val definite: List<Boolean>, val marker: (Int) -> String)
+internal class TermProtection(
+    val text: String,
+    val replacements: List<Pair<String, GlossaryTerm>>,
+    val definite: List<Boolean>,
+    val marker: (Int) -> String,
+    /** Terms swapped for a surrogate English word the engine translates stably; fixed up after MT. */
+    val surrogateUses: List<Pair<GlossaryTerm, Boolean>> = emptyList()
+) { val expected: Int get() = replacements.size + surrogateUses.size }
 
 /**
  * Per-game terminology. Terms win over machine translation: whole-word matches
@@ -51,8 +58,15 @@ internal class GameGlossary(
     val nativeReviewed: Boolean = false,
     val terms: List<GlossaryTerm>,
     val verbs: Map<String, String>,
-    val keepEnglish: Set<String> = emptySet()
+    val keepEnglish: Set<String> = emptySet(),
+    /** key -> (exact English the override was written for, Arabic). DRAFT, per game, applies only when the English still matches. */
+    val overrides: Map<String, Pair<String, String>> = emptyMap()
 ) {
+    fun override(key: String?, value: String): String? {
+        val o = overrides[key ?: return null] ?: return null
+        return if (o.first == value.trim()) o.second else null
+    }
+
     private val ordered = terms.sortedByDescending { it.en.length }
     private val pattern: Regex? = if (ordered.isEmpty()) null else Regex(
         "(?i)(?<![A-Za-z])((?:the\\s+)?)(" + ordered.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } + ")(?![A-Za-z])"
@@ -77,16 +91,25 @@ internal class GameGlossary(
         val p = pattern ?: return null
         val replacements = mutableListOf<Pair<String, GlossaryTerm>>()
         val definite = mutableListOf<Boolean>()
+        val surrogateUses = mutableListOf<Pair<GlossaryTerm, Boolean>>()
         val out = p.replace(text) { m ->
             val term = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@replace m.value
+            val isDef = m.groupValues[1].isNotEmpty()
+            val sur = term.surrogate
+            if (sur != null) {
+                // A word the engine translates the same way in any sentence, instead of a marker it may destroy.
+                surrogateUses += term to isDef
+                val word = if (m.groupValues[2].firstOrNull()?.isUpperCase() == true) sur.replaceFirstChar { it.uppercase() } else sur
+                return@replace m.groupValues[1] + word
+            }
             val index = replacements.size
             val marker = "$markerPrefix${index}__"
             replacements += marker to term
-            definite += m.groupValues[1].isNotEmpty()
+            definite += isDef
             marker
         }
-        if (replacements.isEmpty()) return null
-        return TermProtection(out, replacements, definite) { "$markerPrefix${it}__" }
+        if (replacements.isEmpty() && surrogateUses.isEmpty()) return null
+        return TermProtection(out, replacements, definite, { "$markerPrefix${it}__" }, surrogateUses)
     }
 
     private fun markerRegex(marker: String, index: Int): Regex {
@@ -152,7 +175,7 @@ internal class GameGlossary(
  * official Mindustry Arabic bundle. Treat as a starting list for review.
  */
 internal object MindustryGlossary {
-    private fun t(en: String, ar: String, def: String) = GlossaryTerm(en, ar, def)
+    private fun t(en: String, ar: String, def: String, surrogate: String? = null) = GlossaryTerm(en, ar, def, surrogate)
     val instance = GameGlossary(
         name = "mindustry",
         terms = listOf(
@@ -169,12 +192,27 @@ internal object MindustryGlossary {
             t("resource", "مورد", "المورد"), t("resources", "موارد", "الموارد"),
             t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
             t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
-            // The engine turned "mod" into "وزارة الدفاع" (ministry of defense). Draft, matches the menu's "إضافات".
-            t("mod", "إضافة", "الإضافة"), t("mods", "إضافات", "الإضافات")
+            // The engine turned "mod" into "وزارة الدفاع", "الدش", "مدير الجلسة" in sentences. Real-engine probe: "addon" (mod) and "plugins" (mods) came back stable in 4 of 4 test sentences. Draft, matches the menu's "إضافات".
+            t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins")
         ),
         verbs = mapOf(
             "launch" to "إطلاق", "research" to "بحث", "load" to "تحميل", "unload" to "تفريغ",
             "rename" to "إعادة تسمية", "resume" to "استئناف", "continue" to "متابعة"
+        ),
+        overrides = mapOf(
+            "mods.browser" to ("Mod Browser" to "متصفح الإضافات"),
+            "mods.browser.selected" to ("Selected mod" to "الإضافة المحددة"),
+            "mods.browser.noreleases" to ("[scarlet]No Releases Found\\n[accent]Couldn't find any releases for this mod. Check if the mod's repository has any releases published." to
+                "[scarlet]لم يتم العثور على إصدارات\\n[accent]تعذر العثور على أي إصدار لهذه الإضافة. تحقق من نشر إصدارات في مستودع الإضافة."),
+            "mods.initfailed" to ("[red]\\u26A0[] The previous Mindustry instance failed to initialize. This was likely caused by misbehaving mods.\\n\\nTo prevent a crash loop, [red]all mods have been disabled.[]" to
+                "[red]\\u26A0[] فشلت النسخة السابقة من Mindustry في البدء. غالبا بسبب إضافات تعمل بشكل خاطئ.\\n\\nلمنع تكرار الانهيار، [red]تم تعطيل جميع الإضافات.[]"),
+            "mods.name" to ("Mod:" to "الإضافة:"),
+            "mods.none" to ("[lightgray]No mods found!" to "[lightgray]لم يتم العثور على إضافات!"),
+            "mods.reloadexit" to ("To reload mods, the game will now exit." to "لإعادة تحميل الإضافات، ستُغلق اللعبة الآن."),
+            "mods.update.all" to ("Update All Mods" to "تحديث جميع الإضافات"),
+            "mods.downloading" to ("[accent]Downloading Mod: {0}" to "[accent]جارٍ تنزيل الإضافة: {0}"),
+            "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
+                "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),
         keepEnglish = setOf("serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios")
     )

@@ -126,7 +126,7 @@ def section(name):
     return out
 for l in section("qualitySamples:")[:0]:
     print("::warning::QUALITY-FLAG " + l.replace("%", "%25").replace("\r", " "))
-for name, tag, n in (("surrogateProbe:", "PROBE-SURROGATE", 12), ("modStringsA:", "PROBE-MODSTR-A", 12), ("modStringsB:", "PROBE-MODSTR-B", 12), ("modStringsC:", "PROBE-MODSTR-C", 12), ("flagSamplesGlossary:", "FLAG-GLOSSARY", 12), ("flagSamplesLeftover:", "FLAG-LEFTOVER", 10), ("skipSamples:", "SKIPPED", 12)):
+for name, tag, n in (("flagSamplesGlossary:", "FLAG-GLOSSARY", 12), ("flagSamplesLeftover:", "FLAG-LEFTOVER", 10), ("skipSamples:", "SKIPPED", 12)):
     rows = section(name)[:n]
     if rows:
         print(f"::warning::{tag}%0A" + "%0A".join(r.replace("%", "%25").replace("\r", " ") for r in rows))

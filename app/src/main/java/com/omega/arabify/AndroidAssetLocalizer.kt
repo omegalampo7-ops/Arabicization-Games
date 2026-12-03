@@ -206,6 +206,13 @@ internal object AssetTextTransformer {
    if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
    val context=gq?.tag(currentKey,value)
    // Context first: a button verb ("Launch") must not become the noun form.
+   val overrideHit=gq?.glossary?.override(currentKey,value)
+   if(overrideHit!=null){
+    translated++
+    gq.record(GameQuality.Provenance.GAME_OVERRIDE,value,overrideHit)
+    countFit(value,overrideHit)
+    return value.takeWhile{it.isWhitespace()}+overrideHit+value.takeLastWhile{it.isWhitespace()}
+   }
    val gameHit=if(gq!=null&&context!=null)gq.glossary.exact(value,context) else null
    if(gameHit!=null&&context==StringContext.BUTTON_VERB){
     translated++
@@ -257,11 +264,18 @@ internal object AssetTextTransformer {
     // Restore glossary terms BEFORE the quality gate: a string that is only a term
     // (marker alone in the engine output) has no Arabic until the term is back.
     var termsRestored=0
-    if(effectiveTerms!=null){val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second}
+    if(effectiveTerms!=null){
+     val r=gq!!.glossary.restoreTerms(result,effectiveTerms);result=r.first;termsRestored=r.second
+     if(effectiveTerms.surrogateUses.isNotEmpty()){
+      for((term,_) in effectiveTerms.surrogateUses){ val sur=term.surrogate ?: continue; if(!termForms.containsKey(sur)) termForms[sur]=try{translate(sur)}catch(c:CancellationException){throw c}catch(_:Exception){""} }
+      val e=gq.glossary.postEdit(result,effectiveTerms.surrogateUses.map{(t,d)->t.copy(en=t.surrogate ?: t.en) to d}){t->termForms[t.en]}
+      result=e.first;termsRestored+=e.second
+     }
+    }
     val expectedTokens=protected.markers
     // The engine rewrote the neighbourhood of a term marker and it did not come back: translate again without
     // markers and swap the engine's own word for the term with the glossary form (second pass on the finished Arabic).
-    if(effectiveTerms!=null && termsRestored<effectiveTerms.replacements.size){
+    if(effectiveTerms!=null && termsRestored<effectiveTerms.expected){
      val alt=try{translate(protected.text)}catch(c:CancellationException){throw c}catch(_:Exception){null}
      if(alt!=null){
       val altText=recoverMangledMarkers(alt,protected)
@@ -302,7 +316,7 @@ internal object AssetTextTransformer {
      val restored=PlaceholderProtector.restore(result,protected)
      if(restored.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
       translated++;countFit(value,restored)
-      gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.replacements.size)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,restored)
+      gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,restored)
       if(context==StringContext.LORE)gq?.flagCounts?.merge("lore_needs_human_review",1,Int::plus)
       restored
      }

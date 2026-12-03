@@ -49,7 +49,7 @@ internal object TranslationReview {
 
 /** Counts where each string came from and what the review flagged. */
 internal class GameQuality(val glossary: GameGlossary) {
-    val provenance = linkedMapOf("glossary_exact" to 0, "game_glossary_exact" to 0, "phrase_terms" to 0, "mt_with_glossary_terms" to 0, "mt" to 0)
+    val provenance = linkedMapOf("glossary_exact" to 0, "game_glossary_exact" to 0, "phrase_terms" to 0, "game_override" to 0, "mt_with_glossary_terms" to 0, "mt" to 0)
     val flagCounts = sortedMapOf<String, Int>()
     val contexts = sortedMapOf<String, Int>()
     var flaggedStrings = 0
@@ -85,14 +85,14 @@ internal class GameQuality(val glossary: GameGlossary) {
     }
 
     enum class Provenance(val label: String) {
-        GLOSSARY_EXACT("glossary_exact"), GAME_EXACT("game_glossary_exact"), PHRASE("phrase_terms"),
+        GLOSSARY_EXACT("glossary_exact"), GAME_OVERRIDE("game_override"), GAME_EXACT("game_glossary_exact"), PHRASE("phrase_terms"),
         MT_TERMS("mt_with_glossary_terms"), MT("mt")
     }
 
     fun summary(): String {
         val total = provenance.values.sum().coerceAtLeast(1)
         fun pct(n: Int) = "%.1f%%".format(100.0 * n / total)
-        val glossaryShare = provenance["glossary_exact"]!! + provenance["game_glossary_exact"]!! + provenance["phrase_terms"]!!
+        val glossaryShare = provenance["glossary_exact"]!! + provenance["game_glossary_exact"]!! + provenance["phrase_terms"]!! + provenance["game_override"]!!
         return "game=${glossary.name} glossaryNativeReviewed=${glossary.nativeReviewed} strings=$total glossaryOnly=$glossaryShare(${pct(glossaryShare)}) " +
             "mtWithGlossaryTerms=${provenance["mt_with_glossary_terms"]}(${pct(provenance["mt_with_glossary_terms"]!!)}) " +
             "mtOnly=${provenance["mt"]}(${pct(provenance["mt"]!!)}) flagged=$flaggedStrings(${pct(flaggedStrings)}) " +

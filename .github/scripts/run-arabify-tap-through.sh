@@ -29,6 +29,12 @@ done
 adb install -r app/build/outputs/apk/debug/app-debug.apk || { fail "install of ARABIFY failed"; exit 1; }
 adb install build/test-game/minesweeper.apk || { fail "install of the original Minesweeper failed"; exit 1; }
 adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
+# The cold emulator often shows a launcher "isn't responding" dialog; let it settle and press Home first.
+sleep 45
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 # Test shortcut, stated in the report: Android asks a real user to allow "install unknown apps"
 # for ARABIFY once, in Settings. This run pre-allows it, so that step is NOT covered here.
