@@ -102,5 +102,5 @@ jobs:
       gh release create "$TAG" "$APK_NAME" sha256.txt \
        --target "$GITHUB_SHA" --prerelease \
        --title "ARABIFY ${TAG#v}" \
-       --notes "Signed release build (same release key as preview 1 when the key cache is intact, not the debug key). Preview: tested on the CI emulator and file-level on real games; the scan and export are NOT yet confirmed on a physical phone. Works for the game types listed in docs/coverage-matrix.md only. Includes the offline en-ar model (about 138 MB). SHA-256 in sha256.txt. Commit: $GITHUB_SHA"
+       --notes "Signed release build (same release key as preview 1 when the key cache is intact, not the debug key). Preview: tested on the CI emulator and file-level on real games; the scan and export are NOT yet confirmed on a physical phone. Works for the game types listed in docs/coverage-matrix.md only. Imperium: Rome is NOT claimed: Godot 3 script text support is tested on fixtures only, and Arabic rendering in that game is a phone-only confirmation that has not happened yet. Includes the offline en-ar model (about 138 MB). SHA-256 in sha256.txt. Commit: $GITHUB_SHA"
       echo "::notice::RELEASE-URL https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
