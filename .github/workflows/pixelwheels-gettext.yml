@@ -5,6 +5,7 @@ on:
   paths:
    - "app/**"
    - ".github/workflows/pixelwheels-gettext.yml"
+   - ".github/scripts/ocr-annotate.sh"
    - ".github/scripts/run-pixelwheels-gettext.sh"
  workflow_dispatch:
 concurrency:
