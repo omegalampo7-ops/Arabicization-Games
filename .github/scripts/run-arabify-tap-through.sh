@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$GITHUB_WORKSPACE"
+OUT=build/tap-through
+mkdir -p "$OUT"
+
+note() { echo "::notice::TAP-THROUGH $1"; }
+fail() {
+  local m="$1"; m="${m//'%'/'%25'}"; m="${m//$'\n'/'%0A'}"
+  echo "::error::TAP-THROUGH FAILED: ${m}"
+}
+# Visible text of the current screen, so a failure can be read from annotations without log access.
+screen_texts() {
+  adb shell rm -f /data/local/tmp/tt.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump --compressed /data/local/tmp/tt.xml >/dev/null 2>&1 || true
+  adb pull /data/local/tmp/tt.xml "$OUT/tt.xml" >/dev/null 2>&1 || { echo "(no hierarchy)"; return; }
+  python3 - "$OUT/tt.xml" <<'PY'
+import re,sys
+x=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+t=[a or b for a,b in re.findall(r'text="([^"]*)"|content-desc="([^"]*)"',x) if (a or b)]
+print(' | '.join(t)[:900].replace('%','%25'))
+PY
+}
+
+for attempt in $(seq 1 24); do
+  [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] && break
+  adb reconnect 2>/dev/null || true; sleep 5
+done
+adb install -r app/build/outputs/apk/debug/app-debug.apk || { fail "install of ARABIFY failed"; exit 1; }
+adb install build/test-game/minesweeper.apk || { fail "install of the original Minesweeper failed"; exit 1; }
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+# Test shortcut, stated in the report: Android asks a real user to allow "install unknown apps"
+# for ARABIFY once, in Settings. This run pre-allows it, so that step is NOT covered here.
+adb shell appops set com.omega.arabify REQUEST_INSTALL_PACKAGES allow || note "appops shortcut failed"
+
+status=0
+( cd "$OUT" && timeout 1500 maestro test --format junit --output "$OUT/maestro.xml" --debug-output "$OUT/maestro-debug" "$GITHUB_WORKSPACE/.maestro/flows/arabify-localize-minesweeper.yaml" ) > "$OUT/maestro.log" 2>&1 || status=$?
+tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
+if [[ "$status" -ne 0 ]]; then
+  fail "maestro flow exit $status. Last maestro output: $(cat "$OUT/maestro-tail.txt"). Screen now shows: $(screen_texts)"
+  adb exec-out screencap -p > "$OUT/failure-screen.png" || true
+  exit 1
+fi
+note "UI flow completed: picked Minesweeper, tapped start, localized on the emulator, deleted the original through the system dialog, installed through the system installer."
+
+# Did the thumb path actually put the Arabic build on the device?
+signer="$(adb shell dumpsys package com.joeld.minesweeper | grep -i -m1 'versionName' | tr -d '\r')"
+note "installed Minesweeper after the flow: ${signer}"
+adb shell pm path com.joeld.minesweeper > "$OUT/pm-path.txt" || true
+[[ -s "$OUT/pm-path.txt" ]] || { fail "Minesweeper is not installed after the install step"; exit 1; }
+APKP="$(sed -n 's/^package://p' "$OUT/pm-path.txt" | head -n1 | tr -d '\r')"
+adb pull "$APKP" "$OUT/installed-minesweeper.apk" >/dev/null 2>&1 || true
+APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+"$APKSIGNER" verify --print-certs "$OUT/installed-minesweeper.apk" 2>&1 | grep -E "Signer #1 certificate DN|Verifies" | tr '\n' ' ' > "$OUT/signer.txt" || true
+note "installed Minesweeper signer: $(cat "$OUT/signer.txt")"
+unzip -l "$OUT/installed-minesweeper.apk" | grep -q "values-ar\|resources.arsc" || true
+aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)"
+"$aapt_bin" dump resources "$OUT/installed-minesweeper.apk" 2>/dev/null | grep -c "locale.*ar" > "$OUT/ar-locale-count.txt" || true
+note "arabic locale resource configs in the installed APK: $(cat "$OUT/ar-locale-count.txt" 2>/dev/null)"
+
+# Switch the emulator to Arabic and look at the game on screen.
+adb shell settings put system system_locales ar-EG || true
+timeout 30 adb reboot || true
+timeout 180 adb wait-for-device || { fail "emulator did not return after locale switch"; exit 1; }
+for attempt in $(seq 1 90); do
+  [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break
+  sleep 2
+done
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell monkey -p com.joeld.minesweeper 1 >/dev/null 2>&1 || true
+sleep 10
+texts=""
+ok=0
+for attempt in 1 2 3; do
+  texts="$(screen_texts)"
+  if [[ "$texts" == *"لعبة جديدة"* && "$texts" == *"سهل"* ]]; then ok=1; break; fi
+  sleep 4
+done
+adb exec-out screencap -p > "$OUT/minesweeper-after-tap-through.png" || true
+note "ON-SCREEN TEXT of Minesweeper after the thumb path: ${texts}"
+if [[ "$ok" -ne 1 ]]; then
+  fail "the game launched but the expected Arabic labels were not on screen"
+  exit 1
+fi
+note "RESULT: thumb path produced Arabic on screen (hierarchy text checked: لعبة جديدة, سهل)."

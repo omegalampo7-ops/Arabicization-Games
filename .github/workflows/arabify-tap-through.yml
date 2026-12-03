@@ -1,0 +1,117 @@
+name: ARABIFY tap-through (installed game to Arabic on screen)
+on:
+ push:
+  branches: ["feat/**"]
+  paths:
+   - ".maestro/flows/arabify-localize-minesweeper.yaml"
+   - ".github/scripts/run-arabify-tap-through.sh"
+   - ".github/workflows/arabify-tap-through.yml"
+   - "app/src/main/java/com/omega/arabify/MainActivity.kt"
+   - "app/src/main/java/com/omega/arabify/RepackageInstallHelper.kt"
+ workflow_dispatch:
+concurrency:
+ group: arabify-tap-through-${{ github.ref }}
+ cancel-in-progress: true
+permissions:
+ contents: read
+jobs:
+ tap-through:
+  runs-on: ubuntu-latest
+  timeout-minutes: 70
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+   - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+     with:
+      distribution: temurin
+      java-version: "17"
+   - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+     with:
+      gradle-version: "8.13"
+   - name: Install pinned Android NDK and CMake
+     run: |
+      ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+      SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+      yes | "$SDKMANAGER" --licenses >/dev/null
+      "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.31.6"
+      echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      echo "$ANDROID_HOME/cmake/3.31.6/bin" >> "$GITHUB_PATH"
+   - name: Build pinned Bergamot JNI library (arm64-v8a)
+     run: |
+      NINJA="$ANDROID_HOME/cmake/3.31.6/bin/ninja"
+      if [[ ! -x "$NINJA" ]]; then sudo apt-get update && sudo apt-get install -y ninja-build; fi
+      bash native/bergamot/build-android.sh
+   - name: Build pinned Bergamot JNI library (x86_64)
+     run: ANDROID_ABI=x86_64 bash native/bergamot/build-android.sh
+   - name: Stage the verified bundled offline model (en-ar)
+     run: |
+      python3 native/bergamot/audit-mozilla-arabic-models.py
+      bash .github/scripts/stage-bundled-model.sh
+   - name: Build ARABIFY debug APK
+     run: gradle assembleDebug
+   - name: Checkout pinned open-source Android game source
+     uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+     with:
+      repository: JoelDankert/Minesweeper-for-Android
+      ref: 115ee86a0d5d998c6c882de63953aef54100a1fd
+      path: build/test-game/source
+   - name: Prepare Minesweeper localization fixture
+     run: bash .github/scripts/prepare-minesweeper-fixture.sh
+   - name: Build the original game APK from source
+     run: |
+      set -euo pipefail
+      cd build/test-game/source
+      bash ./gradlew :app:assembleDebug --no-daemon
+      cp app/build/outputs/apk/debug/app-debug.apk ../minesweeper.apk
+      test -s ../minesweeper.apk
+   - name: Cache Maestro CLI
+     id: maestro-cache
+     uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+     with:
+      path: ~/.maestro-cli
+      key: maestro-cli-2.12.1-linux-x64
+   - name: Install pinned Maestro CLI
+     if: steps.maestro-cache.outputs.cache-hit != 'true'
+     run: |
+      set -euo pipefail
+      mkdir -p "$HOME/.maestro-cli"
+      BASE_URL="https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1"
+      curl --fail --location --retry 3 "$BASE_URL/maestro.zip" --output "$RUNNER_TEMP/maestro.zip"
+      curl --fail --location --retry 3 "$BASE_URL/checksums_sha256.txt" --output "$RUNNER_TEMP/maestro-checksums.txt"
+      MAESTRO_SHA="$(awk '$2 == "maestro.zip" { print $1; exit }' "$RUNNER_TEMP/maestro-checksums.txt")"
+      test "${#MAESTRO_SHA}" -eq 64
+      printf '%s  %s\n' "$MAESTRO_SHA" "$RUNNER_TEMP/maestro.zip" | sha256sum --check -
+      unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-cli"
+   - name: Add Maestro CLI to PATH
+     run: |
+      MAESTRO_BIN="$(find "$HOME/.maestro-cli" -type f -name maestro -perm -111 -print -quit)"
+      test -n "$MAESTRO_BIN"
+      echo "$(dirname "$MAESTRO_BIN")" >> "$GITHUB_PATH"
+   - name: Enable KVM access
+     run: |
+      echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+      sudo udevadm control --reload-rules
+      sudo udevadm trigger --name-match=kvm
+   - name: Tap through ARABIFY on an Android emulator
+     uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+     with:
+      api-level: 35
+      target: google_apis
+      arch: x86_64
+      profile: pixel_5
+      disable-linux-hw-accel: false
+      pre-emulator-launch-script: |
+       adb kill-server || true
+       adb start-server
+       adb devices
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+      disable-animations: true
+      script: |
+       bash .github/scripts/run-arabify-tap-through.sh
+   - name: Upload tap-through evidence
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-tap-through
+      path: build/tap-through/
+      if-no-files-found: ignore
+      retention-days: 14

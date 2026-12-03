@@ -1,0 +1,44 @@
+appId: com.omega.arabify
+name: ARABIFY end to end on an installed game (Minesweeper), thumb path only
+---
+- launchApp:
+    clearState: true
+- assertVisible: "ARABIFY"
+- tapOn: "ابحث عن لعبة أو تطبيق"
+- inputText: "Minesweeper"
+- assertVisible: "Minesweeper"
+- tapOn:
+    text: "اختيار Minesweeper com.joeld.minesweeper"
+- extendedWaitUntil:
+    visible: "هل تريد بدء تعريب التطبيق؟"
+    timeout: 60000
+- takeScreenshot: "tt-01-start-dialog"
+- tapOn: "ابدأ التعريب"
+# Localization runs on the phone. Wait for the install button to appear.
+- scrollUntilVisible:
+    element: ".*تثبيت النسخة المعربة.*"
+    direction: DOWN
+    timeout: 900000
+- takeScreenshot: "tt-02-localized"
+# The original has a different signature, so the app asks the user to delete it first.
+- tapOn: ".*حذف اللعبة الأصلية.*"
+- extendedWaitUntil:
+    visible: "OK"
+    timeout: 30000
+- takeScreenshot: "tt-03-system-uninstall-dialog"
+- tapOn: "OK"
+- extendedWaitUntil:
+    visible: ".*تثبيت النسخة المعربة.*"
+    timeout: 60000
+- tapOn: ".*تثبيت النسخة المعربة.*"
+- extendedWaitUntil:
+    visible: "Install"
+    timeout: 60000
+- takeScreenshot: "tt-04-system-install-dialog"
+- tapOn: "Install"
+- extendedWaitUntil:
+    visible:
+      text: "(Open|Done)"
+    timeout: 120000
+- takeScreenshot: "tt-05-installed"
+- tapOn: "Done"
