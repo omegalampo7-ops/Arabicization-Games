@@ -7,8 +7,7 @@ name: ARABIFY end to end on an installed game (Minesweeper), thumb path only
 - tapOn: "ابحث عن لعبة أو تطبيق"
 - inputText: "Minesweeper"
 - assertVisible: "Minesweeper"
-- tapOn:
-    text: "اختيار Minesweeper com.joeld.minesweeper"
+- tapOn: "اختيار"
 - extendedWaitUntil:
     visible: "هل تريد بدء تعريب التطبيق؟"
     timeout: 60000
