@@ -1,0 +1,50 @@
+name: Release notes
+# Rewrites the body of an existing release from a notes file in the repo. It never touches the tag
+# or the assets, so a published download link keeps working. Runs on the workflow's own token, so
+# no personal credential is involved.
+on:
+ workflow_dispatch:
+  inputs:
+   tag:
+    description: Release tag whose body is rewritten
+    required: true
+   notes:
+    description: Repo path of the notes file
+    required: true
+ push:
+  paths: ["release/notes/**"]
+permissions:
+ contents: write
+concurrency:
+ group: arabify-release-notes
+ cancel-in-progress: false
+jobs:
+ notes:
+  runs-on: ubuntu-latest
+  timeout-minutes: 10
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+     with:
+      fetch-depth: 0
+   - name: Rewrite the release body only
+     env:
+      GH_TOKEN: ${{ github.token }}
+      IN_TAG: ${{ inputs.tag }}
+      IN_NOTES: ${{ inputs.notes }}
+     run: |
+      set -euo pipefail
+      TAG="$IN_TAG"
+      NOTES="$IN_NOTES"
+      if [[ -z "$TAG" ]]; then
+       CHANGED="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- 'release/notes/*.md' | head -n1)"
+       [[ -n "$CHANGED" ]] || { echo "::error::no release notes file changed"; exit 1; }
+       TAG="$(basename "$CHANGED" .md)"
+       NOTES="$CHANGED"
+      fi
+      [[ -f "$NOTES" ]] || { echo "::error::notes file not found: $NOTES"; exit 1; }
+      gh release view "$TAG" >/dev/null
+      ASSETS_BEFORE="$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')"
+      gh release edit "$TAG" --notes-file "$NOTES"
+      ASSETS_AFTER="$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort | tr '\n' ' ')"
+      [[ "$ASSETS_BEFORE" == "$ASSETS_AFTER" ]] || { echo "::error::assets changed: was [$ASSETS_BEFORE] now [$ASSETS_AFTER]"; exit 1; }
+      echo "::notice::RELEASE-NOTES $TAG rewritten from $NOTES; tag and assets unchanged: $ASSETS_AFTER"
