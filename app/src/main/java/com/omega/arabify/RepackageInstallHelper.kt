@@ -153,21 +153,24 @@ internal class RepackageInstallStatusActivity : Activity() {
     private fun launchSystemConfirmation(callback: Intent) {
         @Suppress("DEPRECATION")
         val confirmation = callback.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
-        val component = confirmation?.component
-        val installerFlags = component?.packageName?.let { packageName ->
+        // PackageInstallerSession scopes the confirmation by package only (setPackage, no component),
+        // so resolve the target here before the trust check. Same approach as ApkRestoreInstaller.
+        val targetPackage = confirmation?.`package`
+            ?: confirmation?.resolveActivity(packageManager)?.packageName
+        val installerFlags = targetPackage?.let { packageName ->
             runCatching { packageManager.getApplicationInfo(packageName, 0).flags }.getOrNull()
         }
-        if (confirmation == null || component == null || installerFlags == null ||
-            !isTrustedInstallerConfirmation(component.packageName, installerFlags)
+        if (confirmation == null || targetPackage == null || installerFlags == null ||
+            !isTrustedInstallerConfirmation(targetPackage, installerFlags)
         ) {
-            android.util.Log.w("ArabifyInstall", "confirmation rejected: component=$component flags=$installerFlags")
+            android.util.Log.w("ArabifyInstall", "confirmation rejected: package=$targetPackage flags=$installerFlags")
             Toast.makeText(this, "رفض فتح شاشة تثبيت غير موثوقة.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
 
         try {
-            android.util.Log.i("ArabifyInstall", "before startActivity(confirmation) component=$component")
+            android.util.Log.i("ArabifyInstall", "before startActivity(confirmation) package=$targetPackage")
             startActivity(confirmation)
             android.util.Log.i("ArabifyInstall", "after startActivity(confirmation) returned without throwing")
         } catch (e: Exception) {
