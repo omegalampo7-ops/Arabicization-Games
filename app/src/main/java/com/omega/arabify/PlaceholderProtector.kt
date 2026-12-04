@@ -19,6 +19,22 @@ internal object PlaceholderProtector {
         "%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?(?:[bBhHsScCdioxXuUeEfgGaApP]|[tT][a-zA-Z])|%%|%n|%#|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|\\\\[nt]"
     )
 
+    /**
+     * Splits [source] into literal text and placeholder tokens, in order. The flag is true for a
+     * token. Used to translate around placeholders so a translator cannot drop one.
+     */
+    fun split(source: String): List<Pair<Boolean, String>> {
+        val pieces = mutableListOf<Pair<Boolean, String>>()
+        var last = 0
+        tokenPattern.findAll(source).forEach { match ->
+            if (match.range.first > last) pieces += false to source.substring(last, match.range.first)
+            pieces += true to match.value
+            last = match.range.last + 1
+        }
+        if (last < source.length) pieces += false to source.substring(last)
+        return pieces
+    }
+
     fun protect(source: String): ProtectedText {
         val markerPrefix = if (source.contains(LEGACY_MARKER_PREFIX)) {
             collisionFreeMarkerPrefix(source)

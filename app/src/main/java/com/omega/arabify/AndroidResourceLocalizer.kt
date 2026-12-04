@@ -199,6 +199,17 @@ internal object AndroidResourceLocalizer {
       lastSkipReason = quality.reason ?: "quality_gate"
      }
     }
+    if (rejected && lastSkipReason.startsWith("placeholder")) {
+     // The offline translator dropped or moved a placeholder. Translate around the placeholders
+     // instead of giving up, so the string is rescued with its placeholder intact.
+     runRecoverableLocalizationStep(onFailure = { }) {
+      val fallback = translateAroundPlaceholders(source) { part -> translate(part) }
+      if (fallback != null) {
+       restored = fallback
+       rejected = false
+      }
+     }
+    }
     return if (rejected) null else restored
    }
 
