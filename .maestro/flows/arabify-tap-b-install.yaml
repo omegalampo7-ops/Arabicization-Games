@@ -9,10 +9,10 @@ name: ARABIFY part B, install the localized build
 # The original has a different signature, so the app asks the user to delete it first.
 - tapOn: "(الخطوة ١: )?حذف اللعبة الأصلية.*"
 - extendedWaitUntil:
-    visible: "OK"
+    visible: "(OK|Uninstall|Delete)"
     timeout: 30000
 - takeScreenshot: "tt-03-system-uninstall-dialog"
-- tapOn: "OK"
+- tapOn: "(OK|Uninstall|Delete)"
 - extendedWaitUntil:
     visible: "(الخطوة ٢: )?تثبيت النسخة المعربة"
     timeout: 60000

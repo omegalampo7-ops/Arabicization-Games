@@ -18,7 +18,8 @@ screen_texts() {
 import re,sys
 x=open(sys.argv[1],encoding='utf-8',errors='replace').read()
 t=[a or b for a,b in re.findall(r'text="([^"]*)"|content-desc="([^"]*)"',x) if (a or b)]
-print(' | '.join(t)[:900].replace('%','%25'))
+j=' | '.join(t)
+print((j if len(j)<=1300 else j[:300]+' ... TAIL: '+j[-1000:]).replace('%','%25'))
 PY
 }
 
