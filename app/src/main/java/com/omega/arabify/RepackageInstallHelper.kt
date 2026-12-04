@@ -107,7 +107,9 @@ internal class RepackageInstallStatusActivity : Activity() {
             return
         }
 
-        when (callback.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val statusCode = callback.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        android.util.Log.i("ArabifyInstall", "installer status=$statusCode message=${callback.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+        when (statusCode) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> launchSystemConfirmation(callback)
             PackageInstaller.STATUS_SUCCESS -> {
                 Toast.makeText(this, "تم تثبيت النسخة المعربة بنجاح.", Toast.LENGTH_LONG).show()
@@ -132,6 +134,7 @@ internal class RepackageInstallStatusActivity : Activity() {
         if (confirmation == null || component == null || installerFlags == null ||
             !isTrustedInstallerConfirmation(component.packageName, installerFlags)
         ) {
+            android.util.Log.w("ArabifyInstall", "confirmation rejected: component=$component flags=$installerFlags")
             Toast.makeText(this, "رفض فتح شاشة تثبيت غير موثوقة.", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -139,7 +142,8 @@ internal class RepackageInstallStatusActivity : Activity() {
 
         try {
             startActivity(confirmation)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("ArabifyInstall", "could not start confirmation: $e")
             Toast.makeText(this, "تعذر فتح تأكيد تثبيت النسخة المعربة.", Toast.LENGTH_LONG).show()
         } finally {
             finish()
