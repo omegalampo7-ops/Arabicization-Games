@@ -61,6 +61,7 @@ if [[ "$status" -eq 0 ]]; then
     (( i % 8 == 0 )) && note "localization still running after $((i*15))s (TAIL of screen text): ${last: -400}"
   done
   note "localization watch ended: state=$state after about $((i*15))s. Screen head: ${last:0:250} ... TAIL: ${last: -700}"
+  note "LOCALIZATION-RESULT $(printf '%s' "$last" | tr '|' '\n' | grep -E 'اكتمل إنشاء|أسباب ترك' | tr '\n' ' ' | cut -c1-500)"
   # Product question, independent of any system dialog: is a real signed APK on disk after localization?
 LS="$(adb shell run-as com.omega.arabify ls -l cache 2>&1 | grep -i 'arabify-.*apk' | awk '{print $5" bytes "$NF}' | tr '\n' ';')"
 note "OUTPUT-FILES in app cache after localization: ${LS:-none listed}"

@@ -35,7 +35,9 @@ internal data class AndroidLocalizationReport(
  val translatedStrings: Int,
  val existingArabicStrings: Int,
  val skippedStrings: Int,
- val signedApk: File
+ val signedApk: File,
+ /** Why a string was left in its source language, keyed by reason. Sums to [skippedStrings]. */
+ val skipReasons: Map<String, Int> = emptyMap()
 )
 
 /**
@@ -48,6 +50,30 @@ internal fun AndroidLocalizationReport.summaryLine(): String {
     if (existingArabicStrings > 0) parts += "$existingArabicStrings عربي أصلًا"
     if (skippedStrings > 0) parts += "$skippedStrings بقيت بلغتها الأصلية"
     return "اكتمل إنشاء الموارد العربية: " + parts.joinToString("، ")
+}
+
+private val skipReasonLabels = mapOf(
+    "already_arabic_source" to "نص عربي أصلًا",
+    "blank_source" to "نص فاضي",
+    "translator_error" to "فشل المترجم",
+    "empty_translation" to "ترجمة فاضية",
+    "no_arabic_output" to "المترجم رجّع نفس النص",
+    "placeholder_lost" to "متغيرات ضاعت",
+    "placeholder_duplicated" to "متغيرات اتكررت",
+    "placeholder_order_changed" to "ترتيب المتغيرات اتغير",
+    "unexpected_placeholder" to "متغيرات غريبة",
+    "unexpected_expansion" to "نص أطول من المسموح",
+    "incomplete_bag" to "مجموعة ناقصة",
+    "quality_gate" to "رفضت بوابة الجودة",
+)
+
+/** Why the remaining strings were left alone, largest group first. Null when nothing was skipped. */
+internal fun AndroidLocalizationReport.summaryReasonsLine(): String? {
+    if (skipReasons.isEmpty()) return null
+    val parts = skipReasons.entries
+        .sortedByDescending { it.value }
+        .map { (reason, count) -> "${skipReasonLabels[reason] ?: reason}: $count" }
+    return "أسباب ترك النصوص: " + parts.joinToString("، ")
 }
 
 internal object AndroidResourceLocalizer {
@@ -149,6 +175,11 @@ internal object AndroidResourceLocalizer {
    var existingArabic = 0
    var skipped = 0
    val arabicConfig = ResConfig.parse("-ar")
+   var lastSkipReason = "translator_error"
+   val skipReasons = mutableMapOf<String, Int>()
+   fun countSkip(reason: String, count: Int = 1) {
+    skipReasons[reason] = (skipReasons[reason] ?: 0) + count
+   }
 
    // Shared per-string pipeline: glossary hit or offline translator, then
    // placeholder restore. Returns null when the quality gate or the
@@ -157,7 +188,7 @@ internal object AndroidResourceLocalizer {
     var rejected = false
     var restored: String? = null
     val protected = PlaceholderProtector.protect(source)
-    runRecoverableLocalizationStep(onFailure = { rejected = true }) {
+    runRecoverableLocalizationStep(onFailure = { rejected = true; lastSkipReason = "translator_error" }) {
      val translatedText = ArabicUiGlossary.translateExact(source)
       ?: translate(protected.text)
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
@@ -165,6 +196,7 @@ internal object AndroidResourceLocalizer {
       restored = PlaceholderProtector.restore(translatedText, protected)
      } else {
       rejected = true
+      lastSkipReason = quality.reason ?: "quality_gate"
      }
     }
     return if (rejected) null else restored
@@ -182,12 +214,14 @@ internal object AndroidResourceLocalizer {
     }
     if (source.any { it in '\u0600'..'\u06FF' }) {
      skipped++
+     countSkip("already_arabic_source")
      onProgress(index + 1, totalUnits)
      return@forEachIndexed
     }
     val restored = translateOrNull(source)
     if (restored == null) {
      skipped++
+     countSkip(lastSkipReason)
     } else {
      packageBlock.getOrCreate(arabicConfig, "string", name).setValueAsString(restored)
      translated++
@@ -219,6 +253,7 @@ internal object AndroidResourceLocalizer {
      val pluralSource = sourceByKey[ArabicPluralBagKeys.OTHER] ?: singularSource
      if (singularSource == null || pluralSource == null) {
       skipped += bag.items.size
+      countSkip("incomplete_bag", bag.items.size)
       bagItemsDone += bag.items.size
       onProgress(sources.size + bagItemsDone, totalUnits)
       continue
@@ -227,6 +262,7 @@ internal object AndroidResourceLocalizer {
      val plural = if (pluralSource == singularSource) singular else translateOrNull(pluralSource)
      if (singular == null || plural == null) {
       skipped += bag.items.size
+      countSkip(lastSkipReason, bag.items.size)
       bagItemsDone += bag.items.size
       onProgress(sources.size + bagItemsDone, totalUnits)
       continue
@@ -250,11 +286,13 @@ internal object AndroidResourceLocalizer {
       if (sourceText.isBlank() || sourceText.any { it in '\u0600'..'\u06FF' }) {
        bagItem.setValueAsString(sourceText)
        skipped++
+       countSkip(if (sourceText.isBlank()) "blank_source" else "already_arabic_source")
       } else {
        val restored = translateOrNull(sourceText)
        if (restored == null) {
         bagItem.setValueAsString(sourceText)
         skipped++
+        countSkip(lastSkipReason)
        } else {
         bagItem.setValueAsString(restored)
         translated++
@@ -277,7 +315,7 @@ internal object AndroidResourceLocalizer {
    unsignedApk.parentFile?.mkdirs()
    module.writeApk(unsignedApk)
 
-   return AndroidLocalizationReport(packageName, totalUnits, translated, existingArabic, skipped, unsignedApk)
+   return AndroidLocalizationReport(packageName, totalUnits, translated, existingArabic, skipped, unsignedApk, skipReasons.toMap())
   } finally {
    module.close()
   }

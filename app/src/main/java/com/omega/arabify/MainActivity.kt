@@ -551,7 +551,10 @@ private fun ArabifyApp(context: Context) {
   appendLine("محرك الترجمة: ${offlineTranslator.lastEngine ?: if(mlKitModelReady) "ML Kit (نموذج مُنزّل)" else if(bundledEngineReady) "Bergamot المضمّن (تم التحقق والتحميل)" else "غير جاهز"}")
   translatedText?.let { appendLine("الترجمة التجريبية: $it") }
   translationError?.let { appendLine("خطأ الترجمة: $it") }
-  localizationReport?.let { appendLine("موارد Android: ${it.translatedStrings}/${it.discoveredStrings} نصًا") }
+  localizationReport?.let {
+   appendLine("موارد Android: ${it.translatedStrings}/${it.discoveredStrings} نصًا")
+   it.summaryReasonsLine()?.let { line -> appendLine(line) }
+  }
   localizationError?.let { appendLine("خطأ تعريب Android: $it") }
   assetReport?.let { report ->
    appendLine("ملفات النصوص: ${report.filesTranslated}/${report.filesDiscovered}؛ مترجم ${report.stringsTranslated}؛ متروك ${report.stringsSkipped}")
@@ -924,6 +927,7 @@ private fun ArabifyApp(context: Context) {
          }
          localizationReport?.let { report ->
           Text(report.summaryLine(),color=ArabifyPalette.success,fontSize=13.sp)
+          report.summaryReasonsLine()?.let { reasons -> Text(reasons,color=ArabifyPalette.textSecondary,fontSize=11.sp) }
           InstallBlock(report.packageName,report.signedApk)
           Text("ملف الإخراج: ${report.signedApk.name} (${if(report.signedApk.isFile) report.signedApk.length() else -1} بايت)",color=ArabifyPalette.textSecondary,fontSize=11.sp)
           ArabifyCtaButton("الخطوة الأخيرة: حفظ APK المعرب",onClick={saveLauncher.launch("arabify_arabic.apk")})
