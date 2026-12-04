@@ -1,17 +1,10 @@
 name: ARABIFY tap-through (installed game to Arabic on screen)
+# Runs as a job inside Android CI (see the alongside-install job in
+# android.yml) so the alongside proof rides the same run that is already
+# getting emulator runners, instead of queueing as its own workflow run.
 on:
- push:
-  branches: ["feat/**"]
-  paths:
-   - ".maestro/flows/arabify-tap-*.yaml"
-   - ".github/scripts/run-arabify-tap-through.sh"
-   - ".github/workflows/arabify-tap-through.yml"
-   - "app/src/main/java/com/omega/arabify/MainActivity.kt"
-   - "app/src/main/java/com/omega/arabify/RepackageInstallHelper.kt"
+ workflow_call:
  workflow_dispatch:
-concurrency:
- group: arabify-tap-through-${{ github.ref }}
- cancel-in-progress: true
 permissions:
  contents: read
 jobs:

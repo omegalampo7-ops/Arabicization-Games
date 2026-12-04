@@ -11,6 +11,12 @@ concurrency:
 permissions:
  contents: read
 jobs:
+ # The alongside proof (route c): install the Arabized copy next to the
+ # original game and read Arabic off it. Called as a job of this workflow so
+ # it is queued with a run that is already getting runners; as its own
+ # workflow run it sat in the queue for 52 minutes without a single step.
+ alongside-install:
+  uses: ./.github/workflows/arabify-tap-through.yml
  build:
   runs-on: ubuntu-latest
   timeout-minutes: 45
