@@ -1,29 +1,19 @@
 appId: com.omega.arabify
-name: ARABIFY part B, install the localized build
+name: ARABIFY part B, install the Arabic copy next to the original
 ---
 - scrollUntilVisible:
-    element: "(الخطوة ٢: )?تثبيت النسخة المعربة"
+    element: "ثبّت النسخة المعربة جنب الأصلية"
     direction: DOWN
     timeout: 60000
 - takeScreenshot: "tt-02-localized"
-# The original has a different signature, so the app asks the user to delete it first.
-- tapOn: "(الخطوة ١: )?حذف اللعبة الأصلية.*"
-- extendedWaitUntil:
-    visible: "(OK|Uninstall|Delete)"
-    timeout: 30000
-- takeScreenshot: "tt-03-system-uninstall-dialog"
-- tapOn: "(OK|Uninstall|Delete)"
-- extendedWaitUntil:
-    visible: "(الخطوة ٢: )?تثبيت النسخة المعربة"
-    timeout: 60000
-- tapOn: "(الخطوة ٢: )?تثبيت النسخة المعربة"
+# The default route installs the Arabic copy under its own package id, so the original game and its
+# progress are never touched. No uninstall step runs here on purpose.
+- tapOn: "ثبّت النسخة المعربة جنب الأصلية"
 - extendedWaitUntil:
     visible: "Install"
     timeout: 240000
 - takeScreenshot: "tt-04-system-install-dialog"
 - tapOn: "Install"
 - takeScreenshot: "tt-04b-after-install-tap"
-# No "Open/Done" wait here. ARABIFY receives the PackageInstaller result in its own status activity
-# (RepackageInstallStatusActivity) and finishes, so the system returns to the app instead of showing
-# its install-success screen. The install is verified outside Maestro, from the device: the package
-# must be present and signed with the ARABIFY key.
+# No "Open/Done" wait: ARABIFY receives the PackageInstaller result in its own status activity and
+# finishes, so the system returns to the app instead of showing its install-success screen.

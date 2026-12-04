@@ -598,7 +598,41 @@ private fun ArabifyApp(context: Context) {
             val repackageBlocked by produceState<Boolean?>(initialValue=null,repackagePkg,outputApk.absolutePath,resumeTick) {
              value=withContext(Dispatchers.IO){runCatching{RepackageInstallHelper.installedOriginalBlocksInstall(context,repackagePkg,outputApk)}.getOrDefault(false)}
             }
+            var alongsideBusy by remember { mutableStateOf(false) }
+            var alongsideError by remember { mutableStateOf<String?>(null) }
+            var replaceInstead by remember { mutableStateOf(false) }
+            val alongsideInstalled by produceState<Boolean?>(initialValue=null,repackagePkg,resumeTick) {
+             value=withContext(Dispatchers.IO){runCatching{context.packageManager.getPackageInfo(PackageIdRenamer.alongsidePackageName(repackagePkg),0)}.isSuccess}
+            }
             if(repackageBlocked==true) {
+             Text("اللعبة الأصلية مثبتة بتوقيعها الخاص، وأندرويد يرفض النسخة المعربة كتحديث لاختلاف التوقيع، لذلك تُثبّت كتطبيق مستقل أو تُزال الأصلية أولًا.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
+             Text(HonestyCopy.EXPORT_FIRST,color=ArabifyPalette.warningText,fontSize=12.sp)
+             Text(HonestyCopy.ALONGSIDE_EXPLANATION,color=ArabifyPalette.textSecondary,fontSize=12.sp)
+             if(alongsideInstalled==true) Text(HonestyCopy.ALONGSIDE_INSTALLED,color=ArabifyPalette.success,fontSize=12.sp)
+             ArabifyCtaButton(if(alongsideBusy) "جارٍ تجهيز نسخة مستقلة…" else HonestyCopy.ALONGSIDE_CTA,onClick={
+              alongsideError=null
+              if(!context.packageManager.canRequestPackageInstalls()) showInstallPermissionHelp=true else
+              scope.launch {
+               alongsideBusy=true
+               val built=withContext(Dispatchers.IO){runCatching{
+                val alongsidePkg=PackageIdRenamer.alongsidePackageName(repackagePkg)
+                val renamed=File(context.cacheDir,"arabify-alongside-$alongsidePkg.apk")
+                val signed=File(context.cacheDir,"arabify-alongside-$alongsidePkg-signed.apk")
+                renamed.delete();signed.delete()
+                PackageIdRenamer.rewritePackageName(outputApk,renamed,alongsidePkg)
+                ApkSigningService.signAndVerify(context,renamed,signed)
+                alongsidePkg to signed
+               }}
+               built.onFailure{alongsideError=it.message ?: "تعذر تجهيز نسخة مستقلة جنب الأصلية."}
+               built.onSuccess{pair->
+                runCatching{RepackageInstallHelper.install(context,pair.second,pair.first)}.onFailure{alongsideError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
+               }
+               alongsideBusy=false
+              }
+             },enabled=!alongsideBusy)
+             alongsideError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
+             TextButton(onClick={replaceInstead=!replaceInstead}){Text(if(replaceInstead) "إخفاء طريق الاستبدال" else "أو استبدل الأصلية بدل ما تسيب الاتنين (هيمسح تقدمك)")}
+             if(replaceInstead) {
              Text("اللعبة الأصلية مثبتة بتوقيعها الخاص، وأندرويد يرفض النسخة المعربة كتحديث لاختلاف التوقيع، لذلك لا بد من إزالة الأصلية أولًا ثم تثبيت المعربة.",color=ArabifyPalette.textSecondary,fontSize=12.sp)
              Text(HonestyCopy.DELETE_WARNING,color=ArabifyPalette.warningText,fontSize=12.sp,fontWeight=FontWeight.Bold)
              ArabifyCtaButton(if(backupBusy) "جارٍ إنشاء النسخة الاحتياطية..." else "أولًا: احفظ ملف اللعبة احتياطيًا",onClick={backupLauncher.launch("arabify-${repackagePkg}-backup.zip")},enabled=!backupBusy&&selectedInstalledApp!=null)
@@ -618,13 +652,16 @@ private fun ArabifyApp(context: Context) {
               }
              })
              Text(HonestyCopy.COPY_KEPT,color=ArabifyPalette.textSecondary,fontSize=11.sp)
+             }
             }
+            if(repackageBlocked!=true || replaceInstead) {
             ArabifyCtaButton(if(repackageBlocked==true) "الخطوة ٢: تثبيت النسخة المعربة" else "تثبيت النسخة المعربة",onClick={
              repackageError=null
              android.util.Log.i("ArabifyInstall","install tap: lifecycle=${lifecycleOwner.lifecycle.currentState} canRequestPackageInstalls=${context.packageManager.canRequestPackageInstalls()}")
              if(!context.packageManager.canRequestPackageInstalls()) showInstallPermissionHelp=true else
              runCatching{RepackageInstallHelper.install(context,outputApk,repackagePkg)}.onFailure{android.util.Log.w("ArabifyInstall","install threw: $it");repackageError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
             })
+            }
             Text("التثبيت يتم بموافقتك في نافذة مثبّت أندرويد. النسخة المعربة موقعة بمفتاح ARABIFY وليس بمفتاح اللعبة الأصلية.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
             repackageError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
             if(resumeTick>=0 && repackageBlocked!=true && OriginalCopyKeeper.exists(context.filesDir,repackagePkg) && runCatching{context.packageManager.getPackageInfo(repackagePkg,0)}.isFailure) {

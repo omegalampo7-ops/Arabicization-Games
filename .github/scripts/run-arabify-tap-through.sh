@@ -77,36 +77,37 @@ fi
 part_b_ran=0
 if [[ "$status" -eq 0 ]]; then part_b_ran=1; run_flow arabify-tap-b-install.yaml b || status=$?; fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
-# Install proof, read from the device rather than from a system screen. The app receives the
-# PackageInstaller result itself and finishes, so no "Open/Done" screen is shown. Wait for the
-# installer window to go away and the package to appear, then read the installed signer.
-inst_path() { adb shell pm path com.joeld.minesweeper 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n1; }
+ORIG_PKG=com.joeld.minesweeper
+AR_PKG="$ORIG_PKG.arabify"
+# Install proof, read from the device. The app receives the PackageInstaller result itself and
+# finishes, so no "Open/Done" screen appears: wait for the installer window to go away and for the
+# alongside package to show up, then read its signer.
+inst_path() { adb shell pm path "$1" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n1; }
 INST_STATE="not checked"
+INST_DN="none"; INST_RC="n/a"
 if [[ "$part_b_ran" -eq 1 ]]; then
 INST_STATE="absent"
 for i in $(seq 1 60); do
   focus="$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)"
-  if [[ -n "$(inst_path)" && "$focus" != *ackageinstaller* ]]; then INST_STATE="installed within $((i*3))s"; break; fi
+  if [[ -n "$(inst_path "$AR_PKG")" && "$focus" != *ackageinstaller* ]]; then INST_STATE="installed within $((i*3))s"; break; fi
   sleep 3
 done
-INST_DN="none"; INST_RC="n/a"; INST_SHA=""; LOCAL_SHA=""
-INSTP="$(inst_path)"
-if [[ -n "$INSTP" ]]; then
-  rm -f "$OUT/installed-minesweeper.apk"
-  adb pull "$INSTP" "$OUT/installed-minesweeper.apk" > "$OUT/pull.log" 2>&1 || true
-  INST_SIZE="$(stat -c%s "$OUT/installed-minesweeper.apk" 2>/dev/null || echo 0)"
-  INST_SHA="$(sha256sum "$OUT/installed-minesweeper.apk" 2>/dev/null | cut -d' ' -f1)"
-  LOCAL_SHA="$(sha256sum "$OUT/localized.apk" 2>/dev/null | cut -d' ' -f1)"
+ARP="$(inst_path "$AR_PKG")"
+if [[ -n "$ARP" ]]; then
+  rm -f "$OUT/installed-alongside.apk"
+  adb pull "$ARP" "$OUT/installed-alongside.apk" > "$OUT/pull.log" 2>&1 || true
+  AR_SIZE="$(stat -c%s "$OUT/installed-alongside.apk" 2>/dev/null || echo 0)"
+  AR_SHA="$(sha256sum "$OUT/installed-alongside.apk" 2>/dev/null | cut -d' ' -f1)"
   APKSI="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-  "$APKSI" verify --print-certs "$OUT/installed-minesweeper.apk" > "$OUT/signer.txt" 2>&1; INST_RC=$?
-  INST_DN="$(grep -m1 'Signer #1 certificate DN' "$OUT/signer.txt" | sed 's/^[[:space:]]*//')"
-  note "INSTALL-RESULT com.joeld.minesweeper ${INST_STATE}; pulled ${INST_SIZE} bytes; sha256 installed=${INST_SHA:0:16} signed=${LOCAL_SHA:0:16}; apksigner exit=${INST_RC}; ${INST_DN:-no DN line}; apksigner head: $(head -c 300 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"
+  "$APKSI" verify --print-certs "$OUT/installed-alongside.apk" > "$OUT/signer.txt" 2>&1; INST_RC=$?
+  INST_DN="$(grep -m1 'certificate DN' "$OUT/signer.txt" | sed 's/^[[:space:]]*//')"
+  note "INSTALL-RESULT ${AR_PKG} ${INST_STATE}; pulled ${AR_SIZE} bytes; sha256 ${AR_SHA:0:16}; apksigner exit=${INST_RC}; ${INST_DN:-no DN line}; original present: $(adb shell pm list packages "$ORIG_PKG" | tr -d '\r' | tr '\n' ' ')"
 fi
 fi
 if [[ "$status" -ne 0 ]]; then
   INST_LOG="$(adb logcat -d 2>/dev/null | grep -E 'ArabifyInstall|InstallInstalling|INSTALL_FAILED|InstallStart|Exception|SecurityException' | grep -v 'Maestro' | tail -n 14 | cut -c1-230 | tr '\n' '|')"
-  note "INSTALLER-DIAG appop REQUEST_INSTALL_PACKAGES: $(adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES 2>&1 | tr -d '\r' | head -n1); copy-kept: $(adb shell run-as com.omega.arabify ls -l files/original-copy 2>&1 | tr '\n' ';' | cut -c1-200)"
-  note "INSTALLER-DIAG minesweeper installed: $(adb shell pm list packages com.joeld.minesweeper 2>&1 | tr -d '\r' | head -n1); state: ${INST_STATE}; signer: ${INST_DN:-none} (apksigner exit ${INST_RC}); focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | cut -c1-120); log: ${INST_LOG:-none}"
+  note "INSTALLER-DIAG appop REQUEST_INSTALL_PACKAGES: $(adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES 2>&1 | tr -d '\r' | head -n1); focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | cut -c1-120)"
+  note "INSTALLER-DIAG alongside package: $(adb shell pm list packages "$AR_PKG" 2>&1 | tr -d '\r' | head -n1); state: ${INST_STATE}; signer: ${INST_DN:-none} (apksigner exit ${INST_RC}); original: $(adb shell pm list packages "$ORIG_PKG" 2>&1 | tr -d '\r' | head -n1); log: ${INST_LOG:-none}"
   CRASH="$(adb logcat -b crash -d 2>/dev/null | tail -n 12 | tr '\n' ' ' | cut -c1-700)"
   APPLOG="$(adb logcat -d 2>/dev/null | grep -E 'AndroidRuntime|FATAL|com.omega.arabify|ANR in' | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
   STEPS="$(grep -E 'COMPLETED|FAILED|Failed|Error|exception' "$OUT/maestro.log" | head -n 8 | tr '\n' ' ' | cut -c1-600)"
@@ -115,29 +116,16 @@ if [[ "$status" -ne 0 ]]; then
   adb exec-out screencap -p > "$OUT/failure-screen.png" || true
   exit 1
 fi
-note "UI flow completed: picked Minesweeper, tapped start, localized on the emulator, deleted the original through the system dialog, installed through the system installer."
+note "UI flow completed: picked Minesweeper, tapped start, localized on the emulator, and installed the Arabic copy next to the original through the system installer."
 
-# Did the thumb path actually put the Arabic build on the device?
-signer="$(adb shell dumpsys package com.joeld.minesweeper | grep -i -m1 'versionName' | tr -d '\r')"
-note "installed Minesweeper after the flow: ${signer}"
-adb shell pm path com.joeld.minesweeper > "$OUT/pm-path.txt" || true
-[[ -s "$OUT/pm-path.txt" ]] || { fail "Minesweeper is not installed after the install step"; exit 1; }
-# The install counts when the package on the device is byte-identical to the signed Arabic build
-# whose signature was verified above, or when its signer DN carries the ARABIFY name.
-if [[ -n "${INST_SHA:-}" && -n "${LOCAL_SHA:-}" && "$INST_SHA" == "$LOCAL_SHA" ]]; then
-  note "installed Minesweeper is byte-identical to the signed Arabic build (sha256 ${INST_SHA})"
-elif grep -q "ARABIFY" "$OUT/signer.txt" 2>/dev/null; then
-  note "installed Minesweeper signer: $(tr '\n' ' ' < "$OUT/signer.txt")"
-else
-  fail "cannot show the installed Minesweeper is the signed Arabic build: sha256 installed=${INST_SHA:-none} signed=${LOCAL_SHA:-none}; apksigner exit=${INST_RC:-n/a}; output: $(head -c 400 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"
-  exit 1
-fi
-unzip -l "$OUT/installed-minesweeper.apk" | grep -q "values-ar\|resources.arsc" || true
-aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)"
-"$aapt_bin" dump resources "$OUT/installed-minesweeper.apk" 2>/dev/null | grep -c "locale.*ar" > "$OUT/ar-locale-count.txt" || true
-note "arabic locale resource configs in the installed APK: $(cat "$OUT/ar-locale-count.txt" 2>/dev/null)"
+# Nothing was deleted on this route: the original must still be installed, and the Arabic copy must
+# carry the ARABIFY key.
+adb shell pm list packages "$ORIG_PKG" | tr -d '\r' | grep -qx "package:${ORIG_PKG}" || { fail "the original Minesweeper is gone after the alongside install"; exit 1; }
+note "original Minesweeper still installed after the alongside install"
+grep -q "ARABIFY" "$OUT/signer.txt" 2>/dev/null || { fail "the installed alongside copy is not signed with the ARABIFY key: $(head -c 300 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"; exit 1; }
+note "alongside copy signer: $(grep -m1 'certificate DN' "$OUT/signer.txt")"
 
-# Switch the emulator to Arabic and look at the game on screen.
+# Switch the emulator to Arabic and look at the Arabic copy on screen.
 adb shell settings put system system_locales ar-EG || true
 timeout 30 adb reboot || true
 timeout 180 adb wait-for-device || { fail "emulator did not return after locale switch"; exit 1; }
@@ -146,7 +134,7 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb shell monkey -p com.joeld.minesweeper 1 >/dev/null 2>&1 || true
+adb shell monkey -p "$AR_PKG" 1 >/dev/null 2>&1 || true
 sleep 10
 texts=""
 ok=0
@@ -156,9 +144,9 @@ for attempt in 1 2 3; do
   sleep 4
 done
 adb exec-out screencap -p > "$OUT/minesweeper-after-tap-through.png" || true
-note "ON-SCREEN TEXT of Minesweeper after the thumb path: ${texts}"
+note "ON-SCREEN TEXT of the Arabic copy after the thumb path: ${texts}"
 if [[ "$ok" -ne 1 ]]; then
   fail "the game launched but the expected Arabic labels were not on screen"
   exit 1
 fi
-note "RESULT: thumb path produced Arabic on screen (hierarchy text checked: لعبة جديدة, سهل)."
+note "RESULT: thumb path produced an Arabic copy installed next to the untouched original, with Arabic on screen (hierarchy text checked: لعبة جديدة, سهل)."

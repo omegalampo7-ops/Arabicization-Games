@@ -34,6 +34,13 @@ internal object HonestyCopy {
 
     const val COPY_KEPT =
         "قبل الحذف ينسخ ARABIFY ملف اللعبة الأصلية داخل التطبيق ويحتفظ به حتى يتأكد تثبيت النسخة المعربة. إن فشل التثبيت يمكنك إعادة تثبيت الأصلية. هذا لا يشمل تقدمك ولا ملفات الحفظ."
+    /** Offered first, for games that can export or cloud-save their own progress. */
+    const val EXPORT_FIRST =
+        "لو اللعبة بتصدّر تقدمك أو عندها حفظ سحابي، اعمل التصدير الأول من إعدادات اللعبة قبل التثبيت."
+    const val ALONGSIDE_EXPLANATION =
+        "التثبيت هيبقى جنب اللعبة الأصلية، مش مكانها: تقدمك في الأصلية يفضل زي ما هو، والنسخة العربية بتبدأ من الأول."
+    const val ALONGSIDE_CTA = "ثبّت النسخة المعربة جنب الأصلية"
+    const val ALONGSIDE_INSTALLED = "النسخة العربية متثبتة جنب الأصلية. الأصلية وتقدمها زي ما هما."
     const val COPY_FAILED = "تعذر حفظ نسخة من اللعبة الأصلية، لذلك لم نحذف شيئًا."
     const val RESTORE_ORIGINAL_NOTE =
         "اللعبة الأصلية غير مثبتة الآن، ونسختها محفوظة داخل ARABIFY. يمكنك إعادة تثبيتها. تقدمك وملفات الحفظ لا تعود."
