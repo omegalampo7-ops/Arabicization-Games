@@ -88,13 +88,12 @@ internal object PackageIdRenamer {
                 val separator = authorities.indexOf(';', start)
                 val end = if (separator < 0) authorities.length else separator
                 val part = authorities.substring(start, end)
-                val leading = part.takeWhile(Char::isWhitespace)
-                val trailing = part.takeLastWhile(Char::isWhitespace)
-                val coreEnd = part.length - trailing.length
-                val core = if (coreEnd >= leading.length) part.substring(leading.length, coreEnd) else ""
-                append(leading)
+                val coreStart = part.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) part.length else it }
+                val coreEnd = part.indexOfLast { !it.isWhitespace() }.let { if (it < 0) coreStart else it + 1 }
+                append(part, 0, coreStart)
+                val core = part.substring(coreStart, coreEnd)
                 append(renamedPermissionName(oldPackageName, newPackageName, core) ?: core)
-                append(trailing)
+                append(part, coreEnd, part.length)
                 if (separator < 0) break
                 append(';')
                 start = separator + 1
