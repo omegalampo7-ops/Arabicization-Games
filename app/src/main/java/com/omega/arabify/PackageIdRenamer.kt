@@ -71,6 +71,37 @@ internal object PackageIdRenamer {
         }
     }
 
+
+    /**
+     * Renames only authorities rooted at the old package id. Delimiters and whitespace are
+     * preserved exactly: authorities owned by SDKs or other packages must remain untouched.
+     */
+    internal fun renameProviderAuthorities(
+        oldPackageName: String,
+        newPackageName: String,
+        authorities: String,
+    ): String {
+        if (oldPackageName.isBlank() || authorities.isEmpty()) return authorities
+        return buildString(authorities.length + newPackageName.length) {
+            var start = 0
+            while (start <= authorities.length) {
+                val separator = authorities.indexOf(';', start)
+                val end = if (separator < 0) authorities.length else separator
+                val part = authorities.substring(start, end)
+                val leading = part.takeWhile(Char::isWhitespace)
+                val trailing = part.takeLastWhile(Char::isWhitespace)
+                val coreEnd = part.length - trailing.length
+                val core = if (coreEnd >= leading.length) part.substring(leading.length, coreEnd) else ""
+                append(leading)
+                append(renamedPermissionName(oldPackageName, newPackageName, core) ?: core)
+                append(trailing)
+                if (separator < 0) break
+                append(';')
+                start = separator + 1
+            }
+        }
+    }
+
     /** Rewrites android:name on every permission tag that carries [oldPackageName]. */
     private fun renamePermissionNames(
         manifest: com.reandroid.arsc.chunk.xml.AndroidManifestBlock,
@@ -87,10 +118,7 @@ internal object PackageIdRenamer {
                 val attribute = attributes.next()
                 if (!attribute.getName().equals("authorities", ignoreCase = true)) continue
                 val value = attribute.getValueAsString() ?: continue
-                val renamed = value.split(";").joinToString(";") { part ->
-                    val trimmed = part.trim()
-                    renamedPermissionName(oldPackageName, newPackageName, trimmed) ?: trimmed
-                }
+                val renamed = renameProviderAuthorities(oldPackageName, newPackageName, value)
                 if (renamed != value) attribute.setValueAsString(renamed)
             }
         }
