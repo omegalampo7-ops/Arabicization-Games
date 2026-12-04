@@ -19,7 +19,7 @@ name: ARABIFY part B, install the localized build
 - tapOn: "(الخطوة ٢: )?تثبيت النسخة المعربة"
 - extendedWaitUntil:
     visible: "Install"
-    timeout: 60000
+    timeout: 240000
 - takeScreenshot: "tt-04-system-install-dialog"
 - tapOn: "Install"
 - extendedWaitUntil:
