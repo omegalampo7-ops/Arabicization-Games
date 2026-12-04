@@ -68,7 +68,8 @@ OUTAPK="$(adb shell run-as com.omega.arabify ls cache 2>/dev/null | tr -d '\r' |
 if [[ -n "$OUTAPK" ]]; then
   adb exec-out run-as com.omega.arabify cat "cache/$OUTAPK" > "$OUT/localized.apk" 2>/dev/null || true
   APKSIGNER0="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-  note "OUTPUT-APK $OUTAPK pulled: $(stat -c%s "$OUT/localized.apk" 2>/dev/null || echo 0) bytes; apksigner: $("$APKSIGNER0" verify --print-certs "$OUT/localized.apk" 2>&1 | grep -E 'Verifies|DOES NOT|certificate DN' | head -n2 | tr '\n' ' ')"
+  VOUT="$("$APKSIGNER0" verify -v --print-certs "$OUT/localized.apk" 2>&1)"; VRC=$?
+  note "OUTPUT-APK $OUTAPK pulled: $(stat -c%s "$OUT/localized.apk" 2>/dev/null || echo 0) bytes; apksigner verify exit=$VRC; $(echo "$VOUT" | grep -E '^Verifies|DOES NOT|Verified using|Signer #1 certificate DN' | head -n6 | tr '\n' ' ')"
 fi
 [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
 fi
