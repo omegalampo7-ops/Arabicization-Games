@@ -5,6 +5,8 @@ OUT=build/tap-through
 mkdir -p "$OUT"
 
 note() { echo "::notice::TAP-THROUGH $1"; }
+# GitHub shows only 10 notices per step: keep them for the result lines, log the rest as plain text.
+quiet() { echo "TAP-THROUGH $1"; }
 fail() {
   local m="$1"; m="${m//'%'/'%25'}"; m="${m//$'\n'/'%0A'}"
   echo "::error::TAP-THROUGH FAILED: ${m}"
@@ -60,18 +62,18 @@ if [[ "$status" -eq 0 ]]; then
     last="$texts"
     (( i % 8 == 0 )) && note "localization still running after $((i*15))s (TAIL of screen text): ${last: -400}"
   done
-  note "localization watch ended: state=$state after about $((i*15))s. Screen head: ${last:0:250} ... TAIL: ${last: -700}"
+  quiet "localization watch ended: state=$state after about $((i*15))s. Screen head: ${last:0:250} ... TAIL: ${last: -700}"
   note "LOCALIZATION-RESULT $(printf '%s' "$last" | tr '|' '\n' | grep -E 'اكتمل إنشاء|أسباب ترك' | tr '\n' ' ' | cut -c1-500)"
   # Product question, independent of any system dialog: is a real signed APK on disk after localization?
 LS="$(adb shell run-as com.omega.arabify ls -l cache 2>&1 | grep -i 'arabify-.*apk' | awk '{print $5" bytes "$NF}' | tr '\n' ';')"
-note "OUTPUT-FILES in app cache after localization: ${LS:-none listed}"
+quiet "OUTPUT-FILES in app cache after localization: ${LS:-none listed}"
 
 OUTAPK="$(adb shell run-as com.omega.arabify ls cache 2>/dev/null | tr -d '\r' | grep -E '^arabify-[0-9]+-(signed|unsigned)\.apk$' | head -n1)"
 if [[ -n "$OUTAPK" ]]; then
   adb exec-out run-as com.omega.arabify cat "cache/$OUTAPK" > "$OUT/localized.apk" 2>/dev/null || true
   APKSIGNER0="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
   VOUT="$("$APKSIGNER0" verify -v --print-certs "$OUT/localized.apk" 2>&1)"; VRC=$?
-  note "OUTPUT-APK $OUTAPK pulled: $(stat -c%s "$OUT/localized.apk" 2>/dev/null || echo 0) bytes; apksigner verify exit=$VRC; $(echo "$VOUT" | grep -E '^Verifies|DOES NOT|Verified using|Signer #1 certificate DN' | head -n6 | tr '\n' ' ')"
+  quiet "OUTPUT-APK $OUTAPK pulled: $(stat -c%s "$OUT/localized.apk" 2>/dev/null || echo 0) bytes; apksigner verify exit=$VRC; $(echo "$VOUT" | grep -E '^Verifies|DOES NOT|Verified using|Signer #1 certificate DN' | head -n6 | tr '\n' ' ')"
   # No manifest check here: this file is the localized APK BEFORE the alongside rename, so it
   # still names the original package by design. A check on it either always fails or proves
   # nothing (the earlier MANIFEST-CHECK pass was empty output). The rename is judged by the
@@ -86,20 +88,20 @@ fi
 snapshot_original_data() {
   timeout 120 adb shell run-as com.joeld.minesweeper sh -c 'cd /data/data/com.joeld.minesweeper && find . -type f -exec sha256sum {} \; | sort' 2>/dev/null | tr -d '\r'
 }
-note "PHASE localization done; snapshotting the original game's data"
+quiet "PHASE localization done; snapshotting the original game's data"
 ORIG_DATA_BEFORE="$(snapshot_original_data)"
 printf '%s\n' "$ORIG_DATA_BEFORE" > "$OUT/orig-data-before.txt"
-note "ORIGINAL-DATA before the install: $(printf '%s\n' "$ORIG_DATA_BEFORE" | grep -c . ) files hashed"
+quiet "ORIGINAL-DATA before the install: $(printf '%s\n' "$ORIG_DATA_BEFORE" | grep -c . ) files hashed"
 part_b_ran=0
 if [[ "$status" -eq 0 ]]; then
   part_b_ran=1
-  note "PHASE starting the install flow (arabify-tap-b-install)"
+  quiet "PHASE starting the install flow (arabify-tap-b-install)"
   run_flow arabify-tap-b-install.yaml b || status=$?
-  note "PHASE install flow finished with exit ${status}"
+  quiet "PHASE install flow finished with exit ${status}"
   # The installer's own verdict, and the app's own session line, as annotations:
   # the log tail alone was WindowManager noise and told us nothing.
-  note "INSTALLER-LOG $(adb logcat -d -v brief 2>/dev/null | grep -E 'PackageInstallerSession|INSTALL_FAILED|INSTALL_PARSE|Failure \[|alongside session|PackageManager.*arabify' | grep -v -E 'WindowManager|InputManager|CoreBackPreview|VRI\[' | tail -n 10 | tr '\n' '|' | cut -c1-1400)"
-  note "INSTALLER-SCREEN after the flow: $(screen_texts | cut -c1-600)"
+  quiet "INSTALLER-LOG $(adb logcat -d -v brief 2>/dev/null | grep -E 'PackageInstallerSession|INSTALL_FAILED|INSTALL_PARSE|Failure \[|alongside session|PackageManager.*arabify' | grep -v -E 'WindowManager|InputManager|CoreBackPreview|VRI\[' | tail -n 10 | tr '\n' '|' | cut -c1-1400)"
+  quiet "INSTALLER-SCREEN after the flow: $(screen_texts | cut -c1-600)"
 fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 ORIG_PKG=com.joeld.minesweeper
