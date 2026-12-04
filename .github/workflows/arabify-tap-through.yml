@@ -107,5 +107,5 @@ jobs:
      with:
       name: arabify-tap-through
       path: build/tap-through/
-      if-no-files-found: ignore
+      if-no-files-found: warn
       retention-days: 14
