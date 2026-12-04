@@ -167,9 +167,11 @@ internal class RepackageInstallStatusActivity : Activity() {
         }
 
         try {
+            android.util.Log.i("ArabifyInstall", "before startActivity(confirmation) component=$component")
             startActivity(confirmation)
+            android.util.Log.i("ArabifyInstall", "after startActivity(confirmation) returned without throwing")
         } catch (e: Exception) {
-            android.util.Log.w("ArabifyInstall", "could not start confirmation: $e")
+            android.util.Log.e("ArabifyInstall", "could not start confirmation: $e", e)
             Toast.makeText(this, "تعذر فتح تأكيد تثبيت النسخة المعربة.", Toast.LENGTH_LONG).show()
         } finally {
             finish()
