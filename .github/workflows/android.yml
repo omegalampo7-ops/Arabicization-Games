@@ -14,7 +14,10 @@ on:
  workflow_dispatch:
 concurrency:
  group: arabify-android-${{ github.ref }}
- cancel-in-progress: true
+ # Queue instead of cancelling. The branch is shared with the ChatGPT side of the
+ # handoff, and its pushes kept killing the alongside proof mid-run (three times on
+ # 2026-12-04). A queued run is cheap; a proof that never finishes is not.
+ cancel-in-progress: false
 permissions:
  contents: read
 jobs:
