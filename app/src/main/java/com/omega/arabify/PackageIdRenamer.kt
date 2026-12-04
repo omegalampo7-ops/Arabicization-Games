@@ -28,6 +28,12 @@ internal object PackageIdRenamer {
             manifest.setPackageName(newPackageName)
             module.getTableBlock()?.listPackages()?.forEach { it.setName(newPackageName) }
             module.refreshTable()
+            // A renamed APK is signed again, so the old v1 signature files must go with the old
+            // signature block; leaving them in place gives the installer a broken archive.
+            module.getInputSources().map { it.alias }.filter { path ->
+                path.startsWith("META-INF/", ignoreCase = true) &&
+                    listOf(".RSA", ".DSA", ".EC", ".SF", ".MF").any { path.endsWith(it, ignoreCase = true) }
+            }.forEach { module.removeInputSource(it) }
             module.setApkSignatureBlock(null)
             outputApk.parentFile?.mkdirs()
             module.writeApk(outputApk)

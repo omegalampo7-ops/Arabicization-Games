@@ -100,6 +100,12 @@ for i in $(seq 1 60); do
   sleep 3
 done
 ARP="$(inst_path "$AR_PKG")"
+if [[ -z "$ARP" && "$part_b_ran" -eq 1 ]]; then
+  AL_LOG="$(adb logcat -d 2>/dev/null | grep -E 'ArabifyInstall|INSTALL_FAILED|PackageInstaller|InstallStart' | grep -v Maestro | tail -n 12 | cut -c1-220 | tr '\n' '|')"
+  fail "the alongside package ${AR_PKG} is not installed after the flow; original: $(adb shell pm list packages "$ORIG_PKG" | tr -d '\r' | tr '\n' ' '); log: ${AL_LOG:-none}"
+  adb exec-out screencap -p > "$OUT/failure-screen.png" || true
+  exit 1
+fi
 if [[ -n "$ARP" ]]; then
   rm -f "$OUT/installed-alongside.apk"
   adb pull "$ARP" "$OUT/installed-alongside.apk" > "$OUT/pull.log" 2>&1 || true

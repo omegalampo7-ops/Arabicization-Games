@@ -625,6 +625,7 @@ private fun ArabifyApp(context: Context) {
                }}
                built.onFailure{alongsideError=it.message ?: "تعذر تجهيز نسخة مستقلة جنب الأصلية."}
                built.onSuccess{pair->
+                android.util.Log.i("ArabifyInstall","alongside session package=${pair.first} apk package=${context.packageManager.getPackageArchiveInfo(pair.second.absolutePath,0)?.packageName} bytes=${pair.second.length()}")
                 runCatching{RepackageInstallHelper.install(context,pair.second,pair.first)}.onFailure{alongsideError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
                }
                alongsideBusy=false
