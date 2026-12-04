@@ -53,6 +53,38 @@ class PackageIdRenamerTest {
     }
 
     @Test
+    fun providerAuthoritiesRenameOnlyOwnedEntriesAndPreserveFormatting() {
+        val old = "com.vendor.puzzle"
+        val new = PackageIdRenamer.alongsidePackageName(old)
+        assertEquals(
+            "  $new.files ; com.android.providers.media.documents;\t$new.cache;",
+            PackageIdRenamer.renameProviderAuthorities(
+                old,
+                new,
+                "  $old.files ; com.android.providers.media.documents;\t$old.cache;",
+            ),
+        )
+    }
+
+    @Test
+    fun providerAuthoritiesPreserveEmptyAndTrailingEntries() {
+        val old = "com.vendor.puzzle"
+        val new = PackageIdRenamer.alongsidePackageName(old)
+        assertEquals(
+            "$new.files;;",
+            PackageIdRenamer.renameProviderAuthorities(old, new, "$old.files;;"),
+        )
+        assertEquals(
+            "com.vendor.puzzle2.files;",
+            PackageIdRenamer.renameProviderAuthorities(old, new, "com.vendor.puzzle2.files;"),
+        )
+        assertEquals(
+            "androidx.core.fileprovider",
+            PackageIdRenamer.renameProviderAuthorities(old, new, "androidx.core.fileprovider"),
+        )
+    }
+
+    @Test
     fun permissionsFromOtherPackagesAreLeftAlone() {
         val old = "com.vendor.puzzle"
         val new = PackageIdRenamer.alongsidePackageName(old)
