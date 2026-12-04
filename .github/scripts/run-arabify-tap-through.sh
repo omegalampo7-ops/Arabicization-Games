@@ -91,6 +91,10 @@ if [[ "$status" -eq 0 ]]; then
   note "PHASE starting the install flow (arabify-tap-b-install)"
   run_flow arabify-tap-b-install.yaml b || status=$?
   note "PHASE install flow finished with exit ${status}"
+  # The installer's own verdict, and the app's own session line, as annotations:
+  # the log tail alone was WindowManager noise and told us nothing.
+  note "INSTALLER-LOG $(adb logcat -d -v brief 2>/dev/null | grep -E 'alongside session|PackageInstaller|INSTALL_FAILED|INSTALL_PARSE|Failure \[|minesweeper' | tail -n 14 | tr '\n' '|' | cut -c1-1400)"
+  note "INSTALLER-SCREEN after the flow: $(screen_texts | cut -c1-600)"
 fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 ORIG_PKG=com.joeld.minesweeper
