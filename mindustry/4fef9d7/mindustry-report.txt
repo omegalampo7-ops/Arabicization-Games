@@ -1,0 +1,216 @@
+gamePackage=io.anuke.mindustry
+translationMode=real
+slotEntry=assets/bundles/bundle_ar.properties
+translatedStrings=3424
+skippedStrings=77
+skipReasons=source_language:not_english:26, not_translatable:22, quality_gate:no_arabic_output:18, quality_gate:placeholder_lost:5, malformed_line:5, quality_gate:unexpected_placeholder:1
+repairedStrings=500
+repairReasons=segmented_placeholders:291, marker_recovered:203, phrase_term_base:18, terms_post_edited:4, repeat_resegmented:2
+fontReplaced=assets/fonts/font.woff
+fontReason=تم دمج الحروف العربية من Noto Naskh Arabic داخل خط الأيقونات 'fontello' مع الحفاظ على كل أيقوناته (397 رمزاً عربياً، 407 شكلاً). Game font 'fontello' maps to role ui and style sans_modern (weight 400). Chose Noto Naskh Arabic (OFL-1.1, weight 400): no verified catalog font of that style for this role, score 40.
+qualitySummary=game=mindustry glossaryNativeReviewed=false strings=3424 glossaryOnly=105(٣٫١%) mtWithGlossaryTerms=796(٢٣٫٢%) mtOnly=2523(٧٣٫٧%) flagged=358(١٠٫٥%) breakdown={glossary_exact=29, game_glossary_exact=48, phrase_terms=18, game_override=10, mt_with_glossary_terms=796, mt=2523} flags={glossary_violation=43, leftover_english=274, lore_needs_human_review=2, mixed_direction=174, repeated_adjacent_token=29, untranslated=6} contexts={BUTTON_VERB=93, LORE=2, SENTENCE=1222, UI_LABEL=2131}
+qualitySamples:
+leftover_english :: Created by [royal]Anuken[] - [sky]anukendev@gmail. -> تم إنشاؤها بواسطة [royal]anuken[] - [sky]anukendev@gmail.com[]
+leftover_english :: itch.io page with PC downloads -> صفحة ITCH.IO مع تنزيلات الكمبيوتر
+leftover_english :: F-Droid listing -> قائمة F Droid
+leftover_english+mixed_direction :: Failed to open link!\nThe URL has been copied to y -> فشل في فتح الرابط! \n تم نسخ عنوان URL إلى الحافظة الخاصة بك.
+leftover_english+mixed_direction :: Failed to take screenshot. Your device likely does -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+glossary_violation :: Mod Browser -> متصفح الإضافات
+mixed_direction :: A schematic by that name already exists. Replace i -> a مخطط بموجب هذا الاسم موجود بالفعل. استبدالها؟
+mixed_direction :: A schematic by that name already exists. -> a مخطط بموجب هذا الاسم موجود بالفعل.
+glossary_violation :: [accent][[{0}][]/[accent][[{1}][]: Flip Schematic -> [accent][[{0}][]/[accent][[{1}][]: الوجه التخطيطي
+mixed_direction :: [red]\u26A0[] The previous Mindustry instance fail -> [red]\u26A0[] فشلت النسخة السابقة من Mindustry في البدء. غالبا بسبب إض
+leftover_english+mixed_direction :: [lightgray]Update Available: {0} -> [lightgray]update متوفر: {0}
+mixed_direction :: \u26a0 Mods can execute arbitrary code.\n\nNever d -> \u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\n\nلا تنزّل إضافات من مصاد
+flagSamplesLeftover:
+-:Created by [royal]Anuken[] - [sky]anukendev@gmail.com[] -> تم إنشاؤها بواسطة [royal]anuken[] - [sky]anukendev@gmail.com[]
+-:itch.io page with PC downloads -> صفحة ITCH.IO مع تنزيلات الكمبيوتر
+-:F-Droid listing -> قائمة F Droid
+-:Failed to open link!\nThe URL has been copied to your clipbo -> فشل في فتح الرابط! \n تم نسخ عنوان URL إلى الحافظة الخاصة بك.
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+-:[lightgray]Update Available: {0} -> [lightgray]update متوفر: {0}
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:This mod is incompatible with the latest version of the game -> هذا الإضافة غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه، وأضف [acc
+T:This mod caused errors when loading. Ask the mod author to f -> تسبب هذا الإضافة في أخطاء عند التحميل. اسأل مؤلف Addon لإصلاحها.
+T:[red]You have mods with errors.[] Either disable the affecte -> [red]You لديك إضافات مع الأخطاء. [] إما تعطيل الإضافات المتأثرة أو إصلاح الأخطاء
+T:This item is part of the[accent] '{0}'[] mod. To remove it,  -> هذا العنصر هو جزء من The[accent] '{0}'[] الإضافة. لإزالته، قم بإلغاء تثبيت هذا ا
+T:Before publishing this mod in the workshop, you must add an  -> قبل نشر هذا الملحق في ورشة العمل، يجب عليك إضافة معاينة صورة. \nPlace صورة اسمه 
+-:There is someone with that name\nalready on this server. -> هناك شخص ما مع هذا الاسم \nalReady على هذا الخادم.
+-:The [accent]host[] button hosts a server on the specified po -> ال [accent]مضيف[] زر يستضيف خادم على المنفذ المحدد.\nأي شخص على نفسه [lightgray]
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+-:Discovering LAN games -> اكتشاف ألعاب LAN
+-:Timed out while receiving UDP snapshots.\nThis may be caused -> انتهت مهلة أثناء تلقي لقطات UDP.\nقد يكون سبب هذا شبكة أو اتصال غير مستقر.
+-:[accent]Receiving assets ({0})... -> [accent]RECEIVEVEIVEIVES الأصول ({0}) ...
+T:This map does not have any enemy cores for player to spawn i -> لا تحتوي هذه الخريطة على أي عدو نوى للاعب لتفرخ! add[scarlet] non-orange[] نوى إ
+-:Are you sure you want to publish this map?\n\n[lightgray]Mak -> هل أنت متأكد أنك تريد نشر هذه الخريطة؟\n\n[lightgray]تأكد من أنك توافق على ورشة 
+-:Are you sure you want to publish this?\n\n[lightgray]Make su -> هل أنت متأكد أنك تريد نشر هذا؟\n\n[lightgray]تأكد من أنك توافق على ورشة عمل EULA
+-:Failed to initialize Steam services.\nError: {0} -> فشل في تهيئة خدمات البخار. \nError: {0}
+-:[lightgray]No world processor blocks found!\nAdd one in the  -> [lightgray]NO تم العثور على كتل المعالج العالمي! \nadd واحد في محرر الخريطة، أو 
+-:No free space to place a world processor!\nDid you fill the  -> لا توجد مساحة حرة لوضع معالج عالمي! \nDID هل تملأ الخريطة مع الهياكل؟ لماذا تفعل
+-:Export Asset Zip -> تصدير aspet zip
+-:Are you sure that you want to clear [red]all[] assets from t -> هل أنت متأكد من أنك تريد مسح [red]all[] أصول من هذه الخريطة؟ \nis يتضمن الصور وا
+-:Audio file could not be loaded.\nEnsure that it is a valid O -> تعذر تحميل الملف الصوتي .\n إلى حد ما أنه ملف ogg أو ملف mp3 صالح.
+-:No valid PNG files found in zip archive. -> لا توجد ملفات PNG صالحة موجودة في أرشيف البريدي.
+-:[accent]Uses Environment Atlas: [lightgray]{0} -> [accent]يستخدم البيئة ATLAS: [lightgray]{0}
+-:This is likely caused by a lack of space in the environment  -> من المحتمل أن يحدث هذا بسبب نقص المساحة في البيئة أطلس. \nNote أن عدسة البيئة تق
+flagSamplesMixed:
+-:Failed to open link!\nThe URL has been copied to your clipbo -> فشل في فتح الرابط! \n تم نسخ عنوان URL إلى الحافظة الخاصة بك.
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+T:A schematic by that name already exists. Replace it? -> a مخطط بموجب هذا الاسم موجود بالفعل. استبدالها؟
+T:A schematic by that name already exists. -> a مخطط بموجب هذا الاسم موجود بالفعل.
+T:[red]\u26A0[] The previous Mindustry instance failed to init -> [red]\u26A0[] فشلت النسخة السابقة من Mindustry في البدء. غالبا بسبب إضافات تعمل 
+-:[lightgray]Update Available: {0} -> [lightgray]update متوفر: {0}
+T:\u26a0 Mods can execute arbitrary code.\n\nNever download mo -> \u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\n\nلا تنزّل إضافات من مصادر لا تثق ب
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:This mod caused errors when loading. Ask the mod author to f -> تسبب هذا الإضافة في أخطاء عند التحميل. اسأل مؤلف Addon لإصلاحها.
+T:[red]You have mods with errors.[] Either disable the affecte -> [red]You لديك إضافات مع الأخطاء. [] إما تعطيل الإضافات المتأثرة أو إصلاح الأخطاء
+T:Before publishing this mod in the workshop, you must add an  -> قبل نشر هذا الملحق في ورشة العمل، يجب عليك إضافة معاينة صورة. \nPlace صورة اسمه 
+-:There is someone with that name\nalready on this server. -> هناك شخص ما مع هذا الاسم \nalReady على هذا الخادم.
+-:The [accent]host[] button hosts a server on the specified po -> ال [accent]مضيف[] زر يستضيف خادم على المنفذ المحدد.\nأي شخص على نفسه [lightgray]
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+-:[accent]Receiving assets ({0})... -> [accent]RECEIVEVEIVEIVES الأصول ({0}) ...
+-:Are you sure you want to publish this map?\n\n[lightgray]Mak -> هل أنت متأكد أنك تريد نشر هذه الخريطة؟\n\n[lightgray]تأكد من أنك توافق على ورشة 
+-:Are you sure you want to publish this?\n\n[lightgray]Make su -> هل أنت متأكد أنك تريد نشر هذا؟\n\n[lightgray]تأكد من أنك توافق على ورشة عمل EULA
+-:[lightgray]No world processor blocks found!\nAdd one in the  -> [lightgray]NO تم العثور على كتل المعالج العالمي! \nadd واحد في محرر الخريطة، أو 
+-:Are you sure that you want to clear [red]all[] assets from t -> هل أنت متأكد من أنك تريد مسح [red]all[] أصول من هذه الخريطة؟ \nis يتضمن الصور وا
+-:Audio file could not be loaded.\nEnsure that it is a valid O -> تعذر تحميل الملف الصوتي .\n إلى حد ما أنه ملف ogg أو ملف mp3 صالح.
+-:No valid PNG files found in zip archive. -> لا توجد ملفات PNG صالحة موجودة في أرشيف البريدي.
+T:max units -> MAX وحدات
+-:[scarlet]Unable to import:[] a built-in map named '{0}' alre -> [scarlet]unable للاستيراد: [] خريطة مدمجة تسمى "{0}" موجودة بالفعل!
+-:[accent]Warning!\nThis overwrites an existing map. -> [accent]Warning! \nis الكتابة فوق الخريطة الحالية.
+-:[accent]\u26A0 Missile launch detected: [lightgray]{0} -> [accent]\ U26A0 إطلاق الصواريخ الكشف: [lightgray]{0}
+T:[red]\u26A0 MISSILE STRIKE INBOUND \u26A0\n[lightgray]constr -> [red]\ U26A0 سترايك الصواريخ Inbound \ U26A0\n[lightgray]بناء النوى النسخ الاحتي
+T:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+T:\uF129 [lightgray]Sector Playtime: {0} -> \ uf129 [lightgray]قطاع اللعب: {0}
+-:\ue80d View Submission -> \ UE80D عرض التقديم
+T:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+flagSamplesGlossary:
+T:Mod Browser -> متصفح الإضافات
+T:[accent][[{0}][]/[accent][[{1}][]: Flip Schematic -> [accent][[{0}][]/[accent][[{1}][]: الوجه التخطيطي
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:[scarlet]JAR mods are inherently unsafe.[]\nMake sure you're -> [scarlet]مع تعديلات جرة غير آمنة بطبيعتها.[]\nتأكد من استيراد هذا وزارة الدفاع م
+T:This save contains mods that you have recently updated or no -> يحتوي هذا الحفظ على تعديلات قمت بتحديثها مؤخرا أو لم تعد قد تم تثبيتها. حفظ الفس
+T:[scarlet]Mods are missing dependencies -> [scarlet]المكونات الإضافية مفقودة التبعيات
+T:[no units] -> [no units]
+T:[accent]Wave {0} -> [accent]موجات {0}
+T:[accent]Wave {0}/{1} -> [accent]موجات {0}/{1}
+T:[lightgray]Wave in {0} -> [lightgray]وضوح {0}
+T:Guardian approaching in [accent]{0}[] wave. -> الوصي يقترب في [accent]{0}[] موجات.
+T:[accent]Destroy: [][lightgray]{0}[]x Units -> [accent]تدمير: [][lightgray]{0}[]وحدة X
+T:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+T:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+T:On the outskirts of the desert lie the Salt Flats. Few resou -> على مشارف الصحراء تكمن شقق الملح. يمكن العثور على عدد قليل من الموارد في هذا الم
+T:A remote outpost, constructed by the enemy for the purpose o -> موقع بعيد عن بعد، شيده العدو لغرض إطلاق الموارد إلى القطاعات الأخرى.\n\nتكنولوجي
+T:[gray][optional objective][]\nThis channel system harbors ab -> [gray][optional objective][]\nهذا نظام القناة يتولى موارد وفيرة. الأرض الأساسية 
+T:This sector contains deposits of tungsten.\nResearch the [ac -> يحتوي هذا القطاع على رواسب التنغستن.\nالبحث [accent]حفر التأثير[] لي هذا المورد،
+T:This sector has an abundance of arkycite, but has limited ve -> هذا القطاع لديه وفرة من Arkycite، ولكن لديه فتحات محدودة.\nبناء [accent]غرف الاح
+T:This sector is rich in resources, but will be attacked by th -> هذا القطاع غني بالموارد، لكنه سيؤدي إلى هجوم من قبل العدو بمجرد أراضي أساسية جدي
+T:[stat]{0}%[lightgray] enemy power overdrive ~ [stat]{1}[ligh -> [stat]{0}٪[lightgray] عدو السلطة overdrive ~ [stat]{1}[lightgray]
+T:When enabled, if the game crashes on startup, all mods\nwill -> عند تمكينه، إذا تعطل اللعبة عند بدء التشغيل، فكل تعديل\nسيتم تعطيل تلقائيا لمنع 
+T:The normal mode. Limited resources and automatic incoming wa -> الوضع العادي. الموارد المحدودة والأمواج الواردة التلقائية.\n[gray]يتطلب عدو تفرع
+T:Hold [accent][[L-Ctrl][] while dragging conveyors to automat -> عقد [accent][[L-Ctrl][] أثناء سحب الناقلات لإنشاء مسار تلقائيا.
+T:[accent]Wave[] turrets with water as ammunition will automat -> [accent]موجات[] الأبراج بالماء حيث سيتم وضع الذخيرة تلقائيا الحرائق القريبة.
+T:Cores can be upgraded by [accent]placing higher-tier cores o -> يمكن ترقية النوى بواسطة [accent]وضع النوى أعلى الطبقة عليها[].\n\nمكان: الأساس ا
+T:Additional :core-shard: [accent]Cores[] may be constructed o -> إضافية: Core-Shard: [accent]النوى[] قد يتم بناؤها على: المنطقة الأساسية: [accent
+T:Open the :tree: tech tree.\nResearch the :mechanical-drill:  -> افتح: Tree: Tech Tree.\nالبحث: الحفر الميكانيكية: [accent]الحفر الميكانيكية[]ثم 
+T:Open the :tree: tech tree.\nResearch the :mechanical-drill:  -> افتح: Tree: Tech Tree.\nالبحث: الحفر الميكانيكية: [accent]الحفر الميكانيكية[]ثم 
+T:Research and place :conveyor: [accent]conveyors[] to move th -> البحث والمكان: الناقل: [accent]الناقلون[] لتحريك الموارد الملغومة\nمن التدريبات 
+skipSamples:
+no_arabic_output :: Google Play store listing -> Google Play store listing
+placeholder_lost :: [lightgray][Latest] -> __ARABIFY_TOKEN_0__arabify_token_1__
+no_arabic_output :: < Core is under attack! > -> __ARABIFY_TOKEN_0__
+placeholder_lost :: [lightgray]<none found> -> __ARABIFY_TOKEN_0__arabify_token_1__
+placeholder_lost :: [lightgray]<none in map> -> __ARABIFY_TOKEN_0__arabify_token_1__
+no_arabic_output :: [[Installed] -> [__ARABIFY_TOKEN_0__
+no_arabic_output :: [gray]Mod:[accent] {0} -> __ARABIFY_TOKEN_0__addon: __ARABIFY_TOKEN_1__ __ARABIFY_TOKEN_2__
+no_arabic_output :: [lightgray]Author:[] {0} -> __ARABIFY_TOKEN_0__AUTHOR: __ARABIFY_TOKEN_1__ __ARABIFY_TOKEN_2__
+no_arabic_output :: < Unlock in campaign for details > -> __ARABIFY_TOKEN_0__
+no_arabic_output :: [gray]v{0} {1} -> __ARABIFY_TOKEN_0__v__ARABIFY_TOKEN_1__ __ARABIFY_TOKEN_2__
+no_arabic_output :: [accent]Slot {0} -> __ARABIFY_TOKEN_0__slot __ARABIFY_TOKEN_1__
+no_arabic_output :: Gamemode: {0} -> gamemode: __ARABIFY_TOKEN_0__
+no_arabic_output :: [lightgray](first {0}) -> __ARABIFY_TOKEN_0__ (first __ARABIFY_TOKEN_1__)
+placeholder_lost :: [lightgray]<Default> -> __ARABIFY_TOKEN_0__arabify_token_1__
+placeholder_lost :: [accent]< Paused > -> __ARABIFY_TOKEN_0__arabify_token_1__
+no_arabic_output :: <load map to show> -> __ARABIFY_TOKEN_0__
+no_arabic_output :: {0} dmg/{1} sec -> __ARABIFY_TOKEN_0__ DMG / __ARABIFY_TOKEN_1__ SEC
+no_arabic_output :: [stat]{0}[lightgray] knockback -> __ARABIFY_TOKEN_0____ARABIFY_TOKEN_1____ARABIFY_TOKEN_2__ knockback
+no_arabic_output :: Electrolyzer -> electrolyzer
+no_arabic_output :: Deconstructor -> deconstructor
+no_arabic_output :: :tree: Research and place a :graphite-press: [accent]Graphit -> : Tree: Research and Place a: Graphite-Press: __ARABIFY_TOKEN_0__grapp
+unexpected_placeholder :: Some blocks can be picked up by the core unit.\nHover above  -> يمكن التقاط بعض الكتل بواسطة النواة وحدة.__ARABIFY_TOKEN_0__hover فوق 
+no_arabic_output :: \uF77E [lightgray]Derelict -> \ uf77e __ARABIFY_TOKEN_0__derelict
+no_arabic_output :: auto pathfind -> Pathfind
+surrogateProbe:
+mod/plugin alone=البرنامج المساعد hits=3/4 :: هذا البرنامج المساعد غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل البرنامج المساعد من مصدر غير  | لا يمكن تحميل البرنامج المساعد. | لديك مساعد مع الأخطاء.
+mod/addon alone=الملحق hits=4/4 :: هذا الملحق غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل ملحق من مصدر غير معروف. | لا يمكن تحميل الملحق. | لديك ملحق مع أخطاء.
+mod/expansion alone=توسيع hits=1/4 :: هذا التوسع غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل توسع من مصدر غير معروف. | لا يمكن تحميل التوسع. | لديك توسيع مع الأخطاء.
+mod/module alone=وحدة hits=4/4 :: هذه الوحدة غير متوافقة مع اللعبة. | لا تقم أبدا بتنزيل وحدة نمطية من مصدر غير معروف. | لا يمكن تحميل الوحدة. | لديك وحدة نمطية مع الأخطاء.
+mod/patch alone=تصحيح hits=2/4 :: هذا التصحيح غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل رقعة من مصدر غير معروف. | لا يمكن تحميل التصحيح. | لديك رقعة مع الأخطاء.
+mods/plugins alone=الإضافات hits=4/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | هذه الإضافات يمكن تشغيل التعليمات البرمجية. | تعطيل الإضافات.
+mods/addons alone=ادونس hits=0/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | يمكن أن تعمل هذه الإضافات التعليمات البرمجية. | تعطيل المرض.
+mods/expansions alone=التوسعات hits=4/4 :: بعض التوسعات مفقودة التبعيات. | لديك توسعات مع الأخطاء. | هذه التوسعات يمكن تشغيل التعليمات البرمجية. | تعطيل التوسعات.
+mods/modules alone=وحدات hits=4/4 :: بعض الوحدات النمطية مفقودة التبعيات. | لديك وحدات مع الأخطاء. | هذه الوحدات يمكن أن تعمل رمز. | تعطيل الوحدات النمطية.
+modStringsA:
+load.mod :: Mods |
+mods.browser :: Mod Browser |
+mods.browser.selected :: Selected mod |
+mods.browser.noreleases :: [scarlet]No Releases Found\n[accent]Couldn't find any releases for this mod. Check if the mod's repository has any releases published. |
+mods.initfailed :: [red]\u26A0[] The previous Mindustry instance failed to initialize. This was likely caused by misbehaving mods.\n\nTo prevent a crash loop, [red]all mods have been disabled.[] |
+mods :: Mods |
+mods.name :: Mod: |
+mods.none :: [lightgray]No mods found! |
+mods.reloadexit :: To reload mods, the game will now exit. |
+mods.update.all :: Update All Mods |
+mods.downloading :: [accent]Downloading Mod: {0} |
+mod.warning :: \u26a0 Mods can execute arbitrary code.\n\nNever download mods from sources you don't trust - they could steal data or compromise your computer. |
+modStringsB:
+mod.warning.deny :: Disable my mods |
+mod.display :: [gray]Mod:[accent] {0} |
+mod.delete.error :: Unable to delete mod. File may be in use. |
+mod.requiresversion.details :: Requires game version: [accent]{0}[]\nYour game is outdated. This mod requires a newer version of the game (possibly a beta/alpha release) to function. |
+mod.incompatiblemod.details :: This mod is incompatible with the latest version of the game. The author must update it, and add [accent]minGameVersion: 154[] to its [accent]mod.json[] file. |
+mod.blacklisted.details :: This mod has been manually blacklisted for causing crashes or other issues with this version of the game. Do not use it. |
+mod.missingdependencies.details :: This mod is missing dependencies: {0} |
+mod.erroredcontent.details :: This mod caused errors when loading. Ask the mod author to fix them. |
+mod.circulardependencies.details :: This mod has dependencies that depends on each other. |
+mod.incompletedependencies.details :: This mod is unable to be loaded due to invalid or missing dependencies: {0}. |
+mod.noerrorplay :: [red]You have mods with errors.[] Either disable the affected mods or fix the errors before playing. |
+mod.requiresrestart :: The game will now close to apply the mod changes. |
+modStringsC:
+mod.import :: Import Mod |
+mod.jarwarn :: [scarlet]JAR mods are inherently unsafe.[]\nMake sure you're importing this mod from a trustworthy source! |
+mod.item.remove :: This item is part of the[accent] '{0}'[] mod. To remove it, uninstall that mod. |
+mod.remove.confirm :: This mod will be deleted. |
+mod.missing :: This save contains mods that you have recently updated or no longer have installed. Save corruption may occur. Are you sure you want to load it?\n[lightgray]Mods:\n{0} |
+mod.preview.missing :: Before publishing this mod in the workshop, you must add an image preview.\nPlace an image named[accent] preview.png[] into the mod's folder and try again. |
+mod.folder.missing :: Only mods in folder form can be published on the workshop.\nTo convert any mod into a folder, simply unzip its file into a folder and delete the old zip, then restart your game or reload your mods. |
+mod.scripts.disable :: Your device does not support mods with scripts. You must disable these mods to play the game. |
+mod.dependencies.error :: [scarlet]Mods are missing dependencies |
+mod.dependencies.imported :: This mod requires dependencies. Download? |
+editor.filters.modname :: Mod Name |
+error.moddex :: Mindustry is unable to load this mod.\nYour device is blocking import of Java mods due to recent changes in Android.\nThis will not be fixed. There is no known workaround for this issue. |
+repeatedTokenInMtOutput:
+No __ARABIFY_TERM_0__ defined.__ARABIFY_TOKEN_0__Note that empty __ARABIFY_TERM_ => لا __arabify_term_0__ محددة. سيتم استبدال تخطيط تخطيطات __arabify_term_1__ تلقائيا مع التخطيط الافتراضي.
+Further past the shoreline is this remote chain of islands. Records show they on => بعد الماضي الساحلي هو هذه السلسلة النائية من الجزر. تظهر السجلات التي تظهر لها ذات مرة هياكل تنتج PlastaNium. __ Arabify
+__ARABIFY_TOKEN_0____ARABIFY_TOKEN_1____ARABIFY_TOKEN_2____ARABIFY_TOKEN_3__A cr => __arabify_token_0____arabify_token_1Anarabify_token_2____arabify_token_3__a فالي الصحراء المخلوقة فوهة، تستخدم سابقا كأر
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+Due to lack of water, establishing a presence in this location may pose a challe => نظرا لقلة المياه، قد تشكل وجود وجود في هذا الموقع تحديا. كن مستعدا للهجمات من اتجاهات متعددة.
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+signatureVerified=true
+menuTranslations:
+play | Play => العب [glossary]
+newgame | New Game => لعبة جديدة [glossary]
+loadgame | Load Game => تحميل لعبة
+joingame | Join Game => انضم للعبة [glossary]
+customgame | Custom Game => لعبة مخصصة
+campaign | Campaign => حملة
+tutorial | Tutorial => البرنامج التعليمي
+editor | Editor => محرر
+maps | Maps => خرائط
+mods | Mods => إضافات [glossary]
+database | Core Database => قاعدة البيانات الأساسية
+schematics | Schematics => مخططات [glossary]
+settings | Settings => الإعدادات [glossary]
+credits | Credits => فريق العمل [glossary]
+load | Load => تحميل [glossary]
+quit | Quit => خروج [glossary]
