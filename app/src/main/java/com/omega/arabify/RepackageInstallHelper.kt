@@ -52,7 +52,7 @@ internal object RepackageInstallHelper {
 
     /** System dialog asking the user to confirm uninstalling the original game. */
     fun uninstallIntent(packageName: String): Intent =
-        Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+        Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /**
      * Sends the signed Arabized APK to the system package installer. The
