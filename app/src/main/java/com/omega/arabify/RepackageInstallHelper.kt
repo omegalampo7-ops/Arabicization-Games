@@ -22,6 +22,31 @@ import java.io.File
  * session. Every destructive step is confirmed by the user in a system
  * dialog — the app never uninstalls or installs silently.
  */
+/** Keeps a private copy of the original game's APK until the localized build is confirmed installed. */
+internal object OriginalCopyKeeper {
+    fun copyFile(filesDir: File, packageName: String): File = File(File(filesDir, "original-copy"), "$packageName.apk")
+
+    fun exists(filesDir: File, packageName: String): Boolean =
+        copyFile(filesDir, packageName).let { it.isFile && it.length() > 0L }
+
+    /** Copies [source] next to the app's private files. Throws when the copy is not byte-for-byte the same size. */
+    fun save(source: File, filesDir: File, packageName: String): File {
+        require(source.isFile && source.length() > 0L) { "تعذر قراءة ملف اللعبة الأصلية." }
+        val target = copyFile(filesDir, packageName)
+        target.parentFile?.mkdirs()
+        val temp = File(target.parentFile, "$packageName.apk.part")
+        source.inputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+        check(temp.length() == source.length()) { "فشل التحقق من حجم النسخة الاحتياطية للعبة." }
+        if (target.exists()) target.delete()
+        check(temp.renameTo(target)) { "تعذر حفظ النسخة الاحتياطية للعبة." }
+        return target
+    }
+
+    fun clear(filesDir: File, packageName: String) {
+        copyFile(filesDir, packageName).delete()
+    }
+}
+
 internal object RepackageInstallHelper {
 
     /**
@@ -112,6 +137,7 @@ internal class RepackageInstallStatusActivity : Activity() {
         when (statusCode) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> launchSystemConfirmation(callback)
             PackageInstaller.STATUS_SUCCESS -> {
+                callback.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME)?.let { OriginalCopyKeeper.clear(filesDir, it) }
                 Toast.makeText(this, "تم تثبيت النسخة المعربة بنجاح.", Toast.LENGTH_LONG).show()
                 finish()
             }

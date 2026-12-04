@@ -583,8 +583,16 @@ private fun ArabifyApp(context: Context) {
    confirmButton={TextButton(onClick={startSelectedLocalization()},enabled=HonestyCopy.isSupported(result!!.engine,result!!.candidateFiles)&&!busy&&!localizeBusy&&!assetBusy&&!unityDeepBusy&&!translationBusy){Text("ابدأ التعريب")}},
    dismissButton={TextButton(onClick={showLocalizationChoice=false}){Text("ليس الآن")}}
   )
+  // Re-read install state whenever the user comes back from the system uninstall/install screens.
+  var resumeTick by remember { mutableIntStateOf(0) }
+  val lifecycleOwner=androidx.compose.ui.platform.LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+   val observer=androidx.lifecycle.LifecycleEventObserver { _, event -> if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++ }
+   lifecycleOwner.lifecycle.addObserver(observer)
+   onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
   val InstallBlock: @Composable (String, File) -> Unit = { repackagePkg, outputApk ->
-            val repackageBlocked by produceState<Boolean?>(initialValue=null,repackagePkg,outputApk.absolutePath) {
+            val repackageBlocked by produceState<Boolean?>(initialValue=null,repackagePkg,outputApk.absolutePath,resumeTick) {
              value=withContext(Dispatchers.IO){runCatching{RepackageInstallHelper.installedOriginalBlocksInstall(context,repackagePkg,outputApk)}.getOrDefault(false)}
             }
             if(repackageBlocked==true) {
@@ -594,7 +602,19 @@ private fun ArabifyApp(context: Context) {
              Text(HonestyCopy.BACKUP_SCOPE,color=ArabifyPalette.textSecondary,fontSize=11.sp)
              backupMessage?.let { Text(it,color=ArabifyPalette.success,fontSize=12.sp) }
              backupError?.let { Text(it,color=ArabifyPalette.danger,fontSize=12.sp) }
-             ArabifyCtaButton("الخطوة ١: حذف اللعبة الأصلية (بموافقتك في نافذة النظام)",onClick={repackageError=null;runCatching{context.startActivity(RepackageInstallHelper.uninstallIntent(repackagePkg))}.onFailure{repackageError=it.message}})
+             ArabifyCtaButton("الخطوة ١: حذف اللعبة الأصلية (بموافقتك في نافذة النظام)",onClick={
+              repackageError=null
+              // Keep a private copy of the original first. If the copy fails, nothing is deleted.
+              scope.launch {
+               val copied=withContext(Dispatchers.IO){runCatching{
+                val src=File(context.packageManager.getApplicationInfo(repackagePkg,0).sourceDir)
+                OriginalCopyKeeper.save(src,context.filesDir,repackagePkg)
+               }}
+               copied.onFailure{repackageError=HonestyCopy.COPY_FAILED+" ("+(it.message ?: "")+")"}
+               copied.onSuccess{ runCatching{context.startActivity(RepackageInstallHelper.uninstallIntent(repackagePkg))}.onFailure{repackageError=it.message} }
+              }
+             })
+             Text(HonestyCopy.COPY_KEPT,color=ArabifyPalette.textSecondary,fontSize=11.sp)
             }
             ArabifyCtaButton(if(repackageBlocked==true) "الخطوة ٢: تثبيت النسخة المعربة" else "تثبيت النسخة المعربة",onClick={
              repackageError=null
@@ -603,6 +623,14 @@ private fun ArabifyApp(context: Context) {
             })
             Text("التثبيت يتم بموافقتك في نافذة مثبّت أندرويد. النسخة المعربة موقعة بمفتاح ARABIFY وليس بمفتاح اللعبة الأصلية.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
             repackageError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
+            if(resumeTick>=0 && repackageBlocked!=true && OriginalCopyKeeper.exists(context.filesDir,repackagePkg) && runCatching{context.packageManager.getPackageInfo(repackagePkg,0)}.isFailure) {
+             Text(HonestyCopy.RESTORE_ORIGINAL_NOTE,color=ArabifyPalette.warningText,fontSize=12.sp,fontWeight=FontWeight.Bold)
+             ArabifyCtaButton("إعادة تثبيت اللعبة الأصلية",onClick={
+              repackageError=null
+              if(!context.packageManager.canRequestPackageInstalls()) showInstallPermissionHelp=true else
+              runCatching{RepackageInstallHelper.install(context,OriginalCopyKeeper.copyFile(context.filesDir,repackagePkg),repackagePkg)}.onFailure{repackageError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
+             })
+            }
   }
   if(showInstallPermissionHelp) AlertDialog(
    onDismissRequest={showInstallPermissionHelp=false},

@@ -77,6 +77,7 @@ if [[ "$status" -eq 0 ]]; then run_flow arabify-tap-b-install.yaml b || status=$
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 if [[ "$status" -ne 0 ]]; then
   INST_LOG="$(adb logcat -d 2>/dev/null | grep -E 'ArabifyInstall|InstallInstalling|INSTALL_FAILED|InstallStart|Exception|SecurityException' | grep -v 'Maestro' | tail -n 14 | cut -c1-230 | tr '\n' '|')"
+  note "INSTALLER-DIAG appop REQUEST_INSTALL_PACKAGES: $(adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES 2>&1 | tr -d '\r' | head -n1); copy-kept: $(adb shell run-as com.omega.arabify ls -l files/original-copy 2>&1 | tr '\n' ';' | cut -c1-200)"
   note "INSTALLER-DIAG minesweeper installed: $(adb shell pm list packages com.joeld.minesweeper 2>&1 | tr -d '\r' | head -n1); focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | cut -c1-160); log: ${INST_LOG:-none}"
   CRASH="$(adb logcat -b crash -d 2>/dev/null | tail -n 12 | tr '\n' ' ' | cut -c1-700)"
   APPLOG="$(adb logcat -d 2>/dev/null | grep -E 'AndroidRuntime|FATAL|com.omega.arabify|ANR in' | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
