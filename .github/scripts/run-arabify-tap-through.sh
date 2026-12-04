@@ -70,7 +70,12 @@ note "OUTPUT-FILES in app cache after localization: ${LS:-none listed}"
 # permission name that keeps it makes the system install fail with
 # INSTALL_FAILED_DUPLICATE_PERMISSION (seen 2026-12-04, run on c6373a5).
 AAPT2_BIN="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
-LEFTOVER="$("$AAPT2_BIN" dump xmltree --file AndroidManifest.xml "$OUT/localized.apk" 2>/dev/null | grep -o 'com\.joeld\.minesweeper[A-Za-z0-9_.]*' | sort -u | tr '\n' ' ')"
+DUMP="$("$AAPT2_BIN" dump xmltree "$OUT/localized.apk" --file AndroidManifest.xml 2>&1)"
+if [[ -z "$DUMP" || "$DUMP" == *"error"* && "$DUMP" != *"E: "* ]]; then
+  fail "MANIFEST-CHECK could not read the rebuilt manifest (aapt2 output: $(printf '%s' "$DUMP" | head -c 300)); a check that cannot run is not a pass"
+  exit 1
+fi
+LEFTOVER="$(printf '%s' "$DUMP" | grep -o 'com\.joeld\.minesweeper[A-Za-z0-9_.]*' | sort -u | tr '\n' ' ')"
 if [[ -n "${LEFTOVER// /}" ]]; then
   fail "MANIFEST-CHECK the rebuilt manifest still names the original package: ${LEFTOVER}"
   exit 1

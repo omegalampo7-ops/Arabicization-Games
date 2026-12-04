@@ -79,6 +79,21 @@ internal object PackageIdRenamer {
     ) {
         if (oldPackageName.isBlank()) return
         val root = manifest.getManifestElement() ?: return
+        // Provider authorities carry the package id too, and a second package may not declare
+        // one that is already taken: INSTALL_FAILED_CONFLICTING_PROVIDER.
+        root.getElements("provider").forEach { element ->
+            val attributes = element.getAttributes()
+            while (attributes.hasNext()) {
+                val attribute = attributes.next()
+                if (!attribute.getName().equals("authorities", ignoreCase = true)) continue
+                val value = attribute.getValueAsString() ?: continue
+                val renamed = value.split(";").joinToString(";") { part ->
+                    val trimmed = part.trim()
+                    renamedPermissionName(oldPackageName, newPackageName, trimmed) ?: trimmed
+                }
+                if (renamed != value) attribute.setValueAsString(renamed)
+            }
+        }
         PERMISSION_TAGS.forEach { tag ->
             root.getElements(tag).forEach { element ->
                 val attributes = element.getAttributes()
