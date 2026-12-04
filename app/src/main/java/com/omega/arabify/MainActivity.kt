@@ -618,8 +618,9 @@ private fun ArabifyApp(context: Context) {
             }
             ArabifyCtaButton(if(repackageBlocked==true) "الخطوة ٢: تثبيت النسخة المعربة" else "تثبيت النسخة المعربة",onClick={
              repackageError=null
+             android.util.Log.i("ArabifyInstall","install tap: lifecycle=${lifecycleOwner.lifecycle.currentState} canRequestPackageInstalls=${context.packageManager.canRequestPackageInstalls()}")
              if(!context.packageManager.canRequestPackageInstalls()) showInstallPermissionHelp=true else
-             runCatching{RepackageInstallHelper.install(context,outputApk,repackagePkg)}.onFailure{repackageError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
+             runCatching{RepackageInstallHelper.install(context,outputApk,repackagePkg)}.onFailure{android.util.Log.w("ArabifyInstall","install threw: $it");repackageError=it.message ?: "تعذر إرسال الملف إلى مثبّت أندرويد."}
             })
             Text("التثبيت يتم بموافقتك في نافذة مثبّت أندرويد. النسخة المعربة موقعة بمفتاح ARABIFY وليس بمفتاح اللعبة الأصلية.",color=ArabifyPalette.textSecondary,fontSize=11.sp)
             repackageError?.let{Text(it,color=ArabifyPalette.danger,fontSize=12.sp)}
