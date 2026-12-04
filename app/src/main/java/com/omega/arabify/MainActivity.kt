@@ -923,7 +923,7 @@ private fun ArabifyApp(context: Context) {
           TextButton(onClick={ localizationJob?.cancel(CancellationException("ألغى المستخدم تعريب موارد Android.")) }) { Text("إلغاء التعريب") }
          }
          localizationReport?.let { report ->
-          Text("اكتمل إنشاء الموارد العربية: ${report.translatedStrings} نصًا من ${report.discoveredStrings}.",color=ArabifyPalette.success,fontSize=13.sp)
+          Text(report.summaryLine(),color=ArabifyPalette.success,fontSize=13.sp)
           InstallBlock(report.packageName,report.signedApk)
           Text("ملف الإخراج: ${report.signedApk.name} (${if(report.signedApk.isFile) report.signedApk.length() else -1} بايت)",color=ArabifyPalette.textSecondary,fontSize=11.sp)
           ArabifyCtaButton("الخطوة الأخيرة: حفظ APK المعرب",onClick={saveLauncher.launch("arabify_arabic.apk")})

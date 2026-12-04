@@ -38,6 +38,18 @@ internal data class AndroidLocalizationReport(
  val signedApk: File
 )
 
+/**
+ * One-line result summary that names what the remainder actually is, so a
+ * partial run never reads as a full localization. [skippedStrings] keeps the
+ * source text, [existingArabicStrings] already carried Arabic.
+ */
+internal fun AndroidLocalizationReport.summaryLine(): String {
+    val parts = mutableListOf("${translatedStrings} نصًا من ${discoveredStrings}")
+    if (existingArabicStrings > 0) parts += "$existingArabicStrings عربي أصلًا"
+    if (skippedStrings > 0) parts += "$skippedStrings بقيت بلغتها الأصلية"
+    return "اكتمل إنشاء الموارد العربية: " + parts.joinToString("، ")
+}
+
 internal object AndroidResourceLocalizer {
  suspend fun localizeEnglishStrings(
   inputApk: File,
