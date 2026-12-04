@@ -149,6 +149,9 @@ jobs:
        adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
        sleep 2
        adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+       # The engine's pass installs the pinned APK itself and fails if the package
+       # already exists, so drop the English copy first.
+       adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 
        # The engine's own pass: offline translation, APK rebuild, Arabic captures.
        bash .github/scripts/run-mindustry-real-translation.sh
