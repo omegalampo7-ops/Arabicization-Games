@@ -371,7 +371,7 @@ private fun ArabifyApp(context: Context) {
     try {
      val report=withContext(Dispatchers.IO) {
       input=copyUriToCache(context,uri)
-      AndroidResourceLocalizer.localizeEnglishStrings(input!!,unsigned,signed,offlineTranslator,context) { done,total ->
+      AndroidResourceLocalizer.localizeEnglishStrings(input!!,signed,unsigned,offlineTranslator,context) { done,total ->
        if(localizationJob?.isActive==true) scope.launch {
         if(localizationJob?.isActive==true) localizationProgress=done to total
        }
