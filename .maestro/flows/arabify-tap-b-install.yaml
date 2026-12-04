@@ -4,7 +4,7 @@ name: ARABIFY part B, install the localized build
 - scrollUntilVisible:
     element: "(الخطوة ٢: )?تثبيت النسخة المعربة"
     direction: DOWN
-    timeout: 900000
+    timeout: 60000
 - takeScreenshot: "tt-02-localized"
 # The original has a different signature, so the app asks the user to delete it first.
 - tapOn: "(الخطوة ١: )?حذف اللعبة الأصلية.*"
