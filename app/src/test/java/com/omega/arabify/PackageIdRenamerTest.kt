@@ -82,6 +82,10 @@ class PackageIdRenamerTest {
             "androidx.core.fileprovider",
             PackageIdRenamer.renameProviderAuthorities(old, new, "androidx.core.fileprovider"),
         )
+        assertEquals(
+            "  ;$new.files",
+            PackageIdRenamer.renameProviderAuthorities(old, new, "  ;$old.files"),
+        )
     }
 
     @Test
