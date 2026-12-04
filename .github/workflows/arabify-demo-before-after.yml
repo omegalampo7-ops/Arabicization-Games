@@ -1,0 +1,85 @@
+name: ARABIFY demo before/after CI
+# One real game, one pipeline, the same two screens before and after: the
+# untouched Mindustry main menu and settings in English, then the engine's own
+# localized build on those screens in Arabic, reached by the same taps.
+on:
+ workflow_dispatch:
+concurrency:
+ group: arabify-demo-${{ github.ref }}
+ cancel-in-progress: true
+permissions:
+ contents: read
+jobs:
+ demo-before-after:
+  runs-on: ubuntu-latest
+  permissions:
+   contents: write
+  timeout-minutes: 60
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+   - name: Verify screenshot privacy
+     run: python3 .github/scripts/test-screenshot-privacy.py
+   - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+     with:
+      distribution: temurin
+      java-version: "17"
+   - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+     with:
+      gradle-version: "8.13"
+   - name: Download pinned Mindustry APK from F-Droid
+     run: |
+      set -euo pipefail
+      mkdir -p build/test-game
+      curl --fail --location --retry 3 --retry-all-errors "https://f-droid.org/repo/io.anuke.mindustry_1115.apk" --output build/test-game/mindustry.apk
+      printf '%s  %s\n' '64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428064dcc58c2e9f44' build/test-game/mindustry.apk | sha256sum --check -
+   - name: Build app and instrumentation test APKs
+     run: gradle assembleDebug assembleDebugAndroidTest
+   - name: Enable KVM access
+     run: |
+      echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+      sudo udevadm control --reload-rules
+      sudo udevadm trigger --name-match=kvm
+   - name: Capture the English screens, then the engine's Arabic build of the same screens
+     uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+     with:
+      # google_apis_playstore ships the Play Store, which the ML Kit Arabic
+      # model download requires; the plain google_apis image failed it before.
+      api-level: 35
+      target: google_apis_playstore
+      arch: x86_64
+      profile: pixel_5
+      disable-linux-hw-accel: false
+      pre-emulator-launch-script: |
+       adb kill-server || true
+       adb start-server
+       adb devices
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+      disable-animations: true
+      script: |
+       bash .github/scripts/run-demo-before-after.sh
+   - name: Publish open-source screenshots (off unless .github/screenshot-publish.txt says so)
+     if: always()
+     env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+     run: bash .github/scripts/publish-open-source-screenshots.sh mindustry build/demo
+   - name: Upload the demo APK as a run artifact (not committed anywhere)
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-demo-mindustry-apk
+      path: |
+       build/demo/mindustry-arabic-real.apk
+       build/demo/mindustry-report-real.txt
+      if-no-files-found: warn
+      retention-days: 14
+   - name: Upload demo evidence
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-demo-before-after
+      path: |
+       build/demo/
+       build/test-game/localized/real/
+       app/build/outputs/androidTest-results/connected/
+      if-no-files-found: warn
+      retention-days: 14
