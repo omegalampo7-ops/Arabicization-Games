@@ -74,6 +74,13 @@ if [[ -n "$OUTAPK" ]]; then
 fi
 [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
 fi
+# The original game's own data, hashed, so "nothing was deleted" is checked instead of claimed.
+snapshot_original_data() {
+  adb shell run-as com.joeld.minesweeper sh -c 'cd /data/data/com.joeld.minesweeper && find . -type f -exec sha256sum {} \; | sort' 2>/dev/null | tr -d '\r'
+}
+ORIG_DATA_BEFORE="$(snapshot_original_data)"
+printf '%s\n' "$ORIG_DATA_BEFORE" > "$OUT/orig-data-before.txt"
+note "ORIGINAL-DATA before the install: $(printf '%s\n' "$ORIG_DATA_BEFORE" | grep -c . ) files hashed"
 part_b_ran=0
 if [[ "$status" -eq 0 ]]; then part_b_ran=1; run_flow arabify-tap-b-install.yaml b || status=$?; fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
@@ -122,6 +129,16 @@ note "UI flow completed: picked Minesweeper, tapped start, localized on the emul
 # carry the ARABIFY key.
 adb shell pm list packages "$ORIG_PKG" | tr -d '\r' | grep -qx "package:${ORIG_PKG}" || { fail "the original Minesweeper is gone after the alongside install"; exit 1; }
 note "original Minesweeper still installed after the alongside install"
+ORIG_DATA_AFTER="$(snapshot_original_data)"
+printf '%s\n' "$ORIG_DATA_AFTER" > "$OUT/orig-data-after.txt"
+if [[ -z "$ORIG_DATA_BEFORE" ]]; then
+  note "ORIGINAL-DATA comparison unavailable: the original's data directory is not readable through run-as"
+elif [[ "$ORIG_DATA_BEFORE" == "$ORIG_DATA_AFTER" ]]; then
+  note "ORIGINAL-DATA unchanged by the alongside install: $(printf '%s\n' "$ORIG_DATA_AFTER" | grep -c . ) files, same hashes"
+else
+  fail "the original game's data changed during the alongside install: $(diff <(printf '%s\n' "$ORIG_DATA_BEFORE") <(printf '%s\n' "$ORIG_DATA_AFTER") | head -c 400 | tr '\n' ' ')"
+  exit 1
+fi
 grep -q "ARABIFY" "$OUT/signer.txt" 2>/dev/null || { fail "the installed alongside copy is not signed with the ARABIFY key: $(head -c 300 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"; exit 1; }
 note "alongside copy signer: $(grep -m1 'certificate DN' "$OUT/signer.txt")"
 
