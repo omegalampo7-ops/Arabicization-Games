@@ -16,8 +16,37 @@ internal object PackageIdRenamer {
     fun alongsidePackageName(packageName: String): String = "$packageName.arabify"
 
     /**
+     * Manifest tags that declare or reference a permission name.
+     *
+     * Android refuses to install a package whose manifest declares a permission that another
+     * installed package already defines: INSTALL_FAILED_DUPLICATE_PERMISSION. Renaming only the
+     * package id leaves names like com.joeld.minesweeper.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+     * in place, so they have to move with it.
+     */
+    private val PERMISSION_TAGS = listOf(
+        "permission",
+        "permission-group",
+        "permission-tree",
+        "uses-permission",
+        "uses-permission-sdk-23",
+    )
+
+    /**
+     * The new name for a permission that carries the old package id, or null when the name does not
+     * belong to the old package and must be left alone (android.permission.*, for example).
+     */
+    fun renamedPermissionName(oldPackageName: String, newPackageName: String, permissionName: String): String? {
+        if (oldPackageName.isBlank() || permissionName.isEmpty()) return null
+        if (permissionName != oldPackageName && !permissionName.startsWith("$oldPackageName.")) return null
+        val suffix = permissionName.removePrefix(oldPackageName)
+        val renamed = newPackageName + suffix
+        return if (renamed == permissionName) null else renamed
+    }
+
+    /**
      * Rewrites the manifest package and every resources table package of [inputApk] into
-     * [outputApk]. The result is unsigned; the caller signs it like any other output.
+     * [outputApk]. Permission names that carry the old package id move with it. The result is
+     * unsigned; the caller signs it like any other output.
      */
     fun rewritePackageName(inputApk: File, outputApk: File, newPackageName: String) {
         require(newPackageName.isNotBlank()) { "اسم الحزمة الجديد فاضي." }
@@ -25,7 +54,9 @@ internal object PackageIdRenamer {
             module.setLoadDefaultFramework(false)
             val manifest = module.androidManifestBlock
                 ?: error("لم يتم العثور على AndroidManifest داخل النسخة المعربة.")
+            val oldPackageName = manifest.getPackageName().orEmpty()
             manifest.setPackageName(newPackageName)
+            renamePermissionNames(manifest, oldPackageName, newPackageName)
             module.getTableBlock()?.listPackages()?.forEach { it.setName(newPackageName) }
             module.refreshTable()
             // A renamed APK is signed again, so the old v1 signature files must go with the old
@@ -37,6 +68,28 @@ internal object PackageIdRenamer {
             module.setApkSignatureBlock(null)
             outputApk.parentFile?.mkdirs()
             module.writeApk(outputApk)
+        }
+    }
+
+    /** Rewrites android:name on every permission tag that carries [oldPackageName]. */
+    private fun renamePermissionNames(
+        manifest: com.reandroid.arsc.chunk.xml.AndroidManifestBlock,
+        oldPackageName: String,
+        newPackageName: String,
+    ) {
+        if (oldPackageName.isBlank()) return
+        val root = manifest.getManifestElement() ?: return
+        PERMISSION_TAGS.forEach { tag ->
+            root.getElements(tag).forEach { element ->
+                val attributes = element.getAttributes()
+                while (attributes.hasNext()) {
+                    val attribute = attributes.next()
+                    if (!attribute.getName().equals("name", ignoreCase = true)) continue
+                    val value = attribute.getValueAsString() ?: continue
+                    val renamed = renamedPermissionName(oldPackageName, newPackageName, value) ?: continue
+                    attribute.setValueAsString(renamed)
+                }
+            }
         }
     }
 }

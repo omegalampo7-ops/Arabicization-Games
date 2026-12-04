@@ -2,6 +2,7 @@ package com.omega.arabify
 
 import com.reandroid.apk.ApkModule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,5 +36,28 @@ class PackageIdRenamerTest {
             module.setLoadDefaultFramework(false)
             assertEquals("com.omega.arabify.arscfixture", module.androidManifestBlock?.packageName)
         }
+    }
+
+    @Test
+    fun permissionNamesThatCarryTheOldPackageIdMoveWithIt() {
+        val old = "com.vendor.puzzle"
+        val new = PackageIdRenamer.alongsidePackageName(old)
+        assertEquals(
+            "com.vendor.puzzle.arabify.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.puzzle.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
+        )
+        assertEquals(
+            "com.vendor.puzzle.arabify.CUSTOM_ALLOW",
+            PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.puzzle.CUSTOM_ALLOW"),
+        )
+    }
+
+    @Test
+    fun permissionsFromOtherPackagesAreLeftAlone() {
+        val old = "com.vendor.puzzle"
+        val new = PackageIdRenamer.alongsidePackageName(old)
+        assertNull(PackageIdRenamer.renamedPermissionName(old, new, "android.permission.INTERNET"))
+        assertNull(PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.other.CUSTOM_ALLOW"))
+        assertNull(PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.puzzle2.CUSTOM_ALLOW"))
     }
 }

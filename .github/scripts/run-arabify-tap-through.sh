@@ -65,6 +65,17 @@ if [[ "$status" -eq 0 ]]; then
   # Product question, independent of any system dialog: is a real signed APK on disk after localization?
 LS="$(adb shell run-as com.omega.arabify ls -l cache 2>&1 | grep -i 'arabify-.*apk' | awk '{print $5" bytes "$NF}' | tr '\n' ';')"
 note "OUTPUT-FILES in app cache after localization: ${LS:-none listed}"
+
+# Nothing in the rebuilt manifest may still carry the original package id: a
+# permission name that keeps it makes the system install fail with
+# INSTALL_FAILED_DUPLICATE_PERMISSION (seen 2026-12-04, run on c6373a5).
+AAPT2_BIN="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
+LEFTOVER="$("$AAPT2_BIN" dump xmltree --file AndroidManifest.xml "$OUT/localized.apk" 2>/dev/null | grep -o 'com\.joeld\.minesweeper[A-Za-z0-9_.]*' | sort -u | tr '\n' ' ')"
+if [[ -n "${LEFTOVER// /}" ]]; then
+  fail "MANIFEST-CHECK the rebuilt manifest still names the original package: ${LEFTOVER}"
+  exit 1
+fi
+note "MANIFEST-CHECK no reference to com.joeld.minesweeper left in the rebuilt manifest"
 OUTAPK="$(adb shell run-as com.omega.arabify ls cache 2>/dev/null | tr -d '\r' | grep -E '^arabify-[0-9]+-(signed|unsigned)\.apk$' | head -n1)"
 if [[ -n "$OUTAPK" ]]; then
   adb exec-out run-as com.omega.arabify cat "cache/$OUTAPK" > "$OUT/localized.apk" 2>/dev/null || true
