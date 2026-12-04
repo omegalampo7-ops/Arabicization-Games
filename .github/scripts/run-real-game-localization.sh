@@ -70,7 +70,11 @@ adb install build/test-game/minesweeper.apk || { install_rc=$?; note_failure "ad
 # changes nothing and asks for no permission; the answer comes from the device.
 run_connected_test com.omega.arabify.SaveAccessProbeInstrumentedTest || true
 PROBE_FILE=build/test-game/localized/save-probe.txt
-adb pull /sdcard/Android/data/com.omega.arabify/files/save-probe.txt "$PROBE_FILE" >/dev/null 2>&1 || true
+# The file path depends on scoped storage cooperating; logcat does not.
+adb logcat -d 2>/dev/null | grep -F 'SAVEPROBE ' | sed 's/^.*SAVEPROBE /SAVEPROBE /' | sort -u > "$PROBE_FILE" || true
+if [[ ! -s "$PROBE_FILE" ]]; then
+  adb pull /sdcard/Android/data/com.omega.arabify/files/save-probe.txt "$PROBE_FILE" >/dev/null 2>&1 || true
+fi
 if [[ -s "$PROBE_FILE" ]]; then
   while IFS= read -r line; do
     echo "$line"

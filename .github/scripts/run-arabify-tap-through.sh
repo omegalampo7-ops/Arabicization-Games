@@ -75,14 +75,23 @@ fi
 [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
 fi
 # The original game's own data, hashed, so "nothing was deleted" is checked instead of claimed.
+# Bounded: an adb shell that never returns used to eat the whole job. On
+# 2026-12-04 the job hit its 70 minute limit right here with no notice after
+# the localization result, so the wait is capped and says when it was capped.
 snapshot_original_data() {
-  adb shell run-as com.joeld.minesweeper sh -c 'cd /data/data/com.joeld.minesweeper && find . -type f -exec sha256sum {} \; | sort' 2>/dev/null | tr -d '\r'
+  timeout 120 adb shell run-as com.joeld.minesweeper sh -c 'cd /data/data/com.joeld.minesweeper && find . -type f -exec sha256sum {} \; | sort' 2>/dev/null | tr -d '\r'
 }
+note "PHASE localization done; snapshotting the original game's data"
 ORIG_DATA_BEFORE="$(snapshot_original_data)"
 printf '%s\n' "$ORIG_DATA_BEFORE" > "$OUT/orig-data-before.txt"
 note "ORIGINAL-DATA before the install: $(printf '%s\n' "$ORIG_DATA_BEFORE" | grep -c . ) files hashed"
 part_b_ran=0
-if [[ "$status" -eq 0 ]]; then part_b_ran=1; run_flow arabify-tap-b-install.yaml b || status=$?; fi
+if [[ "$status" -eq 0 ]]; then
+  part_b_ran=1
+  note "PHASE starting the install flow (arabify-tap-b-install)"
+  run_flow arabify-tap-b-install.yaml b || status=$?
+  note "PHASE install flow finished with exit ${status}"
+fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
 ORIG_PKG=com.joeld.minesweeper
 AR_PKG="$ORIG_PKG.arabify"
