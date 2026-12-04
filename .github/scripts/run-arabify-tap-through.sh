@@ -73,12 +73,35 @@ if [[ -n "$OUTAPK" ]]; then
 fi
 [[ "$state" == "done" ]] || { status=1; echo "localization did not finish: $state" > "$OUT/maestro.log"; }
 fi
-if [[ "$status" -eq 0 ]]; then run_flow arabify-tap-b-install.yaml b || status=$?; fi
+part_b_ran=0
+if [[ "$status" -eq 0 ]]; then part_b_ran=1; run_flow arabify-tap-b-install.yaml b || status=$?; fi
 tail -n 25 "$OUT/maestro.log" | tr '\n' ' ' | cut -c1-900 > "$OUT/maestro-tail.txt"
+# Install proof, read from the device rather than from a system screen. The app receives the
+# PackageInstaller result itself and finishes, so no "Open/Done" screen is shown. Wait for the
+# installer window to go away and the package to appear, then read the installed signer.
+inst_path() { adb shell pm path com.joeld.minesweeper 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n1; }
+INST_STATE="not checked"
+if [[ "$part_b_ran" -eq 1 ]]; then
+INST_STATE="absent"
+for i in $(seq 1 60); do
+  focus="$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)"
+  if [[ -n "$(inst_path)" && "$focus" != *ackageinstaller* ]]; then INST_STATE="installed within $((i*3))s"; break; fi
+  sleep 3
+done
+INST_DN="none"; INST_RC="n/a"
+INSTP="$(inst_path)"
+if [[ -n "$INSTP" ]]; then
+  adb pull "$INSTP" "$OUT/installed-minesweeper.apk" >/dev/null 2>&1 || true
+  APKSI="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+  "$APKSI" verify --print-certs "$OUT/installed-minesweeper.apk" > "$OUT/signer.txt" 2>&1; INST_RC=$?
+  INST_DN="$(grep -m1 'Signer #1 certificate DN' "$OUT/signer.txt" | sed 's/^[[:space:]]*//')"
+  note "INSTALL-RESULT com.joeld.minesweeper ${INST_STATE}; apksigner verify exit=${INST_RC}; ${INST_DN:-no signer line}"
+fi
+fi
 if [[ "$status" -ne 0 ]]; then
   INST_LOG="$(adb logcat -d 2>/dev/null | grep -E 'ArabifyInstall|InstallInstalling|INSTALL_FAILED|InstallStart|Exception|SecurityException' | grep -v 'Maestro' | tail -n 14 | cut -c1-230 | tr '\n' '|')"
   note "INSTALLER-DIAG appop REQUEST_INSTALL_PACKAGES: $(adb shell appops get com.omega.arabify REQUEST_INSTALL_PACKAGES 2>&1 | tr -d '\r' | head -n1); copy-kept: $(adb shell run-as com.omega.arabify ls -l files/original-copy 2>&1 | tr '\n' ';' | cut -c1-200)"
-  note "INSTALLER-DIAG minesweeper installed: $(adb shell pm list packages com.joeld.minesweeper 2>&1 | tr -d '\r' | head -n1); focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | cut -c1-160); log: ${INST_LOG:-none}"
+  note "INSTALLER-DIAG minesweeper installed: $(adb shell pm list packages com.joeld.minesweeper 2>&1 | tr -d '\r' | head -n1); state: ${INST_STATE}; signer: ${INST_DN:-none} (apksigner exit ${INST_RC}); focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | cut -c1-120); log: ${INST_LOG:-none}"
   CRASH="$(adb logcat -b crash -d 2>/dev/null | tail -n 12 | tr '\n' ' ' | cut -c1-700)"
   APPLOG="$(adb logcat -d 2>/dev/null | grep -E 'AndroidRuntime|FATAL|com.omega.arabify|ANR in' | tail -n 12 | tr '\n' ' ' | cut -c1-900)"
   STEPS="$(grep -E 'COMPLETED|FAILED|Failed|Error|exception' "$OUT/maestro.log" | head -n 8 | tr '\n' ' ' | cut -c1-600)"
@@ -99,6 +122,8 @@ adb pull "$APKP" "$OUT/installed-minesweeper.apk" >/dev/null 2>&1 || true
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
 "$APKSIGNER" verify --print-certs "$OUT/installed-minesweeper.apk" 2>&1 | grep -E "Signer #1 certificate DN|Verifies" | tr '\n' ' ' > "$OUT/signer.txt" || true
 note "installed Minesweeper signer: $(cat "$OUT/signer.txt")"
+# The install only counts if the package on the device carries the ARABIFY key, not the game's own key.
+grep -q "ARABIFY" "$OUT/signer.txt" || { fail "the installed Minesweeper is not signed with the ARABIFY key: $(cat "$OUT/signer.txt")"; exit 1; }
 unzip -l "$OUT/installed-minesweeper.apk" | grep -q "values-ar\|resources.arsc" || true
 aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)"
 "$aapt_bin" dump resources "$OUT/installed-minesweeper.apk" 2>/dev/null | grep -c "locale.*ar" > "$OUT/ar-locale-count.txt" || true

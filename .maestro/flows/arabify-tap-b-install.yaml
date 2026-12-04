@@ -22,9 +22,8 @@ name: ARABIFY part B, install the localized build
     timeout: 240000
 - takeScreenshot: "tt-04-system-install-dialog"
 - tapOn: "Install"
-- extendedWaitUntil:
-    visible:
-      text: "(Open|Done)"
-    timeout: 120000
-- takeScreenshot: "tt-05-installed"
-- tapOn: "Done"
+- takeScreenshot: "tt-04b-after-install-tap"
+# No "Open/Done" wait here. ARABIFY receives the PackageInstaller result in its own status activity
+# (RepackageInstallStatusActivity) and finishes, so the system returns to the app instead of showing
+# its install-success screen. The install is verified outside Maestro, from the device: the package
+# must be present and signed with the ARABIFY key.
