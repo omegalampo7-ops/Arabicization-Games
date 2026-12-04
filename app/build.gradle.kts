@@ -12,7 +12,7 @@ android {
   targetSdk = 35
   ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-  versionCode = 4
+  versionCode = 5
   versionName = "0.2.0"
  }
  buildTypes { release { isMinifyEnabled = false } }
