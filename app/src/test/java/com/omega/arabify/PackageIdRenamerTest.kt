@@ -96,4 +96,24 @@ class PackageIdRenamerTest {
         assertNull(PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.other.CUSTOM_ALLOW"))
         assertNull(PackageIdRenamer.renamedPermissionName(old, new, "com.vendor.puzzle2.CUSTOM_ALLOW"))
     }
+
+    @Test
+    fun rewriteMovesProviderAuthoritiesAndPermissionsInTheRealManifest() {
+        val fixture = ArscFixtureBuilder.build()
+        val output = File.createTempFile("arabify-alongside-manifest", ".apk")
+        val newName = "com.omega.arabify.arscfixture.arabify"
+        PackageIdRenamer.rewritePackageName(fixture, output, newName)
+        ApkModule.loadApkFile(output).use { module ->
+            module.setLoadDefaultFramework(false)
+            val manifest = module.androidManifestBlock!!
+            val authorities = manifest.getApplicationElement()!!.listElements("provider")
+                .flatMap { p -> p.getAttributes().asSequence().filter { it.name == "authorities" }.map { it.valueAsString }.toList() }
+            assertEquals(listOf("$newName.androidx-startup;com.other.sdk.authority"), authorities)
+            val perms = manifest.getManifestElement()!!.listElements("permission")
+                .flatMap { p -> p.getAttributes().asSequence().filter { it.name == "name" }.map { it.valueAsString }.toList() }
+            assertEquals(listOf("$newName.OWN_PERMISSION"), perms)
+            assertTrue(manifest.usesPermissions.toString(), manifest.usesPermissions.contains("$newName.OWN_PERMISSION"))
+            assertTrue(manifest.usesPermissions.toString(), manifest.usesPermissions.none { it.startsWith("com.omega.arabify.arscfixture.") && !it.startsWith("$newName.") })
+        }
+    }
 }

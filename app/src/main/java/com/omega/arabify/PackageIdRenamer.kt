@@ -111,7 +111,11 @@ internal object PackageIdRenamer {
         val root = manifest.getManifestElement() ?: return
         // Provider authorities carry the package id too, and a second package may not declare
         // one that is already taken: INSTALL_FAILED_CONFLICTING_PROVIDER.
-        root.getElements("provider").forEach { element ->
+        // <provider> lives under <application>, not directly under <manifest>: looking at the
+        // root alone found nothing, which is why the installer kept reporting the conflict.
+        val application = manifest.getApplicationElement()
+        val providers = application?.listElements("provider").orEmpty()
+        providers.forEach { element ->
             val attributes = element.getAttributes()
             while (attributes.hasNext()) {
                 val attribute = attributes.next()
