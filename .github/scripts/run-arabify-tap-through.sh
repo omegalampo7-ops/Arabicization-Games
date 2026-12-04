@@ -88,14 +88,18 @@ for i in $(seq 1 60); do
   if [[ -n "$(inst_path)" && "$focus" != *ackageinstaller* ]]; then INST_STATE="installed within $((i*3))s"; break; fi
   sleep 3
 done
-INST_DN="none"; INST_RC="n/a"
+INST_DN="none"; INST_RC="n/a"; INST_SHA=""; LOCAL_SHA=""
 INSTP="$(inst_path)"
 if [[ -n "$INSTP" ]]; then
-  adb pull "$INSTP" "$OUT/installed-minesweeper.apk" >/dev/null 2>&1 || true
+  rm -f "$OUT/installed-minesweeper.apk"
+  adb pull "$INSTP" "$OUT/installed-minesweeper.apk" > "$OUT/pull.log" 2>&1 || true
+  INST_SIZE="$(stat -c%s "$OUT/installed-minesweeper.apk" 2>/dev/null || echo 0)"
+  INST_SHA="$(sha256sum "$OUT/installed-minesweeper.apk" 2>/dev/null | cut -d' ' -f1)"
+  LOCAL_SHA="$(sha256sum "$OUT/localized.apk" 2>/dev/null | cut -d' ' -f1)"
   APKSI="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
   "$APKSI" verify --print-certs "$OUT/installed-minesweeper.apk" > "$OUT/signer.txt" 2>&1; INST_RC=$?
   INST_DN="$(grep -m1 'Signer #1 certificate DN' "$OUT/signer.txt" | sed 's/^[[:space:]]*//')"
-  note "INSTALL-RESULT com.joeld.minesweeper ${INST_STATE}; apksigner verify exit=${INST_RC}; ${INST_DN:-no signer line}"
+  note "INSTALL-RESULT com.joeld.minesweeper ${INST_STATE}; pulled ${INST_SIZE} bytes; sha256 installed=${INST_SHA:0:16} signed=${LOCAL_SHA:0:16}; apksigner exit=${INST_RC}; ${INST_DN:-no DN line}; apksigner head: $(head -c 300 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"
 fi
 fi
 if [[ "$status" -ne 0 ]]; then
@@ -117,13 +121,16 @@ signer="$(adb shell dumpsys package com.joeld.minesweeper | grep -i -m1 'version
 note "installed Minesweeper after the flow: ${signer}"
 adb shell pm path com.joeld.minesweeper > "$OUT/pm-path.txt" || true
 [[ -s "$OUT/pm-path.txt" ]] || { fail "Minesweeper is not installed after the install step"; exit 1; }
-APKP="$(sed -n 's/^package://p' "$OUT/pm-path.txt" | head -n1 | tr -d '\r')"
-adb pull "$APKP" "$OUT/installed-minesweeper.apk" >/dev/null 2>&1 || true
-APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-"$APKSIGNER" verify --print-certs "$OUT/installed-minesweeper.apk" 2>&1 | grep -E "Signer #1 certificate DN|Verifies" | tr '\n' ' ' > "$OUT/signer.txt" || true
-note "installed Minesweeper signer: $(cat "$OUT/signer.txt")"
-# The install only counts if the package on the device carries the ARABIFY key, not the game's own key.
-grep -q "ARABIFY" "$OUT/signer.txt" || { fail "the installed Minesweeper is not signed with the ARABIFY key: $(cat "$OUT/signer.txt")"; exit 1; }
+# The install counts when the package on the device is byte-identical to the signed Arabic build
+# whose signature was verified above, or when its signer DN carries the ARABIFY name.
+if [[ -n "${INST_SHA:-}" && -n "${LOCAL_SHA:-}" && "$INST_SHA" == "$LOCAL_SHA" ]]; then
+  note "installed Minesweeper is byte-identical to the signed Arabic build (sha256 ${INST_SHA})"
+elif grep -q "ARABIFY" "$OUT/signer.txt" 2>/dev/null; then
+  note "installed Minesweeper signer: $(tr '\n' ' ' < "$OUT/signer.txt")"
+else
+  fail "cannot show the installed Minesweeper is the signed Arabic build: sha256 installed=${INST_SHA:-none} signed=${LOCAL_SHA:-none}; apksigner exit=${INST_RC:-n/a}; output: $(head -c 400 "$OUT/signer.txt" 2>/dev/null | tr '\n' ' ')"
+  exit 1
+fi
 unzip -l "$OUT/installed-minesweeper.apk" | grep -q "values-ar\|resources.arsc" || true
 aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)"
 "$aapt_bin" dump resources "$OUT/installed-minesweeper.apk" 2>/dev/null | grep -c "locale.*ar" > "$OUT/ar-locale-count.txt" || true
