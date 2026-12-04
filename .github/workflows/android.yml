@@ -2,6 +2,13 @@ name: Android CI
 on:
  push:
   branches: [main, "feat/**"]
+  # Docs-only commits must not start this workflow: a docs push from the
+  # ChatGPT side of the handoff cancelled a running alongside proof on
+  # 2026-12-04 through the concurrency rule below (run 47297601634).
+  paths-ignore:
+   - "docs/**"
+   - "release/notes/**"
+   - "**.md"
  pull_request:
   branches: [main]
  workflow_dispatch:
@@ -17,6 +24,11 @@ jobs:
  # workflow run it sat in the queue for 52 minutes without a single step.
  alongside-install:
   uses: ./.github/workflows/arabify-tap-through.yml
+  # Its own group keyed by the run id, so a later push cannot take its slot.
+  # The proof is the one job we keep losing to preemption.
+  concurrency:
+   group: arabify-alongside-${{ github.run_id }}
+   cancel-in-progress: false
  build:
   runs-on: ubuntu-latest
   timeout-minutes: 45
