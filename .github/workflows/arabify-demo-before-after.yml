@@ -1,4 +1,4 @@
- name: ARABIFY demo before/after CI
+name: ARABIFY demo before/after CI
 # One real game, one pipeline, the same two screens before and after: the
 # untouched Mindustry main menu and settings in English, then the engine's own
 # localized build on those screens in Arabic, reached by the same taps.
