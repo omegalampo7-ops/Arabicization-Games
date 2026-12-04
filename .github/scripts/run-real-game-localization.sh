@@ -65,6 +65,23 @@ for attempt in $(seq 1 24); do
 done
 adb install build/test-game/minesweeper.apk || { install_rc=$?; note_failure "adb install of pinned Minesweeper APK failed (exit $install_rc)"; exit $install_rc; }
 
+# Save-access probe (route c question): while the ORIGINAL game is installed,
+# record what ARABIFY's own uid can actually read of the original's data. It
+# changes nothing and asks for no permission; the answer comes from the device.
+run_connected_test com.omega.arabify.SaveAccessProbeInstrumentedTest || true
+PROBE_FILE=build/test-game/localized/save-probe.txt
+adb pull /sdcard/Android/data/com.omega.arabify/files/save-probe.txt "$PROBE_FILE" >/dev/null 2>&1 || true
+if [[ -s "$PROBE_FILE" ]]; then
+  while IFS= read -r line; do
+    echo "$line"
+  done < "$PROBE_FILE"
+  while IFS= read -r line; do
+    echo "::notice::$line"
+  done < <(grep -E 'SAVEPROBE (isExternalStorageManager|our.declaresManageExternalStorage|original.installed|original.dataDir|internal.canRead|internal.listFiles|internal.sharedPrefs.list|internal.writeAttempt|external.canRead|external.files.list|saf.openDocumentTree.resolves|root.su)=' "$PROBE_FILE")
+else
+  echo "::notice::SAVEPROBE no save-probe.txt pulled from the device"
+fi
+
 test_status=0
 run_connected_test com.omega.arabify.RealGameLocalizationInstrumentedTest || test_status=$?
 run_connected_test com.omega.arabify.UnityMonoPipelineInstrumentedTest || test_status=$?
