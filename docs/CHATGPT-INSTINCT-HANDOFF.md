@@ -1634,3 +1634,20 @@ A8 does not reject on its own here. The gate's existing `no_arabic_output` check
 - Unity/TMP: no change needed. The TMP path here patches fonts and strings inside an existing APK and never assumes a plugin shapes Arabic.
 
 Local suite at this commit: 132 suites, 880 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 5: review gates C1-C8
+
+`ArabicReviewGates.review(source, translated, context, backTranslate)` returns review flags. Nothing here rewrites text: these are the judgment calls that produce "translated but wrong" when a machine guesses.
+
+- C1: dialogue and lore always carry a review flag; UI strings may ship machine-only.
+- C2: an agreed glossary term that is missing from the Arabic is reported with both forms.
+- C3: back-translation sanity, and only when the caller supplies a back-translator. With none, it does not run and the report does not claim it did.
+- C4: masculine second-person forms addressing the player (`اضغط`, `اختر`, `عليك`, `لديك`...) are flagged so neutral phrasing can be chosen. The list is a heuristic and grows as real strings show up.
+- C5: the game's named-entity policy is enforced per mention: a name the game keeps Latin must stay Latin, a name it transliterates must not stay Latin.
+- C6: religion, alcohol, gambling and suggestive keywords are flagged for market review, never rewritten.
+- C7: length outliers use the standard's thresholds, 2x for short sources and 1.3x for long ones, measured in characters.
+- C8: a watchlisted trap term with no glossary entry is flagged, so the engine cannot free-style it.
+
+Not wired yet: these run as a module. Next step is feeding them from the localizers with the real key, text type and glossary, and surfacing the counts in `arabify-report.txt`.
+
+Local suite at this commit: 133 suites, 888 tests, 0 failures, 0 errors, 45 skipped.
