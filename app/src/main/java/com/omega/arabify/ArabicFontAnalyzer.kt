@@ -83,6 +83,17 @@ internal object ArabicFontAnalyzer {
         )
     }
 
+    /**
+     * Every codepoint the font actually maps, for checking one string against the font that will
+     * draw it. A font can pass the Arabic letter census and still miss a specific character the
+     * translation uses, which is a blank box on the player's screen rather than a lint warning.
+     */
+    fun coveredCodePoints(bytes: ByteArray): Set<Int> = try {
+        mappedCodePoints(bytes)
+    } catch (failure: Exception) {
+        emptySet()
+    }
+
     fun rank(fonts: List<ArabicFontAssessment>): List<ArabicFontAssessment> =
         fonts.sortedWith(compareByDescending<ArabicFontAssessment> { it.coversShapedForms }
             .thenByDescending { it.suitableForArabic }

@@ -1532,3 +1532,12 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 832 tests / 0 failures / 0 errors / 45 skipped. New: `ArabicIntegrityGateTest` (11 tests) and four `TranslationQualityGateTest` cases pinning the wiring.
 - Not done yet, so it is not claimed: A4 glyph coverage per string and A5 shaping verification both need the chosen font's cmap and a render, and neither exists yet as a gate. Nothing here has been run on a real game; that comes after the gates are complete.
 - No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: stage 1 continued, glyph coverage per string (A4)
+
+- `ArabicFontAnalyzer.coveredCodePoints` exposes the font's cmap, and `ArabicIntegrityGate.glyphFindings` checks one string against it, reporting the missing codepoints. Whitespace and format characters (including the bidi isolates) are skipped: they are not glyphs, and no font maps them.
+- Why this is not the same as the existing font census: the census answers "does this font cover Arabic". This answers "does this font cover *this string*", which is the question that decides whether a player sees a blank box. A font can pass the census and still miss a character a translation happens to use.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 836 tests / 0 failures / 0 errors / 45 skipped. New: three `ArabicIntegrityGateTest` cases and one `ArabicFontAnalyzerTest` case that pins the cmap exposure against the existing synthetic font fixture.
+- Not wired yet, stated so it is not read as shipped: no production path calls `glyphFindings` today. The write sites translate strings without holding the chosen font's bytes; wiring it belongs at font selection time, where the string and the font are both known, and that is the next commit rather than a claim now.
+- A5, shaping verification, is a render check by nature: the standard itself asks for a rendered comparison against the isolated-form render. That belongs with the in-build proof layer (D1/D2), not with string lints, and it needs the emulator evidence the repo already produces for the Unity path. Not started.
+- No merge to main, no Release, no history rewrite.

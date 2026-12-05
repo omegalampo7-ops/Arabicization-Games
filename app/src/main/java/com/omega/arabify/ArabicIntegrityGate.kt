@@ -85,6 +85,33 @@ internal object ArabicIntegrityGate {
         return findings
     }
 
+    /**
+     * A4: every character the string needs, the font can draw. Whitespace, bidi controls and other
+     * format characters are skipped: they are not glyphs and no font maps them.
+     */
+    fun glyphFindings(text: String, covered: Set<Int>): List<Finding> {
+        val missing = text.codePoints()
+            .filter { cp -> !isFormatting(cp) && cp !in covered }
+            .distinct()
+            .sorted()
+            .toArray()
+        if (missing.isEmpty()) return emptyList()
+        return listOf(
+            Finding(
+                "glyph_missing",
+                Severity.REJECT,
+                missing.joinToString(" ") { "U+%04X".format(it) },
+            ),
+        )
+    }
+
+    /** Checks one string against one font's cmap. */
+    fun glyphFindings(text: String, fontBytes: ByteArray): List<Finding> =
+        glyphFindings(text, ArabicFontAnalyzer.coveredCodePoints(fontBytes))
+
+    private fun isFormatting(cp: Int): Boolean =
+        Character.isWhitespace(cp) || Character.getType(cp) == Character.FORMAT.toInt()
+
     /** Every gate that can be decided from the string alone. */
     fun findings(text: String): List<Finding> = bidiFindings(text) + reversalFindings(text)
 

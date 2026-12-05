@@ -89,4 +89,26 @@ class ArabicIntegrityGateTest {
 
         assertTrue(restored, restored.contains("%d") && !restored.contains(fsi))
     }
+
+    @Test
+    fun `a character the font cannot draw is rejected with its codepoint`() {
+        val covered = setOf(0x0627, 0x0621)   // alef and hamza only
+
+        val findings = ArabicIntegrityGate.glyphFindings("ماء", covered)
+
+        assertEquals(listOf("glyph_missing"), findings.map { it.check })
+        assertEquals("U+0645", findings.single().detail)
+    }
+
+    @Test
+    fun `formatting characters are not glyphs`() {
+        val covered = setOf(0x0627)
+
+        assertTrue(ArabicIntegrityGate.glyphFindings("ا${fsi} $pdi", covered).isEmpty())
+    }
+
+    @Test
+    fun `a string the font covers passes`() {
+        assertTrue(ArabicIntegrityGate.glyphFindings("اب", setOf(0x0627, 0x0628)).isEmpty())
+    }
 }
