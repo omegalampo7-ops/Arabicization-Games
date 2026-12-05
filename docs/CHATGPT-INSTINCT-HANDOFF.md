@@ -1797,3 +1797,23 @@ Report counters: `AssetTextTransformer.Result` now carries `flagReasons`, and th
 Build fix, not mine: commit `07c5bea` (the other side's CLDR negative-magnitude change) did not compile on this tree. `Math.floorMod(n, 100)` resolves to the `(long, int)` overload and returns an `Int`, so `mod != 0L` fails. Fixed by passing `100L`, which is the intent of that code. Whoever wrote it should know the pushed commit does not build.
 
 Local suite at this commit: 133 suites, 985 tests, 0 failures, 0 errors, 45 skipped.
+
+## Line height from the font, and a standard that disagrees with a decision
+
+`ArabicFontMetrics` reads the font file and answers the line-height question from the font itself instead of a ratio someone picked.
+
+The governing sample is أ (alef with hamza), never ا. In Zain, أ reaches 1.024 em above the baseline where plain alef reaches 0.716, so a line measured on ا is a line that clips the marks above it. `GOVERNING_SAMPLE` is pinned to `\u0623` by a test, so the constant cannot drift back to bare alef.
+
+A font carries two answers, and they are different questions:
+- `Basis.CLIP`: `usWinAscent + usWinDescent` from OS/2, the bound the font declares so no glyph and no stacked mark leaves the line box. Nothing clips at this height.
+- `Basis.TYPOGRAPHIC`: `ascender - descender` from hhea, the spacing the designer intended between baselines.
+
+Measured on the fonts this repo ships: Amiri is 2.76 em by the clipping bound (upem 1000, win 1850/910) and 1.758 em by the typographic one (hhea 1124/-634). Vazirmatn is 1.4258 em by the clipping bound (upem 2048, win 1950/970) and 1.5625 em by the typographic one (hhea 2100/-1100). The two bases disagree in both directions, which is why the basis is an argument on the function rather than a constant inside it: Amiri's win metrics reserve room for fully vocalized naskh, and using them for ordinary UI text spaces lines 57% wider than the designer asked for.
+
+`requiredLineHeight(bytes, heavyTashkeel, basis)` returns `max(floor, font ratio)`. The fixed numbers in `ArabicTypographyLimits` (1.75, 1.9 with heavy tashkeel) stay as the floor, so the font can raise the answer but never lower it, and Vazirmatn under either basis ends up at the floor. When no font is available the function returns null rather than the floor alone, so a caller can tell "the font says 1.75" from "we could not look".
+
+Not wired into the localizers: this is a module with tests. Nothing in the asset path calls it yet, and no gate reports from it.
+
+CLDR tension, recorded and not resolved: CLDR for `ar-EG` defaults to Arabic-Indic digits (٠١٢٣), and this product's explicit decision is Western digits as the default with a per-game setting. The decision is the user's and stands; this note exists so nobody later "fixes" the pipeline toward CLDR thinking it was an oversight. The standard's default is Eastern, the product's default is Western, and the difference is deliberate. Note also that the conversion itself is locale-independent (`ArabicDigitStorageTest` runs it under ar, ar-EG and en-US and gets the same output), so no locale formatter can quietly reintroduce the CLDR default.
+
+Local suite at this commit: 153 suites, 991 tests, 0 failures, 0 errors, 45 skipped.
