@@ -65,4 +65,10 @@ class ArabicPluralGateTest {
     fun `many may match few without a finding because both take the plural`() {
         assertTrue(ArabicPluralGate.findings(forms(many = "عملات")).isEmpty())
     }
+
+    @Test
+    fun aCatalogueMissingACategoryIsRejected() {
+        assertEquals(listOf("two", "few"), ArabicPluralGate.missingQuantities(listOf("zero", "one", "many", "other")))
+        assertTrue(ArabicPluralGate.missingQuantities(ArabicPluralGate.REQUIRED_QUANTITIES).isEmpty())
+    }
 }
