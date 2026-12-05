@@ -10,8 +10,9 @@ package com.omega.arabify
  */
 object ArabicSubtitleGate {
 
-    const val MAX_CHARS_PER_LINE = 42
-    const val MAX_LINES_PER_CUE = 2
+    /** Read from the one place that holds the layout numbers, not re-declared here. */
+    const val MAX_CHARS_PER_LINE = ArabicTypographyLimits.SUBTITLE_CHARS_PER_LINE
+    const val MAX_LINES_PER_CUE = ArabicTypographyLimits.SUBTITLE_LINES_PER_CUE
 
     data class Problem(val code: String, val detail: String)
 
