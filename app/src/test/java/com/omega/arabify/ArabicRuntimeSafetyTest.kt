@@ -34,4 +34,16 @@ class ArabicRuntimeSafetyTest {
     fun oneUnnumberedSpecifierIsFine() {
         assertTrue(ArabicRuntimeSafety.check("لديك %s رسائل").isEmpty())
     }
+
+    @Test
+    fun addedDiacriticsAreReported() {
+        val codes = ArabicRuntimeSafety.checkTashkeel("مرحبا بك", "مَرْحَبًا بِك").map { it.code }
+
+        assertEquals(listOf("automatic_tashkeel"), codes)
+    }
+
+    @Test
+    fun tashkeelThatTheSourceCarriesPasses() {
+        assertTrue(ArabicRuntimeSafety.checkTashkeel("مَرْحَبًا", "مَرْحَبًا بك").isEmpty())
+    }
 }

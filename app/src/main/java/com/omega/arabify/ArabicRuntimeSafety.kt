@@ -23,6 +23,27 @@ object ArabicRuntimeSafety {
 
     fun hasRuntimeSlot(text: String): Boolean = RUNTIME_SLOT.containsMatchIn(text)
 
+    /** Diacritic marks, including the Quranic range that a careless model sometimes emits. */
+    fun diacriticCount(text: String): Int = text.count { isDiacritic(it) }
+
+    /**
+     * A21: diacritics are never added automatically. What the source carries, or what the glossary says, is
+     * the only tashkeel allowed through; a translation with more marks than its source had them added.
+     */
+    fun checkTashkeel(source: String, translated: String): List<Finding> {
+        val sourceMarks = diacriticCount(source)
+        val translatedMarks = diacriticCount(translated)
+        if (translatedMarks > sourceMarks) {
+            return listOf(
+                Finding(
+                    "automatic_tashkeel",
+                    "$translatedMarks marks in the output for $sourceMarks in the source",
+                ),
+            )
+        }
+        return emptyList()
+    }
+
     fun check(text: String): List<Finding> {
         val findings = mutableListOf<Finding>()
 
