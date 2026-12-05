@@ -2113,3 +2113,24 @@ ALECSO's draft standardized Arabic glossary of video game terminology,
 https://n.alecso.org/en/n/4233-alecso-discusses-the-draft-standardized-arabic-glossary-of-video-game-terminology
 It is a draft still under review, not a final glossary, so it can support a candidate; it
 cannot settle one.
+
+## Stage: KSAA esports dictionary as a game-term candidate source
+
+Relayed by the main agent on 2026-12-05 14:26, from the terminology scout.
+
+Resource: the King Salman academy esports glossary, https://forzagreen.github.io/arabterm/ksaa_esports/
+(it lists Arabic terms for Aggro, clutch, goated, gank, with definitions). The link was opened and
+resolves to a page titled (Arabic) "معجم مصطلحات الرياضات الإلكترونية (مجمع الملك سلمان) — arabterm".
+
+How it is used: as a **candidate** source for game-domain terms, which makes it stronger than a
+generic terminology reference for this domain. It does not make its entries approved.
+
+Rules for anything taken from it:
+- each entry carries its own source status, per entry, not per dictionary;
+- gameplay and community context review is required before any entry is auto-approved;
+- its individual definitions are not vetted for gameplay context, so a definition matching is not
+  evidence that the term means the same thing in a given game.
+
+This is the same approval bar as the previous stage: definition, context or attested use, documented
+source, review. This source supplies the definition and a documented source; the context and the
+review still have to come from the game.
