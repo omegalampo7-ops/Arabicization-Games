@@ -1865,3 +1865,24 @@ Local suite at this commit: 159 suites, 1018 tests, 0 failures, 0 errors, 45 ski
 Still not wired, and stated as such: `ArabicTypographyLimits.letterSpacingVerdict`/`hyphenationVerdict` (a layout property, and nothing in the text pipeline carries a letter-spacing or hyphens value yet), `ArabicFontLicenseAudit` (the font merge step does not call it), `ArabicFontTextCoverage`, `ArabicWrapBreak`, `ArabicEngineShaping`.
 
 Local suite at this commit: 160 suites, 1021 tests, 0 failures, 0 errors, 45 skipped.
+
+## The licence gate at the merge, and what a blocked font says
+
+`ArabicFontLicenseAudit` is now called by the font merge step of the gettext localizer, and a merge whose licence cannot be read is refused instead of shipped. Merging is a modification of two fonts, so both licences have to be in hand: the game's own font, whose outline is the base of the merged copy, and the Arabic font whose glyphs go in. Each can come from the catalogue (`fonts/licenses/OFL-*.txt`, reached through the new `AdapterRuntimeDeps.fontLicenseText`, which the activity fills from the app's own assets) or, for the game's font, from a sidecar inside the game: `<name>-OFL.txt`, `<name>-LICENSE.txt`, `OFL-<name>.txt`, `OFL.txt` or `LICENSE.txt` in the same directory as the font. A blocked merge names the font and says why, and the localizer fails with that reason rather than writing a modified font it cannot licence.
+
+The two lines below are printed by the passing tests in `ArabicFontMergeLicenceTest`, not written by hand:
+
+- blocked: `تعذر توفير خط عربي للعبة (tajawal.ttf غير قابل للدمج). تم منع دمج Noto Naskh Arabic في tajawal.ttf: no licence text for Tajawal; a merged font may not ship until the licence is read`
+- sidecar-cleared: `تم دمج 239 رمزاً عربياً من Noto Naskh Arabic لدور ui في نسخة من tajawal.ttf (OFL-1.1). merged=[assets/fonts/tajawal-Ar.ttf]`
+
+Two things the fixture taught us, both worth keeping:
+
+**`FontSelector` picks Noto Naskh Arabic for Tajawal, not Amiri.** The first fixture assumed Amiri and could not reach the merge branch at all: with a catalogue licence for the wrong font the gate blocked on the font that was actually picked. A licence must be keyed by the pick, and the tests read `fonts/licenses/OFL-<family>.txt` for whatever font the selector returns.
+
+**Six existing tests went red when the gate landed, and that was the gate working.** `AdapterExtractTest` and `GettextPoLocalizerTest` localise fixture games whose own font is a synthetic `TinyFont` double with no licence anywhere. The fixture archives now carry a labelled `assets/fonts/OFL.txt` stating that the fixture fonts are test doubles and no third-party licence applies to them, which is the honest way to exercise the sidecar path without claiming a licence we never read. That file is a fixture, not a licence for any real typeface.
+
+The limit stated earlier still holds: this reads the licence files this repo ships, not the upstream owner's file for each font, and it answers `license_unverified` for any font whose text it is not given.
+
+**Not covered yet, and stated as such:** three other places call `FontMerger.mergeArabicInto` and none of them is gated: `LocaleSlotLocalizer` (the slot path), `Godot3GdscMemberLocalizer`, and `UnityFontCoverageApkLocalizer`. The gate landed first in the gettext path because that is where the fixture could prove it fires end to end.
+
+Local suite at this commit: 161 suites, 1026 tests, 0 failures, 0 errors, 45 skipped.
