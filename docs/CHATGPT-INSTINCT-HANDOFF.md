@@ -1993,3 +1993,7 @@ Four tests go through `AssetTextTransformer.transform`: a line that needs no oth
 One existing test changed meaning, and that is the point: `aCleanTranslationCarriesNoFlags` used "You have 3 lives" as its clean sample, which the gate now flags for exactly the reason it exists. The sample is now a line with no second person and no count.
 
 **Not yet covered:** the gettext/PO path does not pass `variantFormsAvailable` from `msgid_plural` yet, Unity Smart Strings has no plural-form handling (the scout's claim that the runtime may not pick the locale table is unverified, so it is not assumed either way), and Godot's binary `.translation` format cannot carry the forms at all, so a numeric line written through it needs flagging — pending the source check recorded above.
+
+## Glossary matching by lemma, not by string (queued, not built)
+
+Terminology matching has to respect inflection: a lemma with its part of speech and context, not a literal search/replace, while still protecting placeholders and button labels. A term that is new or missing from the glossary stays a candidate for that game's own review list rather than being silently invented. Queued from the terminology scout; nothing is built yet.
