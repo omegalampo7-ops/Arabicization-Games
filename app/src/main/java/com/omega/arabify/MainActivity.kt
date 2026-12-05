@@ -403,7 +403,7 @@ private fun ArabifyApp(context: Context) {
     try {
      val report=withContext(Dispatchers.IO) {
       val inputs=listOf(File(splitApp.apkPath))+splitApp.splitApkPaths.map { File(it) }
-      val (setReport,signed)=SplitApkSetLocalizer.localizeAndSignSet(context,inputs,workDir,offlineTranslator,godotFonts={ f -> context.assets.open(f.assetPath).use { it.readBytes() } }) { done,total ->
+      val (setReport,signed)=SplitApkSetLocalizer.localizeAndSignSet(context,inputs,workDir,offlineTranslator,godotFonts={ f -> context.assets.open(f.assetPath).use { it.readBytes() } },godotFontLicences={ f -> runCatching { context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() }) { done,total ->
        if(assetJob?.isActive==true) scope.launch {
         if(assetJob?.isActive==true) assetProgress=done to total
        }

@@ -24,6 +24,8 @@ internal object Godot3GdscMemberLocalizer {
         inputApk: File,
         outputApk: File,
         fontBytes: ((SelectableFont) -> ByteArray)?,
+        /** The catalogue licence text for a bundled font; without it a merge is refused rather than assumed. */
+        fontLicenseText: ((SelectableFont) -> String?)? = null,
         spaceProbe: (File) -> Long = { it.usableSpace },
         tx: suspend (String) -> String,
     ): Pair<AssetLocalizationReport, Stats>? {
@@ -74,8 +76,23 @@ internal object Godot3GdscMemberLocalizer {
                             if (profile.hasArabicCore) continue
                             val role = FontSelector.inferRole(profile, e.name)
                             val choice = FontSelector.selectForMerge(profile, role) { f -> FontAnalyzer.analyze(fontBytes(f)) }
-                            val merged = FontMerger.mergeArabicInto(game, fontBytes(choice.font))
-                            replacements[e.name] = File(temp, "f${fonts++}.ttf").also { it.writeBytes(merged.fontBytes) }
+                            // A merge modifies both fonts, so both licences have to be in hand. The game font's may
+                            // sit next to it inside the game; the catalogue font's comes from the catalogue.
+                            val blocking = FontMergeLicence.blocking(
+                                gameLicence = FontMergeLicence.sidecar(
+                                    zip, e.name.substringBeforeLast('/', "") + "/", e.name.substringAfterLast('/'),
+                                ),
+                                gameFamily = profile.familyName,
+                                sourceLicence = fontLicenseText?.invoke(choice.font),
+                                sourceFamily = choice.font.family,
+                                mergedFamily = profile.familyName,
+                            )
+                            if (blocking != null) {
+                                notes += "تم منع دمج ${choice.font.family} في ${e.name}: ${blocking.detail}"
+                            } else {
+                                val merged = FontMerger.mergeArabicInto(game, fontBytes(choice.font))
+                                replacements[e.name] = File(temp, "f${fonts++}.ttf").also { it.writeBytes(merged.fontBytes) }
+                            }
                         } catch (ex: Exception) {
                             notes += "تعذر دمج الحروف العربية في ${e.name}: ${ex.message ?: "سبب غير معروف"}"
                         }
