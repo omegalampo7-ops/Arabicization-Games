@@ -1751,3 +1751,14 @@ Omission and hallucination are separate codes on purpose: one is a line the play
 `ArabicRuntimeSafety.checkTashkeel(source, translated)` is A21: diacritics are never added automatically, so more marks in the output than the source carried is `automatic_tashkeel`. Tashkeel the source or the glossary supplies passes through untouched.
 
 Local suite at this commit: 133 suites, 944 tests, 0 failures, 0 errors, 45 skipped.
+
+## A19 and A20: glossary forms and file-level consistency
+
+`ArabicGlossaryConsistency.checkFile(entries, terms)` takes the whole file, because the second failure it catches cannot be seen one string at a time.
+
+- A19: a term has one preferred form and a set of allowed forms. A translation that uses an allowed form passes; one that uses a form the glossary never lists is `A19_term_form_not_allowed`, naming the key.
+- A20: the same term rendered two different permitted ways inside one file is `A20_term_inconsistent` on the file, and the report names every variant with the keys that used it.
+
+Not done, and not claimed: A18 asks for measured text width instead of a prompt instruction. ARABIFY has no text measurement (no font metrics rendering in the pipeline), so the length checks that exist compare character counts, and they say so.
+
+Local suite at this commit: 133 suites, 948 tests, 0 failures, 0 errors, 45 skipped.
