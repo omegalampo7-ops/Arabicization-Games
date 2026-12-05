@@ -290,6 +290,8 @@ internal object GettextPoLocalizer {
                 sourceLicence = fonts.licenseText(pick.font),
                 sourceFamily = pick.font.family,
                 mergedFamily = profile.familyName,
+                // Local, owner-run build: the result goes back to whoever owns the game.
+                authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
             )
             if (blocking != null) {
                 reasons.add("تم منع دمج ${pick.font.family} في $assetName: ${blocking.detail}")

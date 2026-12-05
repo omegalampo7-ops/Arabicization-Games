@@ -69,17 +69,77 @@ internal object FontMergeLicence {
      * font keeps. A missing licence is `license_unverified`, which blocks: the alternative is shipping a modified
      * font nobody has the right to distribute.
      */
+    /**
+     * Who the build is for. A merge of a font with no readable licence is allowed only for the game's own owner,
+     * whose authority covers a modified build of their own product, and only when nothing is redistributed by us.
+     * Anything unclear refuses: an unknown licence is not a permissive one.
+     */
+    enum class Authority {
+        /** The owner's own build, handed to the owner, not published by us. */
+        OWNER_LOCAL_BUILD,
+
+        /** The result leaves our hands: published, shared, or shipped to anyone but the owner. */
+        DISTRIBUTED_BUILD,
+
+        /** Nobody established who receives it. */
+        UNCLEAR,
+    }
+
+    /** Phrases that forbid a modified copy outright. A licence that says this is refused whatever the authority. */
+    private val forbidsDerivatives = Regex(
+        "(?i)no derivative|derivative works? (are|is) not permitted|may not be modified|must not be modified|" +
+            "without modification only|no modifications",
+    )
+
+    fun forbidsDerivativeWorks(licenceText: String?): Boolean =
+        licenceText != null && forbidsDerivatives.containsMatchIn(licenceText)
+
     fun blocking(
         gameLicence: String?,
         gameFamily: String,
         sourceLicence: String?,
         sourceFamily: String,
         mergedFamily: String,
-    ): ArabicFontLicenseAudit.Finding? = listOf(
-        ArabicFontLicenseAudit.assess(gameLicence, gameFamily, mergedFamily),
-        // The glyph source keeps its name only if the merged font is not named after it, which it is not.
-        ArabicFontLicenseAudit.assess(sourceLicence, sourceFamily, mergedFamily),
-    ).flatten().firstOrNull {
-        it.severity == ArabicFontLicenseAudit.Severity.REJECT || it.code == "license_unverified"
+        authority: Authority,
+    ): ArabicFontLicenseAudit.Finding? {
+        fun refusing(findings: List<ArabicFontLicenseAudit.Finding>) = findings.firstOrNull {
+            it.severity == ArabicFontLicenseAudit.Severity.REJECT || it.code == "license_unverified"
+        }
+
+        // The glyph source must always be licensed: those are the glyphs being copied in.
+        refusing(ArabicFontLicenseAudit.assess(sourceLicence, sourceFamily, mergedFamily))?.let { return it }
+
+        if (gameLicence != null) {
+            if (forbidsDerivativeWorks(gameLicence)) {
+                return ArabicFontLicenseAudit.Finding(
+                    "font_licence_forbids_derivatives",
+                    ArabicFontLicenseAudit.Severity.REJECT,
+                    "the licence for '$gameFamily' forbids derivative works",
+                )
+            }
+            return refusing(ArabicFontLicenseAudit.assess(gameLicence, gameFamily, mergedFamily))
+        }
+
+        return when (authority) {
+            Authority.OWNER_LOCAL_BUILD -> null
+            Authority.DISTRIBUTED_BUILD -> ArabicFontLicenseAudit.Finding(
+                "license_unverified",
+                ArabicFontLicenseAudit.Severity.REJECT,
+                "no licence text for $gameFamily and the build is distributed, so the merge may not ship",
+            )
+            Authority.UNCLEAR -> ArabicFontLicenseAudit.Finding(
+                "license_unverified",
+                ArabicFontLicenseAudit.Severity.REJECT,
+                "no licence text for $gameFamily and who receives this build is unclear",
+            )
+        }
+    }
+
+    /** What the report says about the game font's licence, so a client sees what the merge rested on. */
+    fun status(gameLicence: String?, gameFamily: String, authority: Authority): String = when {
+        gameLicence != null -> "game font licence read: $gameFamily"
+        authority == Authority.OWNER_LOCAL_BUILD ->
+            "no licence text for $gameFamily; merged on the owner's authority for the owner's own build, not redistributed"
+        else -> "no licence text for $gameFamily; merge refused"
     }
 }

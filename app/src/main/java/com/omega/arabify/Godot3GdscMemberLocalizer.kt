@@ -86,6 +86,7 @@ internal object Godot3GdscMemberLocalizer {
                                 sourceLicence = fontLicenseText?.invoke(choice.font),
                                 sourceFamily = choice.font.family,
                                 mergedFamily = profile.familyName,
+                                authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
                             )
                             if (blocking != null) {
                                 notes += "تم منع دمج ${choice.font.family} في ${e.name}: ${blocking.detail}"

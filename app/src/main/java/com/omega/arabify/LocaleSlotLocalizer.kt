@@ -247,6 +247,9 @@ internal object LocaleSlotLocalizer {
                                     sourceLicence = fonts.licenseText(choice.font),
                                     sourceFamily = choice.font.family,
                                     mergedFamily = profile.familyName,
+                                    // ARABIFY runs on the owner's device against the owner's own APK and hands the
+                                    // result back to them; nothing is published by us.
+                                    authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
                                 )
                                 if (blocking != null) {
                                     fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تم منع دمج ${choice.font.family} فيه: ${blocking.detail}"
