@@ -1918,3 +1918,15 @@ The line below is printed by `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand`
 Two tests, one each way: `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand` uses a fixture icon font with no Arabic at all and asserts the flag; `keepsTheIconFontWithoutFlaggingWhenItDrawsTheArabicThePackageNeeds` uses an icon font that maps the presentation forms the pre-shaper emits but no base Arabic letters, so the merge is still attempted and still refused, and asserts no flag. `TinyFont.build` grew an optional `extraCmap` so a fixture can map the codepoints a test needs onto its existing glyphs.
 
 Local suite at this commit: 161 suites, 1028 tests, 0 failures, 0 errors, 45 skipped.
+
+## The Godot 3 merge, gated
+
+`Godot3GdscMemberLocalizer` merges Arabic glyphs into a Godot 3 game's bundled TTFs. It now takes `fontLicenseText` and applies `FontMergeLicence` before every merge, so the game font's licence (from a sidecar next to it) and the catalogue font's licence both have to be in hand. A refused merge keeps the game's own font and records the reason in `Stats.fontNotes` instead of merging. The split-set path (`SplitApkSetLocalizer.localizeAndSignSet`) passes `godotFontLicences` through from the activity, which reads the bundled `fonts/licenses/OFL-*.txt`.
+
+The line below is printed by `refusesToMergeIntoABundledTtfWhenNoLicenceIsInHand`, which goes through `Godot3GdscMemberLocalizer.transform`:
+
+- Godot blocked: `تم منع دمج Noto Naskh Arabic في assets/fonts/game.ttf: no licence text for fontello; a merged font may not ship until the licence is read`
+
+**Still ungated:** `UnityFontCoverageApkLocalizer`, the last merge site.
+
+Local suite at this commit: 161 suites, 1029 tests, 0 failures, 0 errors, 45 skipped.
