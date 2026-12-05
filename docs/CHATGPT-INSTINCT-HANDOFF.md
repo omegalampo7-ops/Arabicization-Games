@@ -1605,3 +1605,16 @@ Local suite at this commit: 130 suites, 866 tests, 0 failures, 0 errors, 45 skip
 It is also a test: `ArabicCaseLintTest.ourOwnSourcesHaveNoCaseTransformOnArabic` scans `src/main/java/com/omega/arabify` and fails if one appears, so the rule holds for our own code rather than for a rulebook nobody runs. At this commit there are none.
 
 Local suite at this commit: 131 suites, 870 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 4, part 1: A8 untranslated and A9 transliteration
+
+`ArabicCoverageGate` reports two coverage failures:
+
+- A8: a string with Latin letters and no Arabic letters, above the 80% share the standard names, is reported as untranslated. A string made only of terms the game chose to keep in Latin (brands, engine names) is a decision, not a miss, so those pass when passed in `keepLatin`.
+- A9: Latin runs of three letters or more inside a string that also has Arabic. That is the machine-translation failure mode the standard calls out: a word left in English, or a name that should have been transliterated. Whitelisted terms, placeholders, URLs and file paths are stripped before the scan, so `%1$s`, `/sdcard/game.json` and `FIFA` do not raise anything.
+
+Both report; neither edits, because transliteration versus a kept Latin name is a per-game policy call.
+
+Not wired yet: the next step is to run A8 inside `TranslationQualityGate` so a fully Latin output is rejected instead of shipped, and to surface A9 counts in the report. It is not wired at this commit, and saying otherwise would be wrong.
+
+Local suite at this commit: 132 suites, 877 tests, 0 failures, 0 errors, 45 skipped.
