@@ -1958,3 +1958,9 @@ So this is an open item, not a claim: no reader in the pipeline is known to be `
 `ArabicPluralCategory` computes Arabic's six categories and the gettext form index from the CLDR rules, written out in the file, because a widely used library's Arabic table has been wrong in the `many`/`other` columns and a gate that trusted it would clear the lines it exists to catch. The tests pin the numbers by value: 0 zero, 1 one, 2 two, 3..10 few, 11..99 many, 100 and 101 other, 103 few again, 111 many, and the gettext indices 0..5 with 11 at 4 and 100/101 at 5.
 
 **This is a module with tests and no caller yet.** The plural/gender gate that uses it, its wiring into the placeholder gate's path, and the reason names it reports are the next step.
+
+## Queued, from the terminology scout (do not lose these)
+
+**Dialect data, if it ever enters.** Two different dialects' forms must never be merged into one row. A dialect column, a source column and a needs-review column are required fields on any such data, not optional ones, because a row that does not say which dialect it is in cannot be checked or corrected later.
+
+**Locale settings are explicit, not an `ar` default.** Market, numeral system and calendar each get an explicit setting instead of one generic Arabic default, with fixtures that check the rendered form rather than the setting. Omega has recorded no decision about which numerals the app should display, so this is a setting to be chosen and shown, not a default to be assumed silently.
