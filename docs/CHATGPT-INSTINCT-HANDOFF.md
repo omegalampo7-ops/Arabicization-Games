@@ -2247,3 +2247,17 @@ Relayed by the main agent on 2026-12-05 14:41.
 
 These sit alongside the existing rules: glossary approval needs definition, context, source and review; dialect
 rows never mix two dialects; and a term that is missing stays a candidate for the game's own review.
+
+## Stage: parked - per-line strategy for profanity and sensitive language
+
+Relayed by the main agent on 2026-12-05 14:56. **Parked on purpose** until the shaping work is done; nothing
+below is implemented, and none of it should be built before then.
+
+The requirement: profanity and sensitive language need a per-line strategy record, not one global setting. The
+strategies are euphemism, taboo-to-non-taboo substitution, deletion, or direct transfer. The reason it matters
+is a 2026 study of the Arabic localisation of The Witcher III showing that deletion can leave narrative gaps and
+mismatch between audio and subtitles. Source (checked, resolves to the article):
+https://www.nature.com/articles/s41599-026-08161-4
+
+Practically, when this is built: if the pipeline ever deletes a line, it must record that it did, and the QA pass
+must check that the surrounding lines still make sense and that anything spoken still matches what is written.
