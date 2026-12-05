@@ -33,6 +33,13 @@ object ArabicStyleLint {
 
     data class DigitConversion(val text: String, val runsConverted: Int)
 
+    /** Trailing spaces and tabs, never line breaks: a newline at the end of a string is layout. */
+    private fun trimTrailingSpaces(text: String): String {
+        var end = text.length
+        while (end > 0 && (text[end - 1] == ' ' || text[end - 1] == '\t')) end--
+        return text.substring(0, end)
+    }
+
     /** A neighbour is prose when it is Arabic, a space, or ordinary punctuation - never a code character. */
     private fun isProseNeighbour(c: Char): Boolean =
         !NON_PROSE_NEIGHBOURS.contains(c) && !(c in 'A'..'Z') && !(c in 'a'..'z')
@@ -89,9 +96,14 @@ object ArabicStyleLint {
         "مش", "عايز", "عاوز", "بقى", "كده", "عشان", "بتاع", "حاجة", "إيه", "لسه", "دلوقتي", "خالص",
     )
 
+    /**
+     * A logical Arabic letter (0600-06FF and the supplementary blocks). Presentation forms
+     * (FB50-FDFF, FE70-FEFF) are compatibility codepoints and are deliberately not counted as Arabic:
+     * they are what a broken pipeline writes instead of logical text, and the integrity gate rejects them.
+     */
     fun isArabicLetter(c: Char): Boolean =
         c in '\u0620'..'\u064A' || c in '\u066E'..'\u06D3' || c in '\u06FA'..'\u06FF' ||
-            c in '\u0750'..'\u077F' || c in '\uFB50'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
+            c in '\u0750'..'\u077F'
 
     private fun isWesternDigit(c: Char): Boolean = c in '0'..'9'
 
@@ -202,10 +214,12 @@ object ArabicStyleLint {
             }
         }
 
-        // B9: trailing punctuation.
-        if (text.isNotEmpty() && text.last().isWhitespace()) {
-            text = text.trimEnd()
-            findings += Finding("B9_trailing_space", Severity.FIXED, "trimmed trailing whitespace")
+        // B9: trailing punctuation. Only spaces and tabs are trimmed: a line break at the end of a string
+        // is layout, and the wrapping pass needs it, so it is protected the same way a placeholder is.
+        val withoutTrailingSpaces = trimTrailingSpaces(text)
+        if (withoutTrailingSpaces != text) {
+            text = withoutTrailingSpaces
+            findings += Finding("B9_trailing_space", Severity.FIXED, "trimmed trailing spaces")
         }
         if (text.endsWith(",") || text.endsWith(";")) {
             findings += Finding("B9_trailing_punctuation", Severity.WARN, "ends with a comma or semicolon")

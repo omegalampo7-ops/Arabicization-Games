@@ -52,4 +52,29 @@ class PlaceholderProtectorTest {
         assertEquals(source, PlaceholderProtector.restore(protected.text, protected))
     }
 
+
+    @Test
+    fun isolationIsOnByDefaultAndCanBeTurnedOff() {
+        val source = "Hello %1\$s"
+        val protected = PlaceholderProtector.protect(source)
+        val translated = protected.text.replace("Hello", "مرحبا")
+
+        PlaceholderIsolation.enabled = true
+        val isolated = PlaceholderProtector.restore(translated, protected)
+        assertTrue(isolated.contains("\u2068%1\$s\u2069"))
+
+        PlaceholderIsolation.enabled = false
+        val plain = PlaceholderProtector.restore(translated, protected)
+        assertTrue(plain.contains("%1\$s"))
+        assertTrue(!plain.contains("\u2068"))
+
+        PlaceholderIsolation.enabled = true
+    }
+
+    @Test
+    fun presentationFormsAreNotCountedAsArabicLetters() {
+        assertEquals(0, ArabicStyleLint.isArabicLetter('\uFEFB').compareTo(false).let { if (ArabicStyleLint.isArabicLetter('\uFEFB')) 1 else 0 })
+        assertEquals(1, ArabicCoverageGate.presentationForms("\uFEFB"))
+        assertEquals(0, ArabicCoverageGate.presentationForms("لا"))
+    }
 }

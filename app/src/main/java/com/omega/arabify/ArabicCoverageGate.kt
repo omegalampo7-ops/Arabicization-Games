@@ -32,6 +32,10 @@ object ArabicCoverageGate {
 
     fun arabicLetters(text: String): Int = text.count { ArabicStyleLint.isArabicLetter(it) }
 
+    /** Presentation forms (FB50-FDFF, FE70-FEFF): compatibility codepoints that must never be written. */
+    fun presentationForms(text: String): Int =
+        text.count { it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFF' }
+
     fun latinLetters(text: String): Int = text.count { it in 'A'..'Z' || it in 'a'..'z' }
 
     /**
