@@ -1038,6 +1038,7 @@ private fun ArabifyApp(context: Context) {
                 try {
                  UnityBundleDeepInspector.inspect(
                   input,inventory,context.cacheDir,
+                  availableScratchBytes=StoragePreflight.availableBytes(context,context.cacheDir),
                   onProgress={done,total -> if(unityDeepJob?.isActive==true) scope.launch {
                    if(unityDeepJob?.isActive==true) unityDeepProgress=done to total
                   }},
