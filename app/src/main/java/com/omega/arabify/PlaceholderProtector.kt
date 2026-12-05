@@ -50,10 +50,22 @@ internal object PlaceholderProtector {
         return ProtectedText(protected, tokens, markerPrefix)
     }
 
-    fun restore(translated: String, protectedText: ProtectedText): String {
+    /**
+     * Puts the placeholders back. With [isolateInArabic] each value is wrapped in FSI..PDI when the
+     * text around it is Arabic, so a player name, a count or a brand cannot drag the punctuation
+     * next to it to the wrong side of the line. Off by default: callers that render through a
+     * platform that already isolates stay byte-identical.
+     */
+    fun restore(translated: String, protectedText: ProtectedText, isolateInArabic: Boolean = false): String {
         var result = translated
         protectedText.markers.forEachIndexed { index, marker ->
-            result = result.replace(marker, protectedText.tokens[index])
+            val token = protectedText.tokens[index]
+            val replacement = if (isolateInArabic && ArabicIntegrityGate.containsArabic(result)) {
+                "${ArabicIntegrityGate.FSI}$token${ArabicIntegrityGate.PDI}"
+            } else {
+                token
+            }
+            result = result.replace(marker, replacement)
         }
         return result
     }

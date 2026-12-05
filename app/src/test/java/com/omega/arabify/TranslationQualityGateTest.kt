@@ -57,4 +57,36 @@ class TranslationQualityGateTest {
             TranslationQualityGate.review("Hello {player}", translated, protected.markers).reason
         )
     }
+
+    @Test
+    fun `an unbalanced isolate is rejected before the string is written`() {
+        assertEquals(
+            "bidi_unbalanced_isolate",
+            TranslationQualityGate.review("You have 3 coins.", "لديك \u20683 عملات.").reason,
+        )
+    }
+
+    @Test
+    fun `pre-shaped arabic is rejected because the renderer shapes it`() {
+        assertEquals(
+            "pre_shaped_forms",
+            TranslationQualityGate.review("No.", "\uFEFB.").reason,
+        )
+    }
+
+    @Test
+    fun `a suspected reversal is flagged but still accepted`() {
+        val result = TranslationQualityGate.review("Do you want to quit?", "؟هل تريد الخروج")
+
+        assertTrue(result.accepted)
+        assertEquals(listOf("suspected_reversal"), result.flags)
+    }
+
+    @Test
+    fun `clean arabic carries no flags`() {
+        val result = TranslationQualityGate.review("The door is locked.", "الباب مغلق.")
+
+        assertTrue(result.accepted)
+        assertTrue(result.flags.isEmpty())
+    }
 }

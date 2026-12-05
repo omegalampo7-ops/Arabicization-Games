@@ -2,7 +2,9 @@ package com.omega.arabify
 
 internal data class TranslationQualityResult(
     val accepted: Boolean,
-    val reason: String? = null
+    val reason: String? = null,
+    /** Accepted, but a human should look: the Arabic integrity checks that flagged rather than rejected. */
+    val flags: List<String> = emptyList()
 )
 
 /**
@@ -37,6 +39,10 @@ internal object TranslationQualityGate {
         if (translated.length > maxOf(1200, source.length * 4)) {
             return TranslationQualityResult(false, "unexpected_expansion")
         }
-        return TranslationQualityResult(true)
+        val integrity = ArabicIntegrityGate.findings(translated)
+        integrity.firstOrNull { it.severity == ArabicIntegrityGate.Severity.REJECT }?.let { finding ->
+            return TranslationQualityResult(false, finding.check)
+        }
+        return TranslationQualityResult(true, flags = integrity.map { it.check })
     }
 }
