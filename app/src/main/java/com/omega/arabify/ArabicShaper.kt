@@ -60,7 +60,7 @@ internal object ArabicShaper {
         0x10EF9, 0x10EF9,
     )
 
-    private fun isMark(c: Int): Boolean {
+    internal fun isArabicMark(c: Int): Boolean {
         var i = 0
         while (i < markRanges.size) {
             if (c in markRanges[i]..markRanges[i + 1]) return true
@@ -108,7 +108,7 @@ internal object ArabicShaper {
         var i = 0
         fun prevJoins(): Boolean {  // previous base letter in `cps` before i connects forward
             var k = i - 1
-            while (k >= 0 && (isMark(cps[k]) || isJoiner(cps[k]))) k--
+            while (k >= 0 && (isArabicMark(cps[k]) || isJoiner(cps[k]))) k--
             return k >= 0 && joinsNext(cps[k])
         }
         while (i < cps.size) {
@@ -124,7 +124,7 @@ internal object ArabicShaper {
             val f = forms.getValue(c)
             val before = prevJoins() && joinsPrev(c)
             var k = i + 1
-            while (k < cps.size && (isMark(cps[k]) || isJoiner(cps[k]))) k++
+            while (k < cps.size && (isArabicMark(cps[k]) || isJoiner(cps[k]))) k++
             val after = k < cps.size && joinsPrev(cps[k]) && joinsNext(c)
             val idx = when {
                 f.size == 1 -> 0
@@ -170,7 +170,7 @@ internal object ArabicShaper {
         // A mark comes before its base after the reversal; move each one after its base.
         var k = 0
         while (k < written - 1) {
-            if (isMark(out[k]) && !isMark(out[k + 1])) {
+            if (isArabicMark(out[k]) && !isArabicMark(out[k + 1])) {
                 val m = out[k]; out[k] = out[k + 1]; out[k + 1] = m; k += 2
             } else k++
         }

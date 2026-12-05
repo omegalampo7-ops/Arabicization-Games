@@ -2216,3 +2216,34 @@ Evidence (`MARKS-LINE`):
 - `extended_c=[fe8f, d803, def4]` - U+10EF4 now follows its shaped base letter instead of being cut in half.
 
 With this, the mark-coverage list can hold supplementary marks at all, which is what constraint 3 needed.
+
+## Stage: a wrapper can ask where a cluster may be cut
+
+`ArabicWrapBreak` could only report a word split after layout. `safeBreak(text, limit)` gives a caller the last
+position at or before the limit that does not split a grapheme cluster: not between a base letter and its mark,
+not inside a ZWJ/ZWNJ sequence, not between a surrogate pair, not before a variation selector. It returns 0 when
+nothing before the limit is safe, so a caller can overflow the line instead of breaking a cluster.
+
+Evidence (`CLUSTER-LINE`): `mark_cut=0` for "بَ" cut at 1; `zwj_cut=0` for a ZWJ sequence cut at 2;
+`surrogate_cut=1` for an emoji cut inside its pair; a plain boundary at 2 is left at 2.
+
+Deliberate limit: this decides where a cut is *safe*, not where a word ends. Word boundaries are the caller's,
+and nothing in the pipeline wraps text yet, so nothing calls it from the asset path.
+
+## Stage: NLP-scout constraints, recorded
+
+Relayed by the main agent on 2026-12-05 14:41.
+
+1. **Do not rely on raw NER for game entities.** SemEval-2025 EN->AR entity translation moved only 28.24 -> 29.29
+   with GPT-4o entity awareness, and Universal NER Arabic accuracy was 0.19. What works is an explicit, verified
+   game-specific glossary plus an explicit player/speaker role in the translation metadata: the glossary is the
+   gate, NER is a hint at most. https://aclanthology.org/2025.semeval-1.310.pdf
+2. **Dialect fidelity and fluency can move in opposite directions** (AlexandriaX 2026 context-aware Arabic
+   dialogue), and standard metrics miss the error types. A dialect-specific rubric applies only to dialogue that
+   actually carries dialect, never to formal MSA UI. https://aclanthology.org/2026.arabicnlp-sharedtasks.97/
+3. **Netflix Games internationalization requirements**: prefer neutral second-person Arabic where possible while
+   preserving meaning and space, and require context comments for variables.
+   https://partnerhelp.netflixstudios.com/hc/en-us/articles/4411631891859-Netflix-Games-Internationalization-Requirements
+
+These sit alongside the existing rules: glossary approval needs definition, context, source and review; dialect
+rows never mix two dialects; and a term that is missing stays a candidate for the game's own review.

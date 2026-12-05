@@ -63,4 +63,36 @@ internal object ArabicWrapBreak {
         while (end < line.length && isArabicLetter(line.codePointAt(end))) end += Character.charCount(line.codePointAt(end))
         return line.substring(0, end)
     }
+
+    /**
+     * The last position at or before [limit] where a line may be cut without splitting a grapheme cluster.
+     *
+     * Wrapping by character count is what produces the broken words above and worse: a cut between a base
+     * letter and its mark moves the mark onto whatever ends up first on the next line, a cut inside a ZWJ
+     * sequence separates the letters that were meant to join, and a cut between a surrogate pair leaves an
+     * unpaired half that renders as nothing. Positions are UTF-16 indices.
+     *
+     * Returns 0 when nothing before [limit] is a safe cut, so the caller can decide to overflow the line
+     * rather than break a cluster. It does not decide where words end: a caller that wants word boundaries
+     * combines this with its own word finder.
+     */
+    fun safeBreak(text: String, limit: Int): Int {
+        var at = minOf(limit, text.length)
+        while (at > 0 && !isClusterBoundary(text, at)) at--
+        return at
+    }
+
+    private fun isClusterBoundary(text: String, at: Int): Boolean {
+        if (at <= 0 || at >= text.length) return true
+        if (Character.isHighSurrogate(text[at - 1]) && Character.isLowSurrogate(text[at])) return false
+        val before = text.codePointBefore(at)
+        val after = text.codePointAt(at)
+        if (ArabicShaper.isArabicMark(after)) return false
+        if (after == ZWJ || after == ZWNJ || before == ZWJ) return false
+        if (after in 0xFE00..0xFE0F || after in 0xE0100..0xE01EF) return false
+        return true
+    }
+
+    private const val ZWJ = 0x200D
+    private const val ZWNJ = 0x200C
 }
