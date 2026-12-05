@@ -214,6 +214,20 @@ object ArabicStyleLint {
         return Result(text, findings)
     }
 
+    private val CASE_TRANSFORM_ON_ARABIC = Regex(
+        "\"([^\"\\\\]*[\\u0600-\\u06FF][^\"\\\\]*)\"\\s*\\.\\s*(uppercase|lowercase|toUpperCase|toLowerCase|capitalize)\\(",
+    )
+
+    /**
+     * B6: a case transform on a literal that already contains Arabic is a no-op guard. It looks like
+     * it does something to the string and does nothing, so a reviewer reading the code draws the wrong
+     * conclusion. Scanned on source text, because that is where the mistake is written.
+     */
+    fun findCaseTransformsOnArabicLiterals(source: String): List<Finding> =
+        CASE_TRANSFORM_ON_ARABIC.findAll(source).map { match ->
+            Finding("B6_case_transform_on_arabic", Severity.WARN, "case transform on an Arabic literal: ${match.groupValues[2]}")
+        }.toList()
+
     private fun previousSignificant(s: String, at: Int): Int? {
         var i = at - 1
         while (i >= 0 && s[i] == ' ') i--
