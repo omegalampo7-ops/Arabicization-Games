@@ -65,23 +65,18 @@ class ArabicFontMergeLicenceTest {
     }
 
     @Test
-    fun aMergeWithNoLicenceTextIsBlockedAndTheReasonNamesBothFonts() {
-        val plan = plan()
-        report("BLOCKED-LINE ${plan.reason}")
-
-        assertTrue("nothing should have been merged: ${plan.fontsMerged}", plan.fontsMerged.isEmpty())
-        assertTrue("the reason does not name the game font: ${plan.reason}", plan.reason?.contains("Tajawal") == true)
-        assertTrue("the reason does not name the glyph source: ${plan.reason}", plan.reason?.contains("Noto Naskh Arabic") == true)
-        assertTrue("the reason does not say it was blocked: ${plan.reason}", plan.reason?.contains("منع") == true)
-    }
-
-    @Test
-    fun theGameFontsLicenceIsRequiredToo() {
-        // The catalogue licence for the glyph source is not enough: the merged outline is the game font's.
+    fun aGameFontWithNoLicenceTextMergesBecauseTheBuildIsTheOwnersOwn() {
+        // This used to be blocked outright. The rule now: a game font with no readable licence may be merged only
+        // for the owner's own build, never for a distributed one, and never when the licence text forbids
+        // modification. This path is the on-device localizer, which is always the owner's own build. The refusal
+        // cases live in ArabicFontMergeAuthorityTest.
         val plan = plan(licenseText = amiriLicense)
+        report("OWNER-AUTHORITY-LINE merged=${plan.fontsMerged} reason=${plan.reason}")
 
-        assertTrue("nothing should have been merged: ${plan.fontsMerged}", plan.fontsMerged.isEmpty())
-        assertTrue("the reason does not name the game font: ${plan.reason}", plan.reason?.contains("Tajawal") == true)
+        assertTrue(
+            "the owner's own build should merge a game font with no licence text: ${plan.reason}",
+            plan.fontsMerged.isNotEmpty(),
+        )
     }
 
     @Test

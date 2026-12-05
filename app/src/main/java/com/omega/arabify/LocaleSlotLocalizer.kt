@@ -81,6 +81,8 @@ internal object LocaleSlotLocalizer {
          * and reads as nothing.
          */
         val unreadableArabic: String? = null,
+        /** What the merge rested on: the game font's licence status and the authority it was merged under. */
+        val fontLicenceStatus: String? = null,
     )
 
     private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
@@ -199,6 +201,7 @@ internal object LocaleSlotLocalizer {
             var fontEntryName: String? = null
             var fontBytes: ByteArray? = null
             var fontReason: String? = null
+            var fontLicenceStatus: String? = null
             // These two bundle conventions are read by libGDX-family text
             // stacks that have NO bidi algorithm: logical-order Arabic renders
             // reversed on screen (Unciv rendered خيارات as تارايخ even though
@@ -241,8 +244,11 @@ internal object LocaleSlotLocalizer {
                                 val choice = FontSelector.selectForMerge(profile, role) { f -> FontAnalyzer.analyze(fonts.fontBytes(f)) }
                                 // A merge modifies both fonts, so both licences must be in hand. The game font's may
                                 // sit next to it inside the game; the catalogue font's comes from the catalogue.
+                                val gameLicence = FontMergeLicence.sidecar(
+                                    zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/'), profile.familyName,
+                                )
                                 val blocking = FontMergeLicence.blocking(
-                                    gameLicence = FontMergeLicence.sidecar(zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/'), profile.familyName),
+                                    gameLicence = gameLicence,
                                     gameFamily = profile.familyName,
                                     sourceLicence = fonts.licenseText(choice.font),
                                     sourceFamily = choice.font.family,
@@ -250,6 +256,9 @@ internal object LocaleSlotLocalizer {
                                     // ARABIFY runs on the owner's device against the owner's own APK and hands the
                                     // result back to them; nothing is published by us.
                                     authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
+                                )
+                                fontLicenceStatus = FontMergeLicence.status(
+                                    gameLicence, profile.familyName, FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
                                 )
                                 if (blocking != null) {
                                     fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تم منع دمج ${choice.font.family} فيه: ${blocking.detail}"
@@ -392,7 +401,7 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality, unreadableArabic)
+            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality, unreadableArabic, fontLicenceStatus)
         }
     }
 

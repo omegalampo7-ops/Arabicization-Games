@@ -25,6 +25,8 @@ internal object GameLocalizationReport {
         /** Whatever the slot localizer reported for the font step; kept as text so a game can say more than true/false. */
         val fontReplaced: String? = null,
         val fontReason: String? = null,
+        /** The game font's licence status and the authority the merge rested on, so a client sees what it stood on. */
+        val fontLicenceStatus: String? = null,
         val qualitySummary: String? = null,
         val signatureVerified: Boolean? = null,
     )
@@ -41,6 +43,7 @@ internal object GameLocalizationReport {
         line("repairReasons", reasons(counts.repairReasons))
         counts.fontReplaced?.let { line("fontReplaced", it) }
         counts.fontReason?.let { line("fontReason", it) }
+        counts.fontLicenceStatus?.let { line("fontLicenceStatus", it) }
         counts.qualitySummary?.let { line("qualitySummary", it) }
         counts.signatureVerified?.let { line("signatureVerified", it.toString()) }
     }

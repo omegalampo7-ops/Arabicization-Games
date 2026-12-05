@@ -230,6 +230,7 @@ class UncivLocaleSlotInstrumentedTest {
                             repairReasons = report.repairReasons,
                             fontReplaced = report.fontReplaced,
                             fontReason = report.fontReason,
+                            fontLicenceStatus = report.fontLicenceStatus,
                             signatureVerified = verification.isVerified,
                         )
                     ) +
