@@ -1904,3 +1904,17 @@ The fixture game's `assets/fonts/OFL.txt` is the labelled test-double licence de
 **Still ungated:** `Godot3GdscMemberLocalizer` and `UnityFontCoverageApkLocalizer` both call `FontMerger.mergeArabicInto` and neither checks a licence yet.
 
 Local suite at this commit: 161 suites, 1027 tests, 0 failures, 0 errors, 45 skipped.
+
+## A kept font is only a good outcome if it can draw the text
+
+The slot path keeps a game's icon font when the merge is refused. Until now that came with a `fontReason` note and nothing else, so a package whose kept font draws no Arabic was reported as localised while the player saw boxes. That is now checked: after the slot text is built, the kept font's cmap is measured against every codepoint the slot carries, through `ArabicFontTextCoverage` (the first place that module is wired). When the font draws none of the Arabic codepoints the package needs, the report carries `unreadableArabic` and the adapter surfaces it in the package report as `arabic_unreadable_kept_font`. When the font covers the text, keeping it is a fine outcome and no flag is raised.
+
+The check is deliberately narrow: it flags "draws none of it", which is the case that looks localised and reads as nothing. A font that draws some of the Arabic is not flagged by this rule. When the font cannot be parsed the assessment is null and no flag is raised, because a gate that reports trouble from a file it could not read is inventing a verdict.
+
+The line below is printed by `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand`:
+
+- unreadable: `خط اللعبة 'fontello' لا يرسم أياً من 17 حرفاً عربياً تحتاجها الحزمة؛ النص العربي سيظهر مربعات.`
+
+Two tests, one each way: `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand` uses a fixture icon font with no Arabic at all and asserts the flag; `keepsTheIconFontWithoutFlaggingWhenItDrawsTheArabicThePackageNeeds` uses an icon font that maps the presentation forms the pre-shaper emits but no base Arabic letters, so the merge is still attempted and still refused, and asserts no flag. `TinyFont.build` grew an optional `extraCmap` so a fixture can map the codepoints a test needs onto its existing glyphs.
+
+Local suite at this commit: 161 suites, 1028 tests, 0 failures, 0 errors, 45 skipped.
