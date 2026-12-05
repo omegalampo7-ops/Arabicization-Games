@@ -1736,3 +1736,18 @@ D8 (normalization conformance) is not done and not claimed: it needs the Bayanat
 D9 (image-based glitch detection) is not done: it needs overlap and overstep detection on screenshots, which is a computer-vision component this project does not have yet.
 
 Local suite at this commit: 133 suites, 936 tests, 0 failures, 0 errors, 45 skipped.
+
+## A17 content coverage and A21 tashkeel policy
+
+`ArabicContentCoverage.check(source, translated, keepLatin)` compares what the source says with what the target says, with placeholders, tags, URLs and paths stripped first:
+
+- `A17_number_missing`: a digit run in the source that the target lost (omission).
+- `A17_number_added`: a digit run in the target that the source never had (hallucination).
+- `A17_name_missing`: a Latin name the game keeps Latin that the target dropped.
+- `A17_name_added`: a Latin run in the target that the source never had and the keep-Latin list does not explain.
+
+Omission and hallucination are separate codes on purpose: one is a line the player cannot trust, the other is a line the game never said.
+
+`ArabicRuntimeSafety.checkTashkeel(source, translated)` is A21: diacritics are never added automatically, so more marks in the output than the source carried is `automatic_tashkeel`. Tashkeel the source or the glossary supplies passes through untouched.
+
+Local suite at this commit: 133 suites, 944 tests, 0 failures, 0 errors, 45 skipped.
