@@ -33,12 +33,28 @@ internal object StringContextTagger {
     }
 }
 
+/**
+ * What kind of word an entry is. Only a noun derives a plural: English verb and adjective inflection is not
+ * predictable from the spelling, and a wrong guess would rewrite a word the sentence did not use.
+ */
+internal enum class PartOfSpeech { NOUN, VERB, ADJECTIVE, PROPER_NOUN }
+
 /** [ar] is the indefinite form, [arDef] the form after English "the". */
 internal data class GlossaryTerm(
     val en: String,
     val ar: String,
     val arDef: String,
     val surrogate: String? = null,
+    val pos: PartOfSpeech = PartOfSpeech.NOUN,
+    /** The English plural when it is not the regular one this class derives. */
+    val plural: String? = null,
+    /**
+     * The Arabic plural, indefinite and after "the". When they are set, one entry answers to the singular and the
+     * plural instead of two entries being listed and reviewed separately. Without them the singular Arabic stands
+     * for the plural too, which is wrong for most nouns and is why they are asked for.
+     */
+    val arPlural: String? = null,
+    val arPluralDef: String? = null,
     /**
      * True only when this exact entry has been reviewed against the approval bar: a definition, context or an
      * attested use, a documented source, and a review. A draft entry is a candidate, and a candidate never
@@ -88,15 +104,69 @@ internal class GameGlossary(
     /** Only reviewed entries may override translation. Draft entries are candidates and are reported, not applied. */
     private val substitutionTerms = terms.filter { it.reviewed }
 
+    /** One English spelling an entry answers to, and whether it is the plural. */
+    private data class Surface(val term: GlossaryTerm, val plural: Boolean)
+
     private val ordered = substitutionTerms.sortedByDescending { it.en.length }
-    private val pattern: Regex? = if (ordered.isEmpty()) null else Regex(
-        "(?i)(?<![A-Za-z])((?:the\\s+)?)(" + ordered.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } + ")(?![A-Za-z])"
+
+    /**
+     * Every English form a reviewed entry answers to: its own spelling plus the plural it derives when it carries
+     * [GlossaryTerm.arPlural]. An entry written for the plural already owns that form, so a derived form never
+     * displaces an explicit one.
+     */
+    private val surfaces: Map<String, List<Surface>> = buildSurfaces(ordered)
+
+    private fun buildSurfaces(terms: List<GlossaryTerm>): Map<String, List<Surface>> {
+        val map = LinkedHashMap<String, MutableList<Surface>>()
+        for (t in terms) map.getOrPut(spelling(t.en)) { mutableListOf() } += Surface(t, false)
+        for (t in terms) {
+            if (t.pos != PartOfSpeech.NOUN || t.arPlural == null) continue
+            val form = t.plural ?: englishPlural(t.en) ?: continue
+            val k = spelling(form)
+            if (map[k].orEmpty().any { !it.plural }) continue
+            map.getOrPut(k) { mutableListOf() } += Surface(t, true)
+        }
+        return map
+    }
+
+    private fun surfacePattern(forms: Collection<String>): Regex? = if (forms.isEmpty()) null else Regex(
+        "(?i)(?<![A-Za-z])((?:the\\s+)?)(" +
+            forms.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it).replace("\\ ", "\\s+") } +
+            ")(?![A-Za-z])"
     )
-    private val byEn = ordered.associateBy { it.en.lowercase() }
+
+    private fun spelling(text: String) = text.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    private fun englishPlural(en: String): String? {
+        val words = en.trim().split(Regex("\\s+"))
+        val last = words.lastOrNull() ?: return null
+        if (last.isEmpty() || !last.all { it.isLetter() }) return null
+        val lower = last.lowercase()
+        val plural = when {
+            lower.endsWith("s") || lower.endsWith("x") || lower.endsWith("z") ||
+                lower.endsWith("ch") || lower.endsWith("sh") -> last + "es"
+            lower.length > 1 && lower.endsWith("y") && lower[lower.length - 2] !in "aeiou" -> last.dropLast(1) + "ies"
+            else -> last + "s"
+        }
+        return (words.dropLast(1) + plural).joinToString(" ")
+    }
+
+    private val pattern: Regex? = surfacePattern(surfaces.keys)
+
+    private fun surfaceFor(name: String): Surface? = surfaces[spelling(name)]?.firstOrNull()
+
+    /** The term as it ships for this occurrence: a plural surface carries the plural Arabic in place of the singular. */
+    private fun shipped(s: Surface): GlossaryTerm =
+        if (!s.plural) s.term else s.term.copy(
+            ar = s.term.arPlural ?: s.term.ar,
+            arDef = s.term.arPluralDef ?: s.term.arDef,
+        )
+
+    private fun arabicOf(s: Surface, definite: Boolean): String = shipped(s).let { if (definite) it.arDef else it.ar }
 
     /** Terms present in [source], for the review pass. */
     fun termsIn(source: String): List<GlossaryTerm> =
-        pattern?.findAll(source)?.mapNotNull { byEn[it.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] }?.toList().orEmpty()
+        pattern?.findAll(source)?.mapNotNull { surfaceFor(it.groupValues[2])?.let(::shipped) }?.toList().orEmpty()
 
     fun exact(value: String, context: StringContext): String? {
         val k = value.trim().trim('.', ':').lowercase().replace(Regex("\\s+"), " ")
@@ -104,10 +174,10 @@ internal class GameGlossary(
         // reviewed; otherwise it would be an unreviewed entry rewriting text through the back door.
         if (nativeReviewed) {
             if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
-            byEn[k]?.let { return it.ar }
+            surfaces[k]?.firstOrNull()?.let { return arabicOf(it, definite = false) }
             return verbs[k]
         }
-        return byEn[k]?.let { it.ar }
+        return surfaces[k]?.firstOrNull()?.let { arabicOf(it, definite = false) }
     }
 
     /** Map used for full-coverage phrase composition (nouns and verbs), reviewed entries only. */
@@ -120,7 +190,7 @@ internal class GameGlossary(
         val definite = mutableListOf<Boolean>()
         val surrogateUses = mutableListOf<Pair<GlossaryTerm, Boolean>>()
         val out = p.replace(text) { m ->
-            val term = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@replace m.value
+            val term = surfaceFor(m.groupValues[2])?.let(::shipped) ?: return@replace m.value
             val isDef = m.groupValues[1].isNotEmpty()
             val sur = term.surrogate
             if (sur != null) {
@@ -162,7 +232,7 @@ internal class GameGlossary(
     fun termOccurrences(source: String): List<Pair<GlossaryTerm, Boolean>> {
         val p = pattern ?: return emptyList()
         return p.findAll(source).mapNotNull { m ->
-            val t = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@mapNotNull null
+            val t = surfaceFor(m.groupValues[2])?.let(::shipped) ?: return@mapNotNull null
             t to m.groupValues[1].isNotEmpty()
         }.toList()
     }
@@ -211,14 +281,12 @@ internal class GameGlossary(
     fun unreviewedCandidatesIn(source: String): List<GlossaryTerm> {
         val drafts = terms.filter { !it.reviewed }
         if (drafts.isEmpty()) return emptyList()
-        val draftPattern = Regex(
-            "(?i)(?<![A-Za-z])(?:the\\s+)?(" +
-                drafts.sortedByDescending { it.en.length }.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } +
-                ")(?![A-Za-z])"
-        )
-        val byLower = drafts.associateBy { it.en.lowercase() }
+        // A draft is reported by the entry a reviewer would sign off, so a plural the entry derives reports the
+        // entry rather than a word nobody has an entry for.
+        val draftSurfaces = buildSurfaces(drafts)
+        val draftPattern = surfacePattern(draftSurfaces.keys) ?: return emptyList()
         return draftPattern.findAll(source)
-            .mapNotNull { byLower[it.groupValues[1].lowercase().replace(Regex("\\s+"), " ")] }
+            .mapNotNull { m -> draftSurfaces[spelling(m.groupValues[2])]?.firstOrNull()?.term }
             .distinctBy { it.en }
             .toList()
     }
@@ -245,23 +313,34 @@ internal class GameGlossary(
  * official Mindustry Arabic bundle. Treat as a starting list for review.
  */
 internal object MindustryGlossary {
-    private fun t(en: String, ar: String, def: String, surrogate: String? = null) = GlossaryTerm(en, ar, def, surrogate)
+    private fun t(
+        en: String,
+        ar: String,
+        def: String,
+        surrogate: String? = null,
+        arPlural: String? = null,
+        arPluralDef: String? = null,
+        plural: String? = null,
+    ) = GlossaryTerm(
+        en, ar, def, surrogate,
+        pos = PartOfSpeech.NOUN, plural = plural, arPlural = arPlural, arPluralDef = arPluralDef,
+    )
     val instance = GameGlossary(
         name = "mindustry",
         terms = listOf(
-            t("core", "نواة", "النواة"), t("cores", "نوى", "النوى"),
-            t("drill", "مثقاب", "المثقاب"), t("drills", "مثاقب", "المثاقب"),
-            t("conveyor", "ناقل", "الناقل"), t("conveyors", "نواقل", "النواقل"),
-            t("turret", "برج", "البرج"), t("turrets", "أبراج", "الأبراج"),
-            t("wall", "جدار", "الجدار"), t("walls", "جدران", "الجدران"),
+            t("core", "نواة", "النواة", arPlural = "نوى", arPluralDef = "النوى"),
+            t("drill", "مثقاب", "المثقاب", arPlural = "مثاقب", arPluralDef = "المثاقب"),
+            t("conveyor", "ناقل", "الناقل", arPlural = "نواقل", arPluralDef = "النواقل"),
+            t("turret", "برج", "البرج", arPlural = "أبراج", arPluralDef = "الأبراج"),
+            t("wall", "جدار", "الجدار", arPlural = "جدران", arPluralDef = "الجدران"),
             t("power", "طاقة", "الطاقة"),
-            t("launch pad", "منصة إطلاق", "منصة الإطلاق"), t("launch pads", "منصات إطلاق", "منصات الإطلاق"),
-            t("sector", "قطاع", "القطاع"), t("sectors", "قطاعات", "القطاعات"),
-            t("wave", "موجة", "الموجة"), t("waves", "موجات", "الموجات"),
-            t("unit", "وحدة", "الوحدة"), t("units", "وحدات", "الوحدات"),
-            t("resource", "مورد", "المورد"), t("resources", "موارد", "الموارد"),
-            t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
-            t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
+            t("launch pad", "منصة إطلاق", "منصة الإطلاق", arPlural = "منصات إطلاق", arPluralDef = "منصات الإطلاق"),
+            t("sector", "قطاع", "القطاع", arPlural = "قطاعات", arPluralDef = "القطاعات"),
+            t("wave", "موجة", "الموجة", arPlural = "موجات", arPluralDef = "الموجات"),
+            t("unit", "وحدة", "الوحدة", arPlural = "وحدات", arPluralDef = "الوحدات"),
+            t("resource", "مورد", "المورد", arPlural = "موارد", arPluralDef = "الموارد"),
+            t("enemy", "عدو", "العدو", arPlural = "أعداء", arPluralDef = "الأعداء"),
+            t("schematic", "مخطط", "المخطط", arPlural = "مخططات", arPluralDef = "المخططات"),
             // The engine turned "mod" into "وزارة الدفاع", "الدش", "مدير الجلسة" in sentences. Real-engine probe: "addon" (mod) and "plugins" (mods) came back stable in 4 of 4 test sentences. Draft, matches the menu's "إضافات".
             t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins")
         ),

@@ -2508,3 +2508,11 @@ Mindustry's run said why the merge was refused: `no licence text for fontello; a
 Run on `be73fdc`, real emulator, real game: translated 3,418, skipped 83 (not English 26, not translatable 22, no Arabic output 20, placeholder lost 6, malformed line 5, unbalanced tag 4), repaired 569, flagged 281. On-screen OCR of the localized game read Arabic in the campaign picker and settings, so the render path works too. glossaryOnly 7, mtWithGlossaryTerms 0: no entry is reviewed yet, and a draft entry may not rewrite machine translation, so the terms sit in the report until a reviewer signs them off.
 
 The IL2CPP fixture tests now pass the catalogue font's own licence to the merge (`catalogLicence`), which is what the licence gate asks for: the glyph source's licence is the one always readable, so it is required before anything merges. Supplying the real file is not the same as relaxing the gate.
+
+## 2026-12-05: one reviewed entry now answers to its plural
+
+A glossary entry carries `pos`, `plural`, `arPlural` and `arPluralDef`. A noun entry with `arPlural` answers to its singular and to the plural derived from its spelling (`-s`, `-es`, `-y` to `-ies`), and a plural occurrence restores the plural Arabic, definite or not. A verb derives nothing: English verb inflection is not predictable from the spelling, and a wrong guess rewrites a word the sentence did not use. An entry written for the plural still owns that form, so the derivation never displaces an explicit entry.
+
+The Mindustry list lost twelve duplicate plural entries to this (core/cores, drill/drills, conveyor/conveyors, turret/turrets, wall/walls, launch pad/launch pads, sector/sectors, wave/waves, unit/units, resource/resources, enemy/enemies, schematic/schematics). The review list is half the size and the same English still resolves to the same Arabic, which `GameGlossaryPluralTest` asserts. Draft candidates report the entry a reviewer would sign off, so a plural reports "enemy" instead of a word with no entry.
+
+Still open, and it is the reason the run shows mtWithGlossaryTerms 0: no Mindustry entry has been reviewed, so nothing substitutes yet. The mechanism is in place and proven on reviewed entries in the test; signing entries off needs the review the glossary's own bar asks for (definition, an attested context, a documented source, and a review).

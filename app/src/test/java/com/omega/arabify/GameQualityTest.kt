@@ -230,7 +230,8 @@ class GameQualityTest {
         assertNull("a draft term rewrote text", draft.protectTerms("Defend the core from the next wave of enemies."))
         assertNull(draft.exact("Mod", StringContext.UI_LABEL))
         assertEquals(
-            listOf("core", "wave", "enemies"),
+            // "enemies" is the plural the "enemy" entry derives, so the candidate is the entry, not the word.
+            listOf("core", "wave", "enemy"),
             draft.unreviewedCandidatesIn("Defend the core from the next wave of enemies.").map { it.en },
         )
         assertEquals(emptyList<String>(), g.unreviewedCandidatesIn("Defend the core.").map { it.en })
