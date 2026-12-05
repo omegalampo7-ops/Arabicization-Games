@@ -111,6 +111,15 @@ internal object AssetTextTransformer {
   value:String,
   translate:suspend (String)->String
  ):SingleResult {
+  val normalized=ArabicPresentationFormNormalizer.normalize(value)
+  val result=transformValueRaw(normalized.text,translate)
+  return if(normalized.changed&&result.translated&&result.repair==null)result.copy(repair="presentation_forms_normalized")else result
+ }
+
+ private suspend fun transformValueRaw(
+  value:String,
+  translate:suspend (String)->String
+ ):SingleResult {
   if(!looksTranslatable(value))return SingleResult(value,false,"not_translatable")
   val glossaryHit=ArabicUiGlossary.translateExact(value)
   if(glossaryHit!=null){
@@ -210,6 +219,12 @@ internal object AssetTextTransformer {
   fun countRepair(reason:String){repairReasons[reason]=(repairReasons[reason] ?: 0)+1}
   val flagReasons=mutableMapOf<String,Int>()
   fun countFlag(reason:String){flagReasons[reason]=(flagReasons[reason] ?: 0)+1}
+  // A package pre-shaped by an earlier tool arrives in presentation forms. Normalise before anything reads the
+  // text: glossary matching, placeholder protection, the quality gate and the shaper all expect base letters,
+  // and a shaper handed presentation forms distorts them a second time.
+  val presentationNormalized=ArabicPresentationFormNormalizer.normalize(source)
+  if(presentationNormalized.changed)countFlag("presentation_forms_normalized")
+  val body=presentationNormalized.text
   var fitWarnings=0
   val fitWarningSamples=mutableListOf<String>()
   var currentKey:String?=null
@@ -358,18 +373,18 @@ internal object AssetTextTransformer {
 
   return when(path.substringAfterLast('.',"").lowercase()) {
    "json" -> try {
-    val root=source.trim()
+    val root=body.trim()
     val output=when {
      root.startsWith("{") -> transformObject(JSONObject(root),::tx).toString(2)
      root.startsWith("[") -> transformArray(JSONArray(root),::tx).toString(2)
-     else -> source.also{skipped++;countSkip("unsupported_json_root")}
+     else -> body.also{skipped++;countSkip("unsupported_json_root")}
     }
     Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }catch(cancelled:CancellationException){throw cancelled}
-   catch(_:Exception){Result(source,0,1,mapOf("unparseable" to 1))}
+   catch(_:Exception){Result(body,0,1,mapOf("unparseable" to 1))}
    "properties" -> {
     val output=mutableListOf<String>()
-    for(line in source.split("\n")) {
+    for(line in body.split("\n")) {
      val trimmed=line.trimStart()
      if(trimmed.isEmpty()||trimmed.startsWith("#")||trimmed.startsWith("!")) output+=line
      else {
@@ -386,13 +401,13 @@ internal object AssetTextTransformer {
     Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    "csv" -> {
-    val output=transformCsv(source,::tx){skipped++;countSkip("csv_structure")}
+    val output=transformCsv(body,::tx){skipped++;countSkip("csv_structure")}
     Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    "strings" -> {
     val pattern=Regex("^(\\s*\"(?:\\\\.|[^\"])*\"\\s*=\\s*\")(.*?)(\"\\s*;\\s*)$")
     val output=mutableListOf<String>()
-    for(line in source.split("\n")) {
+    for(line in body.split("\n")) {
      val match=pattern.matchEntire(line)
      if(match==null){if(line.trim().isNotEmpty()&&!line.trim().startsWith("//")){skipped++;countSkip("malformed_line")};output+=line}
      else output+=match.groupValues[1]+tx(match.groupValues[2])+match.groupValues[3]
@@ -401,12 +416,12 @@ internal object AssetTextTransformer {
    }
    "txt" -> {
     val output=mutableListOf<String>()
-    for(line in source.split("\n")) {
+    for(line in body.split("\n")) {
      output+=if(line.isBlank()||line.trimStart().startsWith("#"))line else tx(line)
     }
     Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
-   else -> Result(source,0,1,mapOf("unsupported_extension" to 1))
+   else -> Result(body,0,1,mapOf("unsupported_extension" to 1))
   }
  }
 
