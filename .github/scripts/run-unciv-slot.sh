@@ -145,6 +145,22 @@ mkdir -p "$OUTPUT_DIR"
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-arabic.apk "$OUTPUT_DIR/unciv-arabic.apk" || true
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-report.txt "$OUTPUT_DIR/unciv-report.txt" || true
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-roundtrip.txt "$OUTPUT_DIR/unciv-roundtrip.txt" || true
+# Surface the run's counts as one annotation, the same way the Mindustry workflow does, so a run reads as a
+# report without anyone opening the artifact: what was found, translated, skipped and why, and the flagged rows.
+if [[ -s "$OUTPUT_DIR/unciv-report.txt" ]]; then
+  python3 - "$OUTPUT_DIR/unciv-report.txt" <<'PYUNCIV'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+keys = ("translatedStrings=", "skippedStrings=", "skipReasons=", "repairedStrings=", "repairReasons=", "qualitySummary=", "signatureVerified=")
+counts = [l for l in lines if l.startswith(keys)]
+start = lines.index("roundTripFlagged:") + 1 if "roundTripFlagged:" in lines else len(lines)
+flagged = [l for l in lines[start:] if l.strip()][:5]
+encoded = "%0A".join(l.replace("%", "%25") for l in counts + ["---"] + flagged)
+print(f"::notice::UNCIV-TRANSLATIONS%0A{encoded}")
+PYUNCIV
+fi
 if [[ -s "$OUTPUT_DIR/unciv-roundtrip.txt" ]]; then
   echo "::notice::ROUNDTRIP-AUDIT $(head -2 "$OUTPUT_DIR/unciv-roundtrip.txt" | tr '\n' ' ')"
   tail -n +3 "$OUTPUT_DIR/unciv-roundtrip.txt" | head -5 | while IFS= read -r sample; do

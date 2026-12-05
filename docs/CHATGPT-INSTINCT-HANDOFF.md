@@ -2459,3 +2459,17 @@ Mindustry's quality samples, because the slot result does not expose the transla
 real difference between the two reports and is not papered over.
 
 Nothing here has produced a run yet: the report only exists once the emulator workflow runs.
+
+## Stage: the Unciv run surfaces its counts like the Mindustry run does
+
+`run-unciv-slot.sh` pulled `unciv-report.txt` and never read it into the run's log, so the only way to see counts was
+to open the artifact - which is why one game read as a proven run and the other did not. The script now extracts the
+standard keys and emits one `::notice::UNCIV-TRANSLATIONS` line: translated, skipped, skip reasons, repaired, repair
+reasons, quality summary, signature verdict, then up to five rows of the round-trip flagged sheet.
+
+Checked against a fake report before committing: `::notice::UNCIV-TRANSLATIONS%0AtranslatedStrings=2849%0AskippedStrings=102%0AskipReasons=translator_error:100%0A---%0Asome row`,
+and `bash -n` passes on the script.
+
+What is still missing for the demo claim: an actual emulator run of this workflow producing that report. `unciv-slot.yml`
+triggers on every push to `feat/**`, so a run starts with this push, but nothing here can read the run's status or its
+artifact, and the emulator fix is not landed yet. The report shape and the reporting step are ready; the run is not.
