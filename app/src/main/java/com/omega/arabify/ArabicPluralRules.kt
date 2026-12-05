@@ -18,7 +18,7 @@ internal object ArabicPluralRules {
      * Avoid abs(n), which overflows for Long.MIN_VALUE.
      */
     fun category(n: Long): Category {
-        val mod = Math.floorMod(n, 100)
+        val mod = Math.floorMod(n, 100L)
         val magnitudeMod = if (n < 0L && mod != 0L) 100L - mod else mod
         return when {
             n == 0L -> Category.ZERO
