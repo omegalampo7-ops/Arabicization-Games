@@ -155,7 +155,9 @@ internal object AssetTextTransformer {
    else {
     val restored=PlaceholderProtector.restore(result,protected)
     val styled=styleLint(restored)
-    if(styled.isBlank())SingleResult(value,false,"blank_after_restore")else SingleResult(styled,true,null,repair ?: if(styled!=restored)"style_fixed" else null,fitWarningFor(value,styled))
+    val tagGuard=ArabicTagGuard.check(value,styled)
+    if(tagGuard.rejected)SingleResult(value,false,"tag:"+tagGuard.code)
+    else if(styled.isBlank())SingleResult(value,false,"blank_after_restore")else SingleResult(styled,true,null,repair ?: if(styled!=restored)"style_fixed" else null,fitWarningFor(value,styled))
    }
   }catch(cancelled:CancellationException){throw cancelled}
   catch(_:Exception){SingleResult(value,false,"translator_error")}
@@ -331,7 +333,10 @@ internal object AssetTextTransformer {
      val styled=style.text
      if(styled!=restored){repaired++;countRepair("style_fixed")}
      if(style.findings.any{it.code.startsWith("B2_digits")})countRepair("style_digits_converted")
-     if(styled.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
+     // Tags are a per-string contract with the source line: same names, same relative order, balanced.
+     val tagGuard=ArabicTagGuard.check(value,styled)
+     if(tagGuard.rejected){skipped++;countSkip("tag:"+tagGuard.code);value}
+     else if(styled.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
       translated++;countFit(value,styled)
       gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,styled)
       if(context==StringContext.LORE)gq?.flagCounts?.merge("lore_needs_human_review",1,Int::plus)
