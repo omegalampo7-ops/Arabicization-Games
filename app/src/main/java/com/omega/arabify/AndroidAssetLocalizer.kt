@@ -34,7 +34,9 @@ internal data class AssetLocalizationReport(
  val fitWarningSamples: List<String> = emptyList(),
  val stringsRepaired: Int = 0,
  val skipReasons: Map<String, Int> = emptyMap(),
- val repairReasons: Map<String, Int> = emptyMap()
+ val repairReasons: Map<String, Int> = emptyMap(),
+ /** Package-level verdicts that are neither a skip nor a repair, such as a licensing unknown. */
+ val packageFlags: List<String> = emptyList()
 )
 
 internal object AssetTextTransformer {

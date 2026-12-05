@@ -310,10 +310,13 @@ private suspend fun localizeIl2cppScenesOnly(
         unsignedApk.nameWithoutExtension + "-fontwork"
     )
     val fontReport = try {
-        val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
-        val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
+        val amiri = FontSelector.catalog.first { it.id == "amiri-regular" }
+        val catalogBytes = context.assets.open(amiri.assetPath).use { it.readBytes() }
+        val catalogLicence = runCatching {
+            context.assets.open(amiri.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrNull()
         UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
-            fontInput, fontStageApk, fontWorkDir, catalogBytes
+            fontInput, fontStageApk, fontWorkDir, catalogBytes, catalogLicence
         )
     } finally {
         fontWorkDir.deleteRecursively()
@@ -366,6 +369,9 @@ private suspend fun localizeIl2cppScenesOnly(
         fontFilesPatched = fontReport?.filesScanned,
         fontFontsPatched = fontReport?.fontsPatched,
         fontGlyphsAdded = fontReport?.glyphsAdded,
+        packageFlags = listOfNotNull(
+            fontReport?.licenceUnknown?.let { "unity_embedded_font_licence_unknown: $it" },
+        ),
         tmpStaticAssetsPatched = tmpStaticReport?.assetsPatched,
     )
 }
@@ -486,10 +492,13 @@ internal object UnityMonoLocalizer {
             unsignedApk.nameWithoutExtension + "-fontwork"
         )
         val fontReport = try {
-            val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
-            val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
+            val amiri = FontSelector.catalog.first { it.id == "amiri-regular" }
+            val catalogBytes = context.assets.open(amiri.assetPath).use { it.readBytes() }
+            val catalogLicence = runCatching {
+                context.assets.open(amiri.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
             UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
-                fontInput, fontStageApk, fontWorkDir, catalogBytes
+                fontInput, fontStageApk, fontWorkDir, catalogBytes, catalogLicence
             )
         } finally {
             fontWorkDir.deleteRecursively()
@@ -582,6 +591,9 @@ internal object UnityMonoLocalizer {
                 fontFilesPatched = fontReport?.filesScanned,
                 fontFontsPatched = fontReport?.fontsPatched,
                 fontGlyphsAdded = fontReport?.glyphsAdded,
+                packageFlags = listOfNotNull(
+                    fontReport?.licenceUnknown?.let { "unity_embedded_font_licence_unknown: $it" },
+                ),
                 tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
                 tmpFontAssetsStatic = tmpFontScan?.staticCount,
                 tmpFontAssetsDynamic = tmpFontScan?.dynamicCount,
@@ -604,6 +616,9 @@ internal object UnityMonoLocalizer {
             fontFilesPatched = fontReport?.filesScanned,
             fontFontsPatched = fontReport?.fontsPatched,
             fontGlyphsAdded = fontReport?.glyphsAdded,
+            packageFlags = listOfNotNull(
+                fontReport?.licenceUnknown?.let { "unity_embedded_font_licence_unknown: $it" },
+            ),
             tmpFontAssetsDetected = tmpFontScan?.assetsDetected,
             tmpFontAssetsStatic = tmpFontScan?.staticCount,
             tmpFontAssetsDynamic = tmpFontScan?.dynamicCount,
