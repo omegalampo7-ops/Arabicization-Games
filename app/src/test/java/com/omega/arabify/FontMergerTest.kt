@@ -168,12 +168,30 @@ class FontMergerTest {
         }
         return out
     }
+    @Test
+    fun growsTheVerticalMetricsToCoverTheArabicGlyphs() {
+        val game = TinyFont.build("fontello", withOs2 = true)
+        val merged = FontMerger.mergeArabicInto(game, catalog("amiri-regular"))
+        val tables = FontAnalyzer.decodeTables(merged.fontBytes).second
+        val head = tables.getValue("head")
+        val os2 = tables.getValue("OS/2")
+        val yMin = ((head[38].toInt() shl 8) or (head[39].toInt() and 0xFF)).toShort().toInt()
+        val winDescent = ((os2[76].toInt() and 0xFF) shl 8) or (os2[77].toInt() and 0xFF)
+        println("OS2-LINE yMin=$yMin usWinDescent=$winDescent")
+        File("build/licence-lines.txt").appendText("OS2-LINE yMin=$yMin usWinDescent=$winDescent\n", Charsets.UTF_8)
+        assertTrue("the Arabic glyphs descend to $yMin, so usWinDescent must reach ${-yMin}", winDescent >= -yMin)
+        // The fixture font advertised 200 before the merge; the metric only ever grows.
+        assertTrue("usWinDescent must never shrink below the game font's own $winDescent", winDescent >= 200)
+    }
 }
 
 /** Builds a minimal valid TTF: glyphs .notdef, 'A' (triangle), PUA 0xE800 (square), space. */
 internal object TinyFont {
-    /** [extraCmap] maps more codepoints onto the existing glyphs, for fixtures that must draw specific characters. */
-    fun build(family: String, extraCmap: Map<Int, Int> = emptyMap()): ByteArray {
+    /**
+     * [extraCmap] maps more codepoints onto the existing glyphs, for fixtures that must draw specific characters.
+     * [withOs2] adds an OS/2 table with Latin-sized vertical metrics, so the merge's growth of them can be tested.
+     */
+    fun build(family: String, extraCmap: Map<Int, Int> = emptyMap(), withOs2: Boolean = false): ByteArray {
         val glyphA = simpleGlyph(
             contours = 1,
             points = listOf(50 to 0, 450 to 0, 250 to 700),
@@ -210,6 +228,16 @@ internal object TinyFont {
             "hmtx" to hmtx.toByteArray(), "loca" to loca.toByteArray(), "maxp" to maxp,
             "name" to name, "post" to post,
         )
+        if (withOs2) {
+            // Version 4 layout: sTypoAscender 68, sTypoDescender 70, usWinAscent 74, usWinDescent 76.
+            val os2 = ByteArray(96)
+            os2[1] = 4 // version
+            fun w(offset: Int, value: Int) {
+                os2[offset] = (value shr 8).toByte(); os2[offset + 1] = value.toByte()
+            }
+            w(68, 800); w(70, -200 and 0xFFFF); w(74, 800); w(76, 200)
+            tables["OS/2"] = os2
+        }
         return FontMergerSfntTools.toSfnt(tables)
     }
 
@@ -410,4 +438,5 @@ internal object FontMergerSfntTools {
         out.write(((v ushr 24) and 0xFF).toInt()); out.write(((v ushr 16) and 0xFF).toInt())
         out.write(((v ushr 8) and 0xFF).toInt()); out.write((v and 0xFF).toInt())
     }
+
 }
