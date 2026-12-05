@@ -2516,3 +2516,13 @@ A glossary entry carries `pos`, `plural`, `arPlural` and `arPluralDef`. A noun e
 The Mindustry list lost twelve duplicate plural entries to this (core/cores, drill/drills, conveyor/conveyors, turret/turrets, wall/walls, launch pad/launch pads, sector/sectors, wave/waves, unit/units, resource/resources, enemy/enemies, schematic/schematics). The review list is half the size and the same English still resolves to the same Arabic, which `GameGlossaryPluralTest` asserts. Draft candidates report the entry a reviewer would sign off, so a plural reports "enemy" instead of a word with no entry.
 
 Still open, and it is the reason the run shows mtWithGlossaryTerms 0: no Mindustry entry has been reviewed, so nothing substitutes yet. The mechanism is in place and proven on reviewed entries in the test; signing entries off needs the review the glossary's own bar asks for (definition, an attested context, a documented source, and a review).
+
+## 2026-12-05: Godot 4 `.translation` on a real game
+
+Jigsaw (io.gitlab.derjosef.jigsaw build 10302, Godot 4.4, F-Droid) stores its three locales as `OptimizedTranslation` resources listed in `project.binary`. The stage that already handled Godot 3's `PHashTranslation` accepts these unchanged: the engine hash is the same function in both versions (`OptimizedTranslation::hash`, seed 0x1000193), so key recovery works the same way, and the writer's Godot 4 branch was already modelled on a real file.
+
+Measured on this game: 12 messages in the English resource, 9 keys recovered from the strings the game's own scripts carry, 3 keys not written anywhere the scan can read, so the engine falls back to English for those three strings. The rebuilt APK carries `assets/ui/lang.ar.translation` with `locale=ar`, `project.binary` lists it fourth after the game's own three, every other entry is byte-identical, and the Arabic is logical order because Godot 4 shapes text with its own text server.
+
+`Godot4TranslationApkTest` asserts all of that against the real APK, downloaded and pinned by SHA-256 in `jigsaw-godot4-translation.yml`. The device job runs on `macos-14` because every real Godot 4 game checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) ships arm64 only, and the x86_64 CI emulator cannot run arm64; the job sets the device locale to `ar-EG` because the game reads the OS locale, then installs the publisher APK as a control and the rebuilt one, and OCRs both screens.
+
+Not claimed yet: that the game renders the Arabic on screen. That is what the device job is for, and until it reports Arabic on the localized build and English on the control, Godot 4 support stays unannounced.
