@@ -30,6 +30,18 @@ android {
   getByName("androidTest") { java.srcDir("src/sharedTestFixtures/java") }
  }
 }
+// Ren'Py is not part of the Android app. This task only exists so the translation-file tool can be
+// run from a checkout without a second build: `gradle :app:renpyFill -PrenpyArgs="<project> <lang> <tsv>"`.
+tasks.register<JavaExec>("renpyFill") {
+ group = "renpy"
+ description = "Fill a Ren'Py project's generated translation files from a TSV of originals and Arabic"
+ dependsOn("compileDebugKotlin")
+ classpath = files(
+  layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+ ) + configurations.getByName("debugRuntimeClasspath")
+ mainClass.set("com.omega.arabify.RenpyCliKt")
+ args = (project.findProperty("renpyArgs") as String? ?: "").split(" ").filter { it.isNotBlank() }
+}
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2025.10.01"))
  implementation("androidx.core:core-ktx:1.17.0")
