@@ -126,7 +126,13 @@ class MindustryLocaleSlotInstrumentedTest {
                 assertTrue("Icon-font merge reason missing", report.fontReason?.contains("دمج") == true)
                 Log.i("MindustrySlot", "slot=${report.addedEntry} translated=${report.stringsTranslated} skipped=${report.stringsSkipped}")
                 assertEquals("assets/bundles/bundle_ar.properties", report.addedEntry)
-                assertTrue("Too few Mindustry strings translated: ${report.stringsTranslated}", report.stringsTranslated > 1000)
+                // The threshold stays where it is. What changes is that a short count now says why it was short,
+                // in the failure message the CI annotation already carries.
+                assertTrue(
+                    "Too few Mindustry strings translated: ${report.stringsTranslated} " +
+                        "(skipped=${report.stringsSkipped} reasons=${report.skipReasons})",
+                    report.stringsTranslated > 1000,
+                )
                 assertTrue("Unsigned localized APK missing", unsigned.isFile && unsigned.length() > 0L)
 
                 ZipFile(installedGameApk).use { original ->
