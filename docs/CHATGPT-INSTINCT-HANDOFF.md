@@ -1659,3 +1659,19 @@ Local suite at this commit: 133 suites, 888 tests, 0 failures, 0 errors, 45 skip
 Why it is not wired into `TranslationQualityGate`: that gate runs on the engine's raw output with the source's placeholders protected, and `PlaceholderProtector.tokenPattern` already treats `<[^>]+>` as a token. A tag-bearing string therefore arrives at the gate as a protected marker, and a literal `<b>` in the raw output is refused as `unexpected_placeholder` before any tag check could look at it. The right place for A14 is the finished, restored string, next to the style rewrites in the localizers. That is the next step, and it needs a decision: should a tag that exists in the source be carried through as an allowed tag rather than as an unexpected placeholder.
 
 Local suite at this commit: 133 suites, 894 tests, 0 failures, 0 errors, 45 skipped.
+
+## Rich-text tags: a per-string contract, not an allow-list
+
+`ArabicTagGuard.check(source, translated)` applies the rule set:
+
+1. Every tag the source line carries has to appear in the output with the same name and the same relative order.
+2. Tags must be balanced and correctly nested; unbalanced or misnested is a reject (`tag_unbalanced`, `tag_misnested`).
+3. A tag the source does not carry is a reject, treated exactly like a foreign placeholder (`tag_unexpected`).
+4. An empty element, a whitespace-only element, or a space inside the tag itself is an A14 finding (`spacing`), not a reject.
+5. The tag itself is never translated; the text inside it is checked as ordinary text by the other gates.
+
+Wired at the finished, restored string in both asset paths (`AssetTextTransformer` batch and single-string), next to the style rewrites, so the tag is real text by the time the check sees it. A rejected string is skipped with the reason `tag:<code>` and the source is left as it was.
+
+Not counted yet: A14 spacing findings have no counter in the report; the rejections do, under their `tag:` reasons.
+
+Local suite at this commit: 133 suites, 902 tests, 0 failures, 0 errors, 45 skipped.
