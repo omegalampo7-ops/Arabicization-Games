@@ -210,6 +210,9 @@ internal object UnityTmpStaticApkLocalizer {
         replacements: Map<String, File>,
         limits: RebuildLimits = RebuildLimits(),
         additions: Map<String, File> = emptyMap(),
+        // The Android callers pass the platform's own figure (StoragePreflight). The default keeps
+        // the raw directory reading for pure JVM callers and tests.
+        spaceProbe: (File) -> Long = { it.usableSpace },
     ) {
         require(inputApk.isFile) { "ملف APK الأصلي غير موجود." }
         require(inputApk.canonicalFile != outputApk.canonicalFile) {
@@ -228,7 +231,7 @@ internal object UnityTmpStaticApkLocalizer {
         }
         val outputBytes = validateArchiveEntries(entries, replacements, limits, additions)
         require(BoundedArchiveInput.hasSufficientSpace(
-            parent.usableSpace,
+            spaceProbe(parent),
             outputBytes,
             limits.maxTotalBytes,
             limits.reserveBytes,

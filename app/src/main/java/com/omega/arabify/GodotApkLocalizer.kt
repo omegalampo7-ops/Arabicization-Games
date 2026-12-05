@@ -39,7 +39,10 @@ internal object GodotApkLocalizer {
         translator: OfflineArabicTranslator,
     ): AssetLocalizationReport? {
         val work = File(unsignedApk.parentFile, unsignedApk.nameWithoutExtension + "-godotwork")
-        val report = tryLocalize(inputApk, unsignedApk, work) { text ->
+        val report = tryLocalize(
+            inputApk, unsignedApk, work,
+            spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
+        ) { text ->
             if (text.isBlank()) text else translator.translateEnglishToArabic(text)
         } ?: return null
         try {
@@ -55,12 +58,13 @@ internal object GodotApkLocalizer {
         outputApk: File,
         workDir: File,
         locale: String = "ar",
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String?,
     ): Report? {
         if (!inputApk.isFile || inputApk.canonicalFile == outputApk.canonicalFile) return null
         workDir.mkdirs()
         return try {
-            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, locale, translate) }
+            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, locale, spaceProbe, translate) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -72,6 +76,7 @@ internal object GodotApkLocalizer {
 
     private suspend fun run(
         zip: ZipFile, inputApk: File, outputApk: File, workDir: File, locale: String,
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String?,
     ): Report? {
         val projectEntry = zip.getEntry(PROJECT_BINARY) ?: return null
@@ -127,6 +132,7 @@ internal object GodotApkLocalizer {
             zip, inputApk, outputApk,
             replacements = mapOf(PROJECT_BINARY to projectFile),
             additions = mapOf(addedName to localeFile),
+            spaceProbe = spaceProbe,
         )
         return Report(sourceName, addedName, recovered.size, outputApk, source.entries.size - recovered.size)
     }

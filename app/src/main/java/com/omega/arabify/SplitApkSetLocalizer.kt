@@ -219,7 +219,11 @@ internal object SplitApkSetLocalizer {
             inputApks, File(workDir, "unsigned"), onProgress, tx
         ) else rebuildSetAtomically(inputApks, File(workDir, "unsigned")) { apk, out ->
             // Godot 3 .gdc stage first; a member with nothing it can translate takes the generic text rebuild.
-            val gd = Godot3GdscMemberLocalizer.transform(apk, out, godotFonts, tx)
+            val gd = Godot3GdscMemberLocalizer.transform(
+                apk, out, godotFonts,
+                spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
+                tx = tx,
+            )
             if (gd != null) gd.first to true else {
                 val report = AndroidAssetLocalizer.transformToUnsignedApk(
                     apk, out, onProgress = onProgress, requireTranslations = false, tx = tx

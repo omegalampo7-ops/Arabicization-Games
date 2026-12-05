@@ -24,6 +24,7 @@ internal object Godot3GdscMemberLocalizer {
         inputApk: File,
         outputApk: File,
         fontBytes: ((SelectableFont) -> ByteArray)?,
+        spaceProbe: (File) -> Long = { it.usableSpace },
         tx: suspend (String) -> String,
     ): Pair<AssetLocalizationReport, Stats>? {
         val temp = File(outputApk.absoluteFile.parentFile, ".${outputApk.name}.gdsc-tmp").also { it.mkdirs() }
@@ -83,7 +84,9 @@ internal object Godot3GdscMemberLocalizer {
                         notes += "خط OTF لم يُعدَّل (غير مدعوم): ${it.name}"
                     }
                 }
-                UnityTmpStaticApkLocalizer.rebuildApk(zip, inputApk, outputApk, replacements)
+                UnityTmpStaticApkLocalizer.rebuildApk(
+                    zip, inputApk, outputApk, replacements, spaceProbe = spaceProbe
+                )
                 val report = AssetLocalizationReport(
                     packageName = null,
                     filesDiscovered = gdc.size,
