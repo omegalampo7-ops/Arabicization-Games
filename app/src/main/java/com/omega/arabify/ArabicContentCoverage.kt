@@ -20,8 +20,9 @@ object ArabicContentCoverage {
     private fun stripPlaceholders(text: String): String {
         var out = text
         out = out.replace(Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]"), " ")
-        out = out.replace(Regex("\\{\\d+}"), " ")
-        out = out.replace(Regex("\\{[A-Za-z_][A-Za-z0-9_]*}"), " ")
+        // Escaped closing braces: Android's ICU engine rejects a bare "}", the JVM does not.
+        out = out.replace(Regex("\\{\\d+\\}"), " ")
+        out = out.replace(Regex("\\{[A-Za-z_][A-Za-z0-9_]*\\}"), " ")
         out = out.replace(Regex("<[^<>]*>"), " ")
         out = out.replace(Regex("https?://\\S+"), " ")
         out = out.replace(Regex("\\S*/\\S*"), " ")

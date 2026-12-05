@@ -17,7 +17,7 @@ object ArabicRuntimeSafety {
 
     private val NUMBERED = Regex("%(\\d+)\\$[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]")
     private val UNNUMBERED = Regex("%[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]")
-    private val RUNTIME_SLOT = Regex("\\{\\d+}|\\{[A-Za-z_][A-Za-z0-9_]*}|%[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]|%%")
+    private val RUNTIME_SLOT = Regex("\\{\\d+\\}|\\{[A-Za-z_][A-Za-z0-9_]*\\}|%[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]|%%")
 
     private fun isDiacritic(c: Char): Boolean = c in '\u064B'..'\u0652' || c == '\u0670' || c == '\u0653' || c == '\u0654'
 

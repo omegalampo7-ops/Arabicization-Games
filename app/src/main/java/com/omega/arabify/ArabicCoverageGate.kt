@@ -81,7 +81,10 @@ object ArabicCoverageGate {
     private fun stripTokens(text: String): String {
         var out = text
         out = out.replace(Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[A-Za-z]"), " ")
-        out = out.replace(Regex("\\{[^{}]*}"), " ")
+        // Android's engine (ICU) rejects a bare closing brace; the JVM tolerates it, so a JVM test cannot
+        // catch this. That difference cost 3,342 strings on the Mindustry run: "Syntax error in regexp pattern
+        // near index 9". Every brace here is escaped.
+        out = out.replace(Regex("\\{[^{}]*\\}"), " ")
         out = out.replace(Regex("<[^<>]*>"), " ")
         out = out.replace(Regex("https?://\\S+"), " ")
         out = out.replace(Regex("\\S*/\\S*"), " ")
