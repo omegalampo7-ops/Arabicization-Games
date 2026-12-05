@@ -18,6 +18,9 @@ import kotlin.system.exitProcess
  * silently dropped, because that is usually a stale glossary entry.
  */
 internal object RenpyCli {
+    /** Ren'Py ignores everything in the tl directory that is not a .rpy file, so this travels with the language. */
+    const val REPORT_FILE = "arabify-report.txt"
+
     const val USAGE = "renpyFill <projectDir> <language> <translations.tsv> [--font <path>] [--copy-font <ttf>]"
 
     data class Translation(val original: String, val arabic: String)
@@ -62,6 +65,7 @@ internal object RenpyCli {
 
         val report = ArrayList<String>()
         val reasons = LinkedHashMap<String, Int>()
+        val untranslated = ArrayList<String>()
         var units = 0
         var filled = 0
         for ((file, text) in texts) {
@@ -70,7 +74,10 @@ internal object RenpyCli {
             file.writeText(result.text)
             units += result.entries
             filled += result.filled
-            result.skipped.forEach { reasons.merge(it.reason.substringBefore(':'), 1, Int::plus) }
+            result.skipped.forEach {
+                reasons.merge(it.reason.substringBefore(':'), 1, Int::plus)
+                untranslated += "${file.name}:${it.line}\t${it.reason}\t${oneLine(it.original)}"
+            }
             report += "${file.name}: ${result.entries} units, ${result.filled} filled, ${result.skipped.size} left"
         }
         report += "total: $units units, $filled filled, ${units - filled} left"
@@ -78,6 +85,17 @@ internal object RenpyCli {
         val unused = translations.keys.count { it !in present }
         if (unused > 0) report += "unused translations (no unit matched): $unused"
         report += "wrote $tlDir"
+        if (untranslated.isNotEmpty()) {
+            val reportFile = File(tlDir, REPORT_FILE)
+            reportFile.writeText(
+                buildString {
+                    appendLine("# Arabify: $units units, $filled filled, ${units - filled} left untranslated")
+                    appendLine("# file:line<TAB>reason<TAB>original")
+                    untranslated.forEach { appendLine(it) }
+                },
+            )
+            report += "wrote ${reportFile.path} with ${untranslated.size} untranslated strings and their reasons"
+        }
         report += RenpyArabicSetup.write(project, language, fontPath, copyFontFrom).lines
         return report
     }
@@ -94,6 +112,10 @@ internal object RenpyCli {
         }
         return map
     }
+
+    /** One line per string, so a line break inside a long string cannot break the report's shape. */
+    private fun oneLine(text: String): String =
+        text.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
 
     private fun unescape(value: String): String {
         val out = StringBuilder(value.length)

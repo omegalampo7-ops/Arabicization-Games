@@ -57,6 +57,26 @@ class RenpyCliTest {
     }
 
     @Test
+    fun `writes a report a translator can work from, one line per string`() {
+        val project = project()
+        val file = translations(
+            "Good morning.\tصباح الخير.",
+            "{b}Wait{/b} for me.\tاستنى عليّا.",
+        )
+
+        RenpyCli.run(listOf(project.path, "arabic", file.path))
+
+        val report = File(project, "game/tl/arabic/${RenpyCli.REPORT_FILE}").readText()
+        assertTrue(report.contains("# Arabify: 2 units, 1 filled, 1 left untranslated"))
+        val rows = report.lines().filter { it.isNotBlank() && !it.startsWith("#") }
+        assertEquals(1, rows.size)
+        assertEquals(
+            "script.rpy:13\tوسوم أو متغيرات ناقصة: {/b} {b}\t{b}Wait{/b} for me.",
+            rows.single(),
+        )
+    }
+
+    @Test
     fun `refuses to run before renpy has generated the skeleton`() {
         val empty = temporary.newFolder("no-skeleton")
         val file = translations("Good morning.\tصباح الخير.")

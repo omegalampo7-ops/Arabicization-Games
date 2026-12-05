@@ -31,7 +31,8 @@ internal object RenpyTranslation {
         val suffix: String,
     )
 
-    data class Skip(val original: String, val reason: String)
+    /** One unit left untranslated, with the line it sits on so a translator can find it. */
+    data class Skip(val original: String, val reason: String, val line: Int = 0)
 
     data class FillResult(val text: String, val entries: Int, val filled: Int, val skipped: List<Skip>)
 
@@ -138,7 +139,7 @@ internal object RenpyTranslation {
                 else -> validationFailure(entry.original, answer)
             }
             if (reason != null) {
-                skipped += Skip(entry.original, reason)
+                skipped += Skip(entry.original, reason, entry.startLine + 1)
                 continue
             }
             lines[entry.startLine] = entry.prefix + "\"" + escape(answer!!) + "\"" + entry.suffix
