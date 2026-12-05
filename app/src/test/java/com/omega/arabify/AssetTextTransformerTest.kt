@@ -221,4 +221,14 @@ class AssetTextTransformerTest {
   assertTrue(result.translated)
   assertEquals("خيارات",result.text)
  }
+
+ @Test fun reportCountsTheGatesThatOnlyFlag()=runBlocking {
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","You have 3 lives"){ "لديك أرواح" }
+  assertEquals(1,result.flagReasons["A17_number_missing"])
+ }
+
+ @Test fun aCleanTranslationCarriesNoFlags()=runBlocking {
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","You have 3 lives"){ "لديك 3 أرواح" }
+  assertTrue(result.flagReasons.isEmpty())
+ }
 }

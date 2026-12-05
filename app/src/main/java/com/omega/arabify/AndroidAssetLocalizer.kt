@@ -43,7 +43,7 @@ internal object AssetTextTransformer {
  // glossary phrases never reach the MT engine.
  private val phraseTermBase by lazy { PhraseTermBase(ArabicUiGlossary.terms) }
 
- data class Result(val text:String,val translated:Int,val skipped:Int,val skipReasons:Map<String,Int> = emptyMap(),val repaired:Int = 0,val repairReasons:Map<String,Int> = emptyMap(),val fitWarnings:Int = 0,val fitWarningSamples:List<String> = emptyList())
+ data class Result(val text:String,val translated:Int,val skipped:Int,val skipReasons:Map<String,Int> = emptyMap(),val repaired:Int = 0,val repairReasons:Map<String,Int> = emptyMap(),val fitWarnings:Int = 0,val fitWarningSamples:List<String> = emptyList(),val flagReasons:Map<String,Int> = emptyMap())
 
  suspend fun transform(
   path:String,
@@ -208,6 +208,8 @@ internal object AssetTextTransformer {
   val repairReasons=mutableMapOf<String,Int>()
   fun countSkip(reason:String){skipReasons[reason]=(skipReasons[reason] ?: 0)+1}
   fun countRepair(reason:String){repairReasons[reason]=(repairReasons[reason] ?: 0)+1}
+  val flagReasons=mutableMapOf<String,Int>()
+  fun countFlag(reason:String){flagReasons[reason]=(flagReasons[reason] ?: 0)+1}
   var fitWarnings=0
   val fitWarningSamples=mutableListOf<String>()
   var currentKey:String?=null
@@ -333,8 +335,15 @@ internal object AssetTextTransformer {
      val styled=style.text
      if(styled!=restored){repaired++;countRepair("style_fixed")}
      if(style.findings.any{it.code.startsWith("B2_digits")})countRepair("style_digits_converted")
+     // Gates that report rather than rewrite: their findings are counted so the report shows them.
+     ArabicContentCoverage.check(value,styled).forEach{countFlag(it.code)}
+     ArabicReviewWatchlists.check(value).forEach{countFlag(it.code)}
+     ArabicSpellingGate.check(styled).forEach{countFlag(it.code)}
+     ArabicRuntimeSafety.checkTashkeel(value,styled).forEach{countFlag(it.code)}
+     ArabicRuntimeSafety.check(styled).forEach{countFlag(it.code)}
      // Tags are a per-string contract with the source line: same names, same relative order, balanced.
      val tagGuard=ArabicTagGuard.check(value,styled)
+     if(tagGuard.spacing.isNotEmpty())countFlag("A14_tag_spacing")
      if(tagGuard.rejected){skipped++;countSkip("tag:"+tagGuard.code);value}
      else if(styled.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
       translated++;countFit(value,styled)
@@ -355,7 +364,7 @@ internal object AssetTextTransformer {
      root.startsWith("[") -> transformArray(JSONArray(root),::tx).toString(2)
      else -> source.also{skipped++;countSkip("unsupported_json_root")}
     }
-    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples)
+    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }catch(cancelled:CancellationException){throw cancelled}
    catch(_:Exception){Result(source,0,1,mapOf("unparseable" to 1))}
    "properties" -> {
@@ -374,11 +383,11 @@ internal object AssetTextTransformer {
       }
      }
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    "csv" -> {
     val output=transformCsv(source,::tx){skipped++;countSkip("csv_structure")}
-    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples)
+    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    "strings" -> {
     val pattern=Regex("^(\\s*\"(?:\\\\.|[^\"])*\"\\s*=\\s*\")(.*?)(\"\\s*;\\s*)$")
@@ -388,14 +397,14 @@ internal object AssetTextTransformer {
      if(match==null){if(line.trim().isNotEmpty()&&!line.trim().startsWith("//")){skipped++;countSkip("malformed_line")};output+=line}
      else output+=match.groupValues[1]+tx(match.groupValues[2])+match.groupValues[3]
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    "txt" -> {
     val output=mutableListOf<String>()
     for(line in source.split("\n")) {
      output+=if(line.isBlank()||line.trimStart().startsWith("#"))line else tx(line)
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
    }
    else -> Result(source,0,1,mapOf("unsupported_extension" to 1))
   }
