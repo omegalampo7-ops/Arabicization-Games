@@ -2536,3 +2536,16 @@ Not claimed yet: that the game renders the Arabic on screen. That is what the de
 - Independent exact-head Unity Mono evidence on the same 2026-12-05 integration window: run [47547858241](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47547858241) passed the real MIT Car Runner Unity 2019 Mono extraction/translation/re-sign test (22 scene strings, 20 translated, 2 identity echoes skipped). The ARM32-only APK was not installed/launched on x86_64; real-device rendering remains a separate gate.
 - Also observed on that integration head: Split APK set instrumentation passed (base + config_mdpi install on API 35 x86_64), and bundled first-install Bergamot translation passed with network disabled. Android CI still failed at the Minesweeper glossary assertion; the alongside-install UI flow also failed to find the new package after the install confirmation screen. These are distinct gates and must not be conflated.
 - Next: run Android CI on the new code SHA; inspect exact-head JUnit XML and emulator evidence; then investigate the tap-through PackageInstaller confirmation flow independently. Keep IL2CPP's three font/scene fixture failures visible; do not report that lane as supported based on partial pipeline success.
+
+## 2026-12-05: Godot 4 file-level proof landed, device proof blocked
+
+The `Jigsaw Godot 4 translation` workflow ran twice on `200a0d4` and `6cc755b`. Both times the file-level job passed in CI against the F-Droid APK pinned by SHA-256: the game's own `OptimizedTranslation` resource is read, translated and written back, `project.binary` registers the new locale, and every other entry stays byte-identical. That claim now rests on CI, not only on a local run.
+
+Both times the device job was cancelled one second after it started, with zero steps executed and no runner assigned, on a public repo with the `macos-14` label. The branch head did not move at either moment, and nothing in the job's own configuration explains it. Twice at the same transition is a runner-side pattern, not a code one, and retrying it a third time the same way would only spend the night.
+
+Blocker, with the alternatives:
+- Dispatch the workflow by hand once from the Actions tab (`workflow_dispatch` is enabled) and watch whether a macOS runner picks it up. If it does, the cancellation is about queued pushes, not the runner.
+- Run `.github/scripts/run-jigsaw-godot4.sh` against a real arm64 phone over adb. The script needs `GITHUB_WORKSPACE`, a signed `build/jigsaw/jigsaw-ar.apk` and the original beside it; everything else it does itself, including setting the device locale and OCR.
+- Find a real Godot 4 game that ships an x86_64 library, which would let the ordinary x86_64 emulator carry the proof. None of the six checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) does.
+
+Until one of those runs, Godot 4 stays file-level only in every claim, and the rendering claim is open.
