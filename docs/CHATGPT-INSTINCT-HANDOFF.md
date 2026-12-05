@@ -2023,3 +2023,13 @@ Read from `FontMerger`, not assumed:
 - **Bounding box.** `head`'s bbox grows to cover the appended glyphs, never shrinks.
 
 **Open, and a real clipping risk:** `OS/2`'s `usWinAscent`/`usWinDescent` and `hhea`'s ascender/descender are *not* grown. Arabic descenders routinely reach below a Latin game font's descender, so the merged font can draw outside the vertical metrics it advertises, which is how glyphs get clipped on some renderers. Not fixed, and it needs a fixture font that actually carries an `OS/2` table before it can be tested properly, which the synthetic `TinyFont` does not.
+
+## The OS/2 clipping gap is closed
+
+The merge now raises `OS/2`'s `usWinAscent`/`usWinDescent` and `sTypoAscender`/`sTypoDescender` to cover the appended glyphs' bounds, and never lowers them: a game font's metrics are its designers' choice and a merge is not the place to tighten them. `hhea`'s ascender/descender stay the game's, because raising those changes line spacing for text the game already shipped.
+
+Measured, printed by `growsTheVerticalMetricsToCoverTheArabicGlyphs`: the fixture game font advertises `usWinDescent` 200, the Amiri glyphs descend to -835, and the merged font advertises 835. Before this change the same font would have drawn 635 units below what it told the renderer.
+
+`TinyFont.build` grew `withOs2` so a fixture can carry an `OS/2` table at all; without one there is nothing to test.
+
+Local suite at this commit: 163 suites, 1040 tests, 0 failures, 0 errors, 45 skipped.
