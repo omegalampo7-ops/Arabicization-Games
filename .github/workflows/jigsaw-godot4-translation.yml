@@ -13,7 +13,9 @@ on:
  workflow_dispatch:
 concurrency:
  group: arabify-jigsaw-${{ github.ref }}
- cancel-in-progress: true
+ # The device proof takes about forty minutes on an arm64 runner, and another task pushes to this branch while it
+ # runs. A newer run waits its turn instead of killing a proof that is already half done.
+ cancel-in-progress: false
 permissions:
  contents: read
 jobs:
