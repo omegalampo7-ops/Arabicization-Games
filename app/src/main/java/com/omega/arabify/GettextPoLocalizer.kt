@@ -46,6 +46,8 @@ internal object GettextPoLocalizer {
         /** Translated strings holding at least one character the chosen Arabic font cannot draw. */
         val stringsWithMissingGlyphs: Int = 0,
         val missingGlyphs: List<Int> = emptyList(),
+        /** Plural entries that read the same at 0 or 2 as at 3..10, because nothing inflects them yet. */
+        val pluralsNeedingMorphology: Int = 0,
     )
 
     /** What the Arabic PO turned out to contain, including what the chosen font cannot draw. */
@@ -53,6 +55,8 @@ internal object GettextPoLocalizer {
         val text: String,
         val stringsWithMissingGlyphs: Int = 0,
         val missingGlyphs: List<Int> = emptyList(),
+        /** Plural entries whose 0 or 2 wording is the same as the 3..10 wording: they need a morphological pass. */
+        val pluralsNeedingMorphology: Int = 0,
     )
 
     internal class FontInjection(val fontBytes: (SelectableFont) -> ByteArray)
@@ -207,6 +211,7 @@ internal object GettextPoLocalizer {
                     skipReasons = skipReasons.toMap(), stringsRepaired = repaired, repairReasons = repairReasons.toMap(),
                     stringsWithMissingGlyphs = arPo.stringsWithMissingGlyphs,
                     missingGlyphs = arPo.missingGlyphs,
+                    pluralsNeedingMorphology = arPo.pluralsNeedingMorphology,
                 )
             } finally {
                 if (outputStarted && !outputComplete) outputApk.delete()
@@ -391,6 +396,7 @@ internal object GettextPoLocalizer {
         coveredGlyphs: Set<Int>? = null,
     ): ArPoResult {
         var missingStrings = 0
+        var pluralsNeedingMorphology = 0
         val missingGlyphs = LinkedHashSet<Int>()
         fun note(text: String) {
             if (coveredGlyphs == null) return
@@ -421,15 +427,19 @@ internal object GettextPoLocalizer {
                 // CLDR category order via ArabicPluralRules; without noun
                 // inflection only ONE takes the singular - ZERO/TWO would need
                 // "لا + اسم" / dual morphology, a documented limit.
+                val written = LinkedHashMap<ArabicPluralRules.Category, String>()
                 for (category in ArabicPluralRules.Category.entries) {
                     val i = ArabicPluralRules.gettextIndex(category)
-                    out.append("msgstr[").append(i).append("] ").append(quote(ArabicPluralRules.pickText(category, one, many))).append("\n")
+                    val text = ArabicPluralRules.pickText(category, one, many)
+                    written[category] = text
+                    out.append("msgstr[").append(i).append("] ").append(quote(text)).append("\n")
                 }
+                if (ArabicPluralGate.needsMorphology(written)) pluralsNeedingMorphology++
             } else {
                 out.append("msgstr ").append(quote(shape(singular ?: entry.msgid))).append("\n")
             }
         }
-        return ArPoResult(out.toString(), missingStrings, missingGlyphs.sorted())
+        return ArPoResult(out.toString(), missingStrings, missingGlyphs.sorted(), pluralsNeedingMorphology)
     }
 
     private fun quote(text: String): String = "\"" + text

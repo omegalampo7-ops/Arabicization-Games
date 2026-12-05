@@ -386,4 +386,18 @@ msgstr ""
         assertEquals(0, result.stringsWithMissingGlyphs)
         assertTrue(result.text.contains("msgstr \"لعبة جديدة\""))
     }
+
+    @Test
+    fun countsPluralEntriesThatStillNeedMorphology() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "Hit one vehicle", "Hit %# vehicles") to
+                ("اصطدم بمركبة" to "اصطدم بـ %# مركبات"),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false)
+
+        assertEquals(1, result.pluralsNeedingMorphology)
+        assertTrue(result.text.contains("msgstr[0]"))
+        assertTrue(result.text.contains("msgstr[5]"))
+    }
 }
