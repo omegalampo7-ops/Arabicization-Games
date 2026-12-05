@@ -2033,3 +2033,17 @@ Measured, printed by `growsTheVerticalMetricsToCoverTheArabicGlyphs`: the fixtur
 `TinyFont.build` grew `withOs2` so a fixture can carry an `OS/2` table at all; without one there is nothing to test.
 
 Local suite at this commit: 163 suites, 1040 tests, 0 failures, 0 errors, 45 skipped.
+
+## Context metadata per string (hypothesis, and what already exists)
+
+The scout's proposal is that every string carries context metadata (button, list heading) before translation, and that short ambiguous strings are flagged for contextual review. It is supported by general studies, not by game text, so it is recorded as a hypothesis.
+
+What ARABIFY already has, read from the code: `StringContextTagger.classify(key, value)` tags every value as `UI_LABEL`, `BUTTON_VERB`, `SENTENCE` or `LORE` from the key and the shape of the English, and `GameQuality.tag` counts the tags. The tag picks the glossary table and the review tier, and `TranslationReview.review` flags repeated tokens, glossary violations, leftover English, mixed direction and similar. What does **not** exist is a flag for a short ambiguous string needing contextual review. The tagger's own doc says it is a hint, not understanding, which is the honest starting point for building that flag.
+
+## Numeral and calendar settings: the finding
+
+`ArabicStyleLint.NumeralPolicy` has three values (`REPORT_ONLY`, `WESTERN`, `ARABIC_INDIC`), `PRODUCT_DEFAULT` is `WESTERN`, and both the asset and resource localizers hold `var numerals`. Read from the code: **nothing assigns that variable anywhere outside its declaration**, so every run uses `WESTERN` and no user-facing setting exposes the choice. That is exactly the silent generic default the rule forbids — the policy exists, the choice does not.
+
+Calendar: no setting exists, and nothing in the pipeline formats a date, so there is nothing for a calendar setting to configure yet.
+
+This needs Omega's decision on which numerals his Arabic UI should display; until he decides, `WESTERN` is a default nobody chose.
