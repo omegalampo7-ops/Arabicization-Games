@@ -1930,3 +1930,17 @@ The line below is printed by `refusesToMergeIntoABundledTtfWhenNoLicenceIsInHand
 **Still ungated:** `UnityFontCoverageApkLocalizer`, the last merge site.
 
 Local suite at this commit: 161 suites, 1029 tests, 0 failures, 0 errors, 45 skipped.
+
+## Unity: the glyph source's licence is required, the embedded font's is named as unknown
+
+`UnityFontCoverageApkLocalizer` does not merge a TTF file: it merges into a font embedded inside a Unity serialized container, so the game's own font has no filename and no directory and no sidecar licence can sit next to it. The decision taken: require the glyph source's licence, which we can read from the catalogue, and record the game font's licence as an unknown rather than blocking every Unity merge over a licence source that does not exist in the pipeline.
+
+The unknown is a report field (`UnityFontCoverageReport.licenceUnknown`) surfaced in the package report as `unity_embedded_font_licence_unknown`, and its text says which side was read and which side could not be located. It is a field rather than a fixed line so that a future sidecar or manifest naming an embedded font's licence can clear it.
+
+The line below is printed by `namesTheEmbeddedFontLicenceAsUnknown`:
+
+- Unity unknown: `تم قراءة ترخيص خط الفهرس؛ وترخيص خط اللعبة المدفون لا يمكن تحديده لأن الخط داخل حاوية Unity المتسلسلة وليس ملفاً بجانبه ملف ترخيص.`
+
+`refusesToMergeWhenTheCatalogueLicenceIsMissing` proves the require half: with no licence text the stage returns null and nothing merges. `AssetLocalizationReport` gained `packageFlags` for verdicts that are neither a skip nor a repair.
+
+Local suite at this commit: 161 suites, 1031 tests, 0 failures, 0 errors, 45 skipped.
