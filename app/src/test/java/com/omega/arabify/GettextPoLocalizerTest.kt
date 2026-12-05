@@ -412,4 +412,39 @@ msgstr ""
         assertTrue(result.text.contains("msgstr[0]"))
         assertTrue(result.text.contains("msgstr[5]"))
     }
+
+    @Test
+    fun flagsAPlainNumericLineAndLeavesAPluralEntrysFormsAlone() = runBlocking {
+        val dir = createTempDir()
+        val potWithCounts = """msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "You have {n} coins"
+msgstr ""
+
+msgid "You hit {n} cars"
+msgid_plural "You hit {n} cars"
+msgstr[0] ""
+msgstr[1] ""
+"""
+        val input = buildGameApk(dir, potWithCounts)
+        val output = File(dir, "counts-out.apk")
+        val assets = File("src/main/assets")
+        val fonts = GettextPoLocalizer.FontInjection(
+            licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() },
+        ) { f -> File(assets, f.assetPath).readBytes() }
+
+        val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { "لديك عربات" }
+
+        println("PO-FLAGS ${report.flagReasons}")
+        File("build/licence-lines.txt").appendText("PO-FLAGS ${report.flagReasons}\n", Charsets.UTF_8)
+        // One plain msgid with a count: one Arabic form cannot cover the six categories.
+        assertEquals(1, report.flagReasons["plural_categories_uncovered"])
+        // Every string translated here addresses the player, and msgid_plural carries no gendered form: the plain
+        // entry is one string, the plural entry is two (its msgid and its msgid_plural), so three in total.
+        assertEquals(3, report.flagReasons["gender_unresolved"])
+        dir.deleteRecursively()
+        Unit
+    }
 }

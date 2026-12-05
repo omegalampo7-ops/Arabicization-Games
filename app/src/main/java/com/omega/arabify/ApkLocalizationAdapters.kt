@@ -273,6 +273,7 @@ internal class GettextPoAdapter(private val deps: AdapterRuntimeDeps? = null) : 
             // Pixel Wheels game (Pixel Wheels gettext CI run 45932475407 on
             // 3c50bef: the game ships no Arabic font, so 395 Amiri glyphs
             // were merged into copies of its Xolonium Regular/Bold fonts).
+            warnings = report.flagReasons.entries.map { "${'$'}{it.key}: ${'$'}{it.value}" },
             evidenceLevel = "EMULATOR_CI",
         )
         lastLocalizationOutput = AdapterLocalizationOutput.Gettext(report, summary)

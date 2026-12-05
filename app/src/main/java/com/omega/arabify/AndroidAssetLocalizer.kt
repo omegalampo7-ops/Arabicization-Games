@@ -111,10 +111,15 @@ internal object AssetTextTransformer {
   */
  suspend fun transformValue(
   value:String,
+  /** True when the format carrying this value can hold the plural forms Arabic needs (a PO entry with msgid_plural). */
+  pluralFormsAvailable:Boolean=false,
+  /** True when the format can hold a gendered form per addressee; msgid_plural cannot. */
+  genderFormsAvailable:Boolean=false,
   translate:suspend (String)->String
  ):SingleResult {
   val normalized=ArabicPresentationFormNormalizer.normalize(value)
-  val result=transformValueRaw(normalized.text,translate)
+  val raw=transformValueRaw(normalized.text,translate)
+  val result=raw.copy(flags=raw.flags+ArabicVariantGate.findings(value,pluralFormsAvailable,genderFormsAvailable).map{it.code})
   return if(normalized.changed&&result.translated&&result.repair==null)result.copy(repair="presentation_forms_normalized")else result
  }
 
@@ -174,7 +179,9 @@ internal object AssetTextTransformer {
   catch(_:Exception){SingleResult(value,false,"translator_error")}
  }
 
- data class SingleResult(val text:String,val translated:Boolean,val reason:String? = null,val repair:String? = null,val fitWarning:String? = null)
+ data class SingleResult(val text:String,val translated:Boolean,val reason:String? = null,val repair:String? = null,val fitWarning:String? = null,
+  /** Flags, not rejections: reasons a human should look at a string that still shipped. */
+  val flags:List<String> = emptyList())
 
  // Layer B style lints from the Arabic standard: the safe rewrites only (Arabic punctuation next to
  // Arabic letters, no space before a percent sign, no soft hyphens, no trailing space). Digits are
@@ -244,7 +251,7 @@ internal object AssetTextTransformer {
    if(!looksTranslatable(value)){skipped++;countSkip("not_translatable");return value}
    // Flags, not rejections: one Arabic string cannot cover six plural categories or an unknown addressee gender,
    // so the line goes to review instead of silently committing to one form.
-   ArabicVariantGate.findings(value,variantFormsAvailable).forEach{countFlag(it.code)}
+   ArabicVariantGate.findings(value,variantFormsAvailable,variantFormsAvailable).forEach{countFlag(it.code)}
    if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
    val context=gq?.tag(currentKey,value)
    // Context first: a button verb ("Launch") must not become the noun form.

@@ -48,6 +48,8 @@ internal object GettextPoLocalizer {
         val missingGlyphs: List<Int> = emptyList(),
         /** Plural entries that read the same at 0 or 2 as at 3..10, because nothing inflects them yet. */
         val pluralsNeedingMorphology: Int = 0,
+        /** Strings that shipped but need a human: a line Arabic cannot get right from one form. */
+        val flagReasons: Map<String, Int> = emptyMap(),
     )
 
     /** What the Arabic PO turned out to contain, including what the chosen font cannot draw. */
@@ -125,14 +127,19 @@ internal object GettextPoLocalizer {
             fun bump(map: MutableMap<String, Int>, reason: String?) {
                 if (reason != null) map[reason] = (map[reason] ?: 0) + 1
             }
+            val flagReasons = mutableMapOf<String, Int>()
             val arEntries = entries.map { entry ->
                 coroutineContext.ensureActive()
-                val singularResult = translateValue(entry.msgid, tx)
+                // msgid_plural is the game supplying the forms; without it one Arabic string has to cover every count.
+                val formsAvailable = entry.msgidPlural != null
+                val singularResult = translateValue(entry.msgid, tx, formsAvailable)
+                singularResult.flags.forEach { bump(flagReasons, it) }
                 val singular = singularResult.text.takeIf { singularResult.translated && it.isNotBlank() }
                 if (singular != null) translated++ else { skipped++; bump(skipReasons, singularResult.reason) }
                 if (singularResult.repair != null) { repaired++; bump(repairReasons, singularResult.repair) }
                 val plural = entry.msgidPlural?.let { pluralId ->
-                    val pluralResult = translateValue(pluralId, tx)
+                    val pluralResult = translateValue(pluralId, tx, formsAvailable)
+                    pluralResult.flags.forEach { bump(flagReasons, it) }
                     if (pluralResult.repair != null) { repaired++; bump(repairReasons, pluralResult.repair) }
                     pluralResult.text.takeIf { pluralResult.translated && it.isNotBlank() }
                 }
@@ -221,6 +228,7 @@ internal object GettextPoLocalizer {
                     stringsWithMissingGlyphs = arPo.stringsWithMissingGlyphs,
                     missingGlyphs = arPo.missingGlyphs,
                     pluralsNeedingMorphology = arPo.pluralsNeedingMorphology,
+                    flagReasons = flagReasons.toMap(),
                 )
             } finally {
                 if (outputStarted && !outputComplete) outputApk.delete()
@@ -407,11 +415,16 @@ internal object GettextPoLocalizer {
         return entries
     }
 
-    internal suspend fun translateValue(text: String, tx: suspend (String) -> String): AssetTextTransformer.SingleResult {
+    internal suspend fun translateValue(
+        text: String,
+        tx: suspend (String) -> String,
+        /** A PO entry with msgid_plural can carry the plural forms Arabic needs; a plain msgid cannot. */
+        variantFormsAvailable: Boolean = false,
+    ): AssetTextTransformer.SingleResult {
         if (text.isBlank()) return AssetTextTransformer.SingleResult(text, false, "not_translatable")
         // Keep gettext on the same reviewed path as loose assets: exact glossary,
         // placeholder/tag protection, and the conservative Arabic quality gate.
-        return AssetTextTransformer.transformValue(text, tx)
+        return AssetTextTransformer.transformValue(text, variantFormsAvailable, false, tx)
     }
 
     internal fun buildArPo(

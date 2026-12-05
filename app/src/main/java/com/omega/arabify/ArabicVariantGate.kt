@@ -19,10 +19,17 @@ internal object ArabicVariantGate {
     /** Second-person references: English gives no gender, Arabic cannot avoid choosing one. */
     private val secondPerson = Regex("""\b(you|your|yours|yourself|yourselves)\b""", RegexOption.IGNORE_CASE)
 
-    fun findings(source: String, variantFormsAvailable: Boolean): List<Finding> {
-        if (variantFormsAvailable) return emptyList()
+    /**
+     * [pluralFormsAvailable] and [genderFormsAvailable] are separate on purpose: a PO entry with `msgid_plural`
+     * carries the plural forms and still carries no gendered form, so one flag cannot stand for both.
+     */
+    fun findings(
+        source: String,
+        pluralFormsAvailable: Boolean = false,
+        genderFormsAvailable: Boolean = false,
+    ): List<Finding> {
         val findings = ArrayList<Finding>()
-        if (numericPlaceholder.containsMatchIn(source)) {
+        if (!pluralFormsAvailable && numericPlaceholder.containsMatchIn(source)) {
             findings += Finding(
                 "plural_categories_uncovered",
                 "السطر فيه رقم يتغيّر، والعربية تحتاج شكلاً مختلفاً لكل خانة من خانات الجمع الست " +
@@ -30,7 +37,7 @@ internal object ArabicVariantGate {
                     "اللعبة لازم توفّر الصيغ، وإلا السطر محتاج مراجعة بشرية.",
             )
         }
-        if (secondPerson.containsMatchIn(source)) {
+        if (!genderFormsAvailable && secondPerson.containsMatchIn(source)) {
             findings += Finding(
                 "gender_unresolved",
                 "السطر بيخاطب اللاعب بـ you، والمصدر الإنجليزي مش بيقول جنس المخاطَب؛ " +

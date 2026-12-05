@@ -448,6 +448,7 @@ internal object LocaleSlotLocalizer {
         var repaired = 0
         val skipReasons = mutableMapOf<String, Int>()
         val repairReasons = mutableMapOf<String, Int>()
+        val flagReasons = mutableMapOf<String, Int>()
         var fitWarnings = 0
         val fitWarningSamples = mutableListOf<String>()
         fun countSkip(reason: String) {
@@ -477,7 +478,9 @@ internal object LocaleSlotLocalizer {
             }
             val value = line.substring(separator + 1).trim()
             val sourceText = if (value.isEmpty() || value == key) key else value
-            val result = AssetTextTransformer.transformValue(sourceText, tx)
+            // A .properties value is one string with no plural or gendered variant beside it.
+            val result = AssetTextTransformer.transformValue(sourceText, translate = tx)
+            result.flags.forEach { flagReasons[it] = (flagReasons[it] ?: 0) + 1 }
             if (result.translated) {
                 translated++
                 result.repair?.let { repaired++; countRepair(it) }
@@ -489,6 +492,6 @@ internal object LocaleSlotLocalizer {
                 output += if (value.isEmpty()) "$key = " else line
             }
         }
-        return AssetTextTransformer.Result(output.joinToString("\n"), translated, skipped, skipReasons, repaired, repairReasons, fitWarnings, fitWarningSamples)
+        return AssetTextTransformer.Result(output.joinToString("\n"), translated, skipped, skipReasons, repaired, repairReasons, fitWarnings, fitWarningSamples, flagReasons)
     }
 }
