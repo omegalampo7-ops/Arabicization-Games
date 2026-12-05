@@ -285,7 +285,7 @@ internal object GettextPoLocalizer {
             // from a sidecar next to the game font; when one is missing the merge is blocked and the reason names the
             // font, which is a solvable state, unlike shipping an unlicensed modified font.
             val blocking = FontMergeLicence.blocking(
-                gameLicence = FontMergeLicence.sidecar(zip, fontDir, assetName),
+                gameLicence = FontMergeLicence.sidecar(zip, fontDir, assetName, profile.familyName),
                 gameFamily = profile.familyName,
                 sourceLicence = fonts.licenseText(pick.font),
                 sourceFamily = pick.font.family,

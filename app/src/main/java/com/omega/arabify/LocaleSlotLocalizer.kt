@@ -242,7 +242,7 @@ internal object LocaleSlotLocalizer {
                                 // A merge modifies both fonts, so both licences must be in hand. The game font's may
                                 // sit next to it inside the game; the catalogue font's comes from the catalogue.
                                 val blocking = FontMergeLicence.blocking(
-                                    gameLicence = FontMergeLicence.sidecar(zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/')),
+                                    gameLicence = FontMergeLicence.sidecar(zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/'), profile.familyName),
                                     gameFamily = profile.familyName,
                                     sourceLicence = fonts.licenseText(choice.font),
                                     sourceFamily = choice.font.family,
