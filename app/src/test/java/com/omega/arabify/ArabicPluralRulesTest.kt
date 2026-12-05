@@ -44,7 +44,7 @@ class ArabicPluralRulesTest {
         assertEquals(Category.MANY, ArabicPluralRules.category(-11))
         assertEquals(Category.OTHER, ArabicPluralRules.category(-100))
         assertEquals(Category.FEW, ArabicPluralRules.category(-103))
-        assertEquals(Category.MANY, ArabicPluralRules.category(Long.MIN_VALUE))
+        assertEquals(Category.FEW, ArabicPluralRules.category(Long.MIN_VALUE))
     }
 
 }
