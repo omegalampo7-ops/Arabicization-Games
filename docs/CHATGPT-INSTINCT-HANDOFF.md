@@ -1883,6 +1883,24 @@ Two things the fixture taught us, both worth keeping:
 
 The limit stated earlier still holds: this reads the licence files this repo ships, not the upstream owner's file for each font, and it answers `license_unverified` for any font whose text it is not given.
 
+A second limit, and the sharper one: a sidecar licence is whatever text sits next to the font. The gate proves that licence text was provided and read, and it can refuse a font whose text reserves its family name; it cannot prove that the text is the real licence for that typeface. A game that ships a fake `OFL.txt` would pass this gate. Nothing here is built to detect that, and the doc should not read as if it were.
+
 **Not covered yet, and stated as such:** three other places call `FontMerger.mergeArabicInto` and none of them is gated: `LocaleSlotLocalizer` (the slot path), `Godot3GdscMemberLocalizer`, and `UnityFontCoverageApkLocalizer`. The gate landed first in the gettext path because that is where the fixture could prove it fires end to end.
 
 Local suite at this commit: 161 suites, 1026 tests, 0 failures, 0 errors, 45 skipped.
+
+## The slot path's merge, gated the same way
+
+`LocaleSlotLocalizer` merges Arabic glyphs into a game's icon font, which is the merge path Mindustry and the split-set fixtures actually take. It is now gated by the same rule as the gettext path, through `FontMergeLicence`, which holds the sidecar lookup and the blocking decision so the two sites cannot drift. `LocaleSlotLocalizer.FontInjection` gained `licenseText`, filled from the same `AdapterRuntimeDeps.fontLicenseText` the activity provides from the app's bundled `fonts/licenses/OFL-*.txt`; the game font's sidecar is looked for in the directory of the font entry that is about to be merged (`assets/fonts/OFL.txt`, `assets/fonts/<name>-OFL.txt`, and the rest).
+
+A blocked merge on this path keeps the original icon font, still pre-shapes the slot so the text is not raw letters, and puts the reason in `fontReason`. That is this path's existing failure mode for an unmergeable icon font, and it is deliberate: the slot path localises text, and refusing the whole package because a font cannot be modified would be a worse outcome than keeping the game's font and saying so. The gettext path still fails outright, because there a merged font is the only thing that makes the package readable.
+
+The line below is printed by `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand`, which goes through `addArabicLocaleSlotWithFont`:
+
+- slot blocked: `تم الحفاظ على خط الأيقونات الأصلي 'fontello'؛ تم منع دمج Noto Naskh Arabic فيه: no licence text for fontello; a merged font may not ship until the licence is read`
+
+The fixture game's `assets/fonts/OFL.txt` is the labelled test-double licence described above; the test that needs the merge to happen carries it, the test that needs it blocked does not.
+
+**Still ungated:** `Godot3GdscMemberLocalizer` and `UnityFontCoverageApkLocalizer` both call `FontMerger.mergeArabicInto` and neither checks a licence yet.
+
+Local suite at this commit: 161 suites, 1027 tests, 0 failures, 0 errors, 45 skipped.

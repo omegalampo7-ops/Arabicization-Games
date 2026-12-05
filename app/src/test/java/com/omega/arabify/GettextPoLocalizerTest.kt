@@ -100,6 +100,7 @@ msgstr ""
             "assets/po/messages.pot" to potText.toByteArray(),
             "assets/po/de.po" to "msgid \"\"\nmsgstr \"\"\n".toByteArray(),
             "assets/ui/languages.xml" to languageXmlText.toByteArray(),
+            // Labelled fixture licence: these fonts are synthetic test doubles, not real typefaces.
             "assets/fonts/OFL.txt" to FIXTURE_FONT_LICENCE.toByteArray(),
             "assets/fonts/Xolonium-Regular.ttf" to TinyFont.build("Xolonium"),
             "assets/fonts/Xolonium-Bold.ttf" to TinyFont.build("Xolonium Bold"),
