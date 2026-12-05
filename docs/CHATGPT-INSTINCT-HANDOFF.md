@@ -2392,3 +2392,25 @@ reviewed. The report line reads `uiGlossaryEntries=58 uiGlossaryReviewed=6`.
 
 Consequence stated plainly: composition now covers six labels instead of 58. Anything that used to be composed from
 an unattested entry now goes to the translator, which is the point - a smaller proven map over a bigger assumed one.
+
+## Stage: the two dead file-level checks are wired
+
+The scout's second bug: `ArabicGlossaryConsistency.checkFile` and `ArabicRegisterConsistency.checkFile` had tests and
+no production caller, so the final report never included either.
+
+`ArabicFileReview` runs both over one file's entries and returns report lines. The Android resource path
+(`AndroidResourceLocalizer`) now collects `(key, source, translated)` for every string it writes and passes them
+through it, and `AndroidLocalizationReport` carries the result as `reviewFindings`. The checks report and never
+block: a wrong form or a mixed register is a finding for review, and the choice belongs to the game's style guide.
+
+Only reviewed glossary terms are used as the yardstick (`ArabicFileReview.reviewedTerms`): an unreviewed term has no
+agreed preferred form, so checking a file against one would report findings nobody signed off.
+
+Evidence (`FILE-REVIEW-LINE`):
+- `A19_term_form_not_allowed: ui.b: shield reads without any permitted form of درع`
+- `B14_mixed_register_in_file: 1 of 2 strings carry dialect: ui.b`
+- a clean file and an empty file both produce nothing.
+
+Honest limit: the checks themselves are covered by unit tests, and the wiring is compile-checked, but no test drives
+the ARSC path end to end with a mixed-register resource file, so the wiring's own coverage is the unit test plus the
+green suite, not a fixture.

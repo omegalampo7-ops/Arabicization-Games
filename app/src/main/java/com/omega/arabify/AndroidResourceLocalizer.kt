@@ -37,7 +37,9 @@ internal data class AndroidLocalizationReport(
  val skippedStrings: Int,
  val signedApk: File,
  /** Why a string was left in its source language, keyed by reason. Sums to [skippedStrings]. */
- val skipReasons: Map<String, Int> = emptyMap()
+ val skipReasons: Map<String, Int> = emptyMap(),
+ /** File-level review findings (glossary and register consistency). Reported, never blocking. */
+ val reviewFindings: List<String> = emptyList()
 )
 
 /**
@@ -176,6 +178,7 @@ internal object AndroidResourceLocalizer {
    var translated = 0
    var existingArabic = 0
    var skipped = 0
+   val fileEntries = mutableListOf<ArabicFileReview.Entry>()
    val arabicConfig = ResConfig.parse("-ar")
    var lastSkipReason = "translator_error"
    val skipReasons = mutableMapOf<String, Int>()
@@ -329,7 +332,10 @@ internal object AndroidResourceLocalizer {
    unsignedApk.parentFile?.mkdirs()
    module.writeApk(unsignedApk)
 
-   return AndroidLocalizationReport(packageName, totalUnits, translated, existingArabic, skipped, unsignedApk, skipReasons.toMap())
+   return AndroidLocalizationReport(
+    packageName, totalUnits, translated, existingArabic, skipped, unsignedApk, skipReasons.toMap(),
+    reviewFindings = ArabicFileReview.findings(fileEntries, ArabicFileReview.reviewedTerms(MindustryGlossary.instance)),
+   )
   } finally {
    module.close()
   }
