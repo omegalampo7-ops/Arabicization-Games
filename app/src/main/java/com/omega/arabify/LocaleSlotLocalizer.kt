@@ -52,7 +52,14 @@ internal object LocaleSlotLocalizer {
     private val translationFolderPattern = Regex("(^|/)translations/English\\.properties$")
 
     /** Supplies the bytes of a catalog font (app assets on device, files in tests). */
-    internal class FontInjection(val fontBytes: (SelectableFont) -> ByteArray)
+    internal class FontInjection(
+        /**
+         * The catalogue licence text for a bundled font, or null when the build has none. Placed first so an
+         * existing `FontInjection { ... }` call site keeps binding its trailing lambda to [fontBytes].
+         */
+        val licenseText: (SelectableFont) -> String? = { null },
+        val fontBytes: (SelectableFont) -> ByteArray,
+    )
 
     data class SlotReport(
         val baseEntry: String,
@@ -222,11 +229,25 @@ internal object LocaleSlotLocalizer {
                             // original glyph byte-identical, and shape the slot values.
                             try {
                                 val choice = FontSelector.selectForMerge(profile, role) { f -> FontAnalyzer.analyze(fonts.fontBytes(f)) }
+                                // A merge modifies both fonts, so both licences must be in hand. The game font's may
+                                // sit next to it inside the game; the catalogue font's comes from the catalogue.
+                                val blocking = FontMergeLicence.blocking(
+                                    gameLicence = FontMergeLicence.sidecar(zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/')),
+                                    gameFamily = profile.familyName,
+                                    sourceLicence = fonts.licenseText(choice.font),
+                                    sourceFamily = choice.font.family,
+                                    mergedFamily = profile.familyName,
+                                )
+                                if (blocking != null) {
+                                    fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تم منع دمج ${choice.font.family} فيه: ${blocking.detail}"
+                                    shapeArabicSlot = true
+                                } else {
                                 val merged = FontMerger.mergeArabicInto(gameFont, fonts.fontBytes(choice.font))
                                 fontEntryName = fe
                                 fontBytes = merged.fontBytes
                                 fontReason = "تم دمج الحروف العربية من ${choice.font.family} داخل خط الأيقونات '${profile.familyName}' مع الحفاظ على كل أيقوناته (${merged.codepointsAdded} رمزاً عربياً، ${merged.glyphsAdded} شكلاً). " + choice.reason
                                 shapeArabicSlot = true
+                                }
                             } catch (error: Exception) {
                                 fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تعذر دمج الحروف العربية فيه (${error.message ?: "سبب غير معروف"}). عرض العربية بهذا الخط غير مدعوم حتى الآن."
                             }

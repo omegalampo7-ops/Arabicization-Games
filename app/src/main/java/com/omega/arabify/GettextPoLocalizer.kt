@@ -243,29 +243,6 @@ internal object GettextPoLocalizer {
      * every TTF font it names gets a merged "<name>-Ar.ttf" copy; unmergeable
      * fonts (OTF/CFF) fall back to the merged default and the reason says so.
      */
-    /**
-     * A licence file sitting next to the game's own font: same base name first, then the directory-wide names an
-     * OFL drop usually uses.
-     */
-    private fun sidecarLicense(zip: ZipFile, fontDir: String, assetName: String): String? {
-        val base = assetName.removeSuffix(".ttf").removeSuffix(".otf")
-        val candidates = listOf(
-            "$fontDir$base-OFL.txt",
-            "$fontDir$base-LICENSE.txt",
-            "$fontDir" + "OFL-$base.txt",
-            "$fontDir" + "OFL.txt",
-            "$fontDir" + "LICENSE.txt",
-        )
-        for (path in candidates) {
-            val entry = zip.getEntry(path) ?: continue
-            val text = zip.getInputStream(entry).use { stream ->
-                BoundedArchiveInput.readAll(stream, 256L * 1024L)
-            }.toString(Charsets.UTF_8)
-            if (text.isNotBlank()) return text
-        }
-        return null
-    }
-
     internal fun planFonts(zip: ZipFile, languagesXml: String, fonts: FontInjection): FontPlan {
         val setMatch = Regex("<FontSet\\s+id=\"([^\"]+)\"([^>]*)>").find(languagesXml)
             ?: return FontPlan(emptyList(), emptyMap(), null, null, "لم يتم العثور على FontSet في languages.xml؛ النصوص بدون خط عربي.")
@@ -299,15 +276,13 @@ internal object GettextPoLocalizer {
             // the Arabic one whose glyphs go in. Both licences have to be in hand. Each can come from the catalogue or
             // from a sidecar next to the game font; when one is missing the merge is blocked and the reason names the
             // font, which is a solvable state, unlike shipping an unlicensed modified font.
-            val gameLicence = sidecarLicense(zip, fontDir, assetName)
-            val sourceLicence = fonts.licenseText(pick.font)
-            val blocking = listOf(
-                ArabicFontLicenseAudit.assess(gameLicence, profile.familyName, profile.familyName),
-                // The glyph source keeps its name only if the merged font is not named after it, which it is not.
-                ArabicFontLicenseAudit.assess(sourceLicence, pick.font.family, profile.familyName),
-            ).flatten().firstOrNull {
-                it.severity == ArabicFontLicenseAudit.Severity.REJECT || it.code == "license_unverified"
-            }
+            val blocking = FontMergeLicence.blocking(
+                gameLicence = FontMergeLicence.sidecar(zip, fontDir, assetName),
+                gameFamily = profile.familyName,
+                sourceLicence = fonts.licenseText(pick.font),
+                sourceFamily = pick.font.family,
+                mergedFamily = profile.familyName,
+            )
             if (blocking != null) {
                 reasons.add("تم منع دمج ${pick.font.family} في $assetName: ${blocking.detail}")
                 return null

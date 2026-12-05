@@ -192,7 +192,7 @@ internal class LibGdxLocaleSlotAdapter(private val deps: AdapterRuntimeDeps? = n
         budget.requireInputWithinLimit(file.length())
         val output = runtime.outputFor(input, "slot")
         val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(
-            file, output, LocaleSlotLocalizer.FontInjection(runtime.fontBytes), runtime.translate,
+            file, output, LocaleSlotLocalizer.FontInjection(licenseText = runtime.fontLicenseText, fontBytes = runtime.fontBytes), runtime.translate,
         )
         val summary = AdapterReport(
             descriptor.id, AdapterOperation.EXTRACT,
