@@ -89,4 +89,27 @@ class TranslationQualityGateTest {
         assertTrue(result.accepted)
         assertTrue(result.flags.isEmpty())
     }
+
+    @Test
+    fun `a short label that came back untranslated is flagged`() {
+        val result = TranslationQualityGate.review("Loading", "Loading")
+
+        assertTrue(result.accepted)
+        assertTrue(result.flags.contains("a8_untranslated"))
+    }
+
+    @Test
+    fun `a latin word left inside arabic is flagged for review`() {
+        val result = TranslationQualityGate.review("Open the level", "افتح level الجديد")
+
+        assertTrue(result.accepted)
+        assertTrue(result.flags.contains("a9_latin_run"))
+    }
+
+    @Test
+    fun `a placeholder is not a latin run`() {
+        val result = TranslationQualityGate.review("Hello %1\$s", "مرحبا %1\$s")
+
+        assertTrue(result.flags.none { it == "a9_latin_run" })
+    }
 }
