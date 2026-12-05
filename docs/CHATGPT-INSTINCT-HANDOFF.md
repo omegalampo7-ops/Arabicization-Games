@@ -1567,3 +1567,23 @@ Read that number honestly: every plural entry on the current gettext path counts
 Test: `GettextPoLocalizerTest.countsPluralEntriesThatStillNeedMorphology`, plus six cases in `ArabicPluralGateTest`.
 
 Local suite at this commit: 128 suites, 846 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 3 of the Arabic standard: Layer B style lints
+
+`ArabicStyleLint` covers B1-B5, B7-B9 of the standard.
+
+Changes the text (safe, deterministic):
+- B1: ASCII `,` `;` `?` become `،` `؛` `؟` when the mark closes an Arabic run. A comma inside a digit group (`10,000`) or a Latin run stays ASCII.
+- B3: the space before `%` or `٪` is removed.
+- B5: soft hyphens (U+00AD) are removed.
+- B9: trailing whitespace is trimmed.
+
+Reports only:
+- B2: Western and Arabic-Indic digits in one string. Conversion happens only when a caller picks a digit family; the default is report-only, because the family is a game-level decision and a per-string lint cannot know it. The standard's product default is Western.
+- B4: two or more tatweel characters. B7: heavy tashkeel, tanween before alef. B8: dialect markers (مش، عايز، كده، عشان، بتاع...). B5 also reports a hyphen between two Arabic letters instead of removing it, since that can be a real compound. B9 reports a string ending in a comma or semicolon.
+
+Wiring: both localizers now run the safe rewrites on the finished Arabic string, after placeholder restore. `AssetTextTransformer.styleLint` (used by the asset path, and counted as `style_fixed` in the repair reasons) and `AndroidResourceLocalizer.translateOrNull`. Digits are never converted there.
+
+Test: 15 cases in `ArabicStyleLintTest` and `StyleLintWiringTest`.
+
+Local suite at this commit: 130 suites, 863 tests, 0 failures, 0 errors, 45 skipped.
