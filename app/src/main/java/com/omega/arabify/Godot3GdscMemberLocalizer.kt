@@ -89,7 +89,7 @@ internal object Godot3GdscMemberLocalizer {
                                 authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
                             )
                             if (blocking != null) {
-                                notes += "تم منع دمج ${choice.font.family} في ${e.name}: ${blocking.detail}"
+                                notes += "تم منع دمج ${choice.font.family} في ${profile.familyName} (${e.name}): ${blocking.detail}"
                             } else {
                                 val merged = FontMerger.mergeArabicInto(game, fontBytes(choice.font))
                                 replacements[e.name] = File(temp, "f${fonts++}.ttf").also { it.writeBytes(merged.fontBytes) }

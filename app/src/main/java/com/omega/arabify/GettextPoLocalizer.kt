@@ -294,7 +294,7 @@ internal object GettextPoLocalizer {
                 authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
             )
             if (blocking != null) {
-                reasons.add("تم منع دمج ${pick.font.family} في $assetName: ${blocking.detail}")
+                reasons.add("تم منع دمج ${pick.font.family} في ${profile.familyName} ($assetName): ${blocking.detail}")
                 return null
             }
             return try {
