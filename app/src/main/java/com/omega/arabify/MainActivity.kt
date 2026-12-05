@@ -264,7 +264,7 @@ private fun ArabifyApp(context: Context) {
       val files=listOf(app.apkPath)+app.splitApkPaths
       val archive=File(context.cacheDir,"arabify-backup-${System.currentTimeMillis()}.zip")
       try {
-       ApkBackupManager.createBackup(app.packageName,app.label,packageInfo.versionName,files.map(::File),archive,context.cacheDir)
+       ApkBackupManager.createBackup(app.packageName,app.label,packageInfo.versionName,files.map(::File),archive,context.cacheDir,{ dir -> StoragePreflight.availableBytes(context,dir) })
        context.contentResolver.openOutputStream(targetUri,"wt")?.use { output -> archive.inputStream().use { it.copyTo(output) } }
         ?: error("تعذر حفظ ملف النسخة الاحتياطية.")
       } finally {
@@ -285,7 +285,7 @@ private fun ArabifyApp(context: Context) {
     try {
      val backup=withContext(Dispatchers.IO) {
       val archive=copyUriToCache(context,uri,ApkBackupManager.MAX_ARCHIVE_BYTES)
-      try { ApkBackupManager.extractAndVerify(archive,restoreDirectory,context.cacheDir) }
+      try { ApkBackupManager.extractAndVerify(archive,restoreDirectory,context.cacheDir,{ dir -> StoragePreflight.availableBytes(context,dir) }) }
       finally { archive.delete() }
      }
      withContext(Dispatchers.Main) { ApkRestoreInstaller.install(context,backup) }
@@ -338,7 +338,7 @@ private fun ArabifyApp(context: Context) {
          if(localizationJob?.isActive==true) localizationProgress=done to total
         }
        }
-       ApkBackupManager.createBackup(splitResourcesApp.packageName,splitResourcesApp.label,null,signed,zipOut,context.cacheDir)
+       ApkBackupManager.createBackup(splitResourcesApp.packageName,splitResourcesApp.label,null,signed,zipOut,context.cacheDir,{ dir -> StoragePreflight.availableBytes(context,dir) })
        AssetLocalizationReport(
         splitResourcesApp.packageName,
         setReport.members.sumOf { it.report.filesDiscovered },
@@ -408,7 +408,7 @@ private fun ArabifyApp(context: Context) {
         if(assetJob?.isActive==true) assetProgress=done to total
        }
       }
-      ApkBackupManager.createBackup(splitApp.packageName,splitApp.label,null,signed,zipOut,context.cacheDir)
+      ApkBackupManager.createBackup(splitApp.packageName,splitApp.label,null,signed,zipOut,context.cacheDir,{ dir -> StoragePreflight.availableBytes(context,dir) })
       AssetLocalizationReport(
        splitApp.packageName,
        setReport.members.sumOf { it.report.filesDiscovered },
@@ -1154,7 +1154,7 @@ private fun ArabifyApp(context: Context) {
 private fun SectionTitle(value:String){HextechSectionHeader(value)}
 
 private const val MAX_APK_IMPORT_BYTES = 1_500L * 1024L * 1024L
-private const val CACHE_RESERVE_BYTES = 16L * 1024L * 1024L
+private const val CACHE_RESERVE_BYTES = StoragePreflight.MIN_RESERVE_BYTES
 
 private suspend fun copyUriToCache(
  context:Context,
@@ -1173,7 +1173,7 @@ private suspend fun copyUriToCache(
  require(declaredSize == null || declaredSize <= maxBytes) {
   "حجم الملف يتجاوز الحد المسموح."
  }
- val availableBytes = (context.cacheDir.usableSpace - CACHE_RESERVE_BYTES).coerceAtLeast(0L)
+ val availableBytes = (StoragePreflight.availableBytes(context,context.cacheDir) - CACHE_RESERVE_BYTES).coerceAtLeast(0L)
  val copyLimit = minOf(maxBytes,availableBytes)
  require(copyLimit > 0L) { "مساحة التخزين المؤقت غير كافية لاستيراد الملف بأمان." }
  require(declaredSize == null || declaredSize <= copyLimit) {
