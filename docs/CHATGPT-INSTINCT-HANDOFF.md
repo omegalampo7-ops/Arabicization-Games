@@ -1511,3 +1511,13 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Coverage matrix updated in its own commit, on the owner's instruction that a second project is the bar for changing it.
 - Tests unchanged by the runs: 126 suites / 816 tests / 0 failures / 0 errors / 45 skipped.
 - No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: does the reader see every unit Ren'Py wrote?
+
+- Asked because a pipeline that quietly skips units looks fine until a client notices a screen still in English. Method: count `translate <language> <id>:` blocks plus `old "` pairs per file with an independent script over the tutorial's 21 generated files, then compare with the unit count our command reports for the same file.
+- Result: every file matched except `tutorial_nvlmode.rpy`, which was one short. The missing one is a block that contains only `nvl clear`, with no literal in it at all, so there is nothing to translate and nothing was skipped. Across the tutorial that is 1383 units found out of 1383 units that carry text.
+- What the difference turned out to be is worth keeping: NVL-mode blocks put `nvl clear` before the say statement, and four of the tutorial's blocks do that. The reader already handled them because it takes the first line that is a say statement, not the first line in the block, and there is now a test pinning exactly that shape, including a block with nothing but `nvl clear`.
+- Also observed on a real project: running the command a second time filled the same nine units again, from the comments, which is the refill fix working at project scale rather than on a fixture.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 126 suites / 817 tests / 0 failures / 0 errors / 45 skipped.
+- Not claimed: this measures that every unit is offered, not that every unit is translated. Nine of 1383 are translated in the tutorial.
+- No merge to main, no Release, no history rewrite.

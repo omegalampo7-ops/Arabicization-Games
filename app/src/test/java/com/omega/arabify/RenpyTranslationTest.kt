@@ -135,6 +135,30 @@ class RenpyTranslationTest {
     }
 
     @Test
+    fun `a block whose first statement is not dialogue still finds its line`() {
+        // NVL-mode blocks start with `nvl clear` before the say statement; the real tutorial has four.
+        val text = "\uFEFF# TODO: Translation updated at 2026-12-05 08:37\n" +
+            "\n" +
+            "translate arabic nvl_1c8e74cd:\n" +
+            "\n" +
+            "    # nvle \"Good!\"\n" +
+            "    nvl clear\n" +
+            "    nvle \"Good!\"\n" +
+            "\n" +
+            "translate arabic nvl_76b2fe88:\n" +
+            "\n" +
+            "    nvl clear\n"
+
+        val entries = RenpyTranslation.parse(text)
+
+        assertEquals(1, entries.size)
+        assertEquals("Good!", entries.single().original)
+        val filled = RenpyTranslation.fill(text) { "تمام!" }
+        assertTrue(filled.text.contains("    nvl clear"))
+        assertTrue(filled.text.contains("    nvle \"تمام!\""))
+    }
+
+    @Test
     fun `escape and unescape are exact inverses`() {
         val text = "سطر أول\nسطر \"تاني\" بشرطة مائلة \\ ونهاية"
         assertEquals(text, RenpyTranslation.unescape(RenpyTranslation.escape(text)))
