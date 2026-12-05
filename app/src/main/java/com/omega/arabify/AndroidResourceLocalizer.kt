@@ -351,6 +351,22 @@ internal object AndroidResourceLocalizer {
  * replacement.
  */
 internal object ArabicUiGlossary {
+    /**
+     * What is known about review, stated instead of assumed.
+     *
+     * These entries are a bare English -> Arabic map: no definition, no context or attested use, no documented
+     * source and no per-entry review is recorded for any of them. The only recorded provenance anywhere is the
+     * coverage matrix's line that the Mindustry and Unciv runs had "glossary-reviewed menu labels", which names one
+     * label (Play => العب) and does not cover the rest of the map.
+     *
+     * So this glossary cannot honestly be called reviewed, and it is not: `reviewedEntries` is zero. It is also not
+     * silently switched off here, because phrase composition is what produced the verified menu labels in those two
+     * runs, and turning it off is a behaviour change for the user to decide, not one to make in passing.
+     */
+    const val reviewedEntries = 0
+    val entries: Int get() = exactTranslations.size
+    val reviewSummary: String get() = "uiGlossaryEntries=$entries uiGlossaryReviewed=$reviewedEntries"
+
     /** Term source for the phrase term base (full-coverage composition). */
     val terms: Map<String, String> get() = exactTranslations
 

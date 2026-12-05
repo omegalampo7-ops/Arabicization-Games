@@ -235,4 +235,12 @@ class GameQualityTest {
         )
         assertEquals(emptyList<String>(), g.unreviewedCandidatesIn("Defend the core.").map { it.en })
     }
+
+    @Test
+    fun theSummarySaysTheUiGlossaryHasNoRecordedReview() {
+        val summary = GameQuality(g).summary()
+
+        assertTrue(summary, summary.contains("uiGlossaryEntries="))
+        assertTrue(summary, summary.contains("uiGlossaryReviewed=0"))
+    }
 }

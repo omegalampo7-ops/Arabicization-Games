@@ -96,6 +96,7 @@ internal class GameQuality(val glossary: GameGlossary) {
         return "game=${glossary.name} glossaryNativeReviewed=${glossary.nativeReviewed} strings=$total glossaryOnly=$glossaryShare(${pct(glossaryShare)}) " +
             "mtWithGlossaryTerms=${provenance["mt_with_glossary_terms"]}(${pct(provenance["mt_with_glossary_terms"]!!)}) " +
             "mtOnly=${provenance["mt"]}(${pct(provenance["mt"]!!)}) flagged=$flaggedStrings(${pct(flaggedStrings)}) " +
-            "breakdown=$provenance flags=$flagCounts contexts=$contexts"
+            "breakdown=$provenance flags=$flagCounts contexts=$contexts" +
+            " " + ArabicUiGlossary.reviewSummary
     }
 }

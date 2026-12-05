@@ -2358,3 +2358,19 @@ pipeline's view of the review state is unchanged.
 Open: the shipped asset path's phrase base is `ArabicUiGlossary.terms`, not `GameGlossary`, so the same gate has to
 be checked there next - this stage fixed the class the scout named, and saying "the pipeline can no longer rewrite
 from a draft term" would be too broad until that is checked.
+
+## Stage: the UI glossary's review state, stated instead of assumed
+
+`ArabicUiGlossary` (the phrase base the shipped asset path actually uses, `AndroidAssetLocalizer.kt:46`) is a bare
+English -> Arabic map. No entry has a recorded definition, context or attested use, documented source, or per-entry
+review. The only provenance recorded anywhere is the coverage matrix's line that the Mindustry and Unciv runs had
+"glossary-reviewed menu labels", which names one label (`Play => العب`) and does not cover the rest of the map.
+
+So the glossary is not called reviewed, and `reviewedEntries` is zero. It is also not silently switched off: phrase
+composition is what produced the verified menu labels in those two runs, and turning it off is a behaviour change
+for the user to decide rather than one to make in passing. The final report now carries the state instead of
+implying it: `GameQuality.summary()` appends `uiGlossaryEntries=<n> uiGlossaryReviewed=0`.
+
+The decision this leaves open, and it is the user's: either the map is adopted as reviewed on the strength of those
+two verified runs (which covers menu labels, not the whole list), or every entry needs its own review record and
+composition stays off until it has one.
