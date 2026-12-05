@@ -2414,3 +2414,13 @@ Evidence (`FILE-REVIEW-LINE`):
 Honest limit: the checks themselves are covered by unit tests, and the wiring is compile-checked, but no test drives
 the ARSC path end to end with a mixed-register resource file, so the wiring's own coverage is the unit test plus the
 green suite, not a fixture.
+
+## Stage: provenance fields, so a review cannot be recorded without evidence
+
+`GlossaryTerm` now carries `definition`, `context` and `source` beside `reviewed`, and `reviewProblems()` reports any
+reviewed entry missing one of them. The bar the scout asked for is now a check rather than a paragraph: definition,
+context or an attested use, a documented source, and a review.
+
+Evidence: a reviewed entry with no provenance reports `core: reviewed without definition, context, source`; the same
+entry with all three reports nothing. Nothing is auto-reviewed, and the shipped draft glossaries still have no
+reviewed entries, so this changes no behaviour until someone reviews a term.

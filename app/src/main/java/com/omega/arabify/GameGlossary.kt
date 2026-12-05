@@ -44,7 +44,13 @@ internal data class GlossaryTerm(
      * attested use, a documented source, and a review. A draft entry is a candidate, and a candidate never
      * rewrites machine translation - it is reported for review instead.
      */
-    val reviewed: Boolean = false
+    val reviewed: Boolean = false,
+    /** What the term means, in one line. Required before an entry can be reviewed. */
+    val definition: String? = null,
+    /** Where the term is used or how it was seen in use - an attested example, not a restatement of the definition. */
+    val context: String? = null,
+    /** Where the Arabic came from, as a citation a reviewer can open. */
+    val source: String? = null,
 )
 
 internal class TermProtection(
@@ -188,7 +194,20 @@ internal class GameGlossary(
         val after = restoreTerms(translated, protection).first
         return Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(after)
     }
-    /** Draft entries that appear in [source]: candidates for review, never applied. */
+        /**
+     * What stops an entry from being reviewed. The approval bar is a definition, context or an attested use, a
+     * documented source, and a review; this reports the first three so a review cannot be recorded without them.
+     */
+    fun reviewProblems(): List<String> = terms.filter { it.reviewed }.mapNotNull { term ->
+        val missing = buildList {
+            if (term.definition.isNullOrBlank()) add("definition")
+            if (term.context.isNullOrBlank()) add("context")
+            if (term.source.isNullOrBlank()) add("source")
+        }
+        if (missing.isEmpty()) null else "${term.en}: reviewed without ${missing.joinToString(", ")}"
+    }
+
+/** Draft entries that appear in [source]: candidates for review, never applied. */
     fun unreviewedCandidatesIn(source: String): List<GlossaryTerm> {
         val drafts = terms.filter { !it.reviewed }
         if (drafts.isEmpty()) return emptyList()

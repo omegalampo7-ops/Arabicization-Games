@@ -244,4 +244,15 @@ class GameQualityTest {
         assertTrue(summary, summary.contains("uiGlossaryReviewed=${ArabicUiGlossary.reviewedEntries}"))
         assertTrue("a glossary with no reviewed entry would say nothing useful here", ArabicUiGlossary.reviewedEntries > 0)
     }
+
+    @Test
+    fun aTermCannotBeReviewedWithoutProvenance() {
+        val term = GlossaryTerm("core", "نواة", "النواة", reviewed = true)
+        val documented = term.copy(definition = "the central base a player defends", context = "menu and tutorial both say core", source = "https://example.invalid/core")
+        val bare = GameGlossary("t", nativeReviewed = true, terms = listOf(term), verbs = emptyMap())
+        val full = GameGlossary("t", nativeReviewed = true, terms = listOf(documented), verbs = emptyMap())
+
+        assertEquals(listOf("core: reviewed without definition, context, source"), bare.reviewProblems())
+        assertEquals(emptyList<String>(), full.reviewProblems())
+    }
 }
