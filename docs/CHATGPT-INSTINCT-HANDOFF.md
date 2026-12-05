@@ -1964,3 +1964,13 @@ So this is an open item, not a claim: no reader in the pipeline is known to be `
 **Dialect data, if it ever enters.** Two different dialects' forms must never be merged into one row. A dialect column, a source column and a needs-review column are required fields on any such data, not optional ones, because a row that does not say which dialect it is in cannot be checked or corrected later.
 
 **Locale settings are explicit, not an `ar` default.** Market, numeral system and calendar each get an explicit setting instead of one generic Arabic default, with fixtures that check the rendered form rather than the setting. Omega has recorded no decision about which numerals the app should display, so this is a setting to be chosen and shown, not a default to be assumed silently.
+
+## Queued, from the engines scout (do not lose these)
+
+**Godot's binary `.translation` format.** `OptimizedTranslation` carries no plural and no context, so a line with a number written through that format cannot express Arabic's categories. If we write that format, such a line must be flagged unresolved and the PO / plain `Translation` path is the one that can carry the forms. The scout's source is secondary, so this is recorded as a claim to verify in the format's own source before any gate is built on it.
+
+**Font merging and `unitsPerEm`.** Two fonts entering a merge must share `unitsPerEm`; the merge has to scale to a common value first and unify the `hhea` and `OS/2` metrics explicitly, rather than inheriting whichever font happened to be the base.
+
+**The pre-shaper and the harakat.** U+064B..U+065F and U+0670 are marks, not letters: joining-form selection has to skip them when deciding what a letter connects to, or the letters come out isolated. Worth checking our own `ArabicShaper` against that rule directly.
+
+**Arabic line height.** It has to come from the glyph bounds of the font actually used, not from a fixed number, and NotoSansArabicUI and NotoNaskhArabicUI are known to clip harakat.
