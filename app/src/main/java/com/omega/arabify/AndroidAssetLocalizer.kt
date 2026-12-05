@@ -154,13 +154,19 @@ internal object AssetTextTransformer {
    if(!quality.accepted)SingleResult(value,false,"quality_gate:"+quality.reason)
    else {
     val restored=PlaceholderProtector.restore(result,protected)
-    if(restored.isBlank())SingleResult(value,false,"blank_after_restore")else SingleResult(restored,true,null,repair,fitWarningFor(value,restored))
+    val styled=styleLint(restored)
+    if(styled.isBlank())SingleResult(value,false,"blank_after_restore")else SingleResult(styled,true,null,repair ?: if(styled!=restored)"style_fixed" else null,fitWarningFor(value,styled))
    }
   }catch(cancelled:CancellationException){throw cancelled}
   catch(_:Exception){SingleResult(value,false,"translator_error")}
  }
 
  data class SingleResult(val text:String,val translated:Boolean,val reason:String? = null,val repair:String? = null,val fitWarning:String? = null)
+
+ // Layer B style lints from the Arabic standard: the safe rewrites only (Arabic punctuation next to
+ // Arabic letters, no space before a percent sign, no soft hyphens, no trailing space). Digits are
+ // never converted here: the digit-family policy belongs to the game, not to one string.
+ internal fun styleLint(text:String):String = if(text.isBlank()) text else ArabicStyleLint.lint(text).text
 
  internal fun fitWarningFor(source:String,translation:String):String? {
   val est=TextFitEstimator.estimate(source.trim(),translation.trim())
@@ -314,9 +320,11 @@ internal object AssetTextTransformer {
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);gq?.recordSkip(quality.reason?:"?",value,result);value}
     else {
      val restored=PlaceholderProtector.restore(result,protected)
-     if(restored.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
-      translated++;countFit(value,restored)
-      gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,restored)
+     val styled=styleLint(restored)
+     if(styled!=restored){repaired++;countRepair("style_fixed")}
+     if(styled.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
+      translated++;countFit(value,styled)
+      gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,styled)
       if(context==StringContext.LORE)gq?.flagCounts?.merge("lore_needs_human_review",1,Int::plus)
       restored
      }

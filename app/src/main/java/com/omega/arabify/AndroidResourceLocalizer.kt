@@ -193,7 +193,8 @@ internal object AndroidResourceLocalizer {
       ?: translate(protected.text)
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
      if (quality.accepted) {
-      restored = PlaceholderProtector.restore(translatedText, protected)
+      // Safe Layer B rewrites only; digits stay as the engine produced them.
+      restored = ArabicStyleLint.lint(PlaceholderProtector.restore(translatedText, protected)).text
      } else {
       rejected = true
       lastSkipReason = quality.reason ?: "quality_gate"

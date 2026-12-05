@@ -85,10 +85,12 @@ object ArabicStyleLint {
             }
             val left = previousSignificant(text, i)
             val right = nextSignificant(text, i)
-            val inToken = left?.let { isTokenChar(text[it]) } == true || right?.let { isTokenChar(text[it]) } == true
-            val leftIsArabic = left != null && isArabicLetter(text[left])
+            // Convert when the mark closes an Arabic run (or the string) and does not sit inside a
+            // Latin word or a digit group: "10,000" and "Hello, world" keep their ASCII comma.
             val rightIsArabicOrEnd = right == null || isArabicLetter(text[right])
-            if (leftIsArabic && rightIsArabicOrEnd && !inToken) {
+            val leftIsLatin = left != null && text[left].isLetterOrDigit() && !isArabicLetter(text[left])
+            val rightIsLatin = right != null && text[right].isLetterOrDigit() && !isArabicLetter(text[right])
+            if (rightIsArabicOrEnd && !(leftIsLatin && rightIsLatin)) {
                 punctuation.append(replacement)
                 replaced++
             } else {

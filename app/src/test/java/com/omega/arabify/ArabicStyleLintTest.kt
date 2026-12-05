@@ -33,10 +33,16 @@ class ArabicStyleLintTest {
     }
 
     @Test
-    fun leavesPlaceholdersAlone() {
-        val result = ArabicStyleLint.lint("الاسم: %1\$s, الرصيد: %2\$d")
+    fun treatsACommaAfterAPlaceholderAsProse() {
+        // The comma follows a token but sits between Arabic words, so it is a prose comma.
+        assertEquals("الاسم: %1\$s، الرصيد: %2\$d", ArabicStyleLint.lint("الاسم: %1\$s, الرصيد: %2\$d").text)
+    }
 
-        assertTrue(result.text.contains("%1\$s,"))
+    @Test
+    fun leavesACommaBetweenTwoPlaceholdersAlone() {
+        val result = ArabicStyleLint.lint("%1\$s,%2\$d")
+
+        assertEquals("%1\$s,%2\$d", result.text)
     }
 
     @Test
