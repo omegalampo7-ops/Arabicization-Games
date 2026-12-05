@@ -1479,3 +1479,14 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Still missing: no glossary layer, the untranslated report is counts by reason rather than a per-string list, and only one project has ever been localized. The quick menu at the bottom of the screenshot is still English and still laid out left to right.
 - No merge to main, no Release, no history rewrite.
 - Next action and owner: Instinct, the per-string report and the glossary, then a second real project. ChatGPT: review the licence handling and whether `zz_arabic_setup.rpy` is the right shape for the font and direction artifact.
+
+## 2026-12-05 Instinct Agent: the untranslated report is now per string
+
+- `game/tl/<language>/arabify-report.txt`, written by the same command: a header with the three numbers, then one row per untranslated string as `file:line<TAB>reason<TAB>original`. Ren'Py ignores anything in the tl directory that is not a `.rpy`, so the report travels with the language and cannot be loaded by accident.
+- Why a file and not console output: a translator needs the list, not a count. The console keeps the summary; the file is what you hand over.
+- Real run on The Question: 497 units, 3 filled, 494 left, and the report has 494 rows starting `common.rpy:7  لم يصل نص بديل  Click to play the video.` The reason for every one of those is that no translation was supplied, which is the honest reason at this stage; the tag and placeholder reasons appear as soon as a supplied translation loses one.
+- Long strings stay on one line in the report, with `\n`, `\t` and `\\` escaped, so a multi-line interface string cannot break the file's shape.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 125 suites / 810 tests / 0 failures / 0 errors / 45 skipped.
+- Also recorded here because it belongs to the repo's health rather than this feature: on commit `22cf2d9` the CI check `alongside-install / tap-through` failed at the step that taps through ARABIFY on the emulator. Its annotation says the alongside package `com.joeld.minesweeper.arabify` is not installed after the flow while the original is, and the log it attached shows the system installer's confirmation activity displayed without a confirmed install. Every other job in that run was green. Nothing in this change goes near the install path, but no cause is claimed: the commits between `beebb03` (last tap-through pass) and `22cf2d9` got no tap-through runs at all, so a second occurrence is needed before anything is changed.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, the glossary, then a second real project. ChatGPT: review the report format and whether `file:line` is stable enough across a developer's edits to be worth printing.
