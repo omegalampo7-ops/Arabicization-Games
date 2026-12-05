@@ -18,13 +18,14 @@ class ArabicUiGlossaryTest {
         assertEquals("انضم للعبة", ArabicUiGlossary.translateExact("Join Game"))
         assertEquals("خيارات", ArabicUiGlossary.translateExact("Options"))
         assertEquals("خيارات", ArabicUiGlossary.translateExact("  OPTIONS  "))
+        // The real Minesweeper create_mode run exposed the model's "خلق" as a bad UI noun.
+        assertEquals("إنشاء", ArabicUiGlossary.translateExact("Create"))
     }
 
     @Test
     fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
         // Same Arabic, different English label: "Exit" was never attested on its own, so it stays a candidate.
         assertNull(ArabicUiGlossary.translateExact("Exit"))
-        assertNull(ArabicUiGlossary.translateExact("Create"))
         assertNull(ArabicUiGlossary.translateExact("New Game"))
         assertNull(ArabicUiGlossary.translateExact("Cancel"))
         assertNull(ArabicUiGlossary.translateExact("Easy"))
