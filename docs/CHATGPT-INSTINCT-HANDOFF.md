@@ -1711,3 +1711,16 @@ Effect on the suite: the pipeline tests that assert exact output text now switch
 Also fixed: the style lint used to trim trailing whitespace including line breaks. A line break at the end of a string is layout, so only spaces and tabs are trimmed now, and a test holds that.
 
 Local suite at this commit: 133 suites, 915 tests, 0 failures, 0 errors, 45 skipped.
+
+## Six rules from the engine radar, turned into checks
+
+1. `ArabicRuntimeSafety.check`: a string carrying a runtime slot (`{0}`, `{name}`, `%s`) must arrive unshaped and unvocalised, because the game substitutes after our pass and diacritics added before substitution break it. Any diacritic in such a string is `runtime_diacritics_before_substitution`. Pre-shaping was already a reject in the integrity gate.
+2. Same module: two or more unnumbered specifiers in one string is `unnumbered_multiple_placeholders`, because unnumbered `%s` cannot be reordered in Arabic where the verb and object swap. One unnumbered specifier is fine; numbered `%1$d` is always fine.
+3. `ArabicTypographyLimits`: line height 1.75 for Arabic, 1.9 with heavy tashkeel, 1.4 is the floor that clips marks. `lineHeightVerdict` names which failure a given value is.
+4. The subtitle character count now lives in that one file. Netflix says 42, Game Accessibility Guidelines says 40; the constant the checks read is 40, the stricter of the two, and `ArabicSubtitleGate` reads it instead of declaring its own.
+5. `ArabicSpellingGate`: curated watchlists for the hamza, the final ya versus alef maqsura, and the ta marbuta versus ha, with the article and the connector letters tolerated as attached prefixes. It reports the wrong form and the right one, and stays silent about words it does not know.
+6. `ArabicMirroring`: mirroring is a layout decision. `shouldMirrorLayout` is false for paths, file names, keys, package names, URLs and bare placeholders, and true for text the player reads. Nothing here reverses text; reversal stays a reject.
+
+Not covered by these, and not claimed: definiteness (التعريف) and gender-number agreement are named in the MT QA literature but are not detected yet; the spelling gate is a watchlist, not a spell checker. Mixed font size for a Latin name inside Arabic needs render measurement, which ARABIFY does not do yet.
+
+Local suite at this commit: 133 suites, 928 tests, 0 failures, 0 errors, 45 skipped.
