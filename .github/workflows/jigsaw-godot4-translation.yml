@@ -59,7 +59,13 @@ jobs:
  device:
   name: device (arm64 emulator, Arabic locale)
   needs: file-level
-  runs-on: macos-14
+  # GitHub refuses this account's arm64 macOS configuration outright: the job is cancelled one second in with
+  # "The configuration 'macos-14-arm64-us-default' is not supported", no runner and no steps. An arm64 Linux runner
+  # cannot help either, because Google ships the Android emulator for linux_x64 only. So the job runs only when a
+  # runner that can host an arm64 emulator is named in the ARABIFY_ARM64_RUNNER repository variable, and is
+  # skipped otherwise instead of failing on every push.
+  if: vars.ARABIFY_ARM64_RUNNER != ''
+  runs-on: ${{ vars.ARABIFY_ARM64_RUNNER }}
   timeout-minutes: 60
   steps:
    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -2541,11 +2541,13 @@ Not claimed yet: that the game renders the Arabic on screen. That is what the de
 
 The `Jigsaw Godot 4 translation` workflow ran twice on `200a0d4` and `6cc755b`. Both times the file-level job passed in CI against the F-Droid APK pinned by SHA-256: the game's own `OptimizedTranslation` resource is read, translated and written back, `project.binary` registers the new locale, and every other entry stays byte-identical. That claim now rests on CI, not only on a local run.
 
-Both times the device job was cancelled one second after it started, with zero steps executed and no runner assigned, on a public repo with the `macos-14` label. The branch head did not move at either moment, and nothing in the job's own configuration explains it. Twice at the same transition is a runner-side pattern, not a code one, and retrying it a third time the same way would only spend the night.
+Both times the device job was cancelled one second after the file-level job finished, with zero steps and no runner. The cause is not concurrency and not the branch: the job's own check-run annotation says `The configuration 'macos-14-arm64-us-default' is not supported`. This account cannot use GitHub's arm64 macOS runners, and an arm64 Linux runner does not help because Google ships the Android emulator for `linux_x64` only.
 
-Blocker, with the alternatives:
-- Dispatch the workflow by hand once from the Actions tab (`workflow_dispatch` is enabled) and watch whether a macOS runner picks it up. If it does, the cancellation is about queued pushes, not the runner.
-- Run `.github/scripts/run-jigsaw-godot4.sh` against a real arm64 phone over adb. The script needs `GITHUB_WORKSPACE`, a signed `build/jigsaw/jigsaw-ar.apk` and the original beside it; everything else it does itself, including setting the device locale and OCR.
+So the device job now runs only when a runner that can host an arm64 emulator is named in the `ARABIFY_ARM64_RUNNER` repository variable, and is skipped otherwise instead of failing on every push.
+
+Blocker, with the ways past it:
+- Name an arm64 runner in `ARABIFY_ARM64_RUNNER` (a self-hosted Apple Silicon or arm64 Linux machine with an emulator, or the same variable once the plan includes GitHub's arm64 macOS runners) and the job runs unchanged.
+- Run `.github/scripts/run-jigsaw-godot4.sh` against a real arm64 phone over adb. The script needs `GITHUB_WORKSPACE`, a signed `build/jigsaw/jigsaw-ar.apk` and the original beside it; everything else it does itself, including setting the device locale and OCR, and it fails unless it reads Arabic on the localized frame.
 - Find a real Godot 4 game that ships an x86_64 library, which would let the ordinary x86_64 emulator carry the proof. None of the six checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) does.
 
 Until one of those runs, Godot 4 stays file-level only in every claim, and the rendering claim is open.
