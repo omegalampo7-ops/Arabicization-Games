@@ -2013,3 +2013,13 @@ Wired: `AssetTextTransformer.transformValue` carries `flags` on its result; the 
 Test through `addArabicGettextSlot`: one plain `msgid` with a count and one entry with `msgid_plural`. The plain entry is flagged `plural_categories_uncovered` once; the plural entry is not. `gender_unresolved` counts three, because every string there addresses the player and the plural entry contributes its msgid and its msgid_plural as two strings.
 
 Local suite at this commit: 163 suites, 1039 tests, 0 failures, 0 errors, 45 skipped.
+
+## Font merge metrics: what the merger does today, verified
+
+Read from `FontMerger`, not assumed:
+
+- **unitsPerEm.** The catalogue font is rescaled to the game font's `unitsPerEm` (`scale = game.upm / catalog.upm`) and `MergeResult.scaledToGameUpm` says whether that happened. Two fonts with different upm never meet unscaled.
+- **Which metrics survive.** The merged font keeps the *game's* `hhea`, `OS/2`, `head` and `post`; only `glyf`, `loca`, `hmtx`, `hhea`'s `numberOfHMetrics`, `maxp`, `head`'s bbox and `cmap` are rewritten. Advance widths and left side bearings of the appended glyphs are scaled into the game's space. So the two fonts' metrics are never mixed: the game's vertical metrics are the merged font's vertical metrics.
+- **Bounding box.** `head`'s bbox grows to cover the appended glyphs, never shrinks.
+
+**Open, and a real clipping risk:** `OS/2`'s `usWinAscent`/`usWinDescent` and `hhea`'s ascender/descender are *not* grown. Arabic descenders routinely reach below a Latin game font's descender, so the merged font can draw outside the vertical metrics it advertises, which is how glyphs get clipped on some renderers. Not fixed, and it needs a fixture font that actually carries an `OS/2` table before it can be tested properly, which the synthetic `TinyFont` does not.
