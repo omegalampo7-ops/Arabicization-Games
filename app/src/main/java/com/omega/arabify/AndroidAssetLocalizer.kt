@@ -166,7 +166,14 @@ internal object AssetTextTransformer {
  // Layer B style lints from the Arabic standard: the safe rewrites only (Arabic punctuation next to
  // Arabic letters, no space before a percent sign, no soft hyphens, no trailing space). Digits are
  // never converted here: the digit-family policy belongs to the game, not to one string.
- internal fun styleLint(text:String):String = if(text.isBlank()) text else ArabicStyleLint.lint(text).text
+ // The digit family is a game-level setting, not a rule inside the conversion. The product default is
+ // Western (standard 1.8); a game that ships Arabic-Indic digits sets [numerals] for the whole run.
+ var numerals:ArabicStyleLint.NumeralPolicy = ArabicStyleLint.PRODUCT_DEFAULT
+
+ internal fun styleLintResult(text:String, policy:ArabicStyleLint.NumeralPolicy = numerals):ArabicStyleLint.Result =
+  if(text.isBlank()) ArabicStyleLint.Result(text, emptyList()) else ArabicStyleLint.lint(text, policy)
+
+ internal fun styleLint(text:String, policy:ArabicStyleLint.NumeralPolicy = numerals):String = styleLintResult(text, policy).text
 
  internal fun fitWarningFor(source:String,translation:String):String? {
   val est=TextFitEstimator.estimate(source.trim(),translation.trim())
@@ -320,8 +327,10 @@ internal object AssetTextTransformer {
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);gq?.recordSkip(quality.reason?:"?",value,result);value}
     else {
      val restored=PlaceholderProtector.restore(result,protected)
-     val styled=styleLint(restored)
+     val style=styleLintResult(restored)
+     val styled=style.text
      if(styled!=restored){repaired++;countRepair("style_fixed")}
+     if(style.findings.any{it.code.startsWith("B2_digits")})countRepair("style_digits_converted")
      if(styled.isBlank()){skipped++;countSkip("blank_after_restore");value}else{
       translated++;countFit(value,styled)
       gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,styled)

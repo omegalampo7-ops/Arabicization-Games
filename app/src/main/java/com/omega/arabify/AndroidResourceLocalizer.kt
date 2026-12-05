@@ -77,6 +77,8 @@ internal fun AndroidLocalizationReport.summaryReasonsLine(): String? {
 }
 
 internal object AndroidResourceLocalizer {
+   /** Game-level digit family. Western by default per the standard; a game overrides it for its run. */
+   var numerals: ArabicStyleLint.NumeralPolicy = ArabicStyleLint.PRODUCT_DEFAULT
  suspend fun localizeEnglishStrings(
   inputApk: File,
   outputApk: File,
@@ -194,7 +196,7 @@ internal object AndroidResourceLocalizer {
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
      if (quality.accepted) {
       // Safe Layer B rewrites only; digits stay as the engine produced them.
-      restored = ArabicStyleLint.lint(PlaceholderProtector.restore(translatedText, protected)).text
+      restored = ArabicStyleLint.lint(PlaceholderProtector.restore(translatedText, protected), numerals).text
      } else {
       rejected = true
       lastSkipReason = quality.reason ?: "quality_gate"

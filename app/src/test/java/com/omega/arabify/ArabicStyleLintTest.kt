@@ -103,4 +103,30 @@ class ArabicStyleLintTest {
         assertEquals(clean, result.text)
         assertTrue(result.findings.isEmpty())
     }
+
+    @Test
+    fun convertsProseDigitsToTheChosenFamily() {
+        assertEquals("المستوى ٣ من ٥", ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.NumeralPolicy.ARABIC_INDIC).text)
+        assertEquals("المستوى 3 من 5", ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).text)
+    }
+
+    @Test
+    fun neverTouchesDigitsInsidePlaceholdersPathsCoordinatesOrVersions() {
+        val text = "الاسم %1\$s، الإصدار v1.2، المسار /sdcard/x2، الإحداثي 30.0444، السعر 50%"
+
+        val result = ArabicStyleLint.lint(text, ArabicStyleLint.NumeralPolicy.ARABIC_INDIC)
+
+        assertTrue(result.text.contains("%1\$s"))
+        assertTrue(result.text.contains("v1.2"))
+        assertTrue(result.text.contains("/sdcard/x2"))
+        assertTrue(result.text.contains("30.0444"))
+        assertTrue(result.text.contains("٥٠%"))
+    }
+
+    @Test
+    fun countsConvertedDigitRuns() {
+        assertEquals(2, ArabicStyleLint.convertDigits("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
+        assertEquals(0, ArabicStyleLint.convertDigits("%1\$s", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
+        assertEquals(0, ArabicStyleLint.convertDigits("30.0444", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
+    }
 }

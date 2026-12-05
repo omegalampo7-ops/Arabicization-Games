@@ -20,6 +20,59 @@ object ArabicStyleLint {
      */
     enum class NumeralPolicy { REPORT_ONLY, WESTERN, ARABIC_INDIC }
 
+    /**
+     * The product default from the standard: Western digits. A game that ships Arabic-Indic digits
+     * itself passes [NumeralPolicy.ARABIC_INDIC] (or [NumeralPolicy.REPORT_ONLY]) instead; this is the
+     * value a game-level setting overrides, not a rule baked into the conversion.
+     */
+    val PRODUCT_DEFAULT: NumeralPolicy = NumeralPolicy.WESTERN
+
+    /** Characters that mean the digit run is code, a placeholder, a path, a version or a coordinate. */
+    private val NON_PROSE_NEIGHBOURS: Set<Char> =
+        setOf('$', '{', '}', '<', '>', '_', '/', '\\', '.', ':', '=', '+', '-', ',', ';', '(', ')', '[', ']', '\'', '"', '#', '@', '&', '*', '|', '^', '~', '?', '!', '`')
+
+    data class DigitConversion(val text: String, val runsConverted: Int)
+
+    /** A neighbour is prose when it is Arabic, a space, or ordinary punctuation - never a code character. */
+    private fun isProseNeighbour(c: Char): Boolean =
+        !NON_PROSE_NEIGHBOURS.contains(c) && !(c in 'A'..'Z') && !(c in 'a'..'z')
+
+    /**
+     * Converts digit runs that sit in prose. A run touching a placeholder (`%1$s`), a path, a version,
+     * a coordinate or any other code punctuation is left exactly as it is, because changing a digit
+     * there changes what the string means.
+     */
+    fun convertDigits(input: String, policy: NumeralPolicy): DigitConversion {
+        if (policy == NumeralPolicy.REPORT_ONLY) return DigitConversion(input, 0)
+        val toWestern = policy == NumeralPolicy.WESTERN
+        val out = StringBuilder(input.length)
+        var converted = 0
+        var i = 0
+        while (i < input.length) {
+            val c = input[i]
+            if (!isDigit(c)) {
+                out.append(c)
+                i++
+                continue
+            }
+            var end = i
+            while (end < input.length && isDigit(input[end])) end++
+            val run = input.substring(i, end)
+            val before = if (i > 0) input[i - 1] else null
+            val after = if (end < input.length) input[end] else null
+            val inProse = (before == null || isProseNeighbour(before)) &&
+                (after == null || isProseNeighbour(after))
+            if (inProse && (toWestern && run.any { isArabicIndicDigit(it) } || !toWestern && run.any { isWesternDigit(it) })) {
+                out.append(mapDigits(run, toWestern))
+                converted++
+            } else {
+                out.append(run)
+            }
+            i = end
+        }
+        return DigitConversion(out.toString(), converted)
+    }
+
     data class Finding(val code: String, val severity: Severity, val detail: String)
 
     data class Result(val text: String, val findings: List<Finding>) {
@@ -115,22 +168,11 @@ object ArabicStyleLint {
         if (hasWestern && hasArabicIndic) {
             findings += Finding("B2_mixed_digits", Severity.ERROR, "Western and Arabic-Indic digits in one string")
         }
-        when (numerals) {
-            NumeralPolicy.REPORT_ONLY -> Unit
-            NumeralPolicy.WESTERN -> {
-                val converted = mapDigits(text, toWestern = true)
-                if (converted != text) {
-                    text = converted
-                    findings += Finding("B2_digits_to_western", Severity.FIXED, "converted Arabic-Indic digits to Western")
-                }
-            }
-            NumeralPolicy.ARABIC_INDIC -> {
-                val converted = mapDigits(text, toWestern = false)
-                if (converted != text) {
-                    text = converted
-                    findings += Finding("B2_digits_to_arabic_indic", Severity.FIXED, "converted Western digits to Arabic-Indic")
-                }
-            }
+        val digits = convertDigits(text, numerals)
+        if (digits.runsConverted > 0) {
+            text = digits.text
+            val code = if (numerals == NumeralPolicy.WESTERN) "B2_digits_to_western" else "B2_digits_to_arabic_indic"
+            findings += Finding(code, Severity.FIXED, "converted ${digits.runsConverted} digit run(s)")
         }
 
         // B4: tatweel is padding, not a letter. One is tolerated, more is decoration.

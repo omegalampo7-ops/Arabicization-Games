@@ -16,11 +16,6 @@ class StyleLintWiringTest {
     }
 
     @Test
-    fun neverConvertsDigits() {
-        assertEquals("المستوى ٣ من 5", AssetTextTransformer.styleLint("المستوى ٣ من 5"))
-    }
-
-    @Test
     fun leavesBlankAlone() {
         assertEquals("", AssetTextTransformer.styleLint(""))
     }
