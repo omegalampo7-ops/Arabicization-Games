@@ -2333,3 +2333,28 @@ wrong, and the guard is now the same size.
 
 Deliberate limits: this reads. It does not rewrite a pack, it does not handle an encrypted directory, and nothing
 in the pipeline calls it yet. `.sparsepck` and `.translation` inside a pack are the next slice.
+
+## Stage: only reviewed terms may override translation
+
+The terminology scout's first bug, code-checked: `GameGlossary` applied its draft entries in exact matching and in
+protected-phrase substitution even when nothing had been reviewed, so an unreviewed term silently rewrote text.
+That is the same class of failure as an unverified claim, automated.
+
+Now: `GlossaryTerm` carries `reviewed`, false by default, and only reviewed entries build the substitution pattern,
+the exact-match map and `phraseMap()`. The verb table and the per-key overrides carry no per-entry review state, so
+they apply only when the whole glossary is `nativeReviewed`; otherwise they would be unreviewed entries rewriting
+text through the back door. `override()` returns null on an unreviewed glossary for the same reason.
+
+Draft entries are not thrown away: `unreviewedCandidatesIn(source)` lists the draft entries present in a string so
+the review pass can report them as candidates. `reviewedCopy()` exists for exactly two callers - a test proving the
+substitution mechanism, and an explicit adoption step after a reviewer signs the list off - and is not reachable
+from the pipeline.
+
+Evidence: `theDraftGlossaryDoesNotRewriteAnythingAndReportsCandidates` asserts the shipped Mindustry glossary
+protects nothing, matches nothing in exact mode, and reports `core, wave, enemies` as candidates, while a reviewed
+copy reports none. `glossaryIsMarkedUnreviewed` still asserts the shipped instance is `nativeReviewed=false`, so the
+pipeline's view of the review state is unchanged.
+
+Open: the shipped asset path's phrase base is `ArabicUiGlossary.terms`, not `GameGlossary`, so the same gate has to
+be checked there next - this stage fixed the class the scout named, and saying "the pipeline can no longer rewrite
+from a draft term" would be too broad until that is checked.

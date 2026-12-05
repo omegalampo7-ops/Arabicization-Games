@@ -15,7 +15,9 @@ class GameQualityTest {
 
     @After
     fun isolationBackOn() { PlaceholderIsolation.enabled = true }
-    private val g = MindustryGlossary.instance
+    // The shipped Mindustry glossary is a draft: its entries are candidates, not reviewed terms. These tests are
+    // about the substitution mechanism, so they run against an explicitly reviewed copy.
+    private val g = MindustryGlossary.instance.reviewedCopy()
 
     @Test fun contextTagsSeparateVerbLabelSentenceAndLore() {
         assertEquals(StringContext.BUTTON_VERB, StringContextTagger.classify("launch", "Launch"))
@@ -133,8 +135,9 @@ class GameQualityTest {
     }
 
     @Test fun glossaryIsMarkedUnreviewed() {
-        assertFalse(g.nativeReviewed)
-        assertTrue(GameQuality(g).summary().contains("glossaryNativeReviewed=false"))
+        // The shipped instance, not the reviewed test copy: this is the review state the pipeline sees.
+        assertFalse(MindustryGlossary.instance.nativeReviewed)
+        assertTrue(GameQuality(MindustryGlossary.instance).summary().contains("glossaryNativeReviewed=false"))
     }
 
     @Test fun leadingTagStringsAreTranslatedAsAPhraseNotGluedToTheMarker() = runBlocking {
@@ -218,5 +221,18 @@ class GameQualityTest {
         assertTrue(r.text, r.text.contains("mods.name=الإضافة:"))
         assertTrue("changed English must not take the override", r.text.contains("mods.update.all=ترجمة آلية"))
         assertEquals(2, q.provenance["game_override"])
+    }
+
+    @Test
+    fun theDraftGlossaryDoesNotRewriteAnythingAndReportsCandidates() {
+        val draft = MindustryGlossary.instance
+
+        assertNull("a draft term rewrote text", draft.protectTerms("Defend the core from the next wave of enemies."))
+        assertNull(draft.exact("Mod", StringContext.UI_LABEL))
+        assertEquals(
+            listOf("core", "wave", "enemies"),
+            draft.unreviewedCandidatesIn("Defend the core from the next wave of enemies.").map { it.en },
+        )
+        assertEquals(emptyList<String>(), g.unreviewedCandidatesIn("Defend the core.").map { it.en })
     }
 }

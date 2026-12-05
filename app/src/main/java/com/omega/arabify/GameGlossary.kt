@@ -34,7 +34,18 @@ internal object StringContextTagger {
 }
 
 /** [ar] is the indefinite form, [arDef] the form after English "the". */
-internal data class GlossaryTerm(val en: String, val ar: String, val arDef: String, val surrogate: String? = null)
+internal data class GlossaryTerm(
+    val en: String,
+    val ar: String,
+    val arDef: String,
+    val surrogate: String? = null,
+    /**
+     * True only when this exact entry has been reviewed against the approval bar: a definition, context or an
+     * attested use, a documented source, and a review. A draft entry is a candidate, and a candidate never
+     * rewrites machine translation - it is reported for review instead.
+     */
+    val reviewed: Boolean = false
+)
 
 internal class TermProtection(
     val text: String,
@@ -63,11 +74,15 @@ internal class GameGlossary(
     val overrides: Map<String, Pair<String, String>> = emptyMap()
 ) {
     fun override(key: String?, value: String): String? {
+        if (!nativeReviewed) return null // an override is unreviewed text by definition until the glossary is
         val o = overrides[key ?: return null] ?: return null
         return if (o.first == value.trim()) o.second else null
     }
 
-    private val ordered = terms.sortedByDescending { it.en.length }
+    /** Only reviewed entries may override translation. Draft entries are candidates and are reported, not applied. */
+    private val substitutionTerms = terms.filter { it.reviewed }
+
+    private val ordered = substitutionTerms.sortedByDescending { it.en.length }
     private val pattern: Regex? = if (ordered.isEmpty()) null else Regex(
         "(?i)(?<![A-Za-z])((?:the\\s+)?)(" + ordered.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } + ")(?![A-Za-z])"
     )
@@ -79,13 +94,19 @@ internal class GameGlossary(
 
     fun exact(value: String, context: StringContext): String? {
         val k = value.trim().trim('.', ':').lowercase().replace(Regex("\\s+"), " ")
-        if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
-        byEn[k]?.let { return it.ar }
-        return verbs[k]
+        // The verb table carries no per-entry review state, so it applies only when the whole glossary has been
+        // reviewed; otherwise it would be an unreviewed entry rewriting text through the back door.
+        if (nativeReviewed) {
+            if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
+            byEn[k]?.let { return it.ar }
+            return verbs[k]
+        }
+        return byEn[k]?.let { it.ar }
     }
 
-    /** Map used for full-coverage phrase composition (nouns and verbs). */
-    fun phraseMap(): Map<String, String> = terms.associate { it.en to it.ar } + verbs
+    /** Map used for full-coverage phrase composition (nouns and verbs), reviewed entries only. */
+    fun phraseMap(): Map<String, String> =
+        substitutionTerms.associate { it.en to it.ar } + if (nativeReviewed) verbs else emptyMap()
 
     fun protectTerms(text: String, markerPrefix: String = "__ARABIFY_TERM_"): TermProtection? {
         val p = pattern ?: return null
@@ -167,6 +188,36 @@ internal class GameGlossary(
         val after = restoreTerms(translated, protection).first
         return Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(after)
     }
+    /** Draft entries that appear in [source]: candidates for review, never applied. */
+    fun unreviewedCandidatesIn(source: String): List<GlossaryTerm> {
+        val drafts = terms.filter { !it.reviewed }
+        if (drafts.isEmpty()) return emptyList()
+        val draftPattern = Regex(
+            "(?i)(?<![A-Za-z])(?:the\\s+)?(" +
+                drafts.sortedByDescending { it.en.length }.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } +
+                ")(?![A-Za-z])"
+        )
+        val byLower = drafts.associateBy { it.en.lowercase() }
+        return draftPattern.findAll(source)
+            .mapNotNull { byLower[it.groupValues[1].lowercase().replace(Regex("\\s+"), " ")] }
+            .distinctBy { it.en }
+            .toList()
+    }
+
+    /**
+     * The same glossary with every entry marked reviewed. This exists for two callers: a test that is proving the
+     * substitution mechanism rather than the review state, and an explicit adoption step when a reviewer has signed
+     * the list off. It is deliberately not a default and not reachable from the pipeline.
+     */
+    fun reviewedCopy(): GameGlossary = GameGlossary(
+        name = name,
+        nativeReviewed = true,
+        terms = terms.map { it.copy(reviewed = true) },
+        verbs = verbs,
+        keepEnglish = keepEnglish,
+        overrides = overrides,
+    )
+
 }
 
 /**
