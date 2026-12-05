@@ -2134,3 +2134,49 @@ Rules for anything taken from it:
 This is the same approval bar as the previous stage: definition, context or attested use, documented
 source, review. This source supplies the definition and a documented source; the context and the
 review still have to come from the game.
+
+## Stage: Unity Smart Strings plurals, locale pinned
+
+Unity's Plural Localization Formatter follows CLDR, takes its plural rules from the locale of the String
+Table the smart string belongs to, and lets the expression override that locale
+(`{0:plural(en):is 1 item|are items}`). Source:
+https://docs.unity3d.com/Packages/com.unity.localization@1.5/manual/Smart/Strings/Plural.html
+
+Arabic has all six CLDR categories, so `{0:plural:...}` depends silently on the String Table being `ar`.
+If it is `en`, English's two-form rules are applied to six Arabic forms and the string is wrong in a way
+nobody sees. `UnitySmartStringPlural` therefore always emits `{0:plural(ar):zero|one|two|few|many|other}`,
+in that order, and:
+
+- a missing form is reported, never filled in - an invented `many` form would render and say the wrong thing;
+- a form containing `|`, `{` or `}` is reported as unusable rather than escaped into something Unity reads
+  differently;
+- an existing expression with no locale is flagged `unity_plural_locale_from_table`, and one that
+  references a custom rule is flagged `unity_plural_custom_rule`, because a custom rule replaces the CLDR
+  table and a CLDR check proves nothing about it.
+
+Deliberate limit: this builds and inspects expressions. No Unity runtime exists in this environment, so
+nothing here proves how a packaged build renders a given String Table; the flags say which strings depend
+on the table locale instead of asserting that any of them are correct.
+
+Build note: 5c7ceb6 (the other side) left the test source set uncompilable - `File.writeBytes` was passed a
+String literal. Fixed in the commit before this one, one line, test intent unchanged.
+
+## Stage: engine-scout constraints, queued as tests to build
+
+Relayed by the main agent on 2026-12-05 14:27. These are requirements for tests, not prose to nod at.
+
+1. **Marks and joiners stay in the surrounding letter's run.** Script-run splitting that separates
+   Script=Inherited harakat, or Common marks and joiners, breaks Arabic before shaping ever happens.
+   Uno/Skia turned Arabic-with-harakat into isolated letters; the fix was run itemization. Needs tests for
+   harakat, lam-alef, tatweel, ZWJ/ZWNJ and line breaking, and TextBlock/TextBox and rich-text paths tested
+   separately. Sources: github.com/unoplatform/uno/issues/26961, github.com/unoplatform/uno/pull/26963
+2. **Shaping correctness is not paint correctness.** A merged mygo fix had the painter ignore `Glyph.Y`, so
+   GPOS x/y offsets were dropped and marks sat on the baseline while the shaper had positioned them
+   correctly. Whatever renders, a test must assert shaped offsets reach the paint stage.
+   Source: github.com/egoist/mygo/pull/1929
+3. **Regenerate the mark-coverage list from current Unicode data**, never a hardcoded list: HarfBuzz added
+   Arabic modifier marks U+10EF4, U+10EF6 and U+10EF9 after a regression test.
+   Source: github.com/harfbuzz/harfbuzz/pull/6974
+4. Also queued: respect unsafe-to-break and cluster boundaries when wrapping words
+   (harfbuzz.github.io/working-with-harfbuzz-clusters.html); test mark styles that split runs; BiDi reorder
+   is not shaping; and Android plural categories follow the language's necessity, not the literal count.
