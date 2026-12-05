@@ -1,7 +1,9 @@
 package com.omega.arabify
 
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -53,5 +55,30 @@ class ArabicVariantGateTest {
 
         assertNull(result.flagReasons["plural_categories_uncovered"])
         assertNull(result.flagReasons["gender_unresolved"])
+    }
+
+    @Test
+    fun aShortStringWithNoContextInItsKeyIsFlaggedForContextualReview() {
+        val result = run("ready = Ready\n")
+
+        println("CONTEXT-FLAGS ${result.flagReasons}")
+        File("build/licence-lines.txt").appendText("CONTEXT-FLAGS ${result.flagReasons}\n", Charsets.UTF_8)
+        assertEquals(1, result.flagReasons["ambiguous_short_string"])
+    }
+
+    @Test
+    fun aShortStringWhoseKeyCarriesContextIsNotFlagged() {
+        val result = run("menu.button.ready = Ready\n")
+
+        assertNull(result.flagReasons["ambiguous_short_string"])
+        assertNull(result.flagReasons["context_unknown"])
+    }
+
+    @Test
+    fun aLongSentenceIsNotFlaggedForContext() {
+        val result = run("intro = The gate is closed and the old key is lost\n")
+
+        assertNull(result.flagReasons["ambiguous_short_string"])
+        assertNull(result.flagReasons["context_unknown"])
     }
 }

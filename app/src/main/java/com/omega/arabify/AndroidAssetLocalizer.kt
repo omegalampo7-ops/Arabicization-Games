@@ -252,6 +252,7 @@ internal object AssetTextTransformer {
    // Flags, not rejections: one Arabic string cannot cover six plural categories or an unknown addressee gender,
    // so the line goes to review instead of silently committing to one form.
    ArabicVariantGate.findings(value,variantFormsAvailable,variantFormsAvailable).forEach{countFlag(it.code)}
+   ArabicVariantGate.contextFinding(currentKey,value)?.let{countFlag(it.code)}
    if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
    val context=gq?.tag(currentKey,value)
    // Context first: a button verb ("Launch") must not become the noun form.

@@ -23,6 +23,29 @@ internal object ArabicVariantGate {
      * [pluralFormsAvailable] and [genderFormsAvailable] are separate on purpose: a PO entry with `msgid_plural`
      * carries the plural forms and still carries no gendered form, so one flag cannot stand for both.
      */
+    /**
+     * A short string whose key carries no context: one word out of place is where a wrong glossary choice comes
+     * from ("Back" as a noun or a verb, "Ready" as a state or a button). It is a flag for contextual review, not a
+     * verdict, and it says nothing about the translation itself.
+     */
+    fun contextFinding(key: String?, source: String): Finding? {
+        val trimmed = source.trim()
+        if (trimmed.isEmpty() || trimmed.length > 16) return null
+        if (trimmed.split(Regex("\\s+")).size > 2) return null
+        if (key == null) {
+            return Finding(
+                "context_unknown",
+                "السطر قصير ومفيش مفتاح يدل على مكانه؛ مش ممكن نعرف هو زرار ولا عنوان ولا حالة. محتاج مراجعة سياق.",
+            )
+        }
+        if (key.contains('.') || key.contains('/') || key.contains('_')) return null
+        return Finding(
+            "ambiguous_short_string",
+            "السطر قصير ومفتاحه '$key' مش بيقول هو زرار ولا عنوان ولا حالة؛ الاختيار الصحيح بيتوقف على مكانه. " +
+                "محتاج مراجعة سياق.",
+        )
+    }
+
     fun findings(
         source: String,
         pluralFormsAvailable: Boolean = false,
