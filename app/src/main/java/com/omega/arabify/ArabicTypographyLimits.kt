@@ -30,6 +30,19 @@ object ArabicTypographyLimits {
     fun requiredLineHeight(heavyTashkeel: Boolean): Double =
         if (heavyTashkeel) LINE_HEIGHT_HEAVY_TASHKEEL else LINE_HEIGHT_ARABIC
 
+    /**
+     * Letter spacing and tracking are layout properties, and on Arabic text any non-zero value pulls joined letters
+     * apart: the shaper joins them, then the layout pushes the glyphs away from each other and the word reads as
+     * loose, unjoined letters. The same goes for automatic hyphenation, which inserts a break inside a word.
+     */
+    fun letterSpacingVerdict(text: String, spacingEm: Double): String? =
+        if (containsArabic(text) && spacingEm != 0.0) "letter_spacing_breaks_arabic_joins" else null
+
+    fun hyphenationVerdict(text: String, hyphensAuto: Boolean): String? =
+        if (containsArabic(text) && hyphensAuto) "hyphenation_breaks_arabic_joins" else null
+
+    private fun containsArabic(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' }
+
     /** A layout at or below the floor clips marks; anything under the requirement is reported. */
     fun lineHeightVerdict(lineHeight: Double, heavyTashkeel: Boolean): String? = when {
         lineHeight <= LINE_HEIGHT_FLOOR -> "line_height_clips_marks"
