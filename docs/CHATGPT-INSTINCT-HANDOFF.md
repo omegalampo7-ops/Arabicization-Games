@@ -1997,3 +1997,19 @@ One existing test changed meaning, and that is the point: `aCleanTranslationCarr
 ## Glossary matching by lemma, not by string (queued, not built)
 
 Terminology matching has to respect inflection: a lemma with its part of speech and context, not a literal search/replace, while still protecting placeholders and button labels. A term that is new or missing from the glossary stays a candidate for that game's own review list rather than being silently invented. Queued from the terminology scout; nothing is built yet.
+
+## Correction on the Godot plural note
+
+The earlier note that Godot's `.translation` cannot carry plural is too broad. Godot 4.6's CSV importer documents `?plural`, `?context` and `?pluralrule`, and the Auto importer picks a plain `Translation` when plural or context is present rather than the optimized binary form. So the rule is not "flag every `.translation`": the gate has to look at the resource type actually produced, and `tr_n()`/`tr()` have to be called explicitly because Automatic Control translation does not do plural. Sources: the `ResourceImporterCSVTranslation` class reference (docs.godotengine.org/en/4.6/classes/class_resourceimportercsvtranslation.html) and the spreadsheets localization tutorial (docs.godotengine.org/en/stable/tutorials/i18n/localization_using_spreadsheets.html).
+
+Also corrected: Unity's Smart Plural Formatter takes its locale from the String Table, so the Unity plural question is which table the game configured, not whether plural exists at all.
+
+## The variant flags in the gettext and slot paths
+
+`ArabicVariantGate.findings` now takes the two questions separately: `pluralFormsAvailable` and `genderFormsAvailable`. They are not the same permission, and a PO entry with `msgid_plural` proves only the first — a plural form carries no addressee gender, so a gendered line stays flagged even when the game supplies plural forms.
+
+Wired: `AssetTextTransformer.transformValue` carries `flags` on its result; the gettext localizer passes `variantFormsAvailable = entry.msgidPlural != null`, counts the flags into `PoReport.flagReasons` and the adapter surfaces them in the package report; the slot path's translation-folder writer counts them into its own `flagReasons` instead of dropping them.
+
+Test through `addArabicGettextSlot`: one plain `msgid` with a count and one entry with `msgid_plural`. The plain entry is flagged `plural_categories_uncovered` once; the plural entry is not. `gender_unresolved` counts three, because every string there addresses the player and the plural entry contributes its msgid and its msgid_plural as two strings.
+
+Local suite at this commit: 163 suites, 1039 tests, 0 failures, 0 errors, 45 skipped.
