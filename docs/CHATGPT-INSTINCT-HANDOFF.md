@@ -2201,3 +2201,18 @@ Known defect, not fixed here: `reorder` reverses UTF-16 code units (`t.reversed(
 character - an emoji, or the Arabic Extended-C marks HarfBuzz added (U+10EF4, U+10EF6, U+10EF9) - is split in
 half by the reversal. That is a real bug in this file, it is not covered by a test yet, and it is the next
 thing to fix here rather than something to leave implied.
+
+## Stage: the reorder path walks code points
+
+The defect recorded in the previous stage is fixed. `reorder` reversed UTF-16 code units, so every
+supplementary-plane character was split in half: an emoji became two unpaired surrogates, and the Arabic
+Extended-C marks HarfBuzz added (U+10EF4, U+10EF6, U+10EF9) could not be marks at all because the predicate
+saw a `Char`. The path now reverses code points, mirrors only what has a mirror, and puts marks after their
+base in code-point space.
+
+Evidence (`MARKS-LINE`):
+- `emoji=[d83d, de00, 20, fe8e, fe92, fea3, feae, fee3]` - the emoji comes through as one pair, and the test
+  counts unpaired surrogates and requires zero;
+- `extended_c=[fe8f, d803, def4]` - U+10EF4 now follows its shaped base letter instead of being cut in half.
+
+With this, the mark-coverage list can hold supplementary marks at all, which is what constraint 3 needed.

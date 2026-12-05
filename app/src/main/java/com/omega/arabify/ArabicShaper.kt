@@ -55,6 +55,9 @@ internal object ArabicShaper {
         0x06EA, 0x06ED,
         0x08D3, 0x08E1,
         0x08E3, 0x08FF,
+        0x10EF4, 0x10EF4,
+        0x10EF6, 0x10EF6,
+        0x10EF9, 0x10EF9,
     )
 
     private fun isMark(c: Int): Boolean {
@@ -136,28 +139,43 @@ internal object ArabicShaper {
         return sb.toString()
     }
 
-    private fun isRtl(ch: Char) = ch.code in 0x0600..0x06FF || ch.code in 0xFB50..0xFDFF || ch.code in 0xFE70..0xFEFF
+    private fun isRtl(c: Int) = c in 0x0600..0x06FF || c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF
 
-    /** RTL base: reverse whole text, then restore LTR (Latin/digit) runs. Marks stay after base glyphs. */
+    /**
+     * RTL base: reverse whole text, then restore LTR (Latin/digit) runs. Marks stay after base glyphs.
+     *
+     * This walks code points, not UTF-16 code units. Reversing units split every supplementary-plane
+     * character in half - an emoji, or the Arabic Extended-C marks (U+10EF4, U+10EF6, U+10EF9) - and produced
+     * a string with unpaired surrogates, which renders as nothing or as replacement characters.
+     */
     private fun reorder(t: String): String {
-        val rev = t.reversed()
-        val sb = StringBuilder()
+        val cps = t.codePoints().toArray()
+        cps.reverse()
+        val out = IntArray(cps.size)
+        var written = 0
         var i = 0
-        while (i < rev.length) {
-            val ch = rev[i]
-            if (ch.isLetterOrDigit() && !isRtl(ch)) {
+        while (i < cps.size) {
+            val cp = cps[i]
+            if (Character.isLetterOrDigit(cp) && !isRtl(cp) && cp < 0x10000) {
                 var j = i
-                while (j < rev.length && rev[j].isLetterOrDigit() && !isRtl(rev[j])) j++
-                sb.append(rev.substring(i, j).reversed())
+                while (j < cps.size && Character.isLetterOrDigit(cps[j]) && !isRtl(cps[j]) && cps[j] < 0x10000) j++
+                var k = j - 1
+                while (k >= i) { out[written++] = cps[k]; k-- }
                 i = j
-            } else { sb.append(mirror[ch] ?: ch); i++ }
+            } else {
+                out[written++] = mirror[cp.toChar()]?.code ?: cp
+                i++
+            }
         }
-        // combining marks (U+064B..) come before their base after reversal; move each after its base
-        val s = sb.toString().toCharArray()
+        // A mark comes before its base after the reversal; move each one after its base.
         var k = 0
-        while (k < s.size - 1) {
-            if (isMark(s[k].code) && !isMark(s[k + 1].code)) { val m = s[k]; s[k] = s[k + 1]; s[k + 1] = m; k += 2 } else k++
+        while (k < written - 1) {
+            if (isMark(out[k]) && !isMark(out[k + 1])) {
+                val m = out[k]; out[k] = out[k + 1]; out[k + 1] = m; k += 2
+            } else k++
         }
-        return String(s)
+        val sb = StringBuilder()
+        for (idx in 0 until written) sb.appendCodePoint(out[idx])
+        return sb.toString()
     }
 }

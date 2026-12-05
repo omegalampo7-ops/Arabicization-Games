@@ -59,4 +59,36 @@ class ArabicShaperMarksTest {
         assertEquals(3, shaped.length)
         assertEquals('\u064E', shaped[2])
     }
+
+    @Test
+    fun aSupplementaryCharacterSurvivesTheReversal() {
+        // The reorder path used to reverse UTF-16 code units, which split every supplementary-plane
+        // character in half. An emoji came out as two unpaired surrogates.
+        val emoji = String(Character.toChars(0x1F600))
+        val shaped = ArabicShaper.toVisual("مرحبا $emoji")
+
+        log("MARKS-LINE emoji=${shaped.map { it.code.toString(16) }}")
+        assertTrue("the emoji was split by the reversal: ${shaped.map { it.code.toString(16) }}", shaped.contains(emoji))
+        var i = 0
+        var lone = 0
+        while (i < shaped.length) {
+            if (shaped[i].isHighSurrogate() && i + 1 < shaped.length && shaped[i + 1].isLowSurrogate()) i += 2
+            else {
+                if (shaped[i].isSurrogate()) lone++
+                i++
+            }
+        }
+        assertEquals("the output carries $lone unpaired surrogate(s)", 0, lone)
+    }
+
+    @Test
+    fun anExtendedCMarkIsAMarkAndStaysWithItsLetter() {
+        // U+10EF4 is one of the Arabic Extended-C marks HarfBuzz added after a regression test.
+        val mark = String(Character.toChars(0x10EF4))
+        val shaped = ArabicShaper.toVisual("ب$mark")
+
+        log("MARKS-LINE extended_c=${shaped.map { it.code.toString(16) }}")
+        assertTrue("the base was not shaped: ${shaped.map { it.code.toString(16) }}", shaped.codePointAt(0) in 0xFE70..0xFEFF)
+        assertEquals(0x10EF4, shaped.codePointAt(shaped.offsetByCodePoints(0, 1)))
+    }
 }
