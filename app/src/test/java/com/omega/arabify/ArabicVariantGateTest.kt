@@ -81,4 +81,22 @@ class ArabicVariantGateTest {
         assertNull(result.flagReasons["ambiguous_short_string"])
         assertNull(result.flagReasons["context_unknown"])
     }
+
+    @Test
+    fun theRenderedFormUsesArabicIndicDigitsAndLeavesPlaceholdersAlone() = runBlocking {
+        // Omega's decision on 2026-12-05: the Arabic UI shows ١، ٢، ٣. The engine's Western digits are converted
+        // on the way out, and a digit inside a placeholder is not prose and must survive untouched.
+        val marker = Regex("__ARABIFY_TOKEN_\\d+__")
+        val prose = AssetTextTransformer.transformValue("Level 3 of 5") { "المستوى 3 من 5" }
+        val placeholder = AssetTextTransformer.transformValue("Wave {0} of 3") { protected ->
+            "الموجة ${marker.find(protected)?.value ?: ""} من 3"
+        }
+
+        println("NUMERALS-LINE prose=${prose.text} placeholder=${placeholder.text}")
+        File("build/licence-lines.txt").appendText("NUMERALS-LINE prose=${prose.text} placeholder=${placeholder.text}\n", Charsets.UTF_8)
+        assertEquals("المستوى ٣ من ٥", prose.text)
+        // The placeholder comes back wrapped in FSI..PDI: the value sits in Arabic prose, so an isolating
+        // mark keeps a player name or count from dragging the punctuation to the wrong side of the line.
+        assertEquals("الموجة \u2068{0}\u2069 من ٣", placeholder.text)
+    }
 }

@@ -107,7 +107,9 @@ class ArabicStyleLintTest {
     @Test
     fun convertsProseDigitsToTheChosenFamily() {
         assertEquals("المستوى ٣ من ٥", ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.NumeralPolicy.ARABIC_INDIC).text)
-        assertEquals("المستوى 3 من 5", ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).text)
+        // The product default is Arabic-Indic since Omega's decision on 2026-12-05; Western needs asking for.
+        assertEquals("المستوى ٣ من ٥", ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.PRODUCT_DEFAULT).text)
+        assertEquals("المستوى 3 من 5", ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.NumeralPolicy.WESTERN).text)
     }
 
     @Test
@@ -125,7 +127,7 @@ class ArabicStyleLintTest {
 
     @Test
     fun countsConvertedDigitRuns() {
-        assertEquals(2, ArabicStyleLint.convertDigits("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
+        assertEquals(2, ArabicStyleLint.convertDigits("المستوى 3 من 5", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
         assertEquals(0, ArabicStyleLint.convertDigits("%1\$s", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
         assertEquals(0, ArabicStyleLint.convertDigits("30.0444", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
     }
@@ -146,10 +148,10 @@ class ArabicStyleLintTest {
                 java.util.Locale.US,
             ).map { locale ->
                 java.util.Locale.setDefault(locale)
-                ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).text
+                ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.PRODUCT_DEFAULT).text
             }
             assertEquals(1, outputs.toSet().size)
-            assertEquals("المستوى 3 من 5", outputs.first())
+            assertEquals("المستوى ٣ من ٥", outputs.first())
         } finally {
             java.util.Locale.setDefault(original)
         }

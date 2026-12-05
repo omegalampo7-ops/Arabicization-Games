@@ -15,18 +15,20 @@ class ArabicDigitStorageTest {
         text.count { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }
 
     @Test
-    fun theDefaultStoresAsciiDigits() {
-        val stored = ArabicStyleLint.lint("المستوى ٣ من ٥، الخصم ٥٠%", ArabicStyleLint.PRODUCT_DEFAULT).text
+    // Omega's decision on 2026-12-05: the Arabic UI shows Arabic-Indic digits, and that is the product default.
+    fun theDefaultStoresArabicIndicDigits() {
+        val stored = ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.PRODUCT_DEFAULT).text
 
-        assertEquals(0, arabicIndicCount(stored))
-        assertTrue(stored.contains("3"))
+        assertEquals(2, arabicIndicCount(stored))
+        assertEquals("المستوى ٣ من ٥", stored)
     }
 
     @Test
-    fun anExplicitArabicIndicPolicyIsTheOnlyWayToStoreThem() {
-        val stored = ArabicStyleLint.lint("المستوى 3 من 5", ArabicStyleLint.NumeralPolicy.ARABIC_INDIC).text
+    fun anExplicitWesternPolicyIsTheOnlyWayToStoreAsciiDigits() {
+        val stored = ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.NumeralPolicy.WESTERN).text
 
-        assertEquals(2, arabicIndicCount(stored))
+        assertEquals(0, arabicIndicCount(stored))
+        assertTrue(stored.contains("3"))
     }
 
     @Test

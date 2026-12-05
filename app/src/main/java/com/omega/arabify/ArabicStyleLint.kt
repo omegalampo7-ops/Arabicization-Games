@@ -21,11 +21,13 @@ object ArabicStyleLint {
     enum class NumeralPolicy { REPORT_ONLY, WESTERN, ARABIC_INDIC }
 
     /**
-     * The product default from the standard: Western digits. A game that ships Arabic-Indic digits
-     * itself passes [NumeralPolicy.ARABIC_INDIC] (or [NumeralPolicy.REPORT_ONLY]) instead; this is the
-     * value a game-level setting overrides, not a rule baked into the conversion.
+     * Omega's decision on 2026-12-05: the Arabic UI shows Arabic-Indic digits (١، ٢، ٣), and that is the
+     * default for every game. A game that wants Western digits passes [NumeralPolicy.WESTERN] (or
+     * [NumeralPolicy.REPORT_ONLY] to leave digits alone); this is the value a game-level setting overrides,
+     * not a rule baked into the conversion. Digits inside placeholders, codes, versions and paths are never
+     * converted, because [isProseNeighbour] refuses to treat those runs as prose.
      */
-    val PRODUCT_DEFAULT: NumeralPolicy = NumeralPolicy.WESTERN
+    val PRODUCT_DEFAULT: NumeralPolicy = NumeralPolicy.ARABIC_INDIC
 
     /** Characters that mean the digit run is code, a placeholder, a path, a version or a coordinate. */
     private val NON_PROSE_NEIGHBOURS: Set<Char> =

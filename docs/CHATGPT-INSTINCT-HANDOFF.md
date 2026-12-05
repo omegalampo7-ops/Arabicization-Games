@@ -2047,3 +2047,31 @@ What ARABIFY already has, read from the code: `StringContextTagger.classify(key,
 Calendar: no setting exists, and nothing in the pipeline formats a date, so there is nothing for a calendar setting to configure yet.
 
 This needs Omega's decision on which numerals his Arabic UI should display; until he decides, `WESTERN` is a default nobody chose.
+
+## Stage: short-string context flag
+
+`ArabicVariantGate.contextFinding(key, source)` reports `ambiguous_short_string` when the
+source is a short string and its key carries no location hint, and `context_unknown` when the
+key offers nothing to work from at all. Wired into `AssetTextTransformer.transform`'s count
+flag path, so the flags travel with every string the Android asset localizer processes.
+
+Deliberate limits: this is a flag, not a refusal, and it is a hypothesis (the NLP-scout
+proposal that every string should carry context/location metadata before translation). It
+does not decide what a string means, and it cannot see the screen the string appears on.
+A flag is the honest output here; a guessed sense would be worse than the ambiguity.
+
+## Stage: Arabic-Indic digits as the product default
+
+Omega's decision (2026-12-05 13:39, relayed by the main agent): the Arabic interface shows
+Arabic-Indic digits (١، ٢، ٣), and that is the default for every game. `ArabicStyleLint.PRODUCT_DEFAULT`
+is now `ARABIC_INDIC`; Western digits require an explicit `WESTERN` policy.
+
+Fixtures check the rendered form, not just the policy value: a test translates "Level 3 of 5"
+through `AssetTextTransformer.transformValue` and asserts `المستوى ٣ من ٥`, and translates
+"Wave {0} of 3" and asserts `الموجة ⁨{0}⁩ من ٣` - the count converts, the placeholder's digits do
+not, and the placeholder comes back wrapped in FSI..PDI because it sits in Arabic prose.
+
+Deliberate limits: digits inside placeholders, codes, versions and paths are protected from
+conversion by the existing prose-neighbour rule, not by a new exception list. Nothing here
+decides market, numeral-system or calendar per locale beyond the digits; those stay explicit
+settings, not defaults.
