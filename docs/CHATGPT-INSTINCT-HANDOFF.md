@@ -1762,3 +1762,19 @@ Local suite at this commit: 133 suites, 944 tests, 0 failures, 0 errors, 45 skip
 Not done, and not claimed: A18 asks for measured text width instead of a prompt instruction. ARABIFY has no text measurement (no font metrics rendering in the pipeline), so the length checks that exist compare character counts, and they say so.
 
 Local suite at this commit: 133 suites, 948 tests, 0 failures, 0 errors, 45 skipped.
+
+## Register, review watchlists, plural completeness, label punctuation
+
+- B14 `ArabicRegisterConsistency`: one register per game and one per character. A file that mixes MSA and dialect strings is `B14_mixed_register_in_file`; a speaker whose lines mix is `B14_mixed_register_for_speaker`. An all-dialect file is consistent and passes; the choice belongs to the game's style guide.
+- C14/C15 `ArabicReviewWatchlists`: oaths and religious expressions, and idioms/proverbs, are flagged for a reviewer with the matched expression. Neither rewrites anything.
+- `ArabicPluralGate.missingQuantities` is Android Lint's MissingQuantity generalised: a plural set missing zero, one, two, few, many or other is rejected, because the missing arm renders silently as `other`. `MORPHOLOGY_SUGGESTION` carries Obra Dinn's practical fix for the inflection gap: reword so the number stops governing a counted noun, rather than waiting for a full morphology pass.
+- B10 `ArabicLabelPunctuation.stripTerminalStop`: a heading, menu button or item name loses its terminal stop; an ellipsis is content and stays.
+
+Status of the rest of that radar batch:
+- Placeholders without spaces, `[interact]`-style tags kept in English, colour tags and their inner text, `\n` in place: already covered, by placeholder protection, the tag contract and the trailing-whitespace fix.
+- Neutral address: covered by C4 in the review gates (flagged, not rewritten).
+- Attached Arabic punctuation: covered by B1.
+- NGUI pre-shaping with wrapping, and the doubled bitmap atlas when an Arabic font is merged: not implemented. Both need the Unity render path; the atlas cost is a size estimate before a merge, which is a separate piece of work.
+- `ar-EG` explicitly: this pipeline never formats numbers through a locale, so there is nothing to pin. `ArabicDigitStorageTest` holds that property.
+
+Local suite at this commit: 133 suites, 960 tests, 0 failures, 0 errors, 45 skipped.
