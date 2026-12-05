@@ -241,6 +241,7 @@ internal object AndroidResourceLocalizer {
      countSkip(lastSkipReason)
     } else {
      packageBlock.getOrCreate(arabicConfig, "string", name).setValueAsString(restored)
+     fileEntries += ArabicFileReview.Entry(name, source, restored)
      translated++
     }
     onProgress(index + 1, totalUnits)
@@ -285,6 +286,7 @@ internal object AndroidResourceLocalizer {
       continue
      }
      translated += bag.items.size
+     fileEntries += ArabicFileReview.Entry(bag.name, singularSource, singular)
      for (category in ArabicPluralRules.Category.values()) {
       val bagItem = mapArray.createNext()
       bagItem.setNameId(ArabicPluralBagKeys.keyFor(category))
@@ -312,6 +314,7 @@ internal object AndroidResourceLocalizer {
         countSkip(lastSkipReason)
        } else {
         bagItem.setValueAsString(restored)
+        fileEntries += ArabicFileReview.Entry("${bag.name}[$key]", sourceText, restored)
         translated++
        }
       }

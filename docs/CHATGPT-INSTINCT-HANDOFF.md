@@ -2424,3 +2424,16 @@ context or an attested use, a documented source, and a review.
 Evidence: a reviewed entry with no provenance reports `core: reviewed without definition, context, source`; the same
 entry with all three reports nothing. Nothing is auto-reviewed, and the shipped draft glossaries still have no
 reviewed entries, so this changes no behaviour until someone reviews a term.
+
+## Stage: the ARSC path proves the review findings end to end
+
+The previous stage wired the checks but could only claim a unit test plus a green suite. `AndroidResourceReviewFindingsTest`
+now builds the same aapt2 fixture the plurals test uses, localizes it, and reads the findings off the returned report:
+
+- a file whose title is dialect and whose other four strings are MSA reports
+  `B14_mixed_register_in_file: 1 of 5 strings carry dialect: title`;
+- the same fixture translated consistently reports nothing.
+
+Writing the fixture also found a real gap in the wiring: only the plain-string phase was feeding the review, so a file
+made mostly of plurals and string arrays would have been checked on its title alone. All three phases (strings, plural
+bags, string arrays) now contribute entries, which is why the mixed case reports 5 strings rather than 1.
