@@ -1651,3 +1651,11 @@ Local suite at this commit: 132 suites, 880 tests, 0 failures, 0 errors, 45 skip
 Not wired yet: these run as a module. Next step is feeding them from the localizers with the real key, text type and glossary, and surfacing the counts in `arabify-report.txt`.
 
 Local suite at this commit: 133 suites, 888 tests, 0 failures, 0 errors, 45 skipped.
+
+## A14: rich-text tag spacing
+
+`ArabicTagSpacing.check(text)` reports a space inside a tag (`< b>`, `<b >`), a space just inside an element's edge (`<b> نص</b>`), and an element holding nothing but a space. The Arabic + English word + tag fixture is a named test case. Six tests.
+
+Why it is not wired into `TranslationQualityGate`: that gate runs on the engine's raw output with the source's placeholders protected, and `PlaceholderProtector.tokenPattern` already treats `<[^>]+>` as a token. A tag-bearing string therefore arrives at the gate as a protected marker, and a literal `<b>` in the raw output is refused as `unexpected_placeholder` before any tag check could look at it. The right place for A14 is the finished, restored string, next to the style rewrites in the localizers. That is the next step, and it needs a decision: should a tag that exists in the source be carried through as an allowed tag rather than as an unexpected placeholder.
+
+Local suite at this commit: 133 suites, 894 tests, 0 failures, 0 errors, 45 skipped.
