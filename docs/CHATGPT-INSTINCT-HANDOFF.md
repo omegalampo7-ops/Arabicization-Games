@@ -1691,3 +1691,11 @@ Expected but not required, with the reason measured on the two fonts in this rep
 Measured at this commit: Amiri has every required feature and lacks `isol` and `calt`; Vazirmatn has every required feature and lacks `isol` and `curs`. Both are therefore usable, and a font missing `init`/`medi`/`fina`/`rlig`/`ccmp`/`mark`/`mkmk` is not.
 
 Local suite at this commit: 133 suites, 904 tests, 0 failures, 0 errors, 45 skipped.
+
+## C13: subtitle constraints
+
+`ArabicSubtitleGate` checks the published Arabic timed-text rules: 42 characters per line, two lines per cue, U+2026 instead of three dots, no dash at the end of a line, and, across a cue track, no dash or ellipsis on a cue that another cue follows. The over-length report carries the measured character count, so a fix is a decision about words.
+
+Not wired: this runs as a module. Subtitle tracks are not a path ARABIFY reads today; wiring it needs the place where cue text enters.
+
+Local suite at this commit: 133 suites, 911 tests, 0 failures, 0 errors, 45 skipped.
