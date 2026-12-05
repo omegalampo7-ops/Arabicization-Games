@@ -1618,3 +1618,19 @@ Both report; neither edits, because transliteration versus a kept Latin name is 
 Not wired yet: the next step is to run A8 inside `TranslationQualityGate` so a fully Latin output is rejected instead of shipped, and to surface A9 counts in the report. It is not wired at this commit, and saying otherwise would be wrong.
 
 Local suite at this commit: 132 suites, 877 tests, 0 failures, 0 errors, 45 skipped.
+
+## A8 and A9 are now reported by the quality gate
+
+`TranslationQualityGate.review` adds two flags to its result: `a8_untranslated` when the output has Latin letters and no Arabic at all, and `a9_latin_run` when a Latin run of three letters or more sits inside Arabic. Placeholders, URLs and file paths are stripped before the scan, so `%1$s` raises nothing.
+
+A8 does not reject on its own here. The gate's existing `no_arabic_output` check already refuses the sentence-sized cases, and a short label that legitimately carries over (OK, FPS) should be visible in the report, not thrown away.
+
+## Checked against standard revision 17ea0e90 (12 parts)
+
+- B12 (gettext plural header): already satisfied. `GettextPoLocalizer` writes `Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5)` and fills six `msgstr` slots; `GettextPoLocalizerTest` asserts `nplurals=6`.
+- A13 (digit storage): the code already stores ASCII digits by default. `ArabicStyleLint.PRODUCT_DEFAULT` is Western, and writing Arabic-Indic into stored text happens only when a game passes that family explicitly, which is the exception A13 names. Mixed storage is reported as `B2_mixed_digits`.
+- Ren'Py: no change needed. The docs here already say `config.rtl = True` plus a font with real coverage, and the proof ran on 8.6.2, which is past the 8.3.7 HarfBuzz shaper fix and PR #6332 (May 2025). Nothing in the Ren'Py path reverses text or pre-shapes it.
+- Godot: no change needed. TextServerAdvanced (HarfBuzz, ICU) is the default; this repo's Godot path works on the `.pck`/gettext side and makes no claim about the project's text server.
+- Unity/TMP: no change needed. The TMP path here patches fonts and strings inside an existing APK and never assumes a plugin shapes Arabic.
+
+Local suite at this commit: 132 suites, 880 tests, 0 failures, 0 errors, 45 skipped.
