@@ -60,6 +60,15 @@ jobs:
           # The action runs each line of an inline script separately, so the loop lives in a file.
           script: bash .github/scripts/probe-unity-abi.sh
 
+      - name: Upload the probe captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arabify-unity-abi-probe
+          path: build/probe/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Annotate the probe result
         if: always()
         run: |
