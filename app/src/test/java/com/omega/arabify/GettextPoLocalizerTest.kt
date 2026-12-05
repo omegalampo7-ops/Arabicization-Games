@@ -346,4 +346,44 @@ msgstr ""
         }
     }
 
+
+    @Test
+    fun reportsStringsTheChosenFontCannotDraw() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false, coveredGlyphs = setOf(0x0644))
+
+        assertEquals(1, result.stringsWithMissingGlyphs)
+        assertTrue(result.missingGlyphs.isNotEmpty())
+        assertFalse(result.missingGlyphs.contains(0x0644))
+    }
+
+    @Test
+    fun aFontThatCoversTheStringReportsNothing() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+        val covered = ArabicFontAnalyzer.coveredCodePoints(
+            File("src/main/assets/fonts/Amiri-Regular.ttf").readBytes(),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false, coveredGlyphs = covered)
+
+        assertEquals(0, result.stringsWithMissingGlyphs)
+        assertTrue(result.missingGlyphs.isEmpty())
+    }
+
+    @Test
+    fun withoutAFontNothingIsClaimedAboutGlyphs() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false)
+
+        assertEquals(0, result.stringsWithMissingGlyphs)
+        assertTrue(result.text.contains("msgstr \"لعبة جديدة\""))
+    }
 }

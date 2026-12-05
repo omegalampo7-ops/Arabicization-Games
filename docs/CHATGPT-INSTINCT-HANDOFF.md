@@ -1541,3 +1541,13 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Not wired yet, stated so it is not read as shipped: no production path calls `glyphFindings` today. The write sites translate strings without holding the chosen font's bytes; wiring it belongs at font selection time, where the string and the font are both known, and that is the next commit rather than a claim now.
 - A5, shaping verification, is a render check by nature: the standard itself asks for a rendered comparison against the isolated-form render. That belongs with the in-build proof layer (D1/D2), not with string lints, and it needs the emulator evidence the repo already produces for the Unity path. Not started.
 - No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: A4 is wired, on the gettext path where the font is known
+
+- `GettextPoLocalizer` now resolves the font that will actually draw the Arabic UI (the merged font it just wrote, or the existing entry the patched `languages.xml` points at), takes its cmap, and checks every Arabic string it is about to write against it, on the shaped text, because that is what gets drawn.
+- The result rides in the report: `stringsWithMissingGlyphs` and the sorted `missingGlyphs`, so a client sees "eleven strings contain a character this font cannot draw" instead of discovering it as blank boxes on a screen.
+- Honest fallback: when the font cannot be determined from the archive, nothing is claimed and the counts stay zero. `arabicFontBytes` returns null rather than guessing, and the check is skipped. A gate that invents a verdict from missing data is worse than one that stays quiet.
+- `buildArPo` returns `ArPoResult` (text plus the glyph counts) instead of a bare string; the Godot PO path passes no font, so its behaviour is byte-identical.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 839 tests / 0 failures / 0 errors / 45 skipped. New: three `GettextPoLocalizerTest` cases, including one against the real Amiri font already in the repo's assets (covers, so nothing is reported) and one with a deliberately narrow covered set (reports, and does not claim the covered codepoint is missing).
+- Still true: A5 shaping verification is a render check and belongs with the in-build proof layer; nothing in this change has been run on a real game yet.
+- No merge to main, no Release, no history rewrite.

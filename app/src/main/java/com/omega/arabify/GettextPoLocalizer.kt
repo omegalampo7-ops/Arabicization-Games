@@ -43,6 +43,16 @@ internal object GettextPoLocalizer {
         val skipReasons: Map<String, Int> = emptyMap(),
         val stringsRepaired: Int = 0,
         val repairReasons: Map<String, Int> = emptyMap(),
+        /** Translated strings holding at least one character the chosen Arabic font cannot draw. */
+        val stringsWithMissingGlyphs: Int = 0,
+        val missingGlyphs: List<Int> = emptyList(),
+    )
+
+    /** What the Arabic PO turned out to contain, including what the chosen font cannot draw. */
+    internal data class ArPoResult(
+        val text: String,
+        val stringsWithMissingGlyphs: Int = 0,
+        val missingGlyphs: List<Int> = emptyList(),
     )
 
     internal class FontInjection(val fontBytes: (SelectableFont) -> ByteArray)
@@ -119,8 +129,13 @@ internal object GettextPoLocalizer {
 
             // A registered Arabic FontSet is the gate: even an already-Arabic TTF
             // needs visual-order shaping because this gettext/libGDX path has no bidi engine.
-            val arPo = buildArPo(arEntries, shaped = true)
             val newLanguagesXml = patchLanguagesXml(languagesXml, fontPlan)
+            val arabicFont = arabicFontBytes(zip, newLanguagesXml, fontPlan)
+            val arPo = buildArPo(
+                arEntries,
+                shaped = true,
+                coveredGlyphs = arabicFont?.let { ArabicFontAnalyzer.coveredCodePoints(it) },
+            )
 
             var outputStarted = false
             var outputComplete = false
@@ -179,7 +194,7 @@ internal object GettextPoLocalizer {
                         out.write(bytes)
                         out.closeEntry()
                     }
-                    val arBytes = arPo.toByteArray(Charsets.UTF_8)
+                    val arBytes = arPo.text.toByteArray(Charsets.UTF_8)
                     require(arBytes.size.toLong() <= MAX_SINGLE_REBUILT_ENTRY_BYTES) { "ملف ar.po تجاوز حد الحجم الآمن." }
                     out.putNextEntry(ZipEntry(arPoPath))
                     out.write(arBytes)
@@ -190,6 +205,8 @@ internal object GettextPoLocalizer {
                 return PoReport(
                     arPoPath, translated, skipped, outputApk, fontPlan.fontsMerged, fontPlan.reason,
                     skipReasons = skipReasons.toMap(), stringsRepaired = repaired, repairReasons = repairReasons.toMap(),
+                    stringsWithMissingGlyphs = arPo.stringsWithMissingGlyphs,
+                    missingGlyphs = arPo.missingGlyphs,
                 )
             } finally {
                 if (outputStarted && !outputComplete) outputApk.delete()
@@ -294,6 +311,26 @@ internal object GettextPoLocalizer {
         return FontPlan(merged.keys.toList(), merged, setId, fontSetXml, reasons.joinToString(" "))
     }
 
+    /**
+     * The bytes of the font that will draw the Arabic UI, so a translated string can be checked
+     * against the font that will actually render it rather than against Arabic coverage in general.
+     * Null when the answer is not knowable from this archive, and then nothing is claimed.
+     */
+    private fun arabicFontBytes(zip: ZipFile, patchedXml: String, plan: FontPlan): ByteArray? {
+        val name = Regex("defaultFontName=\"([^\"]+)\"").find(patchedXml)?.groupValues?.get(1) ?: return null
+        val path = "assets/fonts/$name"
+        plan.newFontEntries[path]?.let { return it }
+        val entry = zip.getEntry(path) ?: return null
+        return try {
+            zip.getInputStream(entry).use { input ->
+                val bytes = BoundedArchiveInput.readAll(input, 16L * 1024L * 1024L)
+                if (bytes.size >= 16 * 1024 * 1024) null else bytes
+            }
+        } catch (error: Exception) {
+            null
+        }
+    }
+
     private fun patchLanguagesXml(xml: String, plan: FontPlan): String {
         val setId = plan.fontSetId ?: return xml
         val languageLine = "    <Language id=\"ar\" name=\"العربية\" fontSet=\"$setId\"/>\n"
@@ -351,8 +388,21 @@ internal object GettextPoLocalizer {
     internal fun buildArPo(
         entries: List<Pair<PotEntry, Pair<String?, String?>>>,
         shaped: Boolean,
-    ): String {
-        fun shape(text: String): String = if (shaped) ArabicShaper.toVisual(text) else text
+        coveredGlyphs: Set<Int>? = null,
+    ): ArPoResult {
+        var missingStrings = 0
+        val missingGlyphs = LinkedHashSet<Int>()
+        fun note(text: String) {
+            if (coveredGlyphs == null) return
+            val findings = ArabicIntegrityGate.glyphFindings(text, coveredGlyphs)
+            if (findings.isEmpty()) return
+            missingStrings++
+            findings.forEach { finding ->
+                finding.detail.split(' ').mapNotNull { it.removePrefix("U+").toIntOrNull(16) }
+                    .forEach { missingGlyphs += it }
+            }
+        }
+        fun shape(text: String): String = (if (shaped) ArabicShaper.toVisual(text) else text).also { note(it) }
         val out = StringBuilder()
         out.append("msgid \"\"\nmsgstr \"\"\n")
         out.append("\"Content-Type: text/plain; charset=UTF-8\\n\"\n")
@@ -379,7 +429,7 @@ internal object GettextPoLocalizer {
                 out.append("msgstr ").append(quote(shape(singular ?: entry.msgid))).append("\n")
             }
         }
-        return out.toString()
+        return ArPoResult(out.toString(), missingStrings, missingGlyphs.sorted())
     }
 
     private fun quote(text: String): String = "\"" + text

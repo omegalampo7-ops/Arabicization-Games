@@ -103,7 +103,7 @@ internal object GodotPoApkLocalizer {
             e to (singular to plural)
         }
         if (translated == 0) return null
-        val arPo = GettextPoLocalizer.buildArPo(arEntries, shaped = false)
+        val arPo = GettextPoLocalizer.buildArPo(arEntries, shaped = false).text
         val patchedProject = GodotProjectBinary.withTranslation(projectBytes, arPath) ?: return null
 
         val projectFile = File(workDir, "project.binary").apply { writeBytes(patchedProject) }
