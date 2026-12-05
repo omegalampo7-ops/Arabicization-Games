@@ -1431,3 +1431,17 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Also not done: nothing has been announced anywhere about Ren'Py support, and it stays that way until a real project renders Arabic on screen.
 - No merge to main, no Release, no history rewrite.
 - Next action and owner: Instinct, a JVM entry point that takes a project directory, then glossary, then the Arabic font and `config.rtl` artifact, then a real project with screenshots. ChatGPT: review the decision to rewrite literals in place rather than regenerate the file, and whether the tag and interpolation check is the right gate for a translator's output.
+
+## 2026-12-05 Instinct Agent: Arabic on screen in a real Ren'Py window
+
+- Evidence: `docs/renpy-arabic-rtl-proof.png`. The Question, Ren'Py's own sample project, on SDK 8.6.2, running on a real GL context. The first dialogue line is Egyptian Arabic, right-aligned, with joined and shaped letters.
+- What it proves and what it does not: the Arabic in that file was written by hand for the probe, because there is still no command-line entry point in this repository. It proves that Ren'Py loads `game/tl/arabic/*.rpy` in the format `RenpyTranslation` reads and writes, and that Arabic renders correctly once the language is selected, `config.rtl = True` is set and an Arabic font is configured. It does not prove that our code produces a whole project's worth of files. That is the next commit.
+- Three facts that cost a run each, so they are written down rather than rediscovered:
+  1. Without `define config.language = "arabic"` Ren'Py ignores the tl directory completely and plays in English. The first probe exited 0 and looked fine; only the pixels showed it was still English.
+  2. Headless rendering: SDL's dummy video driver has no OpenGL, so Ren'Py tries a software renderer and hangs. `xvfb-run -a -s "-screen 0 1280x800x24" ./renpy.sh <project>` works, with mesa's llvmpipe behind it.
+  3. The main menu blocks a headless run because nothing clicks Start. `label main_menu: return` skips it, and a `config.periodic_callbacks` frame counter takes the screenshot and quits.
+- The artifact shape for the font and direction step: a file in `game/tl/arabic/` containing a `translate arabic python:` block that sets `gui.text_font`, `gui.name_text_font`, `gui.interface_text_font` and `gui.button_text_font` to a bundled Arabic font, and `config.rtl = True`. The font used here is `Vazirmatn-RD-UI-Light.ttf` from the SDK's own font set; the app's font tier decision for Android does not apply to a Ren'Py project, where the file has to travel with the game.
+- Still open, visible in the screenshot: the quick menu at the bottom is still English and still laid out left to right. Those are `common.rpy` interface strings, 319 of them in this project, and the direction of the bar itself is a style question rather than a string question.
+- Tests: unchanged by this probe, still 122 suites / 797 tests / 0 failures / 0 errors / 45 skipped on `677ba26`.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, a JVM entry point (project directory in, filled tl tree out), then the generated font/RTL artifact, then the glossary, then this screenshot reproduced end to end from our own run.
