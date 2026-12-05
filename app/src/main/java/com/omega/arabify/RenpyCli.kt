@@ -18,16 +18,31 @@ import kotlin.system.exitProcess
  * silently dropped, because that is usually a stale glossary entry.
  */
 internal object RenpyCli {
-    const val USAGE = "renpyFill <projectDir> <language> <translations.tsv>"
+    const val USAGE = "renpyFill <projectDir> <language> <translations.tsv> [--font <path>] [--copy-font <ttf>]"
 
     data class Translation(val original: String, val arabic: String)
 
     /** Runs the fill and returns the report lines; throws [IllegalArgumentException] on bad input. */
     fun run(args: List<String>): List<String> {
-        require(args.size == 3) { USAGE }
-        val project = File(args[0])
-        val language = args[1]
-        val translationsFile = File(args[2])
+        val positional = args.takeWhile { !it.startsWith("--") }
+        require(positional.size == 3) { USAGE }
+        var copyFontFrom: File? = null
+        var fontPath = RenpyArabicSetup.DEFAULT_FONT_PATH
+        val flags = args.drop(positional.size)
+        var flagIndex = 0
+        while (flagIndex < flags.size) {
+            val flag = flags[flagIndex]
+            require(flagIndex + 1 < flags.size) { "$flag needs a value\n$USAGE" }
+            when (flag) {
+                "--copy-font" -> copyFontFrom = File(flags[flagIndex + 1])
+                "--font" -> fontPath = flags[flagIndex + 1]
+                else -> throw IllegalArgumentException("unknown option $flag\n$USAGE")
+            }
+            flagIndex += 2
+        }
+        val project = File(positional[0])
+        val language = positional[1]
+        val translationsFile = File(positional[2])
         require(project.isDirectory) { "not a project directory: ${project.path}" }
         require(translationsFile.isFile) { "no translations file: ${translationsFile.path}" }
         require(language.matches(Regex("[a-z][a-z0-9_]*"))) { "not a language name: $language" }
@@ -63,6 +78,7 @@ internal object RenpyCli {
         val unused = translations.keys.count { it !in present }
         if (unused > 0) report += "unused translations (no unit matched): $unused"
         report += "wrote $tlDir"
+        report += RenpyArabicSetup.write(project, language, fontPath, copyFontFrom).lines
         return report
     }
 
