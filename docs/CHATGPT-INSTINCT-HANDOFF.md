@@ -1952,3 +1952,9 @@ Checked, not assumed: there is no `\uXXXX` escaping code anywhere in the app's m
 That is correct for the reader this path actually targets. libGDX's `I18NBundle` loads through libGDX's own `PropertiesUtils`, which reads UTF-8, so raw Arabic round-trips there and the existing tests read the entries back as UTF-8. It would be wrong for `java.util.Properties`, which reads ISO-8859-1 unless told otherwise, and would turn the same bytes into mojibake.
 
 So this is an open item, not a claim: no reader in the pipeline is known to be `java.util.Properties`, and no gate exists that would catch it if one appeared. Recorded here so the next person does not read "we write UTF-8" as "every reader is safe".
+
+## Plural categories, computed rather than borrowed
+
+`ArabicPluralCategory` computes Arabic's six categories and the gettext form index from the CLDR rules, written out in the file, because a widely used library's Arabic table has been wrong in the `many`/`other` columns and a gate that trusted it would clear the lines it exists to catch. The tests pin the numbers by value: 0 zero, 1 one, 2 two, 3..10 few, 11..99 many, 100 and 101 other, 103 few again, 111 many, and the gettext indices 0..5 with 11 at 4 and 100/101 at 5.
+
+**This is a module with tests and no caller yet.** The plural/gender gate that uses it, its wiring into the placeholder gate's path, and the reason names it reports are the next step.
