@@ -2549,5 +2549,6 @@ Blocker, with the ways past it:
 - Name an arm64 runner in `ARABIFY_ARM64_RUNNER` (a self-hosted Apple Silicon or arm64 Linux machine with an emulator, or the same variable once the plan includes GitHub's arm64 macOS runners) and the job runs unchanged.
 - Run `.github/scripts/run-jigsaw-godot4.sh` against a real arm64 phone over adb. The script needs `GITHUB_WORKSPACE`, a signed `build/jigsaw/jigsaw-ar.apk` and the original beside it; everything else it does itself, including setting the device locale and OCR, and it fails unless it reads Arabic on the localized frame.
 - Find a real Godot 4 game that ships an x86_64 library, which would let the ordinary x86_64 emulator carry the proof. None of the six checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) does.
+- A hosted arm64 device instead of a runner: Firebase Test Lab has real arm devices and runs instrumentation tests, so the same steps (set the locale, install both builds, capture the screen, OCR) could run there without owning hardware. Its terms and free daily quota are not checked yet, so this is a route to look at, not a promise.
 
 Until one of those runs, Godot 4 stays file-level only in every claim, and the rendering claim is open.
