@@ -107,7 +107,19 @@ output = ' || '.join(messages)[:1800] or 'no failure details found in connected 
 print(output.replace('%', '%25').replace('\n', ' ').replace('\r', ' '))
 PYX
 )
-  note_failure "real-translation Mindustry test failed (exit $test_status): ML Kit model download or translation unavailable on this emulator :: ${details}"
+  # The label is derived from the failure itself. It used to say "ML Kit model download or translation unavailable"
+  # for every non-zero exit, which sent four investigations after the model when the real error was an assertion
+  # about the font. A failure label that guesses is worse than no label.
+  if [[ "$details" == *"AssertionError"* ]]; then
+    reason="assertion failed in the instrumented test"
+  elif [[ "$details" == *"ML Kit"* || "$details" == *"model"* || "$details" == *"MlKit"* ]]; then
+    reason="ML Kit model unavailable on this emulator"
+  elif [[ "$details" == *"0 tests"* || "$details" == *"No tests found"* ]]; then
+    reason="the test did not run"
+  else
+    reason="instrumented test failed"
+  fi
+  note_failure "real-translation Mindustry test failed (exit $test_status): ${reason} :: ${details}"
   exit "$test_status"
 fi
 

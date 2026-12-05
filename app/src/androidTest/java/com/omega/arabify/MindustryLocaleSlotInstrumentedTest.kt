@@ -121,8 +121,13 @@ class MindustryLocaleSlotInstrumentedTest {
                     }
                 }
                 Log.i("MindustrySlot", "font=${report.fontReplaced} reason=${report.fontReason}")
-                assertEquals("Fontello icon font must be merged in place, never replaced",
-                    "assets/fonts/font.woff", report.fontReplaced)
+                // The reason travels in the failure message: logcat is not part of the CI log, so a bare
+                // "was:<null>" left the last four investigations guessing at the cause.
+                assertEquals(
+                    "Fontello icon font must be merged in place, never replaced " +
+                        "(fontReason=${report.fontReason})",
+                    "assets/fonts/font.woff", report.fontReplaced,
+                )
                 assertTrue("Icon-font merge reason missing", report.fontReason?.contains("دمج") == true)
                 Log.i("MindustrySlot", "slot=${report.addedEntry} translated=${report.stringsTranslated} skipped=${report.stringsSkipped}")
                 assertEquals("assets/bundles/bundle_ar.properties", report.addedEntry)
