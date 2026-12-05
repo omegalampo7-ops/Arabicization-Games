@@ -24,9 +24,15 @@ adb shell pm list packages -3 || true
 
 for pkg in $(adb shell pm list packages -3 | sed 's/package://' | tr -d '\r'); do
   echo "== launch ${pkg}"
+  adb logcat -c 2>/dev/null || true
   adb shell monkey -p "${pkg}" -c android.intent.category.LAUNCHER 1 2>&1 | tail -3
-  sleep 15
+  # A translated ARM process needs longer than a native one to get its first frame.
+  sleep 30
   adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -3 || true
+  adb logcat -d -v brief > "build/probe/${pkg}-logcat.txt" 2>/dev/null || true
+  echo "-- crash and engine lines for ${pkg}"
+  grep -E "FATAL|AndroidRuntime|DEBUG   |Unity|Vulkan|vkCreate|SIGSEGV|Abort message" \
+    "build/probe/${pkg}-logcat.txt" 2>/dev/null | tail -25 || echo "no logcat"
   adb exec-out screencap -p > "build/probe/${pkg}.png" 2>/dev/null || true
   ls -l "build/probe/${pkg}.png" 2>/dev/null || echo "no capture for ${pkg}"
 done

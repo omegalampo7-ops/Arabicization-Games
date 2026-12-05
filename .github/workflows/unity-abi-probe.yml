@@ -57,6 +57,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          # Software rendering: a translated ARM Unity process asking for a hardware Vulkan device is the
+          # likeliest reason the engine created a VkInstance and then lost the window.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # The action runs each line of an inline script separately, so the loop lives in a file.
           script: bash .github/scripts/probe-unity-abi.sh
 
@@ -65,7 +68,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: arabify-unity-abi-probe
-          path: build/probe/*.png
+          path: |
+            build/probe/*.png
+            build/probe/*-logcat.txt
           if-no-files-found: warn
           retention-days: 14
 
