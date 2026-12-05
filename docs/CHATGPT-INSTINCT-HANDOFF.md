@@ -1597,3 +1597,11 @@ The conversion touches digit characters only. A digit run that touches a code ch
 Count: the asset path records every string whose digits changed under the repair reason `style_digits_converted`, so the report shows the number. The resource path applies the same conversion but its report does not carry the count yet; that is the next small piece.
 
 Local suite at this commit: 130 suites, 866 tests, 0 failures, 0 errors, 45 skipped.
+
+## B6: case transforms on Arabic are a no-op
+
+`ArabicStyleLint.findCaseTransformsOnArabicLiterals(source)` scans Kotlin source for a case transform applied to a literal that already contains Arabic. It reports, it does not edit: the fix is to delete the call.
+
+It is also a test: `ArabicCaseLintTest.ourOwnSourcesHaveNoCaseTransformOnArabic` scans `src/main/java/com/omega/arabify` and fails if one appears, so the rule holds for our own code rather than for a rulebook nobody runs. At this commit there are none.
+
+Local suite at this commit: 131 suites, 870 tests, 0 failures, 0 errors, 45 skipped.
