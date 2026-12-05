@@ -47,7 +47,7 @@ jobs:
       ARABIFY_JIGSAW_OUT: ${{ github.workspace }}/build/jigsaw/jigsaw-ar-unsigned.apk
      run: gradle :app:testDebugUnitTest --tests 'com.omega.arabify.Godot4TranslationApkTest' --stacktrace
    - name: Upload the rebuilt APK and the original for the device job
-     uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
      with:
       name: jigsaw-godot4-apks
       path: |
@@ -83,7 +83,7 @@ jobs:
        bash .github/scripts/run-jigsaw-godot4.sh
    - name: Upload device evidence (frames stay in the artifact)
      if: always()
-     uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
      with:
       name: jigsaw-godot4-device
       path: |
