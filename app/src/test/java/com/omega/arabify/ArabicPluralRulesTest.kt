@@ -36,4 +36,15 @@ class ArabicPluralRulesTest {
         assertEquals("كتب", ArabicPluralRules.pickText(Category.FEW, "كتاب", "كتب"))
         assertEquals("كتب", ArabicPluralRules.pickText(Category.ZERO, "كتاب", "كتب"))
     }
+    @Test
+    fun negativeCountsUseTheirAbsoluteMagnitudeWithoutOverflow() {
+        assertEquals(Category.ONE, ArabicPluralRules.category(-1))
+        assertEquals(Category.TWO, ArabicPluralRules.category(-2))
+        assertEquals(Category.FEW, ArabicPluralRules.category(-3))
+        assertEquals(Category.MANY, ArabicPluralRules.category(-11))
+        assertEquals(Category.OTHER, ArabicPluralRules.category(-100))
+        assertEquals(Category.FEW, ArabicPluralRules.category(-103))
+        assertEquals(Category.MANY, ArabicPluralRules.category(Long.MIN_VALUE))
+    }
+
 }
