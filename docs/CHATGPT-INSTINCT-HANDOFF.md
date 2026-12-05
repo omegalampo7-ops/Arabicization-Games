@@ -1675,3 +1675,19 @@ Wired at the finished, restored string in both asset paths (`AssetTextTransforme
 Not counted yet: A14 spacing findings have no counter in the report; the rejections do, under their `tag:` reasons.
 
 Local suite at this commit: 133 suites, 902 tests, 0 failures, 0 errors, 45 skipped.
+
+## A15: the font's shaping features, measured
+
+`ArabicFontFeatures.assess(bytes)` reads the `arab` script's LangSys feature indices out of GSUB and GPOS, so a feature that exists only for Latin does not count.
+
+Required (a real Arabic font always has these): GSUB `init`, `medi`, `fina`, `rlig`, `ccmp`; GPOS `mark`, `mkmk`. Missing any of these is a reject.
+
+Expected but not required, with the reason measured on the two fonts in this repo:
+- `isol`: the default glyph is already the isolated form. Amiri and Vazirmatn both leave it out.
+- `calt`: contextual alternates are optional. Amiri leaves it out.
+- `locl`: a single-locale font has nothing to localize.
+- `curs`: Naskh fonts carry joining in GSUB rather than cursive attachment. Vazirmatn leaves it out.
+
+Measured at this commit: Amiri has every required feature and lacks `isol` and `calt`; Vazirmatn has every required feature and lacks `isol` and `curs`. Both are therefore usable, and a font missing `init`/`medi`/`fina`/`rlig`/`ccmp`/`mark`/`mkmk` is not.
+
+Local suite at this commit: 133 suites, 904 tests, 0 failures, 0 errors, 45 skipped.
