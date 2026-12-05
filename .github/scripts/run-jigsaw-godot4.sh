@@ -72,3 +72,14 @@ grep -h -m4 -E "FATAL EXCEPTION|ANR in|signal 11|Fatal signal" "$OUT/logcat.txt"
 
 adb exec-out screencap -p > "$OUT/frame-ar.png" || true
 OCR_FRAMES=4 OCR_INTERVAL=6 bash .github/scripts/ocr-annotate.sh "$OUT/frame-ar.png" jigsaw-arabic || true
+
+# The proof this job exists for: Arabic letters on the localized build's screen. A frame with none is a failure,
+# not a note, or the job would pass while proving nothing.
+arabic_on_localized=""
+for f in "$OUT"/frame-ar.ocr-frame-*.txt "$OUT"/frame-ar.ocr-frame-*.best.txt; do
+  [[ -s "$f" ]] || continue
+  n="$(python3 -c "import re,sys; print(len(re.findall('[\u0600-\u06FF]', open(sys.argv[1], encoding='utf-8', errors='replace').read())))" "$f")"
+  [[ -n "$arabic_on_localized" && "$n" -le "$arabic_on_localized" ]] || arabic_on_localized="$n"
+done
+note "phase render: arabic_letters_on_localized_frames=${arabic_on_localized:-unknown}"
+[[ "${arabic_on_localized:-0}" -ge 5 ]] || fail "phase render FAILED: the localized build shows ${arabic_on_localized:-0} Arabic letters on screen"
