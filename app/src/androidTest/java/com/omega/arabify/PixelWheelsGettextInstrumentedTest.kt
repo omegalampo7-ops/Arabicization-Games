@@ -142,6 +142,7 @@ class PixelWheelsGettextInstrumentedTest {
                     val deps = AdapterRuntimeDeps(
                         stagingDir = stage,
                         fontBytes = { f -> context.assets.open(f.assetPath).use { it.readBytes() } },
+                        fontLicenseText = { f -> runCatching { context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() },
                         translate = { text ->
                             val trimmed = text.trim()
                             if (trimmed.length >= 3) "العربية ${trimmed.length}" else text

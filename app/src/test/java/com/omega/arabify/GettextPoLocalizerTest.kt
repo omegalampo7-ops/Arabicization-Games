@@ -100,6 +100,7 @@ msgstr ""
             "assets/po/messages.pot" to potText.toByteArray(),
             "assets/po/de.po" to "msgid \"\"\nmsgstr \"\"\n".toByteArray(),
             "assets/ui/languages.xml" to languageXmlText.toByteArray(),
+            "assets/fonts/OFL.txt" to FIXTURE_FONT_LICENCE.toByteArray(),
             "assets/fonts/Xolonium-Regular.ttf" to TinyFont.build("Xolonium"),
             "assets/fonts/Xolonium-Bold.ttf" to TinyFont.build("Xolonium Bold"),
             "assets/fonts/Xolonium-Title.ttf" to TinyFont.build("Xolonium Title"),
@@ -117,7 +118,7 @@ msgstr ""
             val input = buildGameApk(dir)
             val output = File(dir, "out.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { fakeArabic(it) }
 
@@ -162,7 +163,7 @@ msgstr ""
             val input = buildGameApk(dir, languageXmlText = roleXml)
             val output = File(dir, "role-specific-out.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { font -> File(assets, font.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { font -> File(assets, font.assetPath).readBytes() }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { fakeArabic(it) }
             val patchedXml = String(readEntry(output, "assets/ui/languages.xml")!!, Charsets.UTF_8)
@@ -183,7 +184,7 @@ msgstr ""
             val apk = File(dir, "no-pot.apk")
             writeApk(apk, mapOf("classes.dex" to byteArrayOf(1)))
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             try {
                 GettextPoLocalizer.addArabicGettextSlot(apk, File(dir, "o.apk"), fonts) { fakeArabic(it) }
                 throw AssertionError("expected refusal")
@@ -210,7 +211,7 @@ msgstr ""
             val input = buildGameApk(dir, untranslatablePot)
             val output = File(dir, "out2.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { "" } // nothing translatable
             val arPo = String(readEntry(output, "assets/po/ar.po")!!, Charsets.UTF_8)
             assertTrue(arPo.contains("msgstr \"Zzq Blorf\"")) // falls back to source text
@@ -226,7 +227,7 @@ msgstr ""
         val input = buildGameApk(dir)
         val output = File(dir, "cancelled-out.apk")
         val assets = File("src/main/assets")
-        val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+        val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
         val error = assertThrows(CancellationException::class.java) {
             runBlocking {

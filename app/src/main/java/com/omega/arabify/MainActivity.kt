@@ -468,6 +468,7 @@ private fun ArabifyApp(context: Context) {
       val dispatchDeps=AdapterRuntimeDeps(
        stagingDir=dispatchStage,
        fontBytes={ f -> context.assets.open(f.assetPath).use { it.readBytes() } },
+       fontLicenseText={ f -> runCatching { context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() },
        translate={ text -> if(text.isBlank()) text else offlineTranslator.translateEnglishToArabic(text) },
        onProgress=onProgress
       )

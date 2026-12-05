@@ -35,6 +35,12 @@ private data class ApkMarkers(val names: List<String>, val truncated: Boolean)
 internal data class AdapterRuntimeDeps(
     val stagingDir: File,
     val fontBytes: (SelectableFont) -> ByteArray,
+    /**
+     * The catalogue licence text for a bundled font, or null when the build has none. Merging a font is a
+     * modification, so the merge step refuses a font whose licence cannot be read; the game's own font takes its
+     * licence from a sidecar inside the game, not from here.
+     */
+    val fontLicenseText: (SelectableFont) -> String? = { null },
     val translate: suspend (String) -> String,
     // Coarse (done,total) progress; only the resources and in-place cores
     // report it today, the slot/gettext localizers take no progress callback.
@@ -252,7 +258,7 @@ internal class GettextPoAdapter(private val deps: AdapterRuntimeDeps? = null) : 
         budget.requireInputWithinLimit(file.length())
         val output = runtime.outputFor(input, "po")
         val report = GettextPoLocalizer.addArabicGettextSlot(
-            file, output, GettextPoLocalizer.FontInjection(runtime.fontBytes), runtime.translate,
+            file, output, GettextPoLocalizer.FontInjection(licenseText = runtime.fontLicenseText, fontBytes = runtime.fontBytes), runtime.translate,
         )
         val summary = AdapterReport(
             descriptor.id, AdapterOperation.EXTRACT,
