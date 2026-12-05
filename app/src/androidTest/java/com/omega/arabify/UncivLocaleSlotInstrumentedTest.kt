@@ -163,13 +163,26 @@ class UncivLocaleSlotInstrumentedTest {
                 val preservedApk = File(evidenceDir, "unciv-arabic.apk")
                 signed.copyTo(preservedApk, overwrite = true)
                 val reportFile = File(evidenceDir, "unciv-report.txt")
+                // The same block every game writes, so a second game yields a report of the same shape as Mindustry's
+                // instead of a bespoke one. Game-specific extras follow it.
                 reportFile.writeText(
-                    "gamePackage=$gamePackage\n" +
-                        "slotEntry=${report.addedEntry}\n" +
-                        "translatedStrings=${report.stringsTranslated}\n" +
-                        "skippedStrings=${report.stringsSkipped}\n" +
+                    GameLocalizationReport.standard(
+                        GameLocalizationReport.Counts(
+                            gamePackage = gamePackage,
+                            translationMode = "real",
+                            slotEntry = report.addedEntry,
+                            translatedStrings = report.stringsTranslated,
+                            skippedStrings = report.stringsSkipped,
+                            skipReasons = report.skipReasons,
+                            repairedStrings = report.stringsRepaired,
+                            repairReasons = report.repairReasons,
+                            fontReplaced = report.fontReplaced,
+                            fontReason = report.fontReason,
+                            signatureVerified = verification.isVerified,
+                        )
+                    ) +
                         "fitWarnings=${report.fitWarnings}\n" +
-                        "signatureVerified=${verification.isVerified}\n"
+                        GameLocalizationReport.section("roundTripFlagged", roundTripFlaggedSamples)
                 )
                 val roundTripFile = File(evidenceDir, "unciv-roundtrip.txt")
                 roundTripFile.writeText(

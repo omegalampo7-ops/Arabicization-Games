@@ -2437,3 +2437,25 @@ now builds the same aapt2 fixture the plurals test uses, localizes it, and reads
 Writing the fixture also found a real gap in the wiring: only the plain-string phase was feeding the review, so a file
 made mostly of plurals and string arrays would have been checked on its title alone. All three phases (strings, plural
 bags, string arrays) now contribute entries, which is why the mixed case reports 5 strings rather than 1.
+
+## Stage: the report shape is shared, so a second game can produce the same one
+
+The demo page claimed three games with one run behind it. Part of why that was possible: the Mindustry report was
+built inline in its own instrumented test, so a second game had no report shape to reuse and nothing forced the
+comparison.
+
+`GameLocalizationReport` is that shape in one place: package, mode, slot entry, translated, skipped, skip reasons,
+repaired, repair reasons, font, quality summary, signature verdict - the exact keys the workflow scripts already parse
+(`translatedStrings=`, `skippedStrings=`, `skipReasons=`, `repairedStrings=`, `repairReasons=`, `qualitySummary=`), plus
+`section(name, lines)` for a game's own sample blocks.
+
+The Unciv instrumented test now writes its report through it instead of a bespoke six-line file, so a fresh Unciv run
+yields a report of the same shape as Mindustry's: counts, skip and repair reasons with their breakdowns, font fields,
+signature verdict, and its round-trip flagged sheet as a named section.
+
+Deliberate limits: Mindustry's own writer still builds its block inline and is not switched over yet (changing it
+risks its script's parsing for no gain today). Unciv's flagged sheet comes from its round-trip audit rather than
+Mindustry's quality samples, because the slot result does not expose the translated map to a quality pass; that is a
+real difference between the two reports and is not papered over.
+
+Nothing here has produced a run yet: the report only exists once the emulator workflow runs.
