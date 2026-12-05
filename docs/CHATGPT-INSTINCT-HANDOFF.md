@@ -1723,4 +1723,4 @@ Local suite at this commit: 133 suites, 915 tests, 0 failures, 0 errors, 45 skip
 
 Not covered by these, and not claimed: definiteness (التعريف) and gender-number agreement are named in the MT QA literature but are not detected yet; the spelling gate is a watchlist, not a spell checker. Mixed font size for a Latin name inside Arabic needs render measurement, which ARABIFY does not do yet.
 
-Local suite at this commit: 133 suites, 928 tests, 0 failures, 0 errors, 45 skipped.
+Local suite at this commit: 133 suites, 933 tests, 0 failures, 0 errors, 45 skipped.
