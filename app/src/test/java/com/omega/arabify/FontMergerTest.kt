@@ -172,7 +172,8 @@ class FontMergerTest {
 
 /** Builds a minimal valid TTF: glyphs .notdef, 'A' (triangle), PUA 0xE800 (square), space. */
 internal object TinyFont {
-    fun build(family: String): ByteArray {
+    /** [extraCmap] maps more codepoints onto the existing glyphs, for fixtures that must draw specific characters. */
+    fun build(family: String, extraCmap: Map<Int, Int> = emptyMap()): ByteArray {
         val glyphA = simpleGlyph(
             contours = 1,
             points = listOf(50 to 0, 450 to 0, 250 to 700),
@@ -197,7 +198,7 @@ internal object TinyFont {
             w16(hmtx, adv); w16(hmtx, lsb)
         }
 
-        val cmap = cmapFormat4(mapOf(0x20 to 3, 0x41 to 1, 0xE800 to 2))
+        val cmap = cmapFormat4(mapOf(0x20 to 3, 0x41 to 1, 0xE800 to 2) + extraCmap)
         val head = head(upm)
         val hhea = hhea(glyphs.size)
         val maxp = maxp(glyphs.size)

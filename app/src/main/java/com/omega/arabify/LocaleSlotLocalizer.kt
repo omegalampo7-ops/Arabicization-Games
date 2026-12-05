@@ -74,7 +74,13 @@ internal object LocaleSlotLocalizer {
         val repairReasons: Map<String, Int> = emptyMap(),
         val fitWarnings: Int = 0,
         val fitWarningSamples: List<String> = emptyList(),
-        val quality: GameQuality? = null
+        val quality: GameQuality? = null,
+        /**
+         * Set when the package's Arabic will render as boxes: the font that stayed in the game draws none of the
+         * Arabic the package needs. A fontReason note is not enough for that, because the result looks localised
+         * and reads as nothing.
+         */
+        val unreadableArabic: String? = null,
     )
 
     private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
@@ -203,6 +209,10 @@ internal object LocaleSlotLocalizer {
             // device: logical content renders reversed, PFB content renders
             // correctly through the same stack.
             var shapeArabicSlot = fonts != null
+            // The icon font that stayed because the merge was refused, and the family name to blame in the report.
+            var keptUnlicensedFont: ByteArray? = null
+            var keptUnlicensedFamily: String? = null
+            var unreadableArabic: String? = null
             if (fonts != null) {
                 val fe = candidates.firstOrNull { mainFontPattern.containsMatchIn(it) }
                 if (fe == null) {
@@ -241,6 +251,8 @@ internal object LocaleSlotLocalizer {
                                 if (blocking != null) {
                                     fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تم منع دمج ${choice.font.family} فيه: ${blocking.detail}"
                                     shapeArabicSlot = true
+                                    keptUnlicensedFont = gameFont
+                                    keptUnlicensedFamily = profile.familyName
                                 } else {
                                 val merged = FontMerger.mergeArabicInto(gameFont, fonts.fontBytes(choice.font))
                                 fontEntryName = fe
@@ -282,6 +294,18 @@ internal object LocaleSlotLocalizer {
                 AssetTextTransformer.transform(slotPath, source, Int.MAX_VALUE, quality) { value -> tx(value) }
             }
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
+            // A kept font is only a good outcome if it can draw the Arabic the package now carries. When it draws
+            // none of it the text is boxes, so the package is flagged instead of being reported as localised.
+            val keptFont = keptUnlicensedFont
+            if (keptFont != null) {
+                val assessment = ArabicFontTextCoverage.assess(keptFont, listOf(slotText))
+                val needed = assessment?.required.orEmpty().filter { cp ->
+                    cp in 0x0600..0x06FF || cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF
+                }
+                if (assessment != null && needed.isNotEmpty() && needed.all { it in assessment.missing }) {
+                    unreadableArabic = "خط اللعبة '${keptUnlicensedFamily}' لا يرسم أياً من ${needed.size} حرفاً عربياً تحتاجها الحزمة؛ النص العربي سيظهر مربعات."
+                }
+            }
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 
             // Skin-baked FreeType fonts (patched-file only, not device verified).
@@ -365,7 +389,7 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality)
+            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality, unreadableArabic)
         }
     }
 

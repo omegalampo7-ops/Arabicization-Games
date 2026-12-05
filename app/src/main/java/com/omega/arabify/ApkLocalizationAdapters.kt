@@ -199,7 +199,8 @@ internal class LibGdxLocaleSlotAdapter(private val deps: AdapterRuntimeDeps? = n
             processed = report.stringsTranslated + report.stringsSkipped,
             succeeded = report.stringsTranslated,
             skipped = report.stringsSkipped,
-            warnings = report.fitWarningSamples.take(3),
+            warnings = report.fitWarningSamples.take(3) +
+                listOfNotNull(report.unreadableArabic?.let { "arabic_unreadable_kept_font: $it" }),
             // DispatchPathInstrumentedTest runs this exact wrapper through
             // PlannerDispatch on real Unciv on the emulator (green 2026-11-26,
             // Unciv slot CI on eb21f61). Other wrappers stay UNIT_FIXTURE.

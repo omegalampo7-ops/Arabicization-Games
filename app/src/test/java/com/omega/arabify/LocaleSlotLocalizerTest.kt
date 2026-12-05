@@ -347,6 +347,37 @@ class LocaleSlotLocalizerTest {
             assertTrue("the reason does not name the game font: $reason", reason.contains("fontello"))
             assertTrue("the reason does not name the glyph source: $reason", reason.contains("Noto Naskh Arabic"))
             assertTrue("the icon font was modified", readEntry(output, "assets/fonts/font.ttf")!!.contentEquals(gameFont))
+            val unreadable = report.unreadableArabic
+            println("SLOT-UNREADABLE-LINE $unreadable")
+            File("build/licence-lines.txt").appendText("SLOT-UNREADABLE-LINE $unreadable\n", Charsets.UTF_8)
+            assertTrue("a kept font that draws no Arabic must flag the package", unreadable != null)
+            assertTrue("the flag does not name the font: $unreadable", unreadable!!.contains("fontello"))
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun keepsTheIconFontWithoutFlaggingWhenItDrawsTheArabicThePackageNeeds() {
+        runBlocking {
+            val dir = createTempDir()
+            // An icon font that maps the presentation forms the pre-shaper emits but no base Arabic letters, so the
+            // merge is still attempted and still refused for lack of a licence, while the kept font can draw the text.
+            val presentationForms =
+                (0xFB50..0xFDFF).associateWith { 1 } + (0xFE70..0xFEFF).associateWith { 1 }
+            val gameFont = TinyFont.build("fontello", presentationForms)
+            val input = buildLibGdxFontApk(dir, gameFont, withLicence = false)
+            val output = File(dir, "icon-font-covered-out.apk")
+            val assets = File("src/main/assets")
+            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+
+            val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
+
+            assertNull(report.fontReplaced)
+            assertTrue("the merge should still be refused: ${report.fontReason}", report.fontReason!!.contains("تم منع دمج"))
+            assertNull(
+                "a kept font that draws the Arabic must not be flagged: ${report.unreadableArabic}",
+                report.unreadableArabic,
+            )
             dir.deleteRecursively()
         }
     }
