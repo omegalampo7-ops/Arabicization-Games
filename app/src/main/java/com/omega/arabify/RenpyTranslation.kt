@@ -84,7 +84,7 @@ internal object RenpyTranslation {
                     val literal = literalAt(say.groupValues[2]) ?: continue
                     entries += Entry(
                         Kind.DIALOGUE,
-                        unescape(literal.value),
+                        commentedOriginal(lines, index) ?: unescape(literal.value),
                         index,
                         line.substring(0, say.groupValues[1].length),
                         line.substring(say.groupValues[1].length + literal.rawLength),
@@ -95,6 +95,30 @@ internal object RenpyTranslation {
             }
         }
         return entries
+    }
+
+    /**
+     * Ren'Py writes the source line above each unit as a comment, and that comment is the original
+     * text even after the unit below it has been translated. Reading it means a file can be filled
+     * again without the tool mistaking its own Arabic for the source.
+     */
+    private fun commentedOriginal(lines: List<String>, sayLine: Int): String? {
+        var index = sayLine - 1
+        while (index >= 0) {
+            val line = lines[index]
+            val trimmed = line.trimStart()
+            if (trimmed.isEmpty()) {
+                index--
+                continue
+            }
+            if (!trimmed.startsWith("#")) return null
+            val body = trimmed.removePrefix("#").trimStart()
+            val quote = body.indexOf('"')
+            if (quote < 0) return null
+            val literal = literalAt(body.substring(quote)) ?: return null
+            return unescape(literal.value)
+        }
+        return null
     }
 
     /**

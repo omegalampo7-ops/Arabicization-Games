@@ -91,6 +91,23 @@ class RenpyTranslationTest {
     }
 
     @Test
+    fun `a filled file can be filled again because the original comes from the comment`() {
+        val filledOnce = RenpyTranslation.fill(fixture) { "نص عربي" }.text
+
+        val entries = RenpyTranslation.parse(filledOnce)
+        assertEquals(
+            "It's only when I hear the sounds of shuffling feet and supplies being put away that I realize how quiet it is.",
+            entries.first().original,
+        )
+        assertEquals(4, entries.size)
+
+        val filledTwice = RenpyTranslation.fill(filledOnce) { "نص تاني" }
+        assertEquals(4, filledTwice.filled)
+        assertTrue(filledTwice.text.contains("    \"نص تاني\""))
+        assertTrue(filledTwice.text.contains("    e \"نص تاني\""))
+    }
+
+    @Test
     fun `keeps renpy line and reports it when no translation arrives`() {
         val result = RenpyTranslation.fill(fixture) { original ->
             if (original == "The Question") null else "نص عربي"
@@ -133,6 +150,7 @@ class RenpyTranslationTest {
         // The rewritten literal still parses as one unit, which is the property that matters.
         val reparsed = RenpyTranslation.parse(quoted.text)
         assertEquals(4, reparsed.size)
-        assertEquals("نص \"مقتبس\" من غير هروب", reparsed.first().original)
+        // The comment above the unit is still the original, so the Arabic sits where it belongs.
+        assertTrue(reparsed.first().original.startsWith("It's only when I hear"))
     }
 }
