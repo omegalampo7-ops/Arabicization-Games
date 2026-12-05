@@ -1817,3 +1817,21 @@ Not wired into the localizers: this is a module with tests. Nothing in the asset
 CLDR tension, recorded and not resolved: CLDR for `ar-EG` defaults to Arabic-Indic digits (٠١٢٣), and this product's explicit decision is Western digits as the default with a per-game setting. The decision is the user's and stands; this note exists so nobody later "fixes" the pipeline toward CLDR thinking it was an oversight. The standard's default is Eastern, the product's default is Western, and the difference is deliberate. Note also that the conversion itself is locale-independent (`ArabicDigitStorageTest` runs it under ar, ar-EG and en-US and gets the same output), so no locale formatter can quietly reintroduce the CLDR default.
 
 Local suite at this commit: 153 suites, 991 tests, 0 failures, 0 errors, 45 skipped.
+
+## The font gate, asked about the game's own text
+
+Coverage of U+0600..U+06FF is a census, not an answer. An Unreal game shipped with a font that mapped the whole base Arabic block and still had no glyph for ﷺ (U+FDFA, ARABIC LIGATURE SALLALLAHOU ALAYHE WASALLAM), so the salawat drew as a box while the percentage read fine. A range can never see that; the text can.
+
+`ArabicFontTextCoverage` takes the codepoints the game's text uses and asks the font for them. Ligatures are identified by their Unicode names (`ARABIC LIGATURE ...`), not by a guessed subrange, so a ligature outside U+FDF0..U+FDFF is still found. A missing ligature is its own finding (`arabic_ligature_missing_from_font`, REJECT) because what disappears is a whole word, not one letter; everything else is `glyph_missing`. When the font cannot be read the answer is null and there is no finding at all: a gate that reports clean because it could not open the file is worse than no gate.
+
+Measured on the fonts this repo ships, with this check: **Vazirmatn** (the font the Ren'Py setup installs) maps no U+FDFA, U+FDFB or U+FDFD. **Amiri** maps all three. So a Ren'Py project that uses ﷺ in its text has a box on screen today, and the coverage percentage never said so.
+
+The same check found a bug in the existing per-string gate. `ArabicFontAnalyzer.coveredCodePoints` returned the intersection of the cmap with the Arabic letter census, not the cmap, so `ArabicIntegrityGate.glyphFindings` reported a Latin letter, a digit or a comma as a missing glyph on every string that contained one. It now enumerates the cmap (formats 4 and 12) and returns what the font actually maps. The census path that decides "is this font Arabic at all" is unchanged.
+
+## A word broken at the wrap, and engines that do not shape
+
+`ArabicWrapBreak` runs on the wrapped output, after layout: a line that ends in an Arabic letter while the next one begins with an Arabic letter was split mid-word unless a space sits at the boundary. Arabic joins its letters, so the two halves are drawn as separate words in joined forms and the reader sees "المكت ب" for "المكتب". Every character is still correct, so no string-level check can catch it; only the wrapper's output shows it. Nothing in this pipeline wraps text yet, so nothing calls this from the asset path: it is a module with tests, not wired.
+
+`ArabicEngineShaping` answers whether an engine shapes Arabic on its own, which is what decides whether the text we hand it is logical or pre-shaped. Nothing in that table is measured by a test here. Each entry is what the engine's own documentation says, `Evidence.UNVERIFIED` marks the ones the repo has no build or log behind (HTML5, Ren'Py), and an engine that is not in the table answers `Shaping.NONE` with `assumed = true`, because assuming shaping is the failure that ships disconnected letters while assuming no shaping is caught by `presentation_forms_wrong_for_engine`. Unity is `PLUGIN_REQUIRED` (its own text components do not shape Arabic; TextMeshPro needs an Arabic support plugin), MonoGame's SpriteFont and Cocos are `NONE`, FontStashSharp is `PLUGIN_REQUIRED` (separate HarfBuzz package). `ArabicShapingPolicy` now takes the capability instead of a hand-picked boolean.
+
+Local suite at this commit: 156 suites, 1006 tests, 0 failures, 0 errors, 45 skipped.
