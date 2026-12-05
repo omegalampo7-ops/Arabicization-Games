@@ -1,0 +1,213 @@
+package com.omega.arabify
+
+/**
+ * Layer B style lints from the Arabic L10N standard: punctuation set, digit family, percent
+ * format, kashida, hyphenation, diacritic load, register and trailing punctuation.
+ *
+ * Only the safe rewrites change the text: the Arabic comma/semicolon/question mark next to Arabic
+ * letters, the space before a percent sign, and stray soft hyphens. Everything else is reported,
+ * because a wrong "fix" here is worse than a flag: turning a real hyphen between two Arabic words
+ * into nothing would fuse them.
+ */
+object ArabicStyleLint {
+
+    enum class Severity { FIXED, WARN, ERROR }
+
+    /**
+     * Which digit family the game uses. [REPORT_ONLY] keeps the text untouched and reports a mix,
+     * which is what a per-string lint can honestly decide on its own; the standard's product default
+     * is Western digits, so a caller that owns the game-level policy passes [WESTERN].
+     */
+    enum class NumeralPolicy { REPORT_ONLY, WESTERN, ARABIC_INDIC }
+
+    data class Finding(val code: String, val severity: Severity, val detail: String)
+
+    data class Result(val text: String, val findings: List<Finding>) {
+        val changed: Boolean get() = findings.any { it.severity == Severity.FIXED }
+    }
+
+    private const val ARABIC_COMMA = '\u060C'
+    private const val ARABIC_SEMICOLON = '\u061B'
+    private const val ARABIC_QUESTION = '\u061F'
+    private const val TATWEEL = '\u0640'
+    private const val SOFT_HYPHEN = '\u00AD'
+
+    private val DIALECT_MARKERS = listOf(
+        "مش", "عايز", "عاوز", "بقى", "كده", "عشان", "بتاع", "حاجة", "إيه", "لسه", "دلوقتي", "خالص",
+    )
+
+    fun isArabicLetter(c: Char): Boolean =
+        c in '\u0620'..'\u064A' || c in '\u066E'..'\u06D3' || c in '\u06FA'..'\u06FF' ||
+            c in '\u0750'..'\u077F' || c in '\uFB50'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
+
+    private fun isWesternDigit(c: Char): Boolean = c in '0'..'9'
+
+    private fun isArabicIndicDigit(c: Char): Boolean = c in '\u0660'..'\u0669' || c in '\u06F0'..'\u06F9'
+
+    private fun isDigit(c: Char): Boolean = isWesternDigit(c) || isArabicIndicDigit(c)
+
+    /** Latin letters, digits and markup symbols belong to a placeholder or a tag, not to prose. */
+    private val TOKEN_CHARS: Set<Char> = setOf('%', '$', '{', '}', '<', '>', '_', '[', ']', '\\', '/', '|', '~', '^', '&', '*', '=', '+')
+
+    private fun isTokenChar(c: Char): Boolean = c.isLetterOrDigit() && !isArabicLetter(c) || c in TOKEN_CHARS
+
+    fun lint(input: String, numerals: NumeralPolicy = NumeralPolicy.REPORT_ONLY): Result {
+        val findings = mutableListOf<Finding>()
+        var text = input
+
+        // B5 (safe half): a soft hyphen is never wanted in Arabic; a hard hyphen between two Arabic
+        // letters is reported only, because it can be a legitimate compound.
+        if (text.contains(SOFT_HYPHEN)) {
+            text = text.replace(SOFT_HYPHEN.toString(), "")
+            findings += Finding("B5_soft_hyphen_removed", Severity.FIXED, "removed a soft hyphen")
+        }
+        for (i in 1 until text.length - 1) {
+            if (text[i] == '-' && isArabicLetter(text[i - 1]) && isArabicLetter(text[i + 1])) {
+                findings += Finding("B5_hyphen_inside_word", Severity.WARN, "hyphen between Arabic letters")
+                break
+            }
+        }
+
+        // B1: the ASCII punctuation marks are defects when they sit between Arabic letters.
+        val punctuation = StringBuilder(text.length)
+        var replaced = 0
+        for (i in text.indices) {
+            val c = text[i]
+            val replacement = when (c) {
+                ',' -> ARABIC_COMMA
+                ';' -> ARABIC_SEMICOLON
+                '?' -> ARABIC_QUESTION
+                else -> null
+            }
+            if (replacement == null) {
+                punctuation.append(c)
+                continue
+            }
+            val left = previousSignificant(text, i)
+            val right = nextSignificant(text, i)
+            val inToken = left?.let { isTokenChar(text[it]) } == true || right?.let { isTokenChar(text[it]) } == true
+            val leftIsArabic = left != null && isArabicLetter(text[left])
+            val rightIsArabicOrEnd = right == null || isArabicLetter(text[right])
+            if (leftIsArabic && rightIsArabicOrEnd && !inToken) {
+                punctuation.append(replacement)
+                replaced++
+            } else {
+                punctuation.append(c)
+            }
+        }
+        if (replaced > 0) {
+            text = punctuation.toString()
+            findings += Finding("B1_arabic_punctuation", Severity.FIXED, "replaced $replaced ASCII punctuation mark(s)")
+        }
+
+        // B3: no space before a percent sign.
+        val tightPercent = text.replace(Regex("([0-9\\u0660-\\u0669\\u06F0-\\u06F9])\\s+([%\u066A])"), "$1$2")
+        if (tightPercent != text) {
+            text = tightPercent
+            findings += Finding("B3_percent_spacing", Severity.FIXED, "removed the space before a percent sign")
+        }
+
+        // B2: one digit family per string; a mix is the error the standard names.
+        val hasWestern = text.any { isWesternDigit(it) }
+        val hasArabicIndic = text.any { isArabicIndicDigit(it) }
+        if (hasWestern && hasArabicIndic) {
+            findings += Finding("B2_mixed_digits", Severity.ERROR, "Western and Arabic-Indic digits in one string")
+        }
+        when (numerals) {
+            NumeralPolicy.REPORT_ONLY -> Unit
+            NumeralPolicy.WESTERN -> {
+                val converted = mapDigits(text, toWestern = true)
+                if (converted != text) {
+                    text = converted
+                    findings += Finding("B2_digits_to_western", Severity.FIXED, "converted Arabic-Indic digits to Western")
+                }
+            }
+            NumeralPolicy.ARABIC_INDIC -> {
+                val converted = mapDigits(text, toWestern = false)
+                if (converted != text) {
+                    text = converted
+                    findings += Finding("B2_digits_to_arabic_indic", Severity.FIXED, "converted Western digits to Arabic-Indic")
+                }
+            }
+        }
+
+        // B4: tatweel is padding, not a letter. One is tolerated, more is decoration.
+        val tatweel = text.count { it == TATWEEL }
+        if (tatweel >= 2) {
+            findings += Finding("B4_kashida_padding", Severity.WARN, "$tatweel tatweel characters")
+        }
+
+        // B7: heavy tashkeel is a reading aid, not UI text.
+        val marks = text.count { it in '\u064B'..'\u0652' || it == '\u0670' }
+        val letters = text.count { isArabicLetter(it) }
+        if (letters >= 8 && marks * 2 > letters) {
+            findings += Finding("B7_heavy_diacritics", Severity.WARN, "$marks marks on $letters letters")
+        }
+        for (i in 0 until text.length - 1) {
+            if ((text[i] == '\u064C' || text[i] == '\u064D') && text[i + 1] == '\u0627') {
+                findings += Finding("B7_tanween_before_alef", Severity.WARN, "tanween before alef")
+                break
+            }
+        }
+
+        // B8: dialect in a UI string is a register violation.
+        for (marker in DIALECT_MARKERS) {
+            if (containsWord(text, marker)) {
+                findings += Finding("B8_dialect_register", Severity.WARN, "dialect marker: $marker")
+                break
+            }
+        }
+
+        // B9: trailing punctuation.
+        if (text.isNotEmpty() && text.last().isWhitespace()) {
+            text = text.trimEnd()
+            findings += Finding("B9_trailing_space", Severity.FIXED, "trimmed trailing whitespace")
+        }
+        if (text.endsWith(",") || text.endsWith(";")) {
+            findings += Finding("B9_trailing_punctuation", Severity.WARN, "ends with a comma or semicolon")
+        }
+
+        return Result(text, findings)
+    }
+
+    private fun previousSignificant(s: String, at: Int): Int? {
+        var i = at - 1
+        while (i >= 0 && s[i] == ' ') i--
+        return if (i >= 0) i else null
+    }
+
+    private fun nextSignificant(s: String, at: Int): Int? {
+        var i = at + 1
+        while (i < s.length && s[i] == ' ') i++
+        return if (i < s.length) i else null
+    }
+
+    private fun mapDigits(s: String, toWestern: Boolean): String {
+        val out = StringBuilder(s.length)
+        for (c in s) {
+            val mapped = when {
+                toWestern && isArabicIndicDigit(c) -> {
+                    val base = if (c in '\u0660'..'\u0669') '\u0660'.code else '\u06F0'.code
+                    ('0' + (c.code - base))
+                }
+                !toWestern && isWesternDigit(c) -> ('\u0660' + (c - '0'))
+                else -> c
+            }
+            out.append(mapped)
+        }
+        return out.toString()
+    }
+
+    private fun containsWord(s: String, word: String): Boolean {
+        var from = 0
+        while (true) {
+            val at = s.indexOf(word, from)
+            if (at < 0) return false
+            val before = at == 0 || !isArabicLetter(s[at - 1])
+            val end = at + word.length
+            val after = end >= s.length || !isArabicLetter(s[end])
+            if (before && after) return true
+            from = at + 1
+        }
+    }
+}
