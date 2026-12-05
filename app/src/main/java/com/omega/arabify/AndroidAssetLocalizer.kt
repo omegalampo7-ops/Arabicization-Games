@@ -184,7 +184,11 @@ internal object AssetTextTransformer {
  /** `translator_error: <first line of the message>` - enough to tell a missing model from a bad input. */
  internal fun translatorErrorReason(error:Exception):String{
   val text=(error.message ?: error.javaClass.simpleName).lineSequence().firstOrNull().orEmpty().trim()
-  return "translator_error: "+text.take(70)
+  // Where it was thrown matters as much as what it said: the first frame inside our own code names the file and
+  // line, so a run that skips thousands of strings points at the code instead of only at the message.
+  val frame=error.stackTrace.firstOrNull{it.className.startsWith("com.omega")}
+  val where=frame?.let{"@"+it.fileName+":"+it.lineNumber} ?: "@"+error.javaClass.simpleName
+  return "translator_error: "+text.take(48)+" "+where.take(30)
  }
 
  data class SingleResult(val text:String,val translated:Boolean,val reason:String? = null,val repair:String? = null,val fitWarning:String? = null,
