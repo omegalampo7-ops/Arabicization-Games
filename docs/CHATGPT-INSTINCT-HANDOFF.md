@@ -2180,3 +2180,24 @@ Relayed by the main agent on 2026-12-05 14:27. These are requirements for tests,
 4. Also queued: respect unsafe-to-break and cluster boundaries when wrapping words
    (harfbuzz.github.io/working-with-harfbuzz-clusters.html); test mark styles that split runs; BiDi reorder
    is not shaping; and Android plural categories follow the language's necessity, not the literal count.
+
+## Stage: marks and joiners in the shaper
+
+`ArabicShaper.isMark` covered only U+064B..U+065F and U+0670. Every other Arabic combining mark - the
+Quranic signs U+0610..U+061A, the U+06D6..U+06ED group, Arabic Extended-A U+08D3..U+08FF - was treated as an
+ordinary character, so it broke joining and was reordered away from its base letter. The predicate is now a
+range list from Unicode data (and the comment says it has to be regenerated when Unicode adds marks).
+
+Joiners are handled separately from marks: ZWJ (U+200D) no longer breaks the join, and only ZWNJ (U+200C)
+does. Before this, both were ordinary characters, so a ZWJ silently split a word.
+
+Evidence from the tests (`MARKS-LINE`):
+- `extended_a=[fe8f, 8f0]` - a U+08F0 mark now sits with its shaped base instead of breaking it;
+- `quranic_sign=[fe90, fe91, 610]` vs `plain=[fe90, fe91]` - a U+0610 sign between two letters no longer
+  breaks the join: the letters shape exactly as they do without it, and the mark follows its own base;
+- `zwj=[fe90, 200d, fe91]` vs `zwnj=[fe8f, 200c, fe8f]` - ZWJ joins, ZWNJ isolates.
+
+Known defect, not fixed here: `reorder` reverses UTF-16 code units (`t.reversed()`), so a supplementary-plane
+character - an emoji, or the Arabic Extended-C marks HarfBuzz added (U+10EF4, U+10EF6, U+10EF9) - is split in
+half by the reversal. That is a real bug in this file, it is not covered by a test yet, and it is the next
+thing to fix here rather than something to leave implied.

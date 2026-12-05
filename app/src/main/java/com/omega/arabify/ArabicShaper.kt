@@ -38,7 +38,37 @@ internal object ArabicShaper {
     private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
     private val mirror = mapOf('(' to ')', ')' to '(', '[' to ']', ']' to '[', '<' to '>', '>' to '<', '«' to '»', '»' to '«')
 
-    private fun isMark(c: Int) = c in 0x064B..0x065F || c == 0x0670
+    /**
+     * Arabic combining marks, as ranges rather than one block. The first version of this covered only
+     * U+064B..U+065F and U+0670, which is the harakat most text uses and nothing else: the Quranic signs
+     * (U+0610..U+061A), the Arabic Extended-A marks (U+08D3..U+08FF) and the U+06D6..U+06ED group were all
+     * treated as ordinary characters, so they broke joining and were reordered away from their base letter.
+     * The list is Unicode data, not a guess, and it has to be regenerated when Unicode adds marks.
+     */
+    private val markRanges = intArrayOf(
+        0x0610, 0x061A,
+        0x064B, 0x065F,
+        0x0670, 0x0670,
+        0x06D6, 0x06DC,
+        0x06DF, 0x06E4,
+        0x06E7, 0x06E8,
+        0x06EA, 0x06ED,
+        0x08D3, 0x08E1,
+        0x08E3, 0x08FF,
+    )
+
+    private fun isMark(c: Int): Boolean {
+        var i = 0
+        while (i < markRanges.size) {
+            if (c in markRanges[i]..markRanges[i + 1]) return true
+            i += 2
+        }
+        return false
+    }
+
+    /** ZWJ asks the two letters around it to join; ZWNJ asks them not to. Only ZWNJ may break joining. */
+    private fun isJoiner(c: Int) = c == 0x200D
+    private fun isNonJoiner(c: Int) = c == 0x200C
     private fun isArabicLetter(c: Int) = forms.containsKey(c) || c == 0x0640
     private fun joinsNext(c: Int) = (forms[c]?.size ?: 0) == 4 || c == 0x0640   // can connect to following letter
     private fun joinsPrev(c: Int) = (forms[c]?.size ?: 0) >= 2 || c == 0x0640   // can connect to preceding letter
@@ -75,7 +105,7 @@ internal object ArabicShaper {
         var i = 0
         fun prevJoins(): Boolean {  // previous base letter in `cps` before i connects forward
             var k = i - 1
-            while (k >= 0 && isMark(cps[k])) k--
+            while (k >= 0 && (isMark(cps[k]) || isJoiner(cps[k]))) k--
             return k >= 0 && joinsNext(cps[k])
         }
         while (i < cps.size) {
@@ -91,7 +121,7 @@ internal object ArabicShaper {
             val f = forms.getValue(c)
             val before = prevJoins() && joinsPrev(c)
             var k = i + 1
-            while (k < cps.size && isMark(cps[k])) k++
+            while (k < cps.size && (isMark(cps[k]) || isJoiner(cps[k]))) k++
             val after = k < cps.size && joinsPrev(cps[k]) && joinsNext(c)
             val idx = when {
                 f.size == 1 -> 0
