@@ -1724,3 +1724,15 @@ Local suite at this commit: 133 suites, 915 tests, 0 failures, 0 errors, 45 skip
 Not covered by these, and not claimed: definiteness (التعريف) and gender-number agreement are named in the MT QA literature but are not detected yet; the spelling gate is a watchlist, not a spell checker. Mixed font size for a Latin name inside Arabic needs render measurement, which ARABIFY does not do yet.
 
 Local suite at this commit: 133 suites, 933 tests, 0 failures, 0 errors, 45 skipped.
+
+## A13 verified, B12 verified, D8 and D9 not done
+
+A13 (digit storage): `ArabicDigitStorageTest` pins the storage side. The default policy writes ASCII digits and nothing else; Arabic-Indic reaches a stored string only when a game passes that family explicitly, which is the exception the standard names; report-only mode rewrites nothing and reports the mix. This is a verification, not a new behaviour: the conversion was already character-based and locale-independent, which is also why the Android 16 `NumberFormat` change does not reach it.
+
+B12 (gettext plural header): already satisfied and already asserted by `GettextPoLocalizerTest` (`nplurals=6` and the Arabic plural expression, six `msgstr` slots filled).
+
+D8 (normalization conformance) is not done and not claimed: it needs the Bayanat-Labs Arabic Unicode Conformance Suite (300 cases, six named policies) as data, which is not in this repository. The check to write is a runner over that suite plus the policy name in `arabify-report.txt`.
+
+D9 (image-based glitch detection) is not done: it needs overlap and overstep detection on screenshots, which is a computer-vision component this project does not have yet.
+
+Local suite at this commit: 133 suites, 936 tests, 0 failures, 0 errors, 45 skipped.
