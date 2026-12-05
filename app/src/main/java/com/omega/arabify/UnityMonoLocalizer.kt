@@ -334,7 +334,8 @@ private suspend fun localizeIl2cppScenesOnly(
         val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
         val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
         UnityTmpStaticApkLocalizer.tryPatchApk(
-            tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes
+            tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes,
+            spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
         )
     } catch (_: Exception) {
         null
@@ -529,7 +530,8 @@ internal object UnityMonoLocalizer {
             val amiriPath = FontSelector.catalog.first { it.id == "amiri-regular" }.assetPath
             val catalogBytes = context.assets.open(amiriPath).use { it.readBytes() }
             UnityTmpStaticApkLocalizer.tryPatchApk(
-                tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes
+                tmpStaticInput, tmpStaticStageApk, tmpStaticWorkDir, catalogBytes,
+                spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
             )
         } catch (_: Exception) {
             null
