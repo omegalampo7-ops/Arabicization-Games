@@ -381,7 +381,12 @@ internal object ArabicUiGlossary {
      *   verified against that menu, with a regression test (docs/agent-progress.md section 59).
      * - options: the Unciv menu screenshot was pixel-verified showing خيارات (docs/coverage-matrix.md).
      */
-    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options")
+    // "Create" is attested by the real Minesweeper Android-resource run: the
+    // game's create_mode button is asserted against the Arabic resource value
+    // "إنشاء". The model returned "خلق" on the exact-head emulator run, so
+    // keeping this short action label in the reviewed exact-match set avoids
+    // shipping a contextually wrong noun without broad substring rewriting.
+    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options", "create")
 
     val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size
