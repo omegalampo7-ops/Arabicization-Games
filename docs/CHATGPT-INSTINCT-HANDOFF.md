@@ -1586,4 +1586,4 @@ Wiring: both localizers now run the safe rewrites on the finished Arabic string,
 
 Test: 15 cases in `ArabicStyleLintTest` and `StyleLintWiringTest`.
 
-Local suite at this commit: 130 suites, 863 tests, 0 failures, 0 errors, 45 skipped.
+Local suite at this commit: 130 suites, 864 tests, 0 failures, 0 errors, 45 skipped.
