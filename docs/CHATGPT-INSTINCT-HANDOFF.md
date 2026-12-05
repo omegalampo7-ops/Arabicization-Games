@@ -1778,3 +1778,12 @@ Status of the rest of that radar batch:
 - `ar-EG` explicitly: this pipeline never formats numbers through a locale, so there is nothing to pin. `ArabicDigitStorageTest` holds that property.
 
 Local suite at this commit: 133 suites, 960 tests, 0 failures, 0 errors, 45 skipped.
+
+## Matching normalization, per-engine shaping, bidi wrap, baked text
+
+- `ArabicNormalizer`: the folded copy used for matching only. NFKC first, then the alef forms, alef maqsura to ya, ta marbuta to ha, diacritics and tatweel dropped. Glossary matching in `ArabicGlossaryConsistency` now runs on it, so a term written with a different hamza still matches its entry. Nothing ships the folded copy: the displayed text is always the original, and the functions are named so the two cannot be confused.
+- `ArabicShapingPolicy`: presentation forms are a render-time workaround for engines that do not shape Arabic. Logical text with a shaping engine is correct; presentation forms with a shaping engine is `presentation_forms_wrong_for_engine` (double distortion); presentation forms with a non-shaping engine is the one correct case; logical text with a non-shaping engine is `presentation_forms_needed_at_render`, so the conversion is a flagged render step and never a stored rewrite.
+- `ArabicBidiWrap.unicodeWrap`: the FSI..PDI form of Android's `BidiFormatter.unicodeWrap(value, TextDirectionHeuristics.RTL)`. A Latin value or a number gets an isolate, Arabic text is left alone. Written with the characters themselves so it works in unit tests and on engines with no BidiFormatter; the Android class itself is not called from the JVM tests, and this is not claimed as testing it.
+- `BakedTextCandidates`: text baked into images cannot be reached by a text pipeline, and the failure to avoid is silence. This does not detect baked text (a file name does not tell you whether a picture has words); it reports every image the package ships as a candidate for a human look, with a count and a sample, and says so in those words.
+
+Local suite at this commit: 133 suites, 978 tests, 0 failures, 0 errors, 45 skipped.
