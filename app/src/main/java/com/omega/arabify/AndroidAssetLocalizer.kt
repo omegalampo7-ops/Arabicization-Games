@@ -176,7 +176,15 @@ internal object AssetTextTransformer {
     else if(styled.isBlank())SingleResult(value,false,"blank_after_restore")else SingleResult(styled,true,null,repair ?: if(styled!=restored)"style_fixed" else null,fitWarningFor(value,styled))
    }
   }catch(cancelled:CancellationException){throw cancelled}
-  catch(_:Exception){SingleResult(value,false,"translator_error")}
+  // The reason carries the first line of the exception, so a run that skips thousands of strings says why
+  // instead of only that it did. Bounded to one line and 70 characters so the reason map stays readable.
+  catch(e:Exception){SingleResult(value,false,translatorErrorReason(e))}
+ }
+
+ /** `translator_error: <first line of the message>` - enough to tell a missing model from a bad input. */
+ internal fun translatorErrorReason(error:Exception):String{
+  val text=(error.message ?: error.javaClass.simpleName).lineSequence().firstOrNull().orEmpty().trim()
+  return "translator_error: "+text.take(70)
  }
 
  data class SingleResult(val text:String,val translated:Boolean,val reason:String? = null,val repair:String? = null,val fitWarning:String? = null,
@@ -386,7 +394,7 @@ internal object AssetTextTransformer {
      }
     }
    }catch(cancelled:CancellationException){throw cancelled}
-   catch(_:Exception){skipped++;countSkip("translator_error");value}
+   catch(e:Exception){skipped++;countSkip(translatorErrorReason(e));value}
   }
 
   return when(path.substringAfterLast('.',"").lowercase()) {

@@ -77,4 +77,18 @@ jobs:
       - name: Annotate the probe result
         if: always()
         run: |
-          echo "::notice::ABI-PROBE see the step log for install verdicts; abilist and native bridge properties say whether ARM apps can run on this image at all"
+          # Anonymous GitHub cannot read Actions logs at all, so the verdicts go out as annotations, which the
+          # public checks API does serve.
+          python3 - <<'PYANNOTATE'
+          from pathlib import Path
+
+          probe = Path("build/probe")
+          lines = []
+          for log in sorted(probe.glob("*-logcat.txt")):
+              text = log.read_text(errors="replace").splitlines()
+              interesting = [l for l in text if any(k in l for k in ("FATAL", "Unity", "Vulkan", "Abort message"))]
+              lines.append(f"{log.stem}: " + (interesting[-1] if interesting else "no engine or crash line"))
+          if not lines:
+              lines = ["no logcat captured"]
+          print("::notice::ABI-PROBE%0A" + "%0A".join(lines[:8]))
+          PYANNOTATE
