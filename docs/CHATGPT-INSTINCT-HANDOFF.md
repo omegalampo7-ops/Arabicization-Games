@@ -1587,3 +1587,13 @@ Wiring: both localizers now run the safe rewrites on the finished Arabic string,
 Test: 15 cases in `ArabicStyleLintTest` and `StyleLintWiringTest`.
 
 Local suite at this commit: 130 suites, 864 tests, 0 failures, 0 errors, 45 skipped.
+
+## Digit family is a game-level policy
+
+Per the standard (1.8), Western digits are the product default. `ArabicStyleLint.PRODUCT_DEFAULT` holds that value, and it is a setting, not a rule inside the conversion: `AssetTextTransformer.numerals` and `AndroidResourceLocalizer.numerals` are the two places a run sets it, so a game that ships Arabic-Indic digits of its own switches family in one line instead of fighting the code.
+
+The conversion touches digit characters only. A digit run that touches a code character, a Latin letter, a path separator, a decimal point, a version, a coordinate or a placeholder is left exactly as written. So `%1$s`, `v1.2`, `/sdcard/x2`, `30.0444` and `10,000` come through untouched, while `50%` and `المستوى 3` convert.
+
+Count: the asset path records every string whose digits changed under the repair reason `style_digits_converted`, so the report shows the number. The resource path applies the same conversion but its report does not carry the count yet; that is the next small piece.
+
+Local suite at this commit: 130 suites, 866 tests, 0 failures, 0 errors, 45 skipped.
