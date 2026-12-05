@@ -51,6 +51,36 @@ if [[ "$LOCALE_NOW" != "ar-EG" ]]; then
   done
 fi
 
+# Environment preflight: the model has to be on the device AND able to infer
+# before anything is measured against a translation threshold. A model that is
+# present but falls back to the bundled engine used to read as "too few strings
+# translated", which looks like a translation regression; this states it first.
+if ! gradle connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.MlKitModelReadinessInstrumentedTest \
+  --stacktrace; then
+  readiness_details=$(python3 - <<'PYX'
+import glob
+import xml.etree.ElementTree as ET
+
+messages = []
+for path in sorted(glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True)):
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:
+        continue
+    for testcase in root.iter('testcase'):
+        for failure in list(testcase.iter('failure')) + list(testcase.iter('error')):
+            text = ((failure.get('message') or '') + ' ' + (failure.text or '')).strip()
+            messages.append(f"{testcase.get('classname')}.{testcase.get('name')}: {text[:900]}")
+print(' || '.join(messages)[:1500] or 'no failure details found in connected test result XML')
+PYX
+)
+  readiness_details="${readiness_details//'%'/'%25'}"
+  readiness_details="${readiness_details//$'\n'/' '}"
+  note_failure "ML_KIT_ENVIRONMENT preflight failed before the real-translation test: ${readiness_details}"
+  exit 1
+fi
+
 # Real-translation pass of the same instrumented test.
 gradle connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.MindustryLocaleSlotInstrumentedTest \
