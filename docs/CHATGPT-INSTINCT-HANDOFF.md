@@ -1974,3 +1974,22 @@ So this is an open item, not a claim: no reader in the pipeline is known to be `
 **The pre-shaper and the harakat.** U+064B..U+065F and U+0670 are marks, not letters: joining-form selection has to skip them when deciding what a letter connects to, or the letters come out isolated. Worth checking our own `ArabicShaper` against that rule directly.
 
 **Arabic line height.** It has to come from the glyph bounds of the font actually used, not from a fixed number, and NotoSansArabicUI and NotoNaskhArabicUI are known to clip harakat.
+
+## Rights and provenance per game (queued, not built)
+
+A per-game record of the right to translate: a translation right, a licensed mod, or written permission. It warns before text goes to an external provider and before a distributable patch is produced. It is a warning, not a prohibition: whether it becomes a gate that blocks work is Omega's decision, not ours. Recorded here so it is not lost; nothing is built.
+
+## The plural/gender gate, wired
+
+`ArabicVariantGate` runs inside `AssetTextTransformer.transform`, next to the placeholder gate, and reports through the same `flagReasons` the package report already carries:
+
+- `plural_categories_uncovered` — the line has a placeholder that will be substituted with a number (`{n}`, `{count}`, `{0}`, `%d`, `%1$d`), and one Arabic string cannot be right for all six categories. The category maths comes from `ArabicPluralCategory`, computed here, not from a library table.
+- `gender_unresolved` — the line addresses the player (`you`, `your`, `yours`, `yourself`, `yourselves`) and the English source says nothing about the addressee's gender, which Arabic must choose.
+
+Both are flags, never rejections: most games trip them constantly and blocking them all would make the tool useless. When the format can carry the forms, the caller passes `variantFormsAvailable = true` and the gate stays silent.
+
+Four tests go through `AssetTextTransformer.transform`: a line that needs no other form is not flagged, a numeric line is flagged for the plural reason (and for gender too, since it also says "you"), a second-person line is flagged for gender only, and a line whose game supplies the forms is not flagged.
+
+One existing test changed meaning, and that is the point: `aCleanTranslationCarriesNoFlags` used "You have 3 lives" as its clean sample, which the gate now flags for exactly the reason it exists. The sample is now a line with no second person and no count.
+
+**Not yet covered:** the gettext/PO path does not pass `variantFormsAvailable` from `msgid_plural` yet, Unity Smart Strings has no plural-form handling (the scout's claim that the runtime may not pick the locale table is unverified, so it is not assumed either way), and Godot's binary `.translation` format cannot carry the forms at all, so a numeric line written through it needs flagging — pending the source check recorded above.
