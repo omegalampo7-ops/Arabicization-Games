@@ -2502,3 +2502,9 @@ Mindustry's run said why the merge was refused: `no licence text for fontello; a
 3,415 of 3,494 skipped strings carried `translator_error: Syntax error in regexp pattern near index 9`, and the stack frame added to the skip reason named the sites: `ArabicCoverageGate.kt:84` (3,342 strings) and `ArabicContentCoverage.kt:23` (73). Both were `Regex("\\{[^{}]*}")` and `Regex("\\{\\d+}")`: a bare closing brace. The JVM's engine accepts a bare `}`; Android's is ICU and rejects it, so every JVM test passed while the device threw on every string. Both are escaped now, and the source scan found a third site with the same shape in `ArabicRuntimeSafety.kt`.
 
 `AndroidRegexSyntaxTest` checks the shape of the pattern literals themselves, because the behaviour cannot be reproduced on the JVM: it tracks character-class depth and escaping, allows property closes (`\p{L}`) and quantifier closes (`{2,4}`), and scans every `Regex("...")` literal in the main sources. It fails on the three patterns that were there before this change.
+
+## 2026-12-05: the engine translates Mindustry (3,418 strings)
+
+Run on `be73fdc`, real emulator, real game: translated 3,418, skipped 83 (not English 26, not translatable 22, no Arabic output 20, placeholder lost 6, malformed line 5, unbalanced tag 4), repaired 569, flagged 281. On-screen OCR of the localized game read Arabic in the campaign picker and settings, so the render path works too. glossaryOnly 7, mtWithGlossaryTerms 0: no entry is reviewed yet, and a draft entry may not rewrite machine translation, so the terms sit in the report until a reviewer signs them off.
+
+The IL2CPP fixture tests now pass the catalogue font's own licence to the merge (`catalogLicence`), which is what the licence gate asks for: the glyph source's licence is the one always readable, so it is required before anything merges. Supplying the real file is not the same as relaxing the gate.
