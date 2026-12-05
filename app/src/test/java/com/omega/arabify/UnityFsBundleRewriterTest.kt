@@ -597,10 +597,22 @@ class UnityFsBundleRewriterTest {
   assertThrows(IllegalArgumentException::class.java) {
    UnityFsBundleRewriter.rewriteNode(bundle, output, node.path, ByteArray(1_000) { 2 }, limits)
   }
-
   assertEquals("keep existing output", output.readText())
   assertTrue(bundle.readBytes().contentEquals(original))
   bundle.delete()
   output.delete()
+ }
+
+ @Test fun rewriteNodesRejectsReplacementFileChangedAfterRegistration() {
+  val replacement = File.createTempFile("arabify-node-snapshot", ".bin")
+  replacement.writeBytes("before".toByteArray())
+  val registered = UnityFsBundleRewriter.NodeReplacement.ofFile("CAB-snapshot", replacement)
+  replacement.writeBytes("change")
+
+  val error = assertThrows(IllegalArgumentException::class.java) {
+   registered.writeTo(ByteArrayOutputStream())
+  }
+  assertTrue(error.message!!.contains("تغير محتوى مصدر العقدة البديلة"))
+  replacement.delete()
  }
 }
