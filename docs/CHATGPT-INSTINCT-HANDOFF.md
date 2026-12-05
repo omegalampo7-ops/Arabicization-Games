@@ -1787,3 +1787,13 @@ Local suite at this commit: 133 suites, 960 tests, 0 failures, 0 errors, 45 skip
 - `BakedTextCandidates`: text baked into images cannot be reached by a text pipeline, and the failure to avoid is silence. This does not detect baked text (a file name does not tell you whether a picture has words); it reports every image the package ships as a candidate for a human look, with a count and a sample, and says so in those words.
 
 Local suite at this commit: 133 suites, 978 tests, 0 failures, 0 errors, 45 skipped.
+
+## Percent as one unit, and a build fix that was not mine
+
+Percent: `ArabicPercentFormat` reports a detached sign (`50 %`) and a leading sign (`%73.625`), the second with the source's own caveat attached, because the placement was measured on Chromium only. `formatRatio(0.73625)` returns `73.625%` as one FSI..PDI isolated unit, so the game passes a ratio and the unit is formatted once. Nothing repositions a sign inside existing text: moving the sign by hand is exactly the bug.
+
+Report counters: `AssetTextTransformer.Result` now carries `flagReasons`, and the gates that only flag are counted there per string: A17 coverage, C14/C15 watchlists, spelling, tashkeel, runtime slots and A14 tag spacing. So a run's report shows how many strings each gate touched instead of the findings living only in tests.
+
+Build fix, not mine: commit `07c5bea` (the other side's CLDR negative-magnitude change) did not compile on this tree. `Math.floorMod(n, 100)` resolves to the `(long, int)` overload and returns an `Int`, so `mod != 0L` fails. Fixed by passing `100L`, which is the intent of that code. Whoever wrote it should know the pushed commit does not build.
+
+Local suite at this commit: 133 suites, 985 tests, 0 failures, 0 errors, 45 skipped.
