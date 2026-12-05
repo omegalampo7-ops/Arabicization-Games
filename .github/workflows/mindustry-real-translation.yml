@@ -2,15 +2,11 @@ name: Mindustry real translation CI
 on:
  push:
   branches: [main, "feat/**"]
-  paths:
-   - "app/src/androidTest/java/com/omega/arabify/MindustryLocaleSlotInstrumentedTest.kt"
-   - "app/src/main/java/com/omega/arabify/OfflineArabicTranslator.kt"
-   - "app/src/main/java/com/omega/arabify/AndroidResourceLocalizer.kt"
-   - "app/src/main/java/com/omega/arabify/AndroidAssetLocalizer.kt"
-   - "app/src/main/java/com/omega/arabify/LocaleSlotLocalizer.kt"
-   - "app/src/main/java/com/omega/arabify/TranslationQualityGate.kt"
-   - "app/src/main/java/com/omega/arabify/PlaceholderProtector.kt"
-   - "app/src/main/java/com/omega/arabify/SourceLanguageGuard.kt"
+  # Any change under app/ can change what this run produces - a font licence gate, a glossary entry, a
+ # review rule - so a fixed list of watched files meant the newest code sometimes never reached this
+ # workflow at all. The whole app is watched, and workflow_dispatch exists for a manual run.
+ paths:
+   - "app/**"
    - ".github/scripts/run-mindustry-real-translation.sh"
    - ".github/scripts/ocr-annotate.sh"
    - ".github/workflows/mindustry-real-translation.yml"
