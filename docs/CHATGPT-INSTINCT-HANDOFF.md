@@ -2075,3 +2075,21 @@ Deliberate limits: digits inside placeholders, codes, versions and paths are pro
 conversion by the existing prose-neighbour rule, not by a new exception list. Nothing here
 decides market, numeral-system or calendar per locale beyond the digits; those stay explicit
 settings, not defaults.
+
+## Stage: engine-scout queue, recorded as inspection notes
+
+Relayed by the main agent on 2026-12-05 13:55. These are things to inspect before any of them
+becomes a gate; none of them is a verdict yet, and none of them changes what the pipeline
+does today.
+
+- **Defold**: shaping is opt-in (runtime fonts plus `prewarm_text`), and vector fonts are not
+  available on GLES2. So a Defold game can look fine in the editor and shape nothing on the
+  target device unless the font path is the runtime one.
+- **PlayCanvas**: six plural categories per CLDR, but RTL needs a separate script. The plural
+  table is not the whole story.
+- **Unity Localization 2.0**: the upgrade is not reversible and it changes Smart Strings and
+  fallbacks. Take a backup before it, and treat the behaviour after it as unknown until it is
+  tested.
+- **Ren'Py**: needs bidi run segmentation. Handing it a whole Arabic string is not enough.
+- **Unreal**: FullShaping is not the same as KerningOnly. A project set to kerning-only does
+  not shape Arabic.
