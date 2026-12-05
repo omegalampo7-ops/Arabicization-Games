@@ -2261,3 +2261,56 @@ https://www.nature.com/articles/s41599-026-08161-4
 
 Practically, when this is built: if the pipeline ever deletes a line, it must record that it did, and the QA pass
 must check that the surrounding lines still make sense and that anything spoken still matches what is written.
+
+## Stage: roadmap from the coverage matrix, with an order
+
+Relayed by the main agent on 2026-12-05 15:33. The scout checked these against `docs/coverage-matrix.md` on this
+branch, and the matrix does admit each one: they are gaps in its own rows, not speculation. The matrix also
+confirms that supplementary code points, marks/ZWJ and safe cluster cuts are already done, so those are excluded.
+
+The ten items, in the scout's order:
+
+1. Unity IL2CPP adapter that updates `global-metadata.dat`, tested on a real APK on a device (today DESIGNED).
+2. Unreal `.locres` reader/writer inside pak/IoStore, with a fixture from a real game and a text round-trip test.
+3. Godot 4 coverage for `.pck`, `.sparsepck` and `.translation` with an Arabic locale registered.
+4. Wire Godot 4 CSV into the `.pck` repack and real registration, tested inside the game (today CSV works
+   outside the package only).
+5. A device smoke test proving Godot 3 selects `ar` after `project.binary` is modified (the write is file-level,
+   the selection is unproven).
+6. Connect the Unity static TMP SDF atlas edit to the production path and run it on a real Player (wiring is
+   compile-checked only).
+7. In that atlas, compute and test Arabic line metrics instead of keeping the Latin ones (Amiri exceeds them, so
+   clipping must be tested before the merge is accepted).
+8. A public interface for fonts built at runtime or specified in code, not only font files and skin JSON.
+9. A general parser for hardcoded strings in Godot `.tscn` and `.gd`, or mark such a game safely unsupported
+   (Revengate leaves its core text untranslated because extraction does not cover it).
+10. One automated end-to-end run through the app's own interface: pick a real game, Arabicize, sign, install,
+    launch, verify the screen.
+
+Two smaller items, to sit behind that list:
+
+- **Quality gate calibration**: precision and recall per Arabic error class against a small human-annotated
+  held-out sample of real text, kept separate from whatever tuned the gate - otherwise the gate produces a score
+  without measuring anything.
+- **Signed and percentage values**: the Witcher 3 Arabic study documents an inventory case where the Arabic
+  rendering reverses what a `-10%` modifier means. A rendered regression must show each value still on the stat
+  it belongs to and still reading as an increase or a decrease. Source:
+  https://ejournals.ukm.my/3l/article/download/61425/14684
+
+### Order chosen here, and why
+
+The scout's list is ordered by engine size; it is not ordered by what closes a real gap soonest, and several
+items cannot be closed from this environment at all. Splitting them by what can be verified:
+
+- **Needs a device or CI emulator, cannot be closed in a JVM test:** 1, 5, 6, 10, and the device half of 4. These
+  are the items that turn a FILE-LEVEL or DESIGNED row into EMULATOR evidence. They need a run on Omega's phone
+  or a CI emulator job, and pretending otherwise would be the exact thing the matrix is written to prevent.
+- **Needs a fixture from a real game first:** 2 (Unreal), and the "real game" half of 3.
+- **Doable here, with real-format fixtures:** 3's `.translation` and `.pck` reading, 4's repack wiring, 7's line
+  metrics, 9's `.tscn`/`.gd` literal extraction, and the signed/percentage regression from the smaller list.
+
+So the order taken: **3, then 4, then 9** - Godot 4 is what the F-Droid games in the matrix actually use, `.pck`
+and `.translation` are listed as untouched, and both can be built and tested against real-format files here.
+Then **7** (line metrics, which is a correctness bug in a shipped path rather than missing coverage), then the
+signed/percentage regression, then **8**. Items 1, 2, 5, 6 and 10 are recorded as needing a device or a real-game
+fixture and are not claimed as progress until one exists.
