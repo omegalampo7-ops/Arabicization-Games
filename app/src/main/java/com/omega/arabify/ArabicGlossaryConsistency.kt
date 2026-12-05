@@ -25,7 +25,9 @@ object ArabicGlossaryConsistency {
             val forms = mutableMapOf<String, MutableList<String>>()
             for (entry in entries) {
                 if (!entry.source.contains(term.english, ignoreCase = true)) continue
-                val used = term.permitted.filter { entry.translated.contains(it) }
+                // Matching runs on the normalized copy, never on the shipped text: a term written with a
+                // different hamza or a final ya still matches the glossary entry it belongs to.
+                val used = term.permitted.filter { ArabicNormalizer.contains(entry.translated, it) }
                 if (used.isEmpty()) {
                     findings += Finding(
                         "A19_term_form_not_allowed",
