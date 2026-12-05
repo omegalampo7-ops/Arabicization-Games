@@ -5,9 +5,19 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class AssetTextTransformerTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
  @Test fun textFileTranslatesLinesAndKeepsCommentsAndPlaceholders()=runBlocking {
   val source="# dialogue\nThe door is open, {player}.\n"
   val result=AssetTextTransformer.transform("assets/dialogue.txt",source){ "الباب مفتوح، __ARABIFY_TOKEN_0__." }

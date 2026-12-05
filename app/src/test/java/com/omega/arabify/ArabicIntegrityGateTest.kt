@@ -2,9 +2,19 @@ package com.omega.arabify
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class ArabicIntegrityGateTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
     private val fsi = "\u2068"
     private val pdi = "\u2069"
 
@@ -81,7 +91,7 @@ class ArabicIntegrityGateTest {
     }
 
     @Test
-    fun `restoring keeps the old behaviour by default`() {
+    fun `restoring without isolation keeps the plain text`() {
         val protected = PlaceholderProtector.protect("You have %d coins")
         val translated = protected.text.replace("You have", "لديك").replace("coins", "عملات")
 

@@ -56,7 +56,7 @@ internal object PlaceholderProtector {
      * next to it to the wrong side of the line. Off by default: callers that render through a
      * platform that already isolates stay byte-identical.
      */
-    fun restore(translated: String, protectedText: ProtectedText, isolateInArabic: Boolean = false): String {
+    fun restore(translated: String, protectedText: ProtectedText, isolateInArabic: Boolean = PlaceholderIsolation.enabled): String {
         var result = translated
         protectedText.markers.forEachIndexed { index, marker ->
             val token = protectedText.tokens[index]

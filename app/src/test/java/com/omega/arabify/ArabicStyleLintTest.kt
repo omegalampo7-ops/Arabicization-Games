@@ -129,4 +129,29 @@ class ArabicStyleLintTest {
         assertEquals(0, ArabicStyleLint.convertDigits("%1\$s", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
         assertEquals(0, ArabicStyleLint.convertDigits("30.0444", ArabicStyleLint.PRODUCT_DEFAULT).runsConverted)
     }
+
+    @Test
+    fun keepsALineBreakAtTheEndBecauseItIsLayout() {
+        assertEquals("جاهز\n", ArabicStyleLint.lint("جاهز\n").text)
+        assertEquals("جاهز", ArabicStyleLint.lint("جاهز  ").text)
+    }
+
+    @Test
+    fun digitConversionDoesNotDependOnTheDefaultLocale() {
+        val original = java.util.Locale.getDefault()
+        try {
+            val outputs = listOf(
+                java.util.Locale("ar"),
+                java.util.Locale("ar", "EG"),
+                java.util.Locale.US,
+            ).map { locale ->
+                java.util.Locale.setDefault(locale)
+                ArabicStyleLint.lint("المستوى ٣ من ٥", ArabicStyleLint.PRODUCT_DEFAULT).text
+            }
+            assertEquals(1, outputs.toSet().size)
+            assertEquals("المستوى 3 من 5", outputs.first())
+        } finally {
+            java.util.Locale.setDefault(original)
+        }
+    }
 }

@@ -4,9 +4,19 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class CsvAssetTransformerTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
  @Test fun csvTranslatesCellsAndKeepsHeaderAndKeyColumn()=runBlocking {
   val source="key,en,notes\nstart_button,Start Game,ui\nexit_button,Exit Game,ui\n"
   val result=AssetTextTransformer.transform("assets/lang/game.csv",source){value->

@@ -1699,3 +1699,15 @@ Local suite at this commit: 133 suites, 904 tests, 0 failures, 0 errors, 45 skip
 Not wired: this runs as a module. Subtitle tracks are not a path ARABIFY reads today; wiring it needs the place where cue text enters.
 
 Local suite at this commit: 133 suites, 911 tests, 0 failures, 0 errors, 45 skipped.
+
+## Logical text only, and isolates on by default
+
+Presentation forms (U+FB50-FDFF, U+FE70-FEFF) are compatibility codepoints, so the pipeline writes logical Arabic (0600-06FF) and nothing else. `ArabicIntegrityGate` already rejected them as `pre_shaped_forms`; `ArabicStyleLint.isArabicLetter` now counts only logical letters, so presentation forms cannot pass as ordinary Arabic anywhere else either, and `ArabicCoverageGate.presentationForms` counts them for the report.
+
+Placeholder isolation is now on by default: `PlaceholderProtector.restore` wraps a value in FSI..PDI (U+2068/U+2069) whenever the surrounding text is Arabic, which is the UAX #9 recommendation. `PlaceholderIsolation.enabled = false` turns it off for an engine that does not implement isolates; that is the only reason to turn it off.
+
+Effect on the suite: the pipeline tests that assert exact output text now switch isolation off explicitly in a `@Before`, so they keep testing what they were written to test, and `PlaceholderProtectorTest` covers the default itself.
+
+Also fixed: the style lint used to trim trailing whitespace including line breaks. A line break at the end of a string is layout, so only spaces and tabs are trimmed now, and a test holds that.
+
+Local suite at this commit: 133 suites, 915 tests, 0 failures, 0 errors, 45 skipped.

@@ -9,6 +9,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -18,6 +20,14 @@ import org.junit.Test
  * ARSCLib so the assertions read the binary the way Android would.
  */
 class AndroidResourceLocalizerPluralsArrayTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
 
     // The translator receives the PROTECTED text (placeholders swapped for
     // markers), so plural matches keep the marker prefix for restore.
