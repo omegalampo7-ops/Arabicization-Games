@@ -2314,3 +2314,22 @@ and `.translation` are listed as untouched, and both can be built and tested aga
 Then **7** (line metrics, which is a correctness bug in a shipped path rather than missing coverage), then the
 signed/percentage regression, then **8**. Items 1, 2, 5, 6 and 10 are recorded as needing a device or a real-game
 fixture and are not claimed as progress until one exists.
+
+## Stage: reading a Godot 4 `.pck`
+
+`GodotPckReader` parses the pack header and directory. The layout is taken from the engine's own source,
+`core/io/file_access_pack.cpp` (`PackedSourcePCK::try_open_pack`), not from a description: magic `GDPC`, pack
+version 2, engine major/minor/patch, pack flags, `file_base`, 16 reserved words, file count, then per file a
+length-prefixed path, offset, size, 16-byte md5 and flags. An entry's bytes start at `file_base + offset`.
+
+It refuses rather than guesses: an encrypted directory, an unsupported pack version (with the number in the
+reason), a directory that ends inside an entry, and an empty path. `read()` returns null for a missing, removed,
+encrypted or out-of-range entry instead of returning partial bytes.
+
+Evidence (`PCK-LINE`, `PCK-HEX`): a pack built to the engine's layout reads back both entries, and the Arabic
+payload bytes match exactly (`d8 b9 d8 b1 d8 a8 d9 8a`). The first attempt read four bytes early, which turned out
+to be the test's own builder forgetting the file-count word - the reader's layout was right, the fixture was
+wrong, and the guard is now the same size.
+
+Deliberate limits: this reads. It does not rewrite a pack, it does not handle an encrypted directory, and nothing
+in the pipeline calls it yet. `.sparsepck` and `.translation` inside a pack are the next slice.
