@@ -607,7 +607,7 @@ class UnityFsBundleRewriterTest {
   val replacement = File.createTempFile("arabify-node-snapshot", ".bin")
   replacement.writeBytes("before".toByteArray())
   val registered = UnityFsBundleRewriter.NodeReplacement.ofFile("CAB-snapshot", replacement)
-  replacement.writeBytes("change")
+  replacement.writeBytes("change".toByteArray())
 
   val error = assertThrows(IllegalArgumentException::class.java) {
    registered.writeTo(ByteArrayOutputStream())
