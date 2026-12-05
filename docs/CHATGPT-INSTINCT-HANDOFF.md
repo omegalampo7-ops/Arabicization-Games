@@ -1944,3 +1944,11 @@ The line below is printed by `namesTheEmbeddedFontLicenceAsUnknown`:
 `refusesToMergeWhenTheCatalogueLicenceIsMissing` proves the require half: with no licence text the stage returns null and nothing merges. `AssetLocalizationReport` gained `packageFlags` for verdicts that are neither a skip nor a repair.
 
 Local suite at this commit: 161 suites, 1031 tests, 0 failures, 0 errors, 45 skipped.
+
+## .properties and Arabic: what is written today, and what is not proven
+
+Checked, not assumed: there is no `\uXXXX` escaping code anywhere in the app's main sources. Both places that write a `.properties` bundle (`LocaleSlotLocalizer`'s libGDX sibling layout and its translation-folder layout) write the Arabic as raw UTF-8 bytes.
+
+That is correct for the reader this path actually targets. libGDX's `I18NBundle` loads through libGDX's own `PropertiesUtils`, which reads UTF-8, so raw Arabic round-trips there and the existing tests read the entries back as UTF-8. It would be wrong for `java.util.Properties`, which reads ISO-8859-1 unless told otherwise, and would turn the same bytes into mojibake.
+
+So this is an open item, not a claim: no reader in the pipeline is known to be `java.util.Properties`, and no gate exists that would catch it if one appeared. Recorded here so the next person does not read "we write UTF-8" as "every reader is safe".
