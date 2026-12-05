@@ -21,6 +21,10 @@ object ArabicShapingPolicy {
     fun hasPresentationForms(text: String): Boolean =
         text.any { it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFF' }
 
+    /** The same check, taking the engine's declared capability instead of a hand-picked boolean. */
+    internal fun check(text: String, capability: ArabicEngineShaping.Capability): List<Finding> =
+        check(text, capability.shapesArabic)
+
     fun check(text: String, engineShapesArabic: Boolean): List<Finding> {
         val shaped = hasPresentationForms(text)
         return when {
