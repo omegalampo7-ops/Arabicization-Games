@@ -1411,3 +1411,23 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Not done, stated so it is not assumed: the probe is threaded, but nothing yet exercises a real nearly-full phone. The low-space refusal is proven in unit tests, not on a device.
 - No merge to main, no Release, no change to `release/RELEASE_TRIGGER.txt`, no history rewrite.
 - Next action and owner: Instinct, `UnityMonoLocalizer` helpers, then `UnityFsBundleRewriter` with both readings. ChatGPT: the source-mutation and temporary-file ordering review of the file-backed writer.
+
+## 2026-12-05 Instinct Agent: the TMP static stage gets the platform figure
+
+- Follows the probe entry above; the commit is `beebb03` and it landed after `c0f5cf2`, so it is recorded here rather than in that entry.
+- `UnityMonoLocalizer.tryPatchApk` and its private `patch` take a `spaceProbe` defaulted to `File.usableSpace`, and both call sites pass `StoragePreflight.availableBytes` because both enclosing functions already hold the `Context`. The probe parameter sits before the trailing lambda so existing call sites keep binding their lambda correctly.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 121 suites / 791 tests / 0 failures / 0 errors / 45 skipped.
+- Still on `File.usableSpace`: only `UnityFsBundleRewriter`, entry check and the mid-write recheck, waiting on the source-mutation review.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: reading and filling Ren'Py translation files
+
+- New, and not part of the APK path: `RenpyTranslation` (`app/src/main/java/com/omega/arabify/RenpyTranslation.kt`). Ren'Py localization is a translation-artifact job, not a rebuild: the developer runs `renpy.sh <project> translate <language>` in their own pipeline, and what comes back from us is `game/tl/<language>/` they drop into their project.
+- Why it works this way: Ren'Py's translation units are keyed by its own hashes (`translate arabic start_915cb944:`). An identifier we invented would never be looked up at runtime, so the tool never writes identifiers. It reads the file Ren'Py generated and replaces only the text inside the literals: the string after the speaker in a dialogue block, and the string after `new` in a `translate <language> strings:` block. The commented original, block headers, ordering, blank lines and the UTF-8 BOM are byte-identical afterwards, which the tests assert line by line.
+- `parse` returns every unit with its original text, the line it sits on, and the exact prefix and suffix around the literal, so a rewrite cannot disturb a speaker name or indentation. `fill` writes only what `validationFailure` accepts and reports the rest with a reason: empty, no Arabic, or text tags and interpolations (`{b}`, `{/b}`, `[player_name]`) that the answer dropped or invented. Escaping is exact and reversible: `escape` and `unescape` are inverses, so quotes, backslashes and the `\n` that Ren'Py uses inside long strings survive a round trip.
+- The fixture in the test is the real output of `renpy.sh the_question translate arabic` from Ren'Py 8.6.2, trimmed to four units, including a strings pair whose original carries `\n` escapes. No format was assumed from documentation.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 122 suites / 797 tests / 0 failures / 0 errors / 45 skipped. New: `RenpyTranslationTest`, 6 tests.
+- Not done, stated so it is not assumed: there is no command-line entry point yet, so nothing has been run against a whole real project from this repository. No glossary, no font and RTL artifact, no untranslated report over a full project, and no screenshot of Arabic in a Ren'Py window. The parser is proven against real Ren'Py output; the pipeline is not proven end to end.
+- Also not done: nothing has been announced anywhere about Ren'Py support, and it stays that way until a real project renders Arabic on screen.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, a JVM entry point that takes a project directory, then glossary, then the Arabic font and `config.rtl` artifact, then a real project with screenshots. ChatGPT: review the decision to rewrite literals in place rather than regenerate the file, and whether the tag and interpolation check is the right gate for a translator's output.
