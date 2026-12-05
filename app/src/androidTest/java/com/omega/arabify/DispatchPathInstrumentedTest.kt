@@ -182,9 +182,14 @@ class DispatchPathInstrumentedTest {
             assertNotNull("gettext wrapper must expose its native report", output)
             val poReport = output!!.report
             assertEquals("assets/po/ar.po", poReport.addedEntry)
-            // The fixture's own count, not a coverage target: it must translate at least one string and report the
-            // rest honestly rather than fail because the reviewed glossary is smaller than it used to be.
-            assertTrue("gettext fixture translated nothing: ${poReport.stringsTranslated} translated, ${poReport.stringsSkipped} skipped", poReport.stringsTranslated >= 1)
+            // Deterministic path, so the number is pinned rather than floored: the reviewed-only map yields exactly
+            // one string for this fixture. A change here means the glossary or the gate changed, and that has to be
+            // explained rather than absorbed by a looser bar.
+            assertEquals(
+                "gettext fixture count changed: translated=${poReport.stringsTranslated} " +
+                    "skipped=${poReport.stringsSkipped} reasons=${poReport.skipReasons}",
+                1, poReport.stringsTranslated,
+            )
 
             val unsigned = output.outputApk
             assertTrue("unsigned dispatch output missing", unsigned.isFile && unsigned.length() > 0L)

@@ -2473,3 +2473,14 @@ and `bash -n` passes on the script.
 What is still missing for the demo claim: an actual emulator run of this workflow producing that report. `unciv-slot.yml`
 triggers on every push to `feat/**`, so a run starts with this push, but nothing here can read the run's status or its
 artifact, and the emulator fix is not landed yet. The report shape and the reporting step are ready; the run is not.
+
+## 2026-12-05: the Mindustry failure was the harness, not the model
+
+The CI annotation said "ML Kit model download or translation unavailable on this emulator" for four runs. That string is hardcoded in `.github/scripts/run-mindustry-real-translation.sh` and was printed for every non-zero test exit, with the real error appended after it. The real first error was:
+
+    java.lang.AssertionError: Fontello icon font must be merged in place, never replaced expected:<assets/fonts/font.woff> but was:<null>
+    at MindustryLocaleSlotInstrumentedTest.kt:124
+
+`fontReplaced` is null because `FontMergeLicence.blocking` refused the merge: the instrumented tests built `LocaleSlotLocalizer.FontInjection` with only a byte provider, and `licenseText` defaults to `{ null }`, so the catalogue font arrived without a licence. Every instrumented test that injects fonts now supplies the licence text from the app's own assets. The product path is unaffected: `ApkLocalizationAdapters` already passes `runtime.fontLicenseText`.
+
+Also changed: the CI failure label is derived from the error text instead of naming the model; the font assertion carries `fontReason`, because logcat never reaches the CI log; the gettext fixture pins its exact count (1) instead of a floor; and the Unciv model path uses a measured floor of 900 (907 measured in run 47529803097) with the actual count in the message.

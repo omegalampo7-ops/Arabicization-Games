@@ -34,6 +34,11 @@ import java.util.zip.ZipFile
 @RunWith(AndroidJUnit4::class)
 class UncivLocaleSlotInstrumentedTest {
 
+    private companion object {
+        /** Measured, not chosen: run 47529803097 translated 907 Unciv strings under the reviewed-only glossary. */
+        const val MEASURED_TRANSLATED_FLOOR = 900
+    }
+
     private fun digest(zip: ZipFile, entryName: String): ByteArray {
         val entry = zip.getEntry(entryName) ?: error("ZIP entry missing: $entryName")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -79,7 +84,16 @@ class UncivLocaleSlotInstrumentedTest {
                 }
                 // Font tier + Presentation Forms-B shaping: on-device evidence
                 // (2026-11-25) shows Unciv renders slot text reversed without it.
-                val fonts = LocaleSlotLocalizer.FontInjection { f ->
+                // Both licences are required to merge a catalogue font into a game's own font, and this
+                // harness used to hand over only the bytes. The merge was then refused as unlicensed, which
+                // is what the Fontello assertion caught: fontReplaced was null with the licence as the reason.
+                val fonts = LocaleSlotLocalizer.FontInjection(
+                    licenseText = { f ->
+                        runCatching {
+                            context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+                        }.getOrNull()
+                    },
+                ) { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
                 val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(installedGameApk, unsigned, fonts) { text ->
@@ -118,21 +132,22 @@ class UncivLocaleSlotInstrumentedTest {
                 Log.i("UncivSlot", "font=${report.fontReplaced} reason=${report.fontReason}")
                 Log.i("UncivSlot", "slot=${report.addedEntry} translated=${report.stringsTranslated} skipped=${report.stringsSkipped}")
                 assertEquals("assets/jsons/translations/العربية.properties", report.addedEntry)
-                // No coverage bar here on purpose. Since only reviewed glossary entries may override translation,
-                // the number of translated strings is a property of the glossary's review state, not of the gate's
-                // health, and failing on it would either force the gate open or silently lower the bar. What this
-                // asserts is that the run worked and reported itself: strings were processed, something came out,
-                // and the counts add up. The number itself is reported, never used as a pass mark.
+                // A model path cannot assert an exact count: the translator's output varies run to run. It gets a
+                // floor measured from a real run instead, with the actual count beside it in the report and in the
+                // failure message, so a drop is visible before it turns into a surprise. 907 was measured in run
+                // 47529803097 on 2026-12-05 under the reviewed-only glossary; the floor sits just under it, so
+                // variance does not redden the test but a real regression does.
                 val processed = report.stringsTranslated + report.stringsSkipped
                 assertTrue(
                     "the run processed nothing: translated=${report.stringsTranslated} skipped=${report.stringsSkipped}",
                     processed > 0,
                 )
                 assertTrue(
-                    "the gate produced no Arabic at all: translated=${report.stringsTranslated} " +
-                        "skipped=${report.stringsSkipped} reasons=${report.skipReasons} " +
-                        "repaired=${report.stringsRepaired} repairReasons=${report.repairReasons}",
-                    report.stringsTranslated > 0,
+                    "translated=${report.stringsTranslated} is under the measured floor $MEASURED_TRANSLATED_FLOOR " +
+                        "(907 measured in run 47529803097) skipped=${report.stringsSkipped} " +
+                        "reasons=${report.skipReasons} repaired=${report.stringsRepaired} " +
+                        "repairReasons=${report.repairReasons}",
+                    report.stringsTranslated >= MEASURED_TRANSLATED_FLOOR,
                 )
                 assertEquals(
                     "the report's own counts do not add up: processed=$processed vs discovered",

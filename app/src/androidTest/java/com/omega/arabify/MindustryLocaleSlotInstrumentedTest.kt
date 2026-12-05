@@ -79,7 +79,16 @@ class MindustryLocaleSlotInstrumentedTest {
                     )
                     translator.prepareReverseForOfflineUse(requireWifi = false)
                 }
-                val fonts = LocaleSlotLocalizer.FontInjection { f ->
+                // Both licences are required to merge a catalogue font into a game's own font, and this
+                // harness used to hand over only the bytes. The merge was then refused as unlicensed, which
+                // is what the Fontello assertion caught: fontReplaced was null with the licence as the reason.
+                val fonts = LocaleSlotLocalizer.FontInjection(
+                    licenseText = { f ->
+                        runCatching {
+                            context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+                        }.getOrNull()
+                    },
+                ) { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
                 val quality = GameQuality(MindustryGlossary.instance)
