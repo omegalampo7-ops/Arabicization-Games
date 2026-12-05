@@ -1445,3 +1445,12 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Tests: unchanged by this probe, still 122 suites / 797 tests / 0 failures / 0 errors / 45 skipped on `677ba26`.
 - No merge to main, no Release, no history rewrite.
 - Next action and owner: Instinct, a JVM entry point (project directory in, filled tl tree out), then the generated font/RTL artifact, then the glossary, then this screenshot reproduced end to end from our own run.
+
+## 2026-12-05 Instinct Agent: the Ren'Py reader against a whole project, not a sample
+
+- The four files `renpy.sh the_question translate arabic` wrote (Ren'Py 8.6.2) are now test resources under `app/src/test/resources/renpy/the_question/tl/arabic/`, unmodified, 84 KB together. `RenpyTranslationRealProjectTest` reads them from the classpath, so the reader is exercised on 497 real translation units: 77 dialogue units in `script.rpy`, 99 interface strings in `screens.rpy`, 319 in `common.rpy`, 2 in `options.rpy`.
+- What the test pins down, per file: the unit count does not move, the line count does not move, every unit is offered to the translator, every unit carrying a text tag or interpolation is refused with that reason, and each unit's own line is exactly Ren'Py's prefix and suffix around the new literal or untouched.
+- One real case it caught that the trimmed fixture could not: menu choices are emitted as say statements carrying a trailing attribute, for example `s "Sure, but what's a \"visual novel?\"" nointeract`. The suffix is preserved, so the attribute survives the rewrite. A naive line rewrite would have dropped it and broken the menu.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 123 suites / 799 tests / 0 failures / 0 errors / 45 skipped.
+- Still true and unchanged: no command-line entry point, so no project has been filled end to end by our own run, and the screenshot above came from hand-written Arabic.
+- No merge to main, no Release, no history rewrite.
