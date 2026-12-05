@@ -2093,3 +2093,23 @@ does today.
 - **Ren'Py**: needs bidi run segmentation. Handing it a whole Arabic string is not enough.
 - **Unreal**: FullShaping is not the same as KerningOnly. A project set to kerning-only does
   not shape Arabic.
+
+## Stage: what makes a glossary term approved
+
+Relayed by the main agent on 2026-12-05 13:56. A term does not become `approved` in a game's
+glossary just because it was suggested. Approval requires all of:
+
+- a definition,
+- context or an attested example of use,
+- a documented source,
+- a review.
+
+Anything short of that stays a candidate. This is the same shape as the plural and context
+flags: the pipeline can carry a candidate and mark it, and the decision stays with the game's
+own reviewers rather than with the tool.
+
+Reference for Arabic game terminology, recorded as a recommendation and not as an authority:
+ALECSO's draft standardized Arabic glossary of video game terminology,
+https://n.alecso.org/en/n/4233-alecso-discusses-the-draft-standardized-arabic-glossary-of-video-game-terminology
+It is a draft still under review, not a final glossary, so it can support a candidate; it
+cannot settle one.
