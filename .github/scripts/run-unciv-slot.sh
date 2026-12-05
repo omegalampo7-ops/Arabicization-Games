@@ -145,6 +145,7 @@ mkdir -p "$OUTPUT_DIR"
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-arabic.apk "$OUTPUT_DIR/unciv-arabic.apk" || true
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-report.txt "$OUTPUT_DIR/unciv-report.txt" || true
 adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-roundtrip.txt "$OUTPUT_DIR/unciv-roundtrip.txt" || true
+adb_with_reconnect pull /sdcard/Download/ARABIFY/unciv-glossary-evidence.txt "$OUTPUT_DIR/unciv-glossary-evidence.txt" || true
 # Surface the run's counts as one annotation, the same way the Mindustry workflow does, so a run reads as a
 # report without anyone opening the artifact: what was found, translated, skipped and why, and the flagged rows.
 if [[ -s "$OUTPUT_DIR/unciv-report.txt" ]]; then
@@ -160,6 +161,19 @@ flagged = [l for l in lines[start:] if l.strip()][:5]
 encoded = "%0A".join(l.replace("%", "%25") for l in counts + ["---"] + flagged)
 print(f"::notice::UNCIV-TRANSLATIONS%0A{encoded}")
 PYUNCIV
+fi
+# The glossary review needs the run's own output for each candidate term, not a reviewer's opinion of it.
+if [[ -s "$OUTPUT_DIR/unciv-glossary-evidence.txt" ]]; then
+  python3 - "$OUTPUT_DIR/unciv-glossary-evidence.txt" <<'PYEVID'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+head = [l for l in lines[:2] if "=" in l]
+pairs = [l for l in lines[2:] if "=>" in l][:12]
+encoded = "%0A".join((l.replace("%", "%25") for l in head + ["---"] + pairs))
+print(f"::notice::UNCIV-GLOSSARY-EVIDENCE%0A{encoded}")
+PYEVID
 fi
 if [[ -s "$OUTPUT_DIR/unciv-roundtrip.txt" ]]; then
   echo "::notice::ROUNDTRIP-AUDIT $(head -2 "$OUTPUT_DIR/unciv-roundtrip.txt" | tr '\n' ' ')"
