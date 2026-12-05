@@ -21,7 +21,9 @@ internal object RenpyCli {
     /** Ren'Py ignores everything in the tl directory that is not a .rpy file, so this travels with the language. */
     const val REPORT_FILE = "arabify-report.txt"
 
-    const val USAGE = "renpyFill <projectDir> <language> <translations.tsv> [--font <path>] [--copy-font <ttf>]"
+    const val USAGE =
+        "renpyFill <projectDir> <language> <translations.tsv> " +
+            "[--font <path>] [--copy-font <ttf>] [--glossary <tsv>]"
 
     data class Translation(val original: String, val arabic: String)
 
@@ -30,6 +32,7 @@ internal object RenpyCli {
         val positional = args.takeWhile { !it.startsWith("--") }
         require(positional.size == 3) { USAGE }
         var copyFontFrom: File? = null
+        var glossaryFile: File? = null
         var fontPath = RenpyArabicSetup.DEFAULT_FONT_PATH
         val flags = args.drop(positional.size)
         var flagIndex = 0
@@ -38,6 +41,7 @@ internal object RenpyCli {
             require(flagIndex + 1 < flags.size) { "$flag needs a value\n$USAGE" }
             when (flag) {
                 "--copy-font" -> copyFontFrom = File(flags[flagIndex + 1])
+                "--glossary" -> glossaryFile = File(flags[flagIndex + 1])
                 "--font" -> fontPath = flags[flagIndex + 1]
                 else -> throw IllegalArgumentException("unknown option $flag\n$USAGE")
             }
@@ -85,16 +89,39 @@ internal object RenpyCli {
         val unused = translations.keys.count { it !in present }
         if (unused > 0) report += "unused translations (no unit matched): $unused"
         report += "wrote $tlDir"
-        if (untranslated.isNotEmpty()) {
+        val glossaryRows = ArrayList<String>()
+        glossaryFile?.let { file ->
+            require(file.isFile) { "no glossary at ${file.path}" }
+            val terms = RenpyGlossary.read(file)
+            var used = 0
+            val findings = ArrayList<RenpyGlossary.Finding>()
+            files.forEach { file ->
+                val (fileUsed, fileFindings) = RenpyGlossary.check(file.name, file.readText(), terms)
+                used += fileUsed
+                findings += fileFindings
+            }
+            report += "glossary: ${terms.size} terms, $used uses agree, ${findings.size} disagree"
+            findings.forEach {
+                val row = "${it.file}:${it.line}\t${it.term.english} -> ${it.term.arabic}\t${oneLine(it.actual)}"
+                glossaryRows += row
+                report += "  $row"
+            }
+        }
+        if (untranslated.isNotEmpty() || glossaryRows.isNotEmpty()) {
             val reportFile = File(tlDir, REPORT_FILE)
             reportFile.writeText(
                 buildString {
                     appendLine("# Arabify: $units units, $filled filled, ${units - filled} left untranslated")
                     appendLine("# file:line<TAB>reason<TAB>original")
                     untranslated.forEach { appendLine(it) }
+                    if (glossaryRows.isNotEmpty()) {
+                        appendLine("# glossary disagreements: file:line<TAB>term<TAB>actual")
+                        glossaryRows.forEach { appendLine(it) }
+                    }
                 },
             )
-            report += "wrote ${reportFile.path} with ${untranslated.size} untranslated strings and their reasons"
+            report += "wrote ${reportFile.path} with ${untranslated.size} untranslated strings and " +
+                "${glossaryRows.size} glossary disagreements"
         }
         report += RenpyArabicSetup.write(project, language, fontPath, copyFontFrom).lines
         return report

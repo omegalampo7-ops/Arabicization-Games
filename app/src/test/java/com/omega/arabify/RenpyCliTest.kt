@@ -77,6 +77,23 @@ class RenpyCliTest {
     }
 
     @Test
+    fun `the glossary runs over the filled files and lands in the report`() {
+        val project = project()
+        val file = translations("Good morning.\tصباح الخير.")
+        val agreeing = temporary.newFile("glossary-ok.tsv").apply { writeText("morning\tصباح\n") }
+        val disagreeing = temporary.newFile("glossary-bad.tsv").apply { writeText("morning\tفجر\n") }
+
+        val ok = RenpyCli.run(listOf(project.path, "arabic", file.path, "--glossary", agreeing.path))
+        assertTrue(ok.any { it == "glossary: 1 terms, 1 uses agree, 0 disagree" })
+
+        val bad = RenpyCli.run(listOf(project.path, "arabic", file.path, "--glossary", disagreeing.path))
+        assertTrue(bad.any { it == "glossary: 1 terms, 0 uses agree, 1 disagree" })
+        val report = File(project, "game/tl/arabic/${RenpyCli.REPORT_FILE}").readText()
+        assertTrue(report.contains("# glossary disagreements: file:line<TAB>term<TAB>actual"))
+        assertTrue(report.contains("script.rpy:7\tmorning -> فجر\tصباح الخير."))
+    }
+
+    @Test
     fun `refuses to run before renpy has generated the skeleton`() {
         val empty = temporary.newFolder("no-skeleton")
         val file = translations("Good morning.\tصباح الخير.")
