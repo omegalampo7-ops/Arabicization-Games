@@ -2374,3 +2374,21 @@ implying it: `GameQuality.summary()` appends `uiGlossaryEntries=<n> uiGlossaryRe
 The decision this leaves open, and it is the user's: either the map is adopted as reviewed on the strength of those
 two verified runs (which covers menu labels, not the whole list), or every entry needs its own review record and
 composition stays off until it has one.
+
+## Stage: the UI glossary is per-entry reviewed, and smaller than it looked
+
+The map had 58 entries and no review record. Six of them are attested by a verified run, and those are now the only
+ones that override translation:
+
+- `play`, `quit`, `credits`, `mods`, `join game` - the real-translation CI run on the Mindustry menu produced those
+  labels wrong (Quit=>استقال, Credits=>الاعتمادات, Mods=>تعديل, and a noun for Play), and the curated overrides were
+  verified against that menu with a regression test (`docs/agent-progress.md`, section 59).
+- `options` - the Unciv menu screenshot was pixel-verified showing خيارات (`docs/coverage-matrix.md`).
+
+`reviewedTerms` is what exact lookup and phrase composition now use; `candidateTerms` is the other 52 entries, which
+are reported and do not rewrite anything. `Exit` is deliberately a candidate: it shares Arabic with `Quit`, but no
+verified run attested the English label "Exit" on its own, and sharing a translation is not the same as being
+reviewed. The report line reads `uiGlossaryEntries=58 uiGlossaryReviewed=6`.
+
+Consequence stated plainly: composition now covers six labels instead of 58. Anything that used to be composed from
+an unattested entry now goes to the translator, which is the point - a smaller proven map over a bigger assumed one.

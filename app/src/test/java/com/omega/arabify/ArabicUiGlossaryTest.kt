@@ -2,46 +2,47 @@ package com.omega.arabify
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArabicUiGlossaryTest {
     @Test
-    fun exactCommonButtonsUseReviewedArabicLabels() {
-        assertEquals("إنشاء", ArabicUiGlossary.translateExact("Create"))
-        assertEquals("إنشاء", ArabicUiGlossary.translateExact("  CREATE  "))
-        assertEquals("لعبة جديدة", ArabicUiGlossary.translateExact("New Game"))
-        assertEquals("إلغاء", ArabicUiGlossary.translateExact("Cancel"))
-    }
-
-    @Test
-    fun gameDifficultyLabelsRemainDeterministic() {
-        assertEquals("سهل", ArabicUiGlossary.translateExact("Easy"))
-        assertEquals("متوسط", ArabicUiGlossary.translateExact("Medium"))
-        assertEquals("صعب", ArabicUiGlossary.translateExact("Hard"))
-    }
-
-    @Test
-    fun compactModeAbbreviationsUseReviewedArabicLabels() {
-        assertEquals("دون تخمين", ArabicUiGlossary.translateExact("NG"))
-        assertEquals("دون أعلام", ArabicUiGlossary.translateExact("NF"))
-        assertEquals("دون تخمين", ArabicUiGlossary.translateExact(" ng "))
-    }
-
-    @Test
-    fun gameTermsFoundWrongInRealTranslationRunAreOverridden() {
-        // Real-translation CI evidence (bb58a25): ML Kit produced استقال for
-        // Quit, الاعتمادات for Credits, تعديل for Mods, noun لعب for Play.
-        assertEquals("خروج", ArabicUiGlossary.translateExact("Quit"))
-        // Same imperative class as quit: ML Kit is unreliable on standalone verbs.
-        assertEquals("خروج", ArabicUiGlossary.translateExact("Exit"))
-        assertEquals("خيارات", ArabicUiGlossary.translateExact("Options"))
-        assertEquals("حول", ArabicUiGlossary.translateExact("About"))
-        assertEquals("استئناف", ArabicUiGlossary.translateExact("Resume"))
-        assertEquals("إيقاف مؤقت", ArabicUiGlossary.translateExact("Pause"))
+    fun onlyEntriesAVerifiedRunAttestsAreServed() {
+        // Real-translation CI on the Mindustry menu produced Quit=>استقال, Credits=>الاعتمادات, Mods=>تعديل and a noun
+        // for Play; those overrides were verified against that menu (agent-progress section 59). Options was
+        // pixel-verified on the Unciv menu (coverage matrix).
         assertEquals("العب", ArabicUiGlossary.translateExact("Play"))
+        assertEquals("خروج", ArabicUiGlossary.translateExact("Quit"))
         assertEquals("فريق العمل", ArabicUiGlossary.translateExact("Credits"))
         assertEquals("إضافات", ArabicUiGlossary.translateExact("Mods"))
         assertEquals("انضم للعبة", ArabicUiGlossary.translateExact("Join Game"))
+        assertEquals("خيارات", ArabicUiGlossary.translateExact("Options"))
+        assertEquals("خيارات", ArabicUiGlossary.translateExact("  OPTIONS  "))
+    }
+
+    @Test
+    fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
+        // Same Arabic, different English label: "Exit" was never attested on its own, so it stays a candidate.
+        assertNull(ArabicUiGlossary.translateExact("Exit"))
+        assertNull(ArabicUiGlossary.translateExact("Create"))
+        assertNull(ArabicUiGlossary.translateExact("New Game"))
+        assertNull(ArabicUiGlossary.translateExact("Cancel"))
+        assertNull(ArabicUiGlossary.translateExact("Easy"))
+        assertNull(ArabicUiGlossary.translateExact("NG"))
+        assertNull(ArabicUiGlossary.translateExact("About"))
+
+        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("cancel"))
+        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("exit"))
+        assertEquals(
+            ArabicUiGlossary.entries,
+            ArabicUiGlossary.reviewedTerms.size + ArabicUiGlossary.candidateTerms.size,
+        )
+    }
+
+    @Test
+    fun compositionUsesReviewedTermsOnly() {
+        assertTrue(ArabicUiGlossary.terms.keys.all { it in ArabicUiGlossary.reviewedTerms.keys })
+        assertTrue(ArabicUiGlossary.reviewedTerms.isNotEmpty())
     }
 
     @Test

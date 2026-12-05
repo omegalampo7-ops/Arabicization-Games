@@ -241,6 +241,7 @@ class GameQualityTest {
         val summary = GameQuality(g).summary()
 
         assertTrue(summary, summary.contains("uiGlossaryEntries="))
-        assertTrue(summary, summary.contains("uiGlossaryReviewed=0"))
+        assertTrue(summary, summary.contains("uiGlossaryReviewed=${ArabicUiGlossary.reviewedEntries}"))
+        assertTrue("a glossary with no reviewed entry would say nothing useful here", ArabicUiGlossary.reviewedEntries > 0)
     }
 }

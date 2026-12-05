@@ -363,12 +363,27 @@ internal object ArabicUiGlossary {
      * silently switched off here, because phrase composition is what produced the verified menu labels in those two
      * runs, and turning it off is a behaviour change for the user to decide, not one to make in passing.
      */
-    const val reviewedEntries = 0
+    /**
+     * The entries a verified run actually attests, with where each attestation comes from. Everything else in the
+     * map is a candidate: it is listed, and it does not override machine translation.
+     *
+     * - play, quit, credits, mods, join game: the real-translation CI run on the Mindustry menu produced those
+     *   labels wrong (Quit=>استقال, Credits=>الاعتمادات, Mods=>تعديل, Play=>لعب noun) and the curated overrides were
+     *   verified against that menu, with a regression test (docs/agent-progress.md section 59).
+     * - options: the Unciv menu screenshot was pixel-verified showing خيارات (docs/coverage-matrix.md).
+     */
+    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options")
+
+    val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size
     val reviewSummary: String get() = "uiGlossaryEntries=$entries uiGlossaryReviewed=$reviewedEntries"
 
-    /** Term source for the phrase term base (full-coverage composition). */
-    val terms: Map<String, String> get() = exactTranslations
+    /** Every entry, for reporting: which are reviewed and which are still candidates. */
+    val reviewedTerms: Map<String, String> get() = exactTranslations.filterKeys { it in reviewedKeys }
+    val candidateTerms: Map<String, String> get() = exactTranslations.filterKeys { it !in reviewedKeys }
+
+    /** Term source for the phrase term base (full-coverage composition). Reviewed entries only. */
+    val terms: Map<String, String> get() = reviewedTerms
 
     private val exactTranslations = mapOf(
         "create" to "إنشاء",
@@ -419,6 +434,8 @@ internal object ArabicUiGlossary {
         "mines" to "الألغام"
     )
 
-    fun translateExact(source: String): String? =
-        exactTranslations[source.trim().lowercase(Locale.ROOT)]
+    fun translateExact(source: String): String? = translateReviewed(source)
+
+    private fun translateReviewed(source: String): String? =
+        reviewedTerms[source.trim().lowercase(Locale.ROOT)]
 }
