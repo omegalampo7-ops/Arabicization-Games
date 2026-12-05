@@ -228,7 +228,9 @@ class AssetTextTransformerTest {
  }
 
  @Test fun aCleanTranslationCarriesNoFlags()=runBlocking {
-  val result=AssetTextTransformer.transform("assets/dialogue.txt","You have 3 lives"){ "لديك 3 أرواح" }
+  // Not a second-person line and no count: "You have 3 lives" now carries gender_unresolved on purpose, because
+  // Arabic has to pick an addressee gender the English source never gave.
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","The gate is open"){ "البوابة مفتوحة" }
   assertTrue(result.flagReasons.isEmpty())
  }
 }

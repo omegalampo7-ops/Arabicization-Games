@@ -199,13 +199,18 @@ internal object AssetTextTransformer {
   source:String,
   maxTranslationCandidates:Int,
   translate:suspend (String)->String
- ):Result = transform(path,source,maxTranslationCandidates,null,translate)
+ ):Result = transform(path,source,maxTranslationCandidates,null,false,translate)
 
  suspend fun transform(
   path:String,
   source:String,
   maxTranslationCandidates:Int,
   gq:GameQuality?,
+  /**
+   * True when the format the caller is writing can carry the forms Arabic needs (a PO entry with msgid_plural,
+   * an Android <plurals>). When it cannot, a line that needs more than one form is flagged for review.
+   */
+  variantFormsAvailable:Boolean=false,
   translate:suspend (String)->String
  ):Result {
   require(maxTranslationCandidates>=0) { "حد الترجمات غير صالح." }
@@ -237,6 +242,9 @@ internal object AssetTextTransformer {
   suspend fun tx(value:String):String {
    currentCoroutineContext().ensureActive()
    if(!looksTranslatable(value)){skipped++;countSkip("not_translatable");return value}
+   // Flags, not rejections: one Arabic string cannot cover six plural categories or an unknown addressee gender,
+   // so the line goes to review instead of silently committing to one form.
+   ArabicVariantGate.findings(value,variantFormsAvailable).forEach{countFlag(it.code)}
    if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
    val context=gq?.tag(currentKey,value)
    // Context first: a button verb ("Launch") must not become the noun form.
