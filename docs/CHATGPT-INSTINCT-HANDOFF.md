@@ -1857,3 +1857,11 @@ Read from the licence files this repo ships, not assumed: `app/src/main/assets/f
 **Letter spacing, tracking and hyphenation.** A hard hyphen between two Arabic letters was already enforced (`B5_hyphen_inside_word` in `ArabicStyleLint`). Letter spacing, tracking and automatic hyphenation were not gated anywhere, and the app's own UI uses `letterSpacing` on Latin labels. `ArabicTypographyLimits` now answers `letter_spacing_breaks_arabic_joins` and `hyphenation_breaks_arabic_joins` for Arabic text, and stays silent for Latin, so the app's own labels are not flagged. These are layout properties, so nothing in the current text pipeline calls them yet.
 
 Local suite at this commit: 159 suites, 1018 tests, 0 failures, 0 errors, 45 skipped.
+
+## Wiring, not modules
+
+`ArabicPresentationFormNormalizer` now runs inside `AssetTextTransformer.transform` before the source is split into lines: the properties, csv, json and plain paths all read the normalised body, and `flagReasons["presentation_forms_normalized"]` counts the strings that arrived pre-shaped, so a package report shows it. `transformValue`, the per-value entry point the locale-slot writers use, normalises before it decides anything, which is what the locale-slot packages needed. Three tests go through those entry points rather than calling the module.
+
+Still not wired, and stated as such: `ArabicTypographyLimits.letterSpacingVerdict`/`hyphenationVerdict` (a layout property, and nothing in the text pipeline carries a letter-spacing or hyphens value yet), `ArabicFontLicenseAudit` (the font merge step does not call it), `ArabicFontTextCoverage`, `ArabicWrapBreak`, `ArabicEngineShaping`.
+
+Local suite at this commit: 160 suites, 1021 tests, 0 failures, 0 errors, 45 skipped.
