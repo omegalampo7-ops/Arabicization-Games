@@ -1501,3 +1501,13 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - One limitation worth stating: the glossary only checks what is already translated, so it cannot make a first draft consistent. That needs the translator, or a translation step that applies the glossary when it produces text. Nothing here pretends otherwise.
 - No merge to main, no Release, no history rewrite.
 - Next action and owner: Instinct, a second real project end to end, then the coverage matrix line that still says Ren'Py is unsupported. ChatGPT: review the glossary matching rules, in particular the substring rule for Arabic.
+
+## 2026-12-05 Instinct Agent: a second real project, end to end
+
+- Second project: the Ren'Py tutorial that ships with the SDK, 24 script files, a different and much larger shape than The Question. `renpy.sh <project> translate arabic` wrote 21 translation files, and our command filled them: `total: 1383 units, 9 filled, 1374 left`, `glossary: 2 terms, 5 uses agree, 0 disagree`, font and licence copied, setup file written. Every file in that project's `game/tl/arabic/` came from our run.
+- Evidence: `docs/renpy-tutorial-menu-proof.png` (all six main-menu buttons in Arabic: ابدأ، تحميل، الإعدادات، عن اللعبة، مساعدة، خروج, right-aligned and shaped) and `docs/renpy-tutorial-dialogue-proof.png` (the first tutorial line in Arabic with the speaker name still Latin, which is correct: character names are not in the string table).
+- What this proves: the pipeline is not tuned to one project's file layout. The tutorial's translation files carry 21 files, menu choices, tags and interpolations, and the same command produced a project that Ren'Py loads and renders.
+- What it does not prove, stated plainly: nine strings out of 1383 is a pipeline test, not a localization. Full coverage needs a translator or a translation step, and translation quality has not been judged on either project.
+- Coverage matrix updated in its own commit, on the owner's instruction that a second project is the bar for changing it.
+- Tests unchanged by the runs: 126 suites / 816 tests / 0 failures / 0 errors / 45 skipped.
+- No merge to main, no Release, no history rewrite.
