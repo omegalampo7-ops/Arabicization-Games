@@ -1551,3 +1551,19 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 839 tests / 0 failures / 0 errors / 45 skipped. New: three `GettextPoLocalizerTest` cases, including one against the real Amiri font already in the repo's assets (covers, so nothing is reported) and one with a deliberately narrow covered set (reports, and does not claim the covered codepoint is missing).
 - Still true: A5 shaping verification is a render check and belongs with the in-build proof layer; nothing in this change has been run on a real game yet.
 - No merge to main, no Release, no history rewrite.
+
+## Stage 2 of the Arabic standard: plural gate
+
+`ArabicPluralGate.kt` checks the six gettext plural forms an Arabic catalogue carries:
+
+- a blank category is a hard reject (`plural_incomplete`);
+- a zero form worded the same as the 3..10 form is flagged `plural_zero_copies_few`, and the same for the dual (`plural_two_copies_few`), because Arabic has a real zero and a real dual and neither should read as a plural;
+- `needsMorphology(forms)` says a plural entry still needs a morphological pass.
+
+Wiring: `GettextPoLocalizer.buildArPo` writes all six `msgstr[i]` slots from `ArabicPluralRules.pickText`, then asks the gate whether the entry needs morphology. The count lands in `ArPoResult.pluralsNeedingMorphology` and `PoReport.pluralsNeedingMorphology`.
+
+Read that number honestly: every plural entry on the current gettext path counts, because nothing inflects the noun after the number yet. It is a to-do count, not a defect count. Turning it into zero needs an inflection pass over the noun phrase, which is not written yet.
+
+Test: `GettextPoLocalizerTest.countsPluralEntriesThatStillNeedMorphology`, plus six cases in `ArabicPluralGateTest`.
+
+Local suite at this commit: 128 suites, 846 tests, 0 failures, 0 errors, 45 skipped.
