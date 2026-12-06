@@ -74,8 +74,11 @@ class AssetTextTransformerTest {
  }
  @Test fun duplicatedPlaceholderRejectsTranslation()=runBlocking {
   val source = "Hello {player}"
-  val token = "__ARABIFY_TOKEN_0__"
-  val result = AssetTextTransformer.transform("assets/dialogue.txt",source) { "مرحبا $token $token" }
+  val result = AssetTextTransformer.transform("assets/dialogue.txt",source) { protected ->
+   // Echo the marker this string actually carries, twice: a translation that repeats a placeholder must be refused.
+   val token = MarkerPattern.find(protected)!!.value
+   "مرحبا $token $token"
+  }
   assertEquals(source,result.text)
   assertEquals(0,result.translated)
   assertEquals(1,result.skipped)
@@ -84,8 +87,11 @@ class AssetTextTransformerTest {
 
  @Test fun reorderedPrintfPlaceholdersLeaveOriginalTextUnchanged()=runBlocking {
   val source = "You have %s keys and %d lives"
-  val result = AssetTextTransformer.transform("assets/dialogue.txt", source) {
-   "لديك __ARABIFY_TOKEN_1__ حياة و __ARABIFY_TOKEN_0__ مفاتيح"
+  val result = AssetTextTransformer.transform("assets/dialogue.txt", source) { protected ->
+   // A translator that reorders the two placeholders: each one moves to the other's slot, so the marker set no longer
+   // matches the source order and the string has to stay English.
+   val markers = MarkerPattern.findAll(protected).associateBy { it.groupValues[1].toInt() }
+   "لديك ${markers.getValue(1).value} حياة و ${markers.getValue(0).value} مفاتيح"
   }
   assertEquals(source, result.text)
   assertEquals(0, result.translated)

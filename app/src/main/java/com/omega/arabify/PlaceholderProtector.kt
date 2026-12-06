@@ -11,6 +11,12 @@ internal data class ProtectedText(
         get() = tokens.indices.map { "$markerPrefix${it}__" }
 }
 
+/**
+ * A marker as it appears in protected text: the fixed word, the per-string nonce, then the occurrence index.
+ * Group 1 is the index, so callers that recover a mangled marker can put the right token back in the right slot.
+ */
+internal val MarkerPattern = Regex("__ARABIFY_TOKEN_[A-Za-z0-9]+_(\\d+)__")
+
 internal object PlaceholderProtector {
     private const val LEGACY_MARKER_PREFIX = "__ARABIFY_TOKEN_"
     // Preserve common Java/C-style format strings (including width/precision),
@@ -35,12 +41,16 @@ internal object PlaceholderProtector {
         return pieces
     }
 
+    /**
+     * Swaps the placeholders for markers the engine cannot mistake for text.
+     *
+     * The prefix always carries a nonce, even when the source does not contain the legacy sequence: a marker has to be
+     * a sequence a real string could never hold, or a game whose own text contains that literal gets it eaten or
+     * rewritten. The index in the marker makes each occurrence unique inside its string, so two placeholders can never
+     * collapse into one marker and come back in the wrong order.
+     */
     fun protect(source: String): ProtectedText {
-        val markerPrefix = if (source.contains(LEGACY_MARKER_PREFIX)) {
-            collisionFreeMarkerPrefix(source)
-        } else {
-            LEGACY_MARKER_PREFIX
-        }
+        val markerPrefix = collisionFreeMarkerPrefix(source)
         val tokens = mutableListOf<String>()
         val protected = tokenPattern.replace(source) { match ->
             val index = tokens.size

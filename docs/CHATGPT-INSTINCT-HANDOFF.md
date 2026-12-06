@@ -2658,3 +2658,14 @@ It goes through the real pipeline: `BindingFixturePipelineTest` runs the fixture
 What the test found while being written: the binding never reaches the engine, because `PlaceholderProtector` replaces it with a marker first. So the failure A10 guards against is not "the engine translates `[interact]`" but "the engine eats or rewrites the marker", and that is what the second test proves - the line is rejected, the source is kept, and the reason names a placeholder or token failure.
 
 The device half - press the button in the Arabic build and see the action fire - is the next instrumentation test on this same fixture.
+
+## 2026-12-06 - placeholder markers carry a nonce
+
+The A10 fixture proof showed the binding never reaches the engine: `PlaceholderProtector` swaps it for a marker, and the
+marker is what the live failure loses. That made the marker itself the weak point, so it now carries a per-string nonce
+on every call, not only when the source happens to contain the old literal. A marker is a sequence real game text
+cannot hold, and the occurrence index inside it stays unique, so two placeholders in one string can never collapse onto
+one marker and come back in the wrong order. `MarkerPattern` is the single definition of a marker (group 1 is the
+index), shared by recovery code and tests. New tests: every occurrence carries its own marker, two placeholders come
+back in their own slots after a translation that swaps them, and the same source protected twice yields different
+markers while a literal `__ARABIFY_TOKEN_0__` in the source survives untouched.

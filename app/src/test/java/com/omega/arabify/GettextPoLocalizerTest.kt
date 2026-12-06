@@ -294,7 +294,7 @@ msgstr[1] ""
             }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { value ->
-                val marker = Regex("__ARABIFY_TOKEN_\\d+__").find(value)?.value
+                val marker = Regex("__ARABIFY_TOKEN_[A-Za-z0-9]+_\\d+__").find(value)?.value
                 when {
                     // Deliberately drops the placeholder: the repair tier must
                     // recover it by translating the bare segment instead of

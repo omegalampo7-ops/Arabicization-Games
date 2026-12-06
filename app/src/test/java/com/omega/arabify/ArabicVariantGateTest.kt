@@ -86,7 +86,7 @@ class ArabicVariantGateTest {
     fun theRenderedFormUsesArabicIndicDigitsAndLeavesPlaceholdersAlone() = runBlocking {
         // Omega's decision on 2026-12-05: the Arabic UI shows ١، ٢، ٣. The engine's Western digits are converted
         // on the way out, and a digit inside a placeholder is not prose and must survive untouched.
-        val marker = Regex("__ARABIFY_TOKEN_\\d+__")
+        val marker = Regex("__ARABIFY_TOKEN_[A-Za-z0-9]+_\\d+__")
         val prose = AssetTextTransformer.transformValue("Level 3 of 5") { "المستوى 3 من 5" }
         val placeholder = AssetTextTransformer.transformValue("Wave {0} of 3") { protected ->
             "الموجة ${marker.find(protected)?.value ?: ""} من 3"
