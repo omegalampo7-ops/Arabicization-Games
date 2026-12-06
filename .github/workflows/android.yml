@@ -157,6 +157,18 @@ jobs:
       head -n 5 badging.txt
       sha256sum "$APK"
       echo "::notice::APK-SIZE app-debug.apk $(stat -c %s "$APK") bytes (includes the bundled en-ar offline model)"
+   - name: Stage the binding fixture APK into the test APK (a fixture, not a game)
+     run: |
+      set -euo pipefail
+      gradle :fixtures:binding-button:assembleDebug
+      FIXTURE_APK="fixtures/binding-button/build/outputs/apk/debug/binding-button-debug.apk"
+      if [[ ! -s "$FIXTURE_APK" ]]; then
+        echo "::error::the binding fixture APK was not built; the device proof cannot run"
+        exit 1
+      fi
+      mkdir -p app/src/androidTest/assets/binding-fixture
+      cp "$FIXTURE_APK" app/src/androidTest/assets/binding-fixture/binding-button-debug.apk
+      ls -la app/src/androidTest/assets/binding-fixture
    - name: Build instrumentation test APK
      run: gradle assembleDebugAndroidTest
    - name: Enable KVM access before offline first-install test

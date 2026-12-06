@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
  * APK, signed here, installed with `pm install`. A hand-made APK with a swapped label would prove the swap contract and
  * nothing about ARABIFY, which is why this path exists at all.
  *
- * The fixture APK is pushed by the workflow to [FIXTURE_APK] (or passed as the `bindingFixtureApk` argument).
+ * The fixture APK is staged into the test APK's own assets by the workflow, so the test needs no device storage
+ * permission: /sdcard is not readable by the instrumentation process on API 35, and a push there failed with EACCES.
  */
 @RunWith(AndroidJUnit4::class)
 class BindingFixtureDeviceInstrumentedTest {
@@ -66,15 +67,18 @@ class BindingFixtureDeviceInstrumentedTest {
 
     @Test
     fun theArabicFixtureBuildShowsTheTranslatedLabelAndFiresTheAction() {
-        val arguments = InstrumentationRegistry.getArguments()
-        val fixtureApk = File(arguments.getString("bindingFixtureApk") ?: FIXTURE_APK)
-        assertTrue("fixture APK is not on the device: $fixtureApk", fixtureApk.isFile)
-
-        val work = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "binding-fixture")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val work = File(instrumentation.targetContext.cacheDir, "binding-fixture")
         work.mkdirs()
+        // The fixture APK travels inside the test APK, so this needs no storage permission on the device.
+        val fixtureApk = File(work, "binding-button-debug.apk")
+        instrumentation.context.assets.open(FIXTURE_ASSET).use { input ->
+            fixtureApk.outputStream().use { output -> input.copyTo(output) }
+        }
+        assertTrue("fixture APK was not staged into the test APK: $FIXTURE_ASSET", fixtureApk.length() > 0L)
         val unsigned = File(work, "binding-button-unsigned.apk")
         val arabic = File(work, "binding-button-ar.apk")
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = instrumentation.targetContext
 
         val report = runBlocking {
             AndroidResourceLocalizer.transformEnglishStringsToUnsigned(
@@ -113,7 +117,7 @@ class BindingFixtureDeviceInstrumentedTest {
     }
 
     private companion object {
-        /** Where the workflow pushes the fixture APK. A fixture, never a game. */
-        const val FIXTURE_APK = "/sdcard/Download/ARABIFY/binding-button-debug.apk"
+        /** Where the workflow stages the fixture APK inside the test APK. A fixture, never a game. */
+        const val FIXTURE_ASSET = "binding-fixture/binding-button-debug.apk"
     }
 }
