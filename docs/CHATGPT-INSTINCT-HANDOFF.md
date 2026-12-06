@@ -2608,3 +2608,9 @@ The tap-through lane now gates on it: the run fails if the hierarchy shows «ك�
 The device screenshot showed one line that read machine-made: «يمكنني حقا استخدام القهوة؛» for `donation_subtitle` ("I could really use a coffee ;)"). Literal, and it had turned the wink into an Arabic semicolon.
 
 It is now a reviewed entry: فنجان قهوة سيساعدني حقا :) - the same offer, in the register the rest of the card uses, with the wink kept. A line of warmth on the main screen is written by a person, not produced by an engine.
+
+## 2026-12-06: a job whose only purpose is the sentence proof
+
+The proof that the game's name survives inside a sentence was riding on the alongside-install lane, which fails at the PackageInstaller step often enough that the proof never ran. That is the wrong vehicle for proving a translation.
+
+`sentence-proof` is now its own job in `android.yml`, `needs: build`, and shares nothing with that lane: it downloads the app and instrumentation APKs the build job already produced, builds the pinned game, installs all three, runs the one instrumentation test that writes the localized APK to Downloads, installs that APK directly with adb, switches the emulator to Arabic, launches the game, dumps the accessibility hierarchy and fails unless the game's name reads كانسة الألغام and «كسات» is absent. It also screenshots the screen into the artifact `arabify-sentence-proof`.
