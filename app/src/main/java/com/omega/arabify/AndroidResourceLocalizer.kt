@@ -386,7 +386,21 @@ internal object ArabicUiGlossary {
     // "إنشاء". The model returned "خلق" on the exact-head emulator run, so
     // keeping this short action label in the reviewed exact-match set avoids
     // shipping a contextually wrong noun without broad substring rewriting.
-    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options", "create")
+    //
+    // "ng" and "nf" are the compact mode badges. Evidence, from the game's own
+    // source at JoelDankert/Minesweeper-for-Android@115ee86a:
+    // app/src/main/res/values/strings.xml:111-112 define no_guess_short="NG"
+    // and no_flag_short="NF", and the same file's 87-88 define the forms they
+    // abbreviate: no_guess_mode="No guess mode", no_flag_mode="No flag mode".
+    // ModeTextFormatter.compact() puts those two labels in the mode line that
+    // item_recent_game.xml renders as `modeText` (12sp, singleLine, the card's
+    // full width, no ellipsize and no maxWidth), so the label is a word in a
+    // line rather than a fixed-width chip. Measured at 12sp, the Arabic line
+    // "8 x 8 · 8 8x8 · دون تخمين" is 141dp of the 278dp the column leaves it
+    // (English: 105dp), so the label fits without truncation. Left as candidates
+    // they stayed "NG"/"NF" on a phone whose whole UI was Arabic, which is what
+    // the instrumented test caught.
+    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options", "create", "ng", "nf")
 
     val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size

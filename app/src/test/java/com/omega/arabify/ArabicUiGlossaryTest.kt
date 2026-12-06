@@ -23,13 +23,24 @@ class ArabicUiGlossaryTest {
     }
 
     @Test
+    fun theCompactModeBadgesAreAttested() {
+        // The instrumented Minesweeper run reads no_guess_short out of the translated APK, and it stayed "NG" while
+        // every other string on the screen was Arabic. Both badges are the game's own abbreviations of
+        // "No guess mode" and "No flag mode" (values/strings.xml:87-88, 111-112 at 115ee86a).
+        assertEquals("دون تخمين", ArabicUiGlossary.translateExact("NG"))
+        assertEquals("دون أعلام", ArabicUiGlossary.translateExact("NF"))
+    }
+
+    @Test
     fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
         // Same Arabic, different English label: "Exit" was never attested on its own, so it stays a candidate.
         assertNull(ArabicUiGlossary.translateExact("Exit"))
         assertNull(ArabicUiGlossary.translateExact("New Game"))
         assertNull(ArabicUiGlossary.translateExact("Cancel"))
         assertNull(ArabicUiGlossary.translateExact("Easy"))
-        assertNull(ArabicUiGlossary.translateExact("NG"))
+        // "NG"/"NF" used to be the unattested example here. They were attested on 2026-12-06 (see the
+        // reviewedKeys comment in AndroidResourceLocalizer), so the example moved to another candidate.
+        assertNull(ArabicUiGlossary.translateExact("Settings"))
         assertNull(ArabicUiGlossary.translateExact("About"))
 
         assertTrue(ArabicUiGlossary.candidateTerms.containsKey("cancel"))

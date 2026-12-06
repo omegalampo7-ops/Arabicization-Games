@@ -2564,3 +2564,11 @@ Nothing changes for a glossary with one general entry per word, which is every g
 `GameGlossarySenseTest` covers it: the context picks the sense for a whole string and inside a sentence, a general entry answers when no sense was written for that context, a sense-only spelling substitutes nothing elsewhere, a plural declared for one sense does not leak into another, a draft sense still may not rewrite translation, and one general entry behaves exactly as before.
 
 Next on this line: give the ten reviewed Mindustry terms their contexts when his answers arrive, so a term can be written once per sense instead of once per word.
+
+## 2026-12-06: the compact mode badges are attested
+
+The instrumented Minesweeper run failed on one assertion: `no_guess_short` came out as "NG" while the rest of the screen was Arabic. The entry was in the UI glossary (`"ng" -> دون تخمين`) but only as a candidate, and the review policy serves reviewed entries only, so nothing applied it.
+
+Both badges are now attested: `"ng" -> دون تخمين` and `"nf" -> دون أعلام`. Evidence, from the game's own source at `JoelDankert/Minesweeper-for-Android@115ee86a`: `values/strings.xml:111-112` define `no_guess_short="NG"` and `no_flag_short="NF"`, and lines 87-88 define what they abbreviate, `no_guess_mode="No guess mode"` and `no_flag_mode="No flag mode"`. `ModeTextFormatter.compact()` joins them into the mode line that `item_recent_game.xml` renders as `modeText` (12sp, singleLine, the card's full width, no ellipsize, no maxWidth). Measured at 12sp, the Arabic line `8 x 8 · 8 8x8 · دون تخمين` takes 141dp of the 278dp the column leaves it, against 105dp in English, so the label fits without truncation.
+
+The candidate example in `ArabicUiGlossaryTest` moved from "NG" to "Settings", and a new test pins both badges. The alongside-install tap-through failure on the same lane is unrelated and still open: the localized package is not found installed after the PackageInstaller confirmation flow.
