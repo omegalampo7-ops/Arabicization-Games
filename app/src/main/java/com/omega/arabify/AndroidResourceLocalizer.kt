@@ -39,7 +39,12 @@ internal data class AndroidLocalizationReport(
  /** Why a string was left in its source language, keyed by reason. Sums to [skippedStrings]. */
  val skipReasons: Map<String, Int> = emptyMap(),
  /** File-level review findings (glossary and register consistency). Reported, never blocking. */
- val reviewFindings: List<String> = emptyList()
+ val reviewFindings: List<String> = emptyList(),
+ /**
+  * A7's documented limit, counted: plural bags whose zero/two form is a copy of the plural. Reported, never blocking,
+  * because refusing the bag would leave the game with no string at all.
+  */
+ val pluralMorphologyCopied: Int = 0
 )
 
 /**
@@ -51,6 +56,7 @@ internal fun AndroidLocalizationReport.summaryLine(): String {
     val parts = mutableListOf("${translatedStrings} نصًا من ${discoveredStrings}")
     if (existingArabicStrings > 0) parts += "$existingArabicStrings عربي أصلًا"
     if (skippedStrings > 0) parts += "$skippedStrings بقيت بلغتها الأصلية"
+    if (pluralMorphologyCopied > 0) parts += "$pluralMorphologyCopied مجموعة جمع اتكتبت بصيغة الجمع للصفر والاثنين"
     return "اكتمل إنشاء الموارد العربية: " + parts.joinToString("، ")
 }
 
@@ -313,6 +319,8 @@ internal object AndroidResourceLocalizer {
    // plural translation (no fake dual/zero inflection), matching the gettext
    // path's documented policy.
    var bagItemsDone = 0
+   // Bags whose zero/two form is a copy of the plural: the documented morphology limit, counted so the report says it.
+   var copiedMorphologyBags = 0
    for (bag in bagSources) {
     currentCoroutineContext().ensureActive()
     val existing = packageBlock.getEntry(arabicConfig, bag.typeName, bag.name)
@@ -345,12 +353,32 @@ internal object AndroidResourceLocalizer {
       onProgress(sources.size + bagItemsDone, totalUnits)
       continue
      }
+     // A7: the six CLDR forms are assembled first, checked, and only then written. A blank category would fall back
+     // to `other` at runtime and read as the wrong count, so it is a rejection here rather than a bag with a hole in
+     // it. The check is on the exact map that gets written, not on the pair it came from.
+     val written = LinkedHashMap<ArabicPluralRules.Category, String>()
+     for (category in ArabicPluralRules.Category.values()) {
+      written[category] = ArabicPluralRules.pickText(category, singular, plural)
+     }
+     val pluralFindings = ArabicPluralGate.findings(written)
+     val incomplete = pluralFindings.firstOrNull { it.severity == ArabicIntegrityGate.Severity.REJECT }
+     if (incomplete != null) {
+      skipped += bag.items.size
+      countSkip(incomplete.check, bag.items.size)
+      bagItemsDone += bag.items.size
+      onProgress(sources.size + bagItemsDone, totalUnits)
+      continue
+     }
+     check(written.size == ArabicPluralGate.REQUIRED_QUANTITIES.size) {
+      "plural bag '${bag.name}' assembled ${written.size} of ${ArabicPluralGate.REQUIRED_QUANTITIES.size} Arabic forms"
+     }
+     if (pluralFindings.any { it.severity == ArabicIntegrityGate.Severity.FLAG }) copiedMorphologyBags++
      translated += bag.items.size
      fileEntries += ArabicFileReview.Entry(bag.name, singularSource, singular)
-     for (category in ArabicPluralRules.Category.values()) {
+     for ((category, text) in written) {
       val bagItem = mapArray.createNext()
       bagItem.setNameId(ArabicPluralBagKeys.keyFor(category))
-      bagItem.setValueAsString(ArabicPluralRules.pickText(category, singular, plural))
+      bagItem.setValueAsString(text)
      }
      bagItemsDone += bag.items.size
      onProgress(sources.size + bagItemsDone, totalUnits)
@@ -398,6 +426,7 @@ internal object AndroidResourceLocalizer {
    return AndroidLocalizationReport(
     packageName, totalUnits, translated, existingArabic, skipped, unsignedApk, skipReasons.toMap(),
     reviewFindings = ArabicFileReview.findings(fileEntries, ArabicFileReview.reviewedTerms(MindustryGlossary.instance)),
+    pluralMorphologyCopied = copiedMorphologyBags,
    )
   } finally {
    module.close()

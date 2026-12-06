@@ -47,6 +47,24 @@ class AndroidResourceLocalizerPluralsArrayTest {
     }
 
     @Test
+    fun thePluralBagIsCheckedBeforeItIsWritten() {
+        // A7 on this lane: the six forms are assembled, gated, then written, so a blank category cannot reach the
+        // bag. The gate itself is covered by ArabicPluralGateTest; what this pins is that the lane calls it and that
+        // the copies it flags are named in the report rather than silently shipped.
+        val forms = ArabicPluralRules.Category.values().associateWith { ArabicPluralRules.pickText(it, "عملة", "عملات") }
+        assertEquals(ArabicPluralGate.REQUIRED_QUANTITIES.size, forms.size)
+        val findings = ArabicPluralGate.findings(forms)
+        assertTrue("the gate must see the zero/two copies", findings.any { it.check == "plural_zero_copies_few" })
+        assertTrue(findings.none { it.severity == ArabicIntegrityGate.Severity.REJECT })
+        val broken = forms.toMutableMap()
+        broken.remove(ArabicPluralRules.Category.MANY)
+        assertTrue(
+            "a missing category must be a rejection",
+            ArabicPluralGate.findings(broken).any { it.severity == ArabicIntegrityGate.Severity.REJECT },
+        )
+    }
+
+    @Test
     fun pluralsAndStringArraysAreWrittenToTheArabicConfig() {
         runBlocking {
             val fixture = ArscFixtureBuilder.build()

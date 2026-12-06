@@ -2734,3 +2734,18 @@ now 3 with an added assertion that translated + skipped equals the three entries
 The A10 fixture device step failed on its first device run for a reason that was not the test: `/sdcard/Download` is not
 readable by the instrumentation process on API 35 (`EACCES`). The fixture APK now travels inside the test APK as an
 asset, staged by the workflow before the test APK is built, so the proof needs no storage permission.
+
+## 2026-12-06 - A7 on the resource lane: the six forms are gated before they are written
+
+The resource lane assembled its six Arabic plural forms inline and wrote them straight into the bag. Nothing checked
+the map it was about to write, so a blank category would have shipped and fallen back to `other` at runtime. The lane
+now assembles the six forms into a map, runs `ArabicPluralGate.findings` over that map, refuses the bag on a REJECT
+(`plural_incomplete`) and asserts the map really holds six entries before writing any of them.
+
+The gate's FLAG tier is the documented morphology limit: without noun inflection the writer copies the plural for
+zero and two. Refusing those would leave the game with no string at all, so the lane counts them in a new
+`pluralMorphologyCopied` field and the status line says it in words. It is deliberately not mixed into
+`reviewFindings`, whose contract is glossary and register findings only.
+
+Not done yet on the gettext lane: `buildArPo` writes the six forms from `pickText` and only counts
+`pluralsNeedingMorphology`; its REJECT path is not wired, so a writer regression there would not be refused.
