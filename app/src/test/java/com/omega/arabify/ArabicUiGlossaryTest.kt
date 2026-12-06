@@ -32,12 +32,22 @@ class ArabicUiGlossaryTest {
     }
 
     @Test
+    fun theDifficultyLabelsAreAttested() {
+        // The three standard Arabic difficulty words. The instrumented run reads them out of the translated ar
+        // resource block; leaving them to the engine made "Hard" land on something other than صعب.
+        assertEquals("سهل", ArabicUiGlossary.translateExact("Easy"))
+        assertEquals("متوسط", ArabicUiGlossary.translateExact("Medium"))
+        assertEquals("صعب", ArabicUiGlossary.translateExact("Hard"))
+    }
+
+    @Test
     fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
         // Same Arabic, different English label: "Exit" was never attested on its own, so it stays a candidate.
         assertNull(ArabicUiGlossary.translateExact("Exit"))
         assertNull(ArabicUiGlossary.translateExact("New Game"))
         assertNull(ArabicUiGlossary.translateExact("Cancel"))
-        assertNull(ArabicUiGlossary.translateExact("Easy"))
+        // The difficulty labels are attested now (see reviewedKeys), so the example moved on again.
+        assertNull(ArabicUiGlossary.translateExact("Beginner"))
         // "NG"/"NF" used to be the unattested example here. They were attested on 2026-12-06 (see the
         // reviewedKeys comment in AndroidResourceLocalizer), so the example moved to another candidate.
         assertNull(ArabicUiGlossary.translateExact("Settings"))

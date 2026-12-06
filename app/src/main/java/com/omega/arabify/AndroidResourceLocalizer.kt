@@ -400,7 +400,19 @@ internal object ArabicUiGlossary {
     // (English: 105dp), so the label fits without truncation. Left as candidates
     // they stayed "NG"/"NF" on a phone whose whole UI was Arabic, which is what
     // the instrumented test caught.
-    private val reviewedKeys = setOf("play", "quit", "credits", "mods", "join game", "options", "create", "ng", "nf")
+    //
+    // "easy", "medium" and "hard" are the difficulty cards. The fixture script
+    // (prepare-minesweeper-fixture.sh) adds difficulty_easy/medium/hard to the
+    // game's own strings.xml, HomeActivity renders them as the mode card's meta
+    // line, and the instrumented test reads them back out of the translated ar
+    // block. A difficulty label is one of the words a player expects in its
+    // standard Arabic form - سهل، متوسط، صعب - and leaving it to the engine is
+    // how "Hard" came back as something other than صعب on the 2026-12-06 run.
+    private val reviewedKeys = setOf(
+        "play", "quit", "credits", "mods", "join game", "options", "create",
+        "ng", "nf",
+        "easy", "medium", "hard",
+    )
 
     val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size

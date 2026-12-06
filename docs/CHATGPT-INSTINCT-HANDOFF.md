@@ -2572,3 +2572,11 @@ The instrumented Minesweeper run failed on one assertion: `no_guess_short` came 
 Both badges are now attested: `"ng" -> دون تخمين` and `"nf" -> دون أعلام`. Evidence, from the game's own source at `JoelDankert/Minesweeper-for-Android@115ee86a`: `values/strings.xml:111-112` define `no_guess_short="NG"` and `no_flag_short="NF"`, and lines 87-88 define what they abbreviate, `no_guess_mode="No guess mode"` and `no_flag_mode="No flag mode"`. `ModeTextFormatter.compact()` joins them into the mode line that `item_recent_game.xml` renders as `modeText` (12sp, singleLine, the card's full width, no ellipsize, no maxWidth). Measured at 12sp, the Arabic line `8 x 8 · 8 8x8 · دون تخمين` takes 141dp of the 278dp the column leaves it, against 105dp in English, so the label fits without truncation.
 
 The candidate example in `ArabicUiGlossaryTest` moved from "NG" to "Settings", and a new test pins both badges. The alongside-install tap-through failure on the same lane is unrelated and still open: the localized package is not found installed after the PackageInstaller confirmation flow.
+
+## 2026-12-06: the difficulty labels are attested
+
+With the badges attested, the instrumented Minesweeper run got past them and failed one assertion further down: "Hard difficulty was not localized" (`arabicValues.contains("صعب")`). Easy and Medium had come out as سهل and متوسط from the same run, so the engine had translated two of the three difficulty labels the way a player expects and the third some other way. None of the three was a reviewed entry; all three were candidates, so all three went to the engine.
+
+`easy`, `medium` and `hard` now join the reviewed set: سهل، متوسط، صعب. Context: `prepare-minesweeper-fixture.sh` adds `difficulty_easy/medium/hard` to the game's own `strings.xml`, `HomeActivity` renders them as the mode card meta line, and the instrumented test reads them back out of the translated `ar` block. These are standard Arabic difficulty words, not the engine's to choose.
+
+The general point, recorded because it will come up again: a test that asserts an exact Arabic word produced by machine translation is testing the engine, not the pipeline. Wherever a label has a standard Arabic form - difficulty, menu items, buttons - it belongs in the reviewed set, and the test can then assert it deterministically.
