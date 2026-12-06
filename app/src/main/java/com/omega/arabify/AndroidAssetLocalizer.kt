@@ -169,7 +169,10 @@ internal object AssetTextTransformer {
    }
    if(!quality.accepted)SingleResult(value,false,"quality_gate:"+quality.reason)
    else {
-    val restored=PlaceholderProtector.restore(result,protected)
+    // The lane's declared wrap mode governs restore too. Restore inserts isolates by default, so a lane that
+    // declared SKIP_PRESHAPING still got isolates here and the gate then rejected its own output: on Mindustry
+    // that was 395 strings rejected as "an isolate around markup" the lane had promised never to write.
+    val restored=PlaceholderProtector.restore(result,protected,tokenWrapMode.wraps)
     val styled=styleLint(restored)
     val tagGuard=ArabicTagGuard.check(value,styled)
     if(tagGuard.rejected)SingleResult(value,false,"tag:"+tagGuard.code)
@@ -398,7 +401,7 @@ internal object AssetTextTransformer {
     }
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);gq?.recordSkip(quality.reason?:"?",value,result);value}
     else {
-     val restored=PlaceholderProtector.restore(result,protected)
+     val restored=PlaceholderProtector.restore(result,protected,tokenWrapMode.wraps)
      // A1 + A11: the tokens are a contract with the source line, so a string whose placeholders, tags, bindings,
      // entities or escapes do not match is rejected here and the source stays in the game.
      val tokens=TokenIntegrityGate.checkAndWrap(value,restored,tokenWrapMode,bracketSyntax)

@@ -31,8 +31,9 @@ class AssetLaneStyleRepairTest {
         // A dropped placeholder keeps the source, and the report says why instead of counting a repair.
         val result = AssetTextTransformer.transform("assets/menu.txt", "Hello {player}") { "مرحبا" }
         assertEquals(1, result.repaired)
-        // The isolate around the placeholder comes from the placeholder protector, which has always isolated the
-        // values it puts back; the point here is that the text ships and the repair count matches it.
-        assertEquals("مرحبا \u2068{player}\u2069", result.text)
+        // No isolate around the placeholder: this lane declares SKIP_PRESHAPING, so the restore it calls must not
+        // insert one, and an isolate on a pre-shaped path renders as a box. The point here is that the text ships and
+        // the repair count matches it.
+        assertEquals("مرحبا {player}", result.text)
     }
 }

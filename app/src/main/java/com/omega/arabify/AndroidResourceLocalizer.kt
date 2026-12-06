@@ -255,7 +255,7 @@ internal object AndroidResourceLocalizer {
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
      if (quality.accepted) {
       // Style rewrites, then A1/A11 on the value that would actually be written. A token mismatch keeps the source.
-      val finished = finishArabicValue(source, PlaceholderProtector.restore(translatedText, protected))
+      val finished = finishArabicValue(source, PlaceholderProtector.restore(translatedText, protected, AndroidResourceLocalizer.tokenWrapMode.wraps))
       if (finished.reason != null) {
        rejected = true
        lastSkipReason = finished.reason!!

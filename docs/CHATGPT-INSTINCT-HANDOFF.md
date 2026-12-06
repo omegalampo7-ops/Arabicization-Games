@@ -2709,3 +2709,28 @@ always builds its own APK from the fixture through the pipeline.
 loudly when the fixture APK is absent, runs that one test class on the Android 15 x86_64 emulator, and uploads the
 logcat and test reports as `arabify-binding-fixture-device`. The workflow step is named with the word fixture so no
 artifact or summary from it can be read as a game result.
+
+## 2026-12-06 - the wrap mode governs restore, and what Mindustry's numbers said
+
+Mindustry real translation CI run 115 on `22d376a` was green, and its report is the first one that names per-class token
+rejects: `tokenRejectByClass=token:b_markup_isolated:395, token:g_missing:10, token:b_tag_nesting:4, token:c_missing:4`,
+`segmentedPlaceholders=502`, `bracketSyntax=engine_markup`, `bracketSyntaxUndeclared=false`,
+`wrapModes=skip:preshaping:3389`, `translatedStrings=3015`, `skippedStrings=486`, `repairedStrings=567`.
+
+395 of 413 token rejects were the lane rejecting its own output. `PlaceholderProtector.restore` isolates the values it
+puts back by default, so a lane that declared `SKIP_PRESHAPING` still got FSI..PDI written around its tokens, and the
+gate's `b_markup_isolated` rule then failed every one of them. The wrap decision lived in two places and only one of
+them knew the lane's declaration. Both lanes now pass their own `tokenWrapMode.wraps` into restore, so a pre-shaping
+lane writes no isolate at all. Two tests that had pinned the isolated output (`ArabicVariantGateTest`,
+`AssetLaneStyleRepairTest`) were asserting the defect and are corrected, and `WrapModeRestoreTest` holds the rule: the
+default restore isolates (and the gate rejects it), the lane-declared restore does not (and the gate passes).
+
+The remaining 18 are real: `g_missing:10` (an escape lost), `b_tag_nesting:4`, `c_missing:4`.
+
+The Unciv lane has been red since `cd9d12c` on `DispatchPathInstrumentedTest`, pinning `translated=1` where the fixture
+reports 3. Run 578 on `cd9d12c` carries the same failure, so it predates today's gate work; the pin was stale, and it is
+now 3 with an added assertion that translated + skipped equals the three entries, so nothing can be dropped silently.
+
+The A10 fixture device step failed on its first device run for a reason that was not the test: `/sdcard/Download` is not
+readable by the instrumentation process on API 35 (`EACCES`). The fixture APK now travels inside the test APK as an
+asset, staged by the workflow before the test APK is built, so the proof needs no storage permission.

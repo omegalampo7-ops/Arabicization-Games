@@ -95,8 +95,9 @@ class ArabicVariantGateTest {
         println("NUMERALS-LINE prose=${prose.text} placeholder=${placeholder.text}")
         File("build/licence-lines.txt").appendText("NUMERALS-LINE prose=${prose.text} placeholder=${placeholder.text}\n", Charsets.UTF_8)
         assertEquals("المستوى ٣ من ٥", prose.text)
-        // The placeholder comes back wrapped in FSI..PDI: the value sits in Arabic prose, so an isolating
-        // mark keeps a player name or count from dragging the punctuation to the wrong side of the line.
-        assertEquals("الموجة \u2068{0}\u2069 من ٣", placeholder.text)
+        // No FSI..PDI: this lane writes for engines that pre-shape through ArabicShaper and declares SKIP_PRESHAPING,
+        // so restore must not isolate. An isolating mark on that path reaches the player as a box, and the gate
+        // rejects an isolate it never declared. The digits still convert, which is what this test is about.
+        assertEquals("الموجة {0} من ٣", placeholder.text)
     }
 }
