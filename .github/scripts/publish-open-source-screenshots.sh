@@ -5,7 +5,7 @@ set -euo pipefail
 GAME="${1:?game id}"
 SRC_DIR="${2:?directory holding PNG frames}"
 SWITCH=".github/screenshot-publish.txt"
-case "$GAME" in unciv|mindustry|pixelwheels) ;; *) echo "::notice::screenshot publishing: $GAME is not on the open-source allow-list"; exit 0 ;; esac
+case "$GAME" in unciv|mindustry|pixelwheels|minesweeper) ;; *) echo "::notice::screenshot publishing: $GAME is not on the open-source allow-list"; exit 0 ;; esac
 if ! grep -Eq '^publish:[[:space:]]*true[[:space:]]*$' "$SWITCH" 2>/dev/null; then
   echo "::notice::screenshot publishing is off ($SWITCH); frames stay in the workflow artifact only"
   exit 0

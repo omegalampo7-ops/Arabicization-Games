@@ -34,6 +34,10 @@ jobs:
    cancel-in-progress: false
  build:
   runs-on: ubuntu-latest
+  # Write access only for the screenshot publish step below, which pushes the localized game's frames to the
+  # ci-screenshots branch so they can be read without a token.
+  permissions:
+   contents: write
   timeout-minutes: 45
   steps:
    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -291,6 +295,11 @@ jobs:
        build/maestro/
       if-no-files-found: ignore
       retention-days: 14
+   - name: Publish the localized game's screenshot (off unless .github/screenshot-publish.txt says so)
+     if: always()
+     env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+     run: bash .github/scripts/publish-open-source-screenshots.sh minesweeper build/test-game/localized
    - name: Upload final debug APK
      if: always()
      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
