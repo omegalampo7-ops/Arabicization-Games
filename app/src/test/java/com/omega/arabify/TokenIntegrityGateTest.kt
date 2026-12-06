@@ -184,4 +184,42 @@ class TokenIntegrityGateTest {
         val written = finishArabicValue("You have %d coins", "لديك %d عملة")
         assertTrue(written.text!!, written.text!!.contains("\u2068%d\u2069"))
     }
+
+    // ---- bracket meaning is declared per engine, never guessed ----
+
+    @Test
+    fun anEngineThatDeclaresMarkupNeverGetsItsBracketsIsolated() {
+        val markup = TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP
+        assertEquals(markup, TokenIntegrityGate.bracketSyntaxFor("mindustry"))
+        val source = "[accent]Server closed"
+        val translated = "[accent]إغلاق الخادم"
+        assertTrue(TokenIntegrityGate.check(source, translated, markup).isEmpty())
+        val wrapped = TokenIntegrityGate.wrap(translated, TokenIntegrityGate.WrapMode.ISOLATED, markup)
+        assertEquals(translated, wrapped)
+    }
+
+    @Test
+    fun anIsolateAroundMarkupFailsInsteadOfShipping() {
+        val markup = TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP
+        val isolated = "\u2068[accent]\u2069إغلاق الخادم"
+        val failures = TokenIntegrityGate.check("[accent]Server closed", isolated, markup)
+        assertTrue(failures.map { it.code }.toString(), failures.any { it.code == "b_markup_isolated" })
+    }
+
+    @Test
+    fun anUndeclaredEngineGetsPlainTextAndSaysSo() {
+        assertEquals(null, TokenIntegrityGate.bracketSyntaxFor("some-new-engine"))
+        assertEquals(null, TokenIntegrityGate.bracketSyntaxFor(GameEngine.UNKNOWN))
+        assertEquals(TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP, TokenIntegrityGate.bracketSyntaxFor("mindustry"))
+        val plain = TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
+        assertTrue(TokenIntegrityGate.check("Press [interact]", "اضغط [تفاعل]", plain).isEmpty())
+        AssetTextTransformer.declareBracketSyntax("some-new-engine")
+        assertEquals(TokenIntegrityGate.BracketSyntax.PLAIN_TEXT, AssetTextTransformer.bracketSyntax)
+        assertTrue(AssetTextTransformer.bracketSyntaxUndeclared)
+        AssetTextTransformer.declareBracketSyntax("mindustry")
+        assertEquals(TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP, AssetTextTransformer.bracketSyntax)
+        assertFalse(AssetTextTransformer.bracketSyntaxUndeclared)
+        AssetTextTransformer.declareBracketSyntax("android")
+        assertEquals(TokenIntegrityGate.BracketSyntax.BINDING, AssetTextTransformer.bracketSyntax)
+    }
 }

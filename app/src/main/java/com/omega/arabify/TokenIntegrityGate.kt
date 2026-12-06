@@ -62,6 +62,23 @@ internal object TokenIntegrityGate {
         SKIP_NO_BIDI("skip:no_bidi", false),
     }
 
+    /**
+     * What a bracket means on this engine path. A button binding and engine markup look identical in a string and
+     * behave in opposite ways: the binding must stay English and be isolated so it cannot drag punctuation, while
+     * markup must never be isolated, because an isolate around a tag renders as boxes or eats the tag. So the path
+     * declares which one it is, and a path that declares nothing gets [PLAIN_TEXT] and says so in its report.
+     */
+    enum class BracketSyntax(val id: String) {
+        /** `[interact]`, `[attack]`: stays English, is a value, gets isolated. */
+        BINDING("binding"),
+
+        /** Mindustry's `[accent]`: markup. Never translated, never isolated, and an isolate around it is a failure. */
+        ENGINE_MARKUP("engine_markup"),
+
+        /** Brackets are ordinary text on this path: no token, no rule, and no guess. */
+        PLAIN_TEXT("plain_text"),
+    }
+
     data class Token(val cls: TokenClass, val text: String, val start: Int, val numbered: Boolean = false)
 
     data class Failure(val cls: TokenClass, val code: String, val expected: List<String>, val found: List<String>)
@@ -97,27 +114,32 @@ internal object TokenIntegrityGate {
     private val numberedPrintf = Regex("%[0-9\u0660-\u0669\u06F0-\u06F9]+\\\$")
     private val voidTags = setOf("br", "img", "hr", "wbr", "input", "meta", "link")
 
-    fun extract(text: String): List<Token> = tokenPattern.findAll(text).map { match ->
+    fun extract(text: String, brackets: BracketSyntax = BracketSyntax.BINDING): List<Token> =
+        tokenPattern.findAll(text).mapNotNull { match ->
         val cls = when {
             match.groups["esc"] != null -> TokenClass.ESCAPE
             match.groups["ent"] != null -> TokenClass.ENTITY
             match.groups["tag"] != null -> TokenClass.TAG
-            match.groups["bind"] != null -> TokenClass.BINDING
+            match.groups["bind"] != null -> when (brackets) {
+                BracketSyntax.BINDING -> TokenClass.BINDING
+                BracketSyntax.ENGINE_MARKUP -> TokenClass.TAG
+                BracketSyntax.PLAIN_TEXT -> return@mapNotNull null
+            }
             match.groups["printf"] != null -> TokenClass.PRINTF
             match.groups["dollar"] != null -> TokenClass.DOLLAR
             match.groups["brace"] != null -> TokenClass.BRACE
             else -> TokenClass.NEWLINE
         }
-        Token(cls, match.value, match.range.first, cls == TokenClass.PRINTF && numberedPrintf.containsMatchIn(match.value))
-    }.toList()
+            Token(cls, match.value, match.range.first, cls == TokenClass.PRINTF && numberedPrintf.containsMatchIn(match.value))
+        }.toList()
 
     /** Isolates and embeddings are added by us, so they are not part of what the source and the target have to agree on. */
     fun stripControls(text: String): String = text.filterNot { char -> bidiControls.any { char in it } }
 
     /** A1 + A11: multiset equality per class, spelling identical, plus the rules that only apply inside a class. */
-    fun check(source: String, translated: String): List<Failure> {
-        val sourceTokens = extract(stripControls(source))
-        val targetTokens = extract(stripControls(translated))
+    fun check(source: String, translated: String, brackets: BracketSyntax = BracketSyntax.BINDING): List<Failure> {
+        val sourceTokens = extract(stripControls(source), brackets)
+        val targetTokens = extract(stripControls(translated), brackets)
         val failures = ArrayList<Failure>()
 
         for (cls in TokenClass.entries) {
@@ -154,6 +176,22 @@ internal object TokenIntegrityGate {
         val tags = targetTokens.filter { it.cls == TokenClass.TAG }
         failures += tagRuleFailures(tags)
 
+        // An isolate that lands around markup is a failure, not something to write and hope for. When the path
+        // declares brackets as markup, a bracket token wrapped in FSI..PDI is the exact mistake a wrapping rule
+        // makes on the wrong engine, and it reaches the player as boxes or as a tag that stopped working.
+        if (brackets == BracketSyntax.ENGINE_MARKUP) {
+            // Read the raw text here: stripping the isolates first would erase the very thing this rule looks for.
+            val isolated = extract(translated, brackets).filter { token ->
+                token.text.startsWith("[") && token.start > 0 &&
+                    translated[token.start - 1] in listOf('\u2066', '\u2067', '\u2068') &&
+                    token.start + token.text.length < translated.length &&
+                    translated[token.start + token.text.length] == ArabicIntegrityGate.PDI
+            }
+            if (isolated.isNotEmpty()) {
+                failures += Failure(TokenClass.TAG, "b_markup_isolated", emptyList(), isolated.map { it.text })
+            }
+        }
+
         for (token in targetTokens) {
             if (indicDigits.any { range -> token.text.any { it in range } }) {
                 failures += Failure(token.cls, "x_indic_digit_in_token", emptyList(), listOf(token.text))
@@ -186,6 +224,8 @@ internal object TokenIntegrityGate {
         for (token in tags) {
             val body = token.text.removePrefix("<").removeSuffix(">")
             if (body.endsWith("/")) continue
+            // A bracketed markup token is self-contained: it opens and closes itself, so it never enters the stack.
+            if (token.text.startsWith("[")) continue
             if (body.startsWith("/")) {
                 val name = tagName(body.removePrefix("/"))
                 if (open.isEmpty() || open.last() != name) broken += token.text else open.removeAt(open.size - 1)
@@ -206,10 +246,10 @@ internal object TokenIntegrityGate {
      * Isolate wrapping, after the check has passed. Only the wrappable classes, only inside Arabic, and never
      * around a token that already carries its own isolates.
      */
-    fun wrap(text: String, mode: WrapMode): String {
+    fun wrap(text: String, mode: WrapMode, brackets: BracketSyntax = BracketSyntax.BINDING): String {
         if (!mode.wraps || text.isEmpty()) return text
         if (text.none { it in arabicRange }) return text
-        val tokens = extract(text).filter { it.cls in wrappable }
+        val tokens = extract(text, brackets).filter { it.cls in wrappable }
         if (tokens.isEmpty()) return text
         val out = StringBuilder(text.length + tokens.size * 2)
         var cursor = 0
@@ -232,10 +272,39 @@ internal object TokenIntegrityGate {
     }
 
     /** Check first, wrap second. A failing string is returned unchanged so the caller keeps the source. */
-    fun checkAndWrap(source: String, translated: String, mode: WrapMode = WrapMode.ISOLATED): Result {
-        val failures = check(source, translated)
+    fun checkAndWrap(
+        source: String,
+        translated: String,
+        mode: WrapMode = WrapMode.ISOLATED,
+        brackets: BracketSyntax = BracketSyntax.BINDING,
+    ): Result {
+        val failures = check(source, translated, brackets)
         if (failures.isNotEmpty()) return Result(false, failures, translated, mode)
-        return Result(true, emptyList(), wrap(translated, mode), mode)
+        return Result(true, emptyList(), wrap(translated, mode, brackets), mode)
+    }
+
+    /**
+     * The bracket meaning each engine path declares. Null means the path has not declared one, and the caller has to
+     * record that rather than assume; [checkAndWrap] then treats brackets as plain text.
+     */
+    fun bracketSyntaxFor(engine: GameEngine): BracketSyntax? = when (engine) {
+        // Android has no bracket syntax of its own: the game's engine does, and it is declared per game.
+        GameEngine.ANDROID -> BracketSyntax.BINDING
+        GameEngine.GODOT, GameEngine.UNITY, GameEngine.UNREAL, GameEngine.HTML5 -> BracketSyntax.PLAIN_TEXT
+        GameEngine.UNKNOWN -> null
+    }
+
+    fun bracketSyntaxFor(engineName: String): BracketSyntax? {
+        val name = engineName.trim().lowercase()
+        return when {
+            // Mindustry's bracketed colour and formatting tags are markup, not bindings.
+            name.contains("mindustry") -> BracketSyntax.ENGINE_MARKUP
+            name.contains("renpy") -> BracketSyntax.BINDING
+            name.contains("android") || name.contains("java") || name.contains("libgdx") -> BracketSyntax.BINDING
+            name.contains("godot") || name.contains("unity") || name.contains("unreal") -> BracketSyntax.PLAIN_TEXT
+            name.isBlank() -> null
+            else -> null
+        }
     }
 
     /** The wrapping a lane writes in, from the engine that will draw the string. */

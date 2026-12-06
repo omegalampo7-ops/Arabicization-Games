@@ -204,6 +204,18 @@ internal object AssetTextTransformer {
  /** Isolate wrapping for this lane, from the engine that draws the string. Android's text stack handles
   *  isolates; a lane writing for an engine that does its own bidi, or for a pre-shaped path, turns them off. */
  var tokenWrapMode:TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
+ /** What a bracket means on the game this run localizes. The Android lane declares a binding, because a game's
+  *  bracketed input binding is the documented A10 case; a game whose brackets are its own markup declares that. */
+ var bracketSyntax:TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.BINDING
+ /** True when the last [declareBracketSyntax] call found no declaration for the engine and fell back to plain text. */
+ var bracketSyntaxUndeclared:Boolean = false
+ /** Declares the bracket meaning for an engine by name. An engine that declares nothing gets plain text and a
+  *  flag in the report, because guessing in either direction is worse than saying the path is unknown. */
+ fun declareBracketSyntax(engineName:String){
+  val declared=TokenIntegrityGate.bracketSyntaxFor(engineName)
+  bracketSyntax=declared ?: TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
+  bracketSyntaxUndeclared=declared==null
+ }
 
  internal fun styleLintResult(text:String, policy:ArabicStyleLint.NumeralPolicy = numerals):ArabicStyleLint.Result =
   if(text.isBlank()) ArabicStyleLint.Result(text, emptyList()) else ArabicStyleLint.lint(text, policy)
@@ -248,6 +260,7 @@ internal object AssetTextTransformer {
   fun countRepair(reason:String){repairReasons[reason]=(repairReasons[reason] ?: 0)+1}
   val flagReasons=mutableMapOf<String,Int>()
   fun countFlag(reason:String){flagReasons[reason]=(flagReasons[reason] ?: 0)+1}
+  if(bracketSyntaxUndeclared)countFlag("bracket_syntax_undeclared")
   // Which wrapping each string was written in, so a wrong mode shows up in the report instead of on a screen.
   val wrapModes=mutableMapOf<String,Int>()
   fun countWrap(mode:TokenIntegrityGate.WrapMode){wrapModes[mode.id]=(wrapModes[mode.id] ?: 0)+1}
@@ -385,7 +398,7 @@ internal object AssetTextTransformer {
      val restored=PlaceholderProtector.restore(result,protected)
      // A1 + A11: the tokens are a contract with the source line, so a string whose placeholders, tags, bindings,
      // entities or escapes do not match is rejected here and the source stays in the game.
-     val tokens=TokenIntegrityGate.checkAndWrap(value,restored,tokenWrapMode)
+     val tokens=TokenIntegrityGate.checkAndWrap(value,restored,tokenWrapMode,bracketSyntax)
      countWrap(tokens.wrapMode)
      if(!tokens.ok){
       val failure=tokens.failures.first()

@@ -2631,3 +2631,11 @@ Two defects the gate found in the existing pipeline, on its first run against re
 - **The asset lane counts style repairs it never ships.** `transform` computes the B1/B3 rewrites into `styled`, reports `style_fixed`, and then returns `restored`. That is a false repair line in every report that had one; it is queued as its own fix rather than folded into this commit.
 
 `TokenIntegrityGateTest` is the D7 bug-seeded self-test: 8 good strings that must pass, 16 broken ones that must be rejected and named by class, and 4 wrapping cases. Per-class precision and recall are computed from the seeds and printed, so the gate's accuracy is a number rather than a claim; every class scores 1.0/1.0 on this seed set.
+
+## 2026-12-06: a bracket is a binding, engine markup, or plain text - declared, not guessed
+
+`[interact]` and Mindustry's `[accent]` look identical in a string and behave in opposite ways. The first is a value that must stay English and be isolated so it cannot drag punctuation; the second is markup that must never be isolated, because an isolate around a tag reaches the player as boxes or as a tag that stopped working. One regex cannot tell them apart, and a heuristic that tries will eventually isolate markup in a real game.
+
+So the meaning is declared per engine path, in `TokenIntegrityGate.BracketSyntax`: `BINDING`, `ENGINE_MARKUP`, or `PLAIN_TEXT`. Mindustry declares markup; Ren'Py, libGDX, Java and Android declare a binding; Godot, Unity and Unreal declare plain text. An engine that declares nothing gets plain text and a `bracket_syntax_undeclared` flag in the run report, because guessing in either direction is worse than recording that the path is unknown. `declareBracketSyntax(engineName)` is how a run sets it.
+
+Two rules follow from the declaration. Bracket markup is self-contained, so it never enters the tag nesting stack, and it is never wrapped. And an isolate that lands around declared markup now fails the gate with `b_markup_isolated` instead of being quietly written - so the next engine with an undeclared or misdeclared bracket syntax cannot reach a screen without someone seeing it in the report.

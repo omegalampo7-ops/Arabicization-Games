@@ -92,7 +92,9 @@ internal data class FinishedArabicValue(val text: String? = null, val reason: St
  */
 internal fun finishArabicValue(source: String, restored: String): FinishedArabicValue {
     val styled = ArabicStyleLint.lint(restored, AndroidResourceLocalizer.numerals).text
-    val check = TokenIntegrityGate.checkAndWrap(source, styled, AndroidResourceLocalizer.tokenWrapMode)
+    val check = TokenIntegrityGate.checkAndWrap(
+        source, styled, AndroidResourceLocalizer.tokenWrapMode, AndroidResourceLocalizer.bracketSyntax,
+    )
     if (!check.ok) return FinishedArabicValue(null, "token:" + check.failures.first().code)
     return FinishedArabicValue(check.text)
 }
@@ -103,6 +105,18 @@ internal object AndroidResourceLocalizer {
    /** Isolate wrapping for this lane, from the engine that draws the string. Android resources are drawn by the
     *  platform text stack, which handles isolates; a lane writing for a pre-shaped path turns them off. */
    var tokenWrapMode: TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
+   /** What a bracket means on this lane. Android resources carry no bracket syntax of their own, so the lane
+    *  declares a binding and a game that uses brackets as markup declares it before the run. */
+   var bracketSyntax: TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.BINDING
+   /** True when the game declared no bracket meaning and the lane fell back to plain text. */
+   var bracketSyntaxUndeclared: Boolean = false
+
+   /** Declares the bracket meaning for a game's engine by name, falling back to plain text and a report flag. */
+   fun declareBracketSyntax(engineName: String) {
+       val declared = TokenIntegrityGate.bracketSyntaxFor(engineName)
+       bracketSyntax = declared ?: TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
+       bracketSyntaxUndeclared = declared == null
+   }
  suspend fun localizeEnglishStrings(
   inputApk: File,
   outputApk: File,
