@@ -179,8 +179,18 @@ for l in lines[start:start + 5]:
     if l.strip():
         samples.append(l.strip()[:250].replace("%", "%25"))
 wraps = [l for l in lines if l.startswith(("bracketSyntax=", "bracketSyntaxUndeclared=", "wrapModes="))]
-body = ["tokenRejectByClass=" + (", ".join(token) if token else "none"),
-        "segmentedPlaceholders=" + (seg[0].split(":")[-1] if seg else "0")] + wraps + ["---"] + samples
+zero_samples = []
+try:
+    zs = lines.index("zeroRouteSamples:") + 1
+except ValueError:
+    zs = len(lines)
+for l in lines[zs:]:
+    if not l.strip() or l.endswith(":") or "=" in l.split(" ")[0]:
+        break
+    zero_samples.append(l.strip()[:250].replace("%", "%25"))
+body = ["zeroRoutes=" + (", ".join([c for c in kv("repairReasons=") if c.startswith("zero_")]) or "none (this bundle has no plural entries)"),
+        "tokenRejectByClass=" + (", ".join(token) if token else "none"),
+        "segmentedPlaceholders=" + (seg[0].split(":")[-1] if seg else "0")] + wraps + ["---"] + zero_samples + ["---"] + samples
 print("::notice::TOKEN-GATE%0A" + "%0A".join(body))
 # Quality review samples and the repeated-word diagnostic, one warning each (annotation cap is 10).
 def section(name):

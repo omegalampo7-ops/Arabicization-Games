@@ -116,7 +116,14 @@ if [[ -s "$REPORT_FILE" ]]; then
     echo "::warning::TOKEN-GATE-VACUOUS: no token class appeared in the report's skipReasons, so the token gate was not exercised on this run; a zero here is not evidence of clean output."
     echo "TOKEN-GATE-VACUOUS: no token class in skipReasons; a zero is not evidence of clean output." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
   fi
-  cp "$REPORT_FILE" build/test-game/localized/arabify-report.txt 2>/dev/null || true
+  # The report is the evidence a reader checks the numbers against, and it publishes to the ci-screenshots branch.
+  # A silent `|| true` here is how a published report path ends up 404ing, so a missing report fails the run.
+  if [[ -s "$REPORT_FILE" ]]; then
+    cp "$REPORT_FILE" build/test-game/localized/arabify-report.txt
+  else
+    echo "::error::the localization report is missing at $REPORT_FILE; nothing would publish and the numbers would have no evidence"
+    exit 1
+  fi
 fi
 
 GENERATED_APK="$OUTPUT_DIR/minesweeper-arabic.apk"

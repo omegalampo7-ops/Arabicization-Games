@@ -2771,3 +2771,21 @@ line; the gettext lane folds them into `repairReasons`, so a Mindustry run shows
 A7's REJECT path is now wired on both lanes. `buildArPo` assembles and checks the six forms before writing a single
 line, and refuses an entry whose forms are incomplete (`plural_incomplete` in `skipReasons`) instead of counting it as
 written. That was the same defect class the resource lane had.
+
+## 2026-12-06 - the published report path was never real, and where the zero routes are visible
+
+`ci-screenshots/minesweeper/3b2f5a0/` holds `minesweeper-arabic-screen.png` and nothing else, and there is no
+`minesweeper/` directory at all for 22d376a, 53e3b72 or e20adf4. So the report path quoted in earlier notes has never
+resolved. Two causes, both fixed here:
+
+- Publishing is gated on `.github/screenshot-publish.txt` (which exists), but the fixture device step I added ran
+  *before* the real-game lane and the publish step, so its failure stopped the run before anything published. The
+  device step now runs after publishing, so a fixture failure can no longer suppress the game evidence.
+- `run-real-game-localization.sh` copied the report with `cp ... 2>/dev/null || true`, which is exactly how a report
+  path ends up 404ing. A missing report now fails the run with an error annotation.
+
+The zero routes are sampled where plurals actually exist. Mindustry's bundle is key=value and carries no plural
+entries, so a Mindustry run has no zero route to show; the gettext lane (Pixel Wheels, Unciv) and the Android resource
+lane do. `buildArPo` keeps up to two verbatim `msgid => zero text` samples per route in `zeroRouteSamples`, the
+Pixel Wheels report writes them as a `zeroRouteSamples:` section, and the Mindustry annotation says
+"none (this bundle has no plural entries)" rather than printing a misleading zero.

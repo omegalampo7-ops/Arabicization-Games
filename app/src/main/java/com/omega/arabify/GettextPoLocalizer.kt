@@ -50,6 +50,8 @@ internal object GettextPoLocalizer {
         val pluralsNeedingMorphology: Int = 0,
         /** Strings that shipped but need a human: a line Arabic cannot get right from one form. */
         val flagReasons: Map<String, Int> = emptyMap(),
+        /** One or two real strings per zero route, so the route counts can be read against actual Arabic. */
+        val zeroRouteSamples: Map<String, List<String>> = emptyMap(),
     )
 
     /** What the Arabic PO turned out to contain, including what the chosen font cannot draw. */
@@ -63,6 +65,8 @@ internal object GettextPoLocalizer {
         val zeroRoutes: Map<String, Int> = emptyMap(),
         /** Plural entries refused because the assembled forms were incomplete. Refused, not counted as written. */
         val pluralsIncomplete: Int = 0,
+        /** Up to two verbatim strings per zero route, so a count can be checked against real Arabic. */
+        val zeroRouteSamples: Map<String, List<String>> = emptyMap(),
     )
 
     internal class FontInjection(
@@ -238,6 +242,7 @@ internal object GettextPoLocalizer {
                     missingGlyphs = arPo.missingGlyphs,
                     pluralsNeedingMorphology = arPo.pluralsNeedingMorphology,
                     flagReasons = flagReasons.toMap(),
+                    zeroRouteSamples = arPo.zeroRouteSamples,
                 )
             } finally {
                 if (outputStarted && !outputComplete) outputApk.delete()
@@ -447,6 +452,7 @@ internal object GettextPoLocalizer {
         var pluralsNeedingMorphology = 0
         val missingGlyphs = LinkedHashSet<Int>()
         val zeroRoutes = LinkedHashMap<String, Int>()
+        val zeroRouteSamples = LinkedHashMap<String, MutableList<String>>()
         var pluralsIncomplete = 0
         fun note(text: String) {
             if (coveredGlyphs == null) return
@@ -476,7 +482,11 @@ internal object GettextPoLocalizer {
                 for (category in ArabicPluralRules.Category.entries) {
                     val (text, route) = ArabicPluralRules.pickTextWithRoute(category, one, many)
                     written[category] = text
-                    if (route != null) zeroRoutes[route.id] = (zeroRoutes[route.id] ?: 0) + 1
+                    if (route != null) {
+                        zeroRoutes[route.id] = (zeroRoutes[route.id] ?: 0) + 1
+                        val samples = zeroRouteSamples.getOrPut(route.id) { mutableListOf() }
+                        if (samples.size < 2) samples += "${entry.msgid} => $text"
+                    }
                 }
                 val findings = ArabicPluralGate.findings(written)
                 if (findings.any { it.severity == ArabicIntegrityGate.Severity.REJECT }) {
@@ -502,7 +512,8 @@ internal object GettextPoLocalizer {
             }
         }
         return ArPoResult(
-            out.toString(), missingStrings, missingGlyphs.sorted(), pluralsNeedingMorphology, zeroRoutes.toMap(), pluralsIncomplete,
+            out.toString(), missingStrings, missingGlyphs.sorted(), pluralsNeedingMorphology, zeroRoutes.toMap(),
+            pluralsIncomplete, zeroRouteSamples.mapValues { it.value.toList() },
         )
     }
 

@@ -190,6 +190,11 @@ class PixelWheelsGettextInstrumentedTest {
                         "repairedStrings=${report.stringsRepaired}\n" +
                         "repairReasons=" + report.repairReasons.entries.sortedByDescending { it.value }
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
+                        // One or two real strings per zero route, so the counts can be read against actual Arabic
+                        // instead of trusted: a number nobody can check is not evidence.
+                        "zeroRouteSamples:\n" + report.zeroRouteSamples.entries.joinToString("\n") { (route, samples) ->
+                            samples.joinToString("\n") { "$route|$it" }
+                        } + "\n" +
                         "fontsMerged=${report.fontsMerged}\n" +
                         "fontReason=${report.fontReason}\n" +
                         "signatureVerified=${verification.isVerified}\n"
