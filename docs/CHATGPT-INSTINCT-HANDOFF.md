@@ -2552,3 +2552,15 @@ Blocker, with the ways past it:
 - A hosted arm64 device instead of a runner: Firebase Test Lab has real arm devices and runs instrumentation tests, so the same steps (set the locale, install both builds, capture the screen, OCR) could run there without owning hardware. Its terms and free daily quota are not checked yet, so this is a route to look at, not a promise.
 
 Until one of those runs, Godot 4 stays file-level only in every claim, and the rendering claim is open.
+
+## 2026-12-06: one English spelling can carry more than one sense
+
+The glossary had one Arabic per English spelling, and the first entry in the list won. That is wrong for a game where the same word means two things: Mindustry's "power" is the electricity on a status label and the force a line of lore talks about, and a single Arabic word cannot serve both.
+
+`GlossaryTerm` now carries `contexts`, the kinds of string that sense was written for, taken from the `StringContext` tagger the pipeline already runs on every string (`UI_LABEL`, `BUTTON_VERB`, `SENTENCE`, `LORE`). Resolution is: an entry whose `contexts` names this string's kind wins; failing that the general entry (no `contexts`) answers; failing that nothing substitutes, and the English goes to machine translation instead of a sense nobody chose for this kind of string. `exact()`, `protectTerms()` and `termOccurrences()` all take the context, and `AndroidAssetLocalizer` passes the tag it already computed.
+
+Nothing changes for a glossary with one general entry per word, which is every glossary in the tree today including Mindustry's draft list: the sense machinery is in, the senses are not, because writing two Arabic forms for one word is a reviewer's decision and not a guess to make on his behalf. The Mindustry run should therefore stay at 3,418 translated of 3,501 and 83 skipped; if it moves, the change is the cause and not the game.
+
+`GameGlossarySenseTest` covers it: the context picks the sense for a whole string and inside a sentence, a general entry answers when no sense was written for that context, a sense-only spelling substitutes nothing elsewhere, a plural declared for one sense does not leak into another, a draft sense still may not rewrite translation, and one general entry behaves exactly as before.
+
+Next on this line: give the ten reviewed Mindustry terms their contexts when his answers arrive, so a term can be written once per sense instead of once per word.

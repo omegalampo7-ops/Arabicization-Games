@@ -312,7 +312,7 @@ internal object AssetTextTransformer {
    val protected=PlaceholderProtector.protect(value)
    // Glossary terms win inside sentences: swap them for markers the MT engine
    // leaves alone, restore the glossary Arabic afterwards.
-   val termProtection=gq?.glossary?.protectTerms(protected.text)
+   val termProtection=gq?.glossary?.protectTerms(protected.text,context=context)
    return try {
     val sendText=termProtection?.text ?: protected.text
     // Leading tags glued to a single phrase ("[accent]Closing server..."): the engine mangles the first word
@@ -341,7 +341,7 @@ internal object AssetTextTransformer {
      val alt=try{translate(protected.text)}catch(c:CancellationException){throw c}catch(_:Exception){null}
      if(alt!=null){
       val altText=recoverMangledMarkers(alt,protected)
-      val occ=gq!!.glossary.termOccurrences(value)
+      val occ=gq!!.glossary.termOccurrences(value,context=context)
       for((term,_) in occ){ if(!termForms.containsKey(term.en)) termForms[term.en]=try{translate(term.en)}catch(c:CancellationException){throw c}catch(_:Exception){""} }
       val edited=gq.glossary.postEdit(altText,occ){term->termForms[term.en]}
       if(edited.second>termsRestored && TranslationQualityGate.review(value,edited.first,expectedTokens).accepted){

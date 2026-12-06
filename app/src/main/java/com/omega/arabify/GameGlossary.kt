@@ -67,6 +67,12 @@ internal data class GlossaryTerm(
     val context: String? = null,
     /** Where the Arabic came from, as a citation a reviewer can open. */
     val source: String? = null,
+    /**
+     * The kinds of string this sense was written for, e.g. [StringContext.UI_LABEL] for the storage block's label.
+     * Empty means the general sense: it answers anywhere no other sense of the same spelling is chosen. Two entries
+     * for one English word are two senses, and a context that matches none of them substitutes nothing at all.
+     */
+    val contexts: Set<StringContext> = emptySet(),
 )
 
 internal class TermProtection(
@@ -155,6 +161,17 @@ internal class GameGlossary(
 
     private fun surfaceFor(name: String): Surface? = surfaces[spelling(name)]?.firstOrNull()
 
+    /**
+     * Which sense of a spelling applies to an occurrence. An entry whose [GlossaryTerm.contexts] names this context
+     * wins; failing that the general entry (no contexts) answers; failing that nothing does, and the caller leaves
+     * the English alone rather than shipping a sense the reviewer did not choose for this kind of string.
+     */
+    private fun senseFor(entries: List<Surface>?, context: StringContext?): Surface? {
+        if (entries.isNullOrEmpty()) return null
+        if (context != null) entries.firstOrNull { context in it.term.contexts }?.let { return it }
+        return entries.firstOrNull { it.term.contexts.isEmpty() }
+    }
+
     /** The term as it ships for this occurrence: a plural surface carries the plural Arabic in place of the singular. */
     private fun shipped(s: Surface): GlossaryTerm =
         if (!s.plural) s.term else s.term.copy(
@@ -174,23 +191,23 @@ internal class GameGlossary(
         // reviewed; otherwise it would be an unreviewed entry rewriting text through the back door.
         if (nativeReviewed) {
             if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
-            surfaces[k]?.firstOrNull()?.let { return arabicOf(it, definite = false) }
+            senseFor(surfaces[k], context)?.let { return arabicOf(it, definite = false) }
             return verbs[k]
         }
-        return surfaces[k]?.firstOrNull()?.let { arabicOf(it, definite = false) }
+        return senseFor(surfaces[k], context)?.let { arabicOf(it, definite = false) }
     }
 
     /** Map used for full-coverage phrase composition (nouns and verbs), reviewed entries only. */
     fun phraseMap(): Map<String, String> =
         substitutionTerms.associate { it.en to it.ar } + if (nativeReviewed) verbs else emptyMap()
 
-    fun protectTerms(text: String, markerPrefix: String = "__ARABIFY_TERM_"): TermProtection? {
+    fun protectTerms(text: String, markerPrefix: String = "__ARABIFY_TERM_", context: StringContext? = null): TermProtection? {
         val p = pattern ?: return null
         val replacements = mutableListOf<Pair<String, GlossaryTerm>>()
         val definite = mutableListOf<Boolean>()
         val surrogateUses = mutableListOf<Pair<GlossaryTerm, Boolean>>()
         val out = p.replace(text) { m ->
-            val term = surfaceFor(m.groupValues[2])?.let(::shipped) ?: return@replace m.value
+            val term = senseFor(surfaces[spelling(m.groupValues[2])], context)?.let(::shipped) ?: return@replace m.value
             val isDef = m.groupValues[1].isNotEmpty()
             val sur = term.surrogate
             if (sur != null) {
@@ -229,10 +246,10 @@ internal class GameGlossary(
 
 
     /** Each glossary term in [source] with whether it followed "the" (so the definite Arabic applies). */
-    fun termOccurrences(source: String): List<Pair<GlossaryTerm, Boolean>> {
+    fun termOccurrences(source: String, context: StringContext? = null): List<Pair<GlossaryTerm, Boolean>> {
         val p = pattern ?: return emptyList()
         return p.findAll(source).mapNotNull { m ->
-            val t = surfaceFor(m.groupValues[2])?.let(::shipped) ?: return@mapNotNull null
+            val t = senseFor(surfaces[spelling(m.groupValues[2])], context)?.let(::shipped) ?: return@mapNotNull null
             t to m.groupValues[1].isNotEmpty()
         }.toList()
     }
