@@ -418,17 +418,13 @@ internal object ArabicUiGlossary {
         "ng", "nf", "easy", "medium", "hard", "beginner", "intermediate", "expert",
         // Mode and support lines that restate the badges above, so they have to agree with them.
         "no guess mode", "no flag mode", "support minesweeper", "create anyway", "use existing",
+        // The five that were left undecided, decided by the owner on 2026-12-06: the game's own name in its
+        // standard spelling (and the support line with it, so the name is never half one way and half the other),
+        // the shorter and more formal "معلومات إضافية", and وضع الإضافة / وضع التعديل to agree with الوضع for
+        // "mode" instead of mixing وضع and نمط across one menu.
+        "minesweeper", "more info", "more information", "add mode", "edit mode",
     )
 
-    /**
-     * Entries deliberately left as candidates, each for a reason rather than for lack of attention:
-     * - "more info" / "more information": two legitimate renderings (مزيد من المعلومات / معلومات إضافية), a tone
-     *   choice, not a fact.
-     * - "minesweeper": the game's name has two accepted Arabic spellings (كاسحة الألغام / كانسة الألغام); picking
-     *   one for the player is the owner's call, not the pipeline's.
-     * - "add mode" / "edit mode": وضع and نمط are both current for "mode" in Arabic games, and the two would have
-     *   to be chosen together.
-     */
 
     val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size
@@ -463,12 +459,12 @@ internal object ArabicUiGlossary {
         "beginner" to "مبتدئ",
         "intermediate" to "متوسط",
         "expert" to "خبير",
-        "more info" to "مزيد من المعلومات",
-        "more information" to "مزيد من المعلومات",
-        "support minesweeper" to "دعم كاسحة الألغام",
-        "minesweeper" to "كاسحة الألغام",
-        "add mode" to "إضافة وضع",
-        "edit mode" to "تعديل الوضع",
+        "more info" to "معلومات إضافية",
+        "more information" to "معلومات إضافية",
+        "support minesweeper" to "دعم كانسة الألغام",
+        "minesweeper" to "كانسة الألغام",
+        "add mode" to "وضع الإضافة",
+        "edit mode" to "وضع التعديل",
         "create anyway" to "إنشاء على أي حال",
         "use existing" to "استخدام الموجود",
         "no guess mode" to "وضع دون تخمين",

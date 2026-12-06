@@ -41,22 +41,21 @@ class ArabicUiGlossaryTest {
     }
 
     @Test
-    fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
-        // What is still a candidate after the 2026-12-06 pass, and why: two legitimate renderings for "more info"
-        // (مزيد من المعلومات / معلومات إضافية), two accepted spellings for the game's own name, and وضع/نمط for
-        // "mode" inside the two mode-editing labels.
-        assertNull(ArabicUiGlossary.translateExact("More info"))
-        assertNull(ArabicUiGlossary.translateExact("More information"))
-        assertNull(ArabicUiGlossary.translateExact("Minesweeper"))
-        assertNull(ArabicUiGlossary.translateExact("Add mode"))
-        assertNull(ArabicUiGlossary.translateExact("Edit mode"))
-
-        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("minesweeper"))
-        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("add mode"))
-        assertEquals(
-            ArabicUiGlossary.entries,
-            ArabicUiGlossary.reviewedTerms.size + ArabicUiGlossary.candidateTerms.size,
+    fun everyEntryIsAttestedAndNoCandidateRemains() {
+        // The last five were decided by the owner on 2026-12-06, so nothing is left waiting: the game's own name in
+        // its standard spelling, "معلومات إضافية" for the info control, and وضع الإضافة / وضع التعديل to agree with
+        // الوضع. The invariant below is what has to keep holding as entries are added later.
+        assertTrue(
+            "an entry is still a candidate: ${ArabicUiGlossary.candidateTerms.keys}",
+            ArabicUiGlossary.candidateTerms.isEmpty(),
         )
+        assertEquals(ArabicUiGlossary.entries, ArabicUiGlossary.reviewedTerms.size)
+        assertEquals("كانسة الألغام", ArabicUiGlossary.translateExact("Minesweeper"))
+        assertEquals("دعم كانسة الألغام", ArabicUiGlossary.translateExact("Support Minesweeper"))
+        assertEquals("معلومات إضافية", ArabicUiGlossary.translateExact("More info"))
+        assertEquals("معلومات إضافية", ArabicUiGlossary.translateExact("More information"))
+        assertEquals("وضع الإضافة", ArabicUiGlossary.translateExact("Add mode"))
+        assertEquals("وضع التعديل", ArabicUiGlossary.translateExact("Edit mode"))
     }
 
     @Test
