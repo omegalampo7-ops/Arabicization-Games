@@ -2789,3 +2789,30 @@ entries, so a Mindustry run has no zero route to show; the gettext lane (Pixel W
 lane do. `buildArPo` keeps up to two verbatim `msgid => zero text` samples per route in `zeroRouteSamples`, the
 Pixel Wheels report writes them as a `zeroRouteSamples:` section, and the Mindustry annotation says
 "none (this bundle has no plural entries)" rather than printing a misleading zero.
+
+## 2026-12-06 - the report path resolves, and the fixture proof got past storage
+
+Run 119 on `e68b77d` closed the two claims it was written to test:
+
+```
+zeroRoutes=none (this bundle has no plural entries)
+tokenRejectByClass=token:g_missing:10, token:b_tag_nesting:4, token:c_missing:4
+segmentedPlaceholders=502
+bracketSyntax=engine_markup
+bracketSyntaxUndeclared=false
+wrapModes=skip:preshaping:3389
+translatedStrings=3410
+skippedStrings=91
+```
+`b_markup_isolated` is gone: 395 self-inflicted rejects, 0 left. What remains is the 18 real ones, and the samples name
+them: `mods.initfailed` and `mod.warning` lose a `\u26A0` escape (`g_missing`), `research.progress` loses `% c`
+(`c_missing`), and two entries lose tag pairing (`b_tag_nesting`).
+
+`ci-screenshots/minesweeper/e68b77d/arabify-report.txt` now exists and resolves (322 discovered, 199 translated, 306
+Arabic resources, `signatureVerified=true`), so the report path is real rather than quoted.
+
+The fixture device step got past the storage problem and failed on its own assertion instead: `no_arabic_output=2`. The
+lane hands the translator the protected text (`[interact] Open the door` arrives with the binding already swapped for a
+marker), so a lookup on the whole string never matched. The test now translates the prose inside the protected text, and
+asserts four translated with exactly one refusal - the bare `[interact]` entry, which has no prose and is correctly
+refused as `no_arabic_output`. Asserting zero skips would have hidden the difference between that and a real rejection.

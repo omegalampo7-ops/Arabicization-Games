@@ -29,12 +29,24 @@ class BindingFixtureDeviceInstrumentedTest {
     private val fixturePackage = "com.omega.fixture.binding"
     private val fixtureActivity = "$fixturePackage/com.omega.fixture.binding.BindingActivity"
 
-    /** The fixture's string table is three player-facing lines; a fixed map keeps the test about the pipeline. */
+    /** The fixture's string table is four player-facing lines; a fixed map keeps the test about the pipeline. */
     private val fixtureTranslations = mapOf(
+        "Binding fixture" to "fixture الربط",
         "Open the door" to "افتح الباب",
         "Nothing pressed yet." to "لم يُضغط شيء بعد.",
         "The interact action fired." to "تم تفعيل أمر التفاعل.",
     )
+
+    /**
+     * The lane hands the translator the *protected* text: `[interact] Open the door` arrives with the binding already
+     * swapped for a marker, so a lookup on the whole string never matches. Translate the prose inside it and leave the
+     * marker alone, which is what a real translator of a tokenised string does.
+     */
+    private fun translate(source: String): String {
+        val prose = source.trim()
+        val match = fixtureTranslations.entries.firstOrNull { prose.contains(it.key) } ?: return prose
+        return prose.replace(match.key, match.value)
+    }
 
     private fun runShell(command: String): String {
         val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("$command 2>&1")
@@ -84,11 +96,14 @@ class BindingFixtureDeviceInstrumentedTest {
             AndroidResourceLocalizer.transformEnglishStringsToUnsigned(
                 inputApk = fixtureApk,
                 unsignedApk = unsigned,
-                translate = { source -> fixtureTranslations[source.trim()] ?: source },
+                translate = { source -> translate(source) },
             )
         }
-        assertTrue("the pipeline translated nothing in the fixture", report.translatedStrings > 0)
-        assertEquals("the pipeline rejected a fixture string: ${report.skipReasons}", 0, report.skippedStrings)
+        // Four of the fixture's five strings are prose and must translate. The fifth is the bare binding `[interact]`
+        // on its own, which has no prose to translate: the lane refuses it as `no_arabic_output`, and that refusal is
+        // correct. Asserting zero skips would have hidden the difference between that and a real rejection.
+        assertEquals("the pipeline's translated set changed: ${report.skipReasons}", 4, report.translatedStrings)
+        assertEquals("an unexpected string was refused: ${report.skipReasons}", mapOf("no_arabic_output" to 1), report.skipReasons)
         ApkSigningService.signAndVerify(context, unsigned, arabic)
 
         runShell("pm uninstall $fixturePackage")
