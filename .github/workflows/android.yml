@@ -207,6 +207,33 @@ jobs:
       disable-animations: true
       script: |
        bash .github/scripts/run-split-set-install.sh
+   - name: Prove the binding fixture on Android 15 x86_64 (a fixture, not a game)
+     uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+     with:
+      api-level: 35
+      target: google_apis
+      arch: x86_64
+      profile: pixel_5
+      disable-linux-hw-accel: false
+      pre-emulator-launch-script: |
+       adb kill-server || true
+       adb start-server
+       adb devices
+      emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072
+      disable-animations: true
+      script: |
+       bash .github/scripts/run-binding-fixture-device.sh
+   - name: Upload binding fixture device evidence
+     if: always()
+     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+     with:
+      name: arabify-binding-fixture-device
+      path: |
+       app/build/outputs/androidTest-results/connected/
+       app/build/reports/androidTests/connected/
+       build/binding-fixture-device/
+      if-no-files-found: ignore
+      retention-days: 14
    - name: Upload split-set install evidence
      if: always()
      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

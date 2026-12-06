@@ -2693,3 +2693,19 @@ through `ensureDefaultBracketSyntax`, so its binding rule is a declaration rathe
 
 Why: Mindustry's `[accent]` colour markup was judged as an input binding until its test declared it, which would have
 rejected good Arabic and read as a translation defect. A new game now inherits a rule it can see and change in one file.
+
+## 2026-12-06 - A10 device half, on a fixture
+
+`BindingFixtureDeviceInstrumentedTest` is the device half of A10 and runs on `fixtures/binding-button`, which is a
+fixture and not a game. It localizes the fixture through the real pipeline
+(`AndroidResourceLocalizer.transformEnglishStringsToUnsigned`), signs the result, installs it with `pm install`, starts
+the activity, reads the label from the device hierarchy, taps the button and asserts the interact action fired. Three
+things it asserts, in the order a player would meet them: the Arabic label is on screen, the raw `[interact]` binding
+never reaches the player (the fixture's own swap consumed it), and the press produces the fired line rather than the
+idle one. A hand-made APK with a swapped label would prove the swap contract and nothing about ARABIFY, so the test
+always builds its own APK from the fixture through the pipeline.
+
+`.github/scripts/run-binding-fixture-device.sh` builds the fixture, pushes it to `/sdcard/Download/ARABIFY/`, fails
+loudly when the fixture APK is absent, runs that one test class on the Android 15 x86_64 emulator, and uploads the
+logcat and test reports as `arabify-binding-fixture-device`. The workflow step is named with the word fixture so no
+artifact or summary from it can be read as a game result.
