@@ -2648,3 +2648,13 @@ The lane now returns the styled text. Two consequences, both deliberate:
 
 - The asset lane writes no isolates by default (`SKIP_PRESHAPING`). It targets engines that draw the text themselves and pre-shape Arabic through `ArabicShaper`, and an isolate there is a box on screen. The resource lane keeps `ISOLATED`, because Android views render them. A game whose engine does its own bidi declares `ISOLATED` before the run.
 - The isolate that appears around a placeholder still comes from `PlaceholderProtector`, which has always isolated the values it puts back. That behaviour is unchanged; what changed is that the text with it in it is the text that ships.
+
+## 2026-12-06: the binding fixture (a fixture, never a game)
+
+`fixtures/binding-button` is a small app whose button label is `[interact] Open the door`, with an activity that swaps the token for an icon at runtime, exactly as a game's UI layer does. It exists for A10: an input binding has to reach the player as an English token and the control has to still fire. It is named as a fixture everywhere it appears, and no report or screenshot of it goes out without that word, because a fixture presented as a game is the one thing that cannot be handed to the user.
+
+It goes through the real pipeline: `BindingFixturePipelineTest` runs the fixture's APK through `AndroidResourceLocalizer.transformEnglishStringsToUnsigned` - the same importer, the same rewrite, the same ARSCLib write - and reads the `-ar` table back. The binding comes out as `[interact]`, the words around it are Arabic, and the token-only string never gets an Arabic value at all.
+
+What the test found while being written: the binding never reaches the engine, because `PlaceholderProtector` replaces it with a marker first. So the failure A10 guards against is not "the engine translates `[interact]`" but "the engine eats or rewrites the marker", and that is what the second test proves - the line is rejected, the source is kept, and the reason names a placeholder or token failure.
+
+The device half - press the button in the Arabic build and see the action fire - is the next instrumentation test on this same fixture.

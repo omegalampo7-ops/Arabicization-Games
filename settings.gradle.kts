@@ -20,3 +20,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Arabify"
 include(":app")
+
+// A fixture app, not a game: proves an input binding survives Arabicization on a device.
+include(":fixtures:binding-button")

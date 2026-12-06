@@ -32,6 +32,12 @@ android {
 }
 // Ren'Py is not part of the Android app. This task only exists so the translation-file tool can be
 // run from a checkout without a second build: `gradle :app:renpyFill -PrenpyArgs="<project> <lang> <tsv>"`.
+// A10's pipeline test reads the fixture app's APK, so the fixture is built before the JVM suite runs. It is a
+// fixture, not a game: fixtures/binding-button.
+tasks.matching { it.name == "testDebugUnitTest" || it.name == "testReleaseUnitTest" }.configureEach {
+    dependsOn(":fixtures:binding-button:assembleDebug")
+}
+
 tasks.register<JavaExec>("renpyFill") {
  group = "renpy"
  description = "Fill a Ren'Py project's generated translation files from a TSV of originals and Arabic"
