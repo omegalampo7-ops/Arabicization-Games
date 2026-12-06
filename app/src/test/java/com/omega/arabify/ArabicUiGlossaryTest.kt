@@ -86,6 +86,12 @@ class ArabicUiGlossaryTest {
         assertEquals("خبير", ArabicUiGlossary.translateExact("Expert"))
         assertEquals("وضع دون تخمين", ArabicUiGlossary.translateExact("No guess mode"))
         assertEquals("وضع دون أعلام", ArabicUiGlossary.translateExact("No flag mode"))
+        // The donation card's line: the engine produced «يمكنني حقا استخدام القهوة؛», literal and with the wink
+        // turned into a semicolon. It is a sentence of warmth on the main screen, so it is written, not translated.
+        assertEquals(
+            "فنجان قهوة سيساعدني حقا :)",
+            ArabicUiGlossary.translateExact("I could really use a coffee ;)"),
+        )
     }
 
     @Test

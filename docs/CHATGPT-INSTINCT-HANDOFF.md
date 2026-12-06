@@ -2602,3 +2602,9 @@ The 2026-12-06 tap-through run read «مزيد من المعلومات حول د
 `SentenceTermProtector` swaps the names for markers before the engine sees a sentence and puts the Arabic back afterwards, restoring tolerantly because engines lowercase markers, pad them and drop underscores. The restored text goes to the quality gate, so the gate judges what will ship; a marker that does not come back is reported as residue and the sentence is translated again without protection rather than shipping the junk. `ArabicUiGlossary.sentenceTerms` names the entries that may be substituted inside a sentence - the game's own name today, deliberately not the whole glossary, because substituting "mode" or "save" mid-sentence is a grammar change nobody reviewed.
 
 The tap-through lane now gates on it: the run fails if the hierarchy shows «كسات» or does not show «كانسة الألغام» at all, so the proof is the device screen and not a unit test that says the rule works.
+
+## 2026-12-06: the donation line is written, not translated
+
+The device screenshot showed one line that read machine-made: «يمكنني حقا استخدام القهوة؛» for `donation_subtitle` ("I could really use a coffee ;)"). Literal, and it had turned the wink into an Arabic semicolon.
+
+It is now a reviewed entry: فنجان قهوة سيساعدني حقا :) - the same offer, in the register the rest of the card uses, with the wink kept. A line of warmth on the main screen is written by a person, not produced by an engine.

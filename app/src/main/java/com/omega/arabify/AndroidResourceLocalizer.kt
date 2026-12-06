@@ -432,6 +432,8 @@ internal object ArabicUiGlossary {
         // the shorter and more formal "معلومات إضافية", and وضع الإضافة / وضع التعديل to agree with الوضع for
         // "mode" instead of mixing وضع and نمط across one menu.
         "minesweeper", "more info", "more information", "add mode", "edit mode",
+        // The donation subtitle, which sits on the main screen under the support card.
+        "i could really use a coffee ;)",
     )
 
 
@@ -500,7 +502,11 @@ internal object ArabicUiGlossary {
         "name" to "الاسم",
         "width" to "العرض",
         "height" to "الارتفاع",
-        "mines" to "الألغام"
+        "mines" to "الألغام",
+        // The donation card's one line of prose. The engine read it as «يمكنني حقا استخدام القهوة؛» - literal,
+        // and it turned the winking smiley into an Arabic semicolon. A line of human warmth on a card the player
+        // sees on the main screen is not a machine translation candidate.
+        "i could really use a coffee ;)" to "فنجان قهوة سيساعدني حقا :)"
     )
 
     fun translateExact(source: String): String? = translateReviewed(source)
