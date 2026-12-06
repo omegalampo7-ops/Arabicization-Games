@@ -2594,3 +2594,11 @@ Five stay candidates, on purpose, and the comment above `reviewedKeys` says why 
 This is a product change, not test hygiene: those controls now ship in the standard Arabic a player recognises instead of whatever the engine produced for that string on that day.
 
 The last five were decided by the owner on 2026-12-06, so the UI glossary now serves every one of its 46 entries and no candidate remains: "minesweeper" is كانسة الألغام (and "support minesweeper" is دعم كانسة الألغام, so the name is never half one way and half the other), "more info" and "more information" are معلومات إضافية, and "add mode"/"edit mode" are وضع الإضافة / وضع التعديل to agree with الوضع for "mode" rather than mixing وضع and نمط across one menu. The candidates test now asserts that the candidate set is empty and that the count identity holds, so a new entry added without a review shows up as a failure instead of quietly going back to the engine.
+
+## 2026-12-06: the game's own name survives a sentence
+
+The 2026-12-06 tap-through run read «مزيد من المعلومات حول دعم كسات الألغام» off the device. The reviewed entry for the game's name answers a whole value, so inside a sentence the name was still the engine's to mangle - and a mangled game name is the kind of thing a player calls a broken app.
+
+`SentenceTermProtector` swaps the names for markers before the engine sees a sentence and puts the Arabic back afterwards, restoring tolerantly because engines lowercase markers, pad them and drop underscores. The restored text goes to the quality gate, so the gate judges what will ship; a marker that does not come back is reported as residue and the sentence is translated again without protection rather than shipping the junk. `ArabicUiGlossary.sentenceTerms` names the entries that may be substituted inside a sentence - the game's own name today, deliberately not the whole glossary, because substituting "mode" or "save" mid-sentence is a grammar change nobody reviewed.
+
+The tap-through lane now gates on it: the run fails if the hierarchy shows «كسات» or does not show «كانسة الألغام» at all, so the proof is the device screen and not a unit test that says the rule works.

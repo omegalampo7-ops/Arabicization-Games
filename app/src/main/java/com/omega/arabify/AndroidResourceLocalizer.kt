@@ -194,8 +194,17 @@ internal object AndroidResourceLocalizer {
     var restored: String? = null
     val protected = PlaceholderProtector.protect(source)
     runRecoverableLocalizationStep(onFailure = { rejected = true; lastSkipReason = "translator_error" }) {
-     val translatedText = ArabicUiGlossary.translateExact(source)
-      ?: translate(protected.text)
+     // The game's own name is put back before the quality gate looks at the sentence, so the gate judges the
+     // Arabic that will ship. If the engine destroyed the marker, the sentence is translated again without it
+     // rather than shipping the junk.
+     val names = SentenceTermProtector.protect(protected.text, ArabicUiGlossary.sentenceTerms)
+     val exact = ArabicUiGlossary.translateExact(source)
+     var translatedText = exact
+      ?: translate(names?.text ?: protected.text)
+     if (exact == null && names != null) {
+      translatedText = SentenceTermProtector.restore(translatedText, names.terms)
+      if (SentenceTermProtector.hasResidue(translatedText)) translatedText = translate(protected.text)
+     }
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
      if (quality.accepted) {
       // Safe Layer B rewrites only; digits stay as the engine produced them.
@@ -436,6 +445,14 @@ internal object ArabicUiGlossary {
 
     /** Term source for the phrase term base (full-coverage composition). Reviewed entries only. */
     val terms: Map<String, String> get() = reviewedTerms
+
+    /**
+     * Reviewed entries that may be substituted inside a sentence, not only as a whole value: names, where the Arabic
+     * is the same wherever the word appears and the engine has no business choosing its own. The game's own name is
+     * the case that matters - the 2026-12-06 run came back with «كسات الألغام» inside a sentence.
+     */
+    val sentenceTerms: Map<String, String> get() = reviewedTerms.filterKeys { it in sentenceTermKeys }
+    private val sentenceTermKeys = setOf("minesweeper")
 
     private val exactTranslations = mapOf(
         "create" to "إنشاء",
