@@ -95,6 +95,36 @@ class ArabicPluralGateTest {
     }
 
     @Test
+    fun `the negation route is forced for a sound feminine plural with no distinct singular`() {
+        // No distinct singular, and «ات» is always non-human, so the gender is unambiguous and «لا توجد» is right.
+        // The whole six-form set is asserted, because the route only matters if the other five are still right.
+        val forms = ArabicPluralRules.Category.entries.associateWith {
+            ArabicPluralRules.pickTextWithRoute(it, "وحدات", "وحدات").first
+        }
+        assertEquals("لا توجد وحدات", forms[ArabicPluralRules.Category.ZERO])
+        assertEquals("وحدات", forms[ArabicPluralRules.Category.ONE])
+        assertEquals("وحدات", forms[ArabicPluralRules.Category.TWO])
+        assertEquals("وحدات", forms[ArabicPluralRules.Category.FEW])
+        assertEquals("وحدات", forms[ArabicPluralRules.Category.MANY])
+        assertEquals("وحدات", forms[ArabicPluralRules.Category.OTHER])
+    }
+
+    @Test
+    fun `the copy route is forced for a human plural with no distinct singular`() {
+        // A human plural: «لا يوجد» and «لا توجد» need agreement this app cannot know, so the copy stays and the gate
+        // names it rather than guessing wrong Arabic.
+        val forms = ArabicPluralRules.Category.entries.associateWith {
+            ArabicPluralRules.pickTextWithRoute(it, "لاعبون", "لاعبون").first
+        }
+        assertEquals("لاعبون", forms[ArabicPluralRules.Category.ZERO])
+        assertEquals(
+            "the copy must be named, not silently shipped",
+            true,
+            ArabicPluralGate.findings(forms).any { it.check == "plural_zero_copies_few" },
+        )
+    }
+
+    @Test
     fun aCatalogueMissingACategoryIsRejected() {
         assertEquals(listOf("two", "few"), ArabicPluralGate.missingQuantities(listOf("zero", "one", "many", "other")))
         assertTrue(ArabicPluralGate.missingQuantities(ArabicPluralGate.REQUIRED_QUANTITIES).isEmpty())

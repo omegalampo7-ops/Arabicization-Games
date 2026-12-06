@@ -2828,3 +2828,16 @@ and by the lane. The lane counts a mixed input as `B2_mixed_digits_input` (the p
 stored value, which is the right outcome) and refuses the string outright if it is still mixed after the policy
 (`digits:mixed_after_policy`) - that would be a converter defect, not a translator one. `DigitStorageTest` pins the
 detection, the lint's ERROR, both policies producing a uniform value, and the run-level count.
+
+## 2026-12-06 - the other two zero routes are forced, and the pre-shaped bytes are not a defect
+
+Pixel Wheels run 325 on `39a3765` put real strings behind one route only: all four plural entries took
+`zero_from_singular`, and the samples are `Hit one vehicle with a missile => ﺥﻭﺭﺎﺻ ﻊﻣ ﺓﺪﺣﺍﻭ ﺓﺭﺎﻴﺳ ﺏﺮﺿ` and
+`Leave road one time => ﺓﺪﺣﺍﻭ ﺓﺮﻣ ﻖﻳﺮﻄﻟﺍ ﻙﺮﺗﺍ`. The other two routes had no real string behind them, so they are forced by
+tests instead: a string set with no distinct singular and a sound feminine plural («وحدات») must produce
+«لا توجد وحدات» at zero with the other five forms untouched, and a human plural («لاعبون») must keep the copy with the
+gate naming `plural_zero_copies_few`.
+
+That stored text reads backwards as bytes because this lane pre-shapes to presentation forms in visual order for a
+libGDX stack with no bidi. It is not a defect and must not be "fixed" into logical order: the engine draws those bytes
+as-is.
