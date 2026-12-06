@@ -8,7 +8,8 @@ import org.junit.Test
 
 /**
  * A13: one digit family per stored string. The policy decides which family; a mix means two strings written under
- * different policies were joined, and the number it shows is ambiguous.
+ * different policies were joined, and the number it shows is ambiguous. The count names the origin - translator or
+ * converter - because only the second one is our bug.
  */
 class DigitStorageTest {
 
@@ -46,7 +47,7 @@ class DigitStorageTest {
             assertEquals(1, result.translated)
             assertEquals("المستوى ٣ من ٥", result.text)
             assertFalse(ArabicStyleLint.hasMixedDigitFamilies(result.text))
-            assertEquals("the mixed input must be counted: ${result.flagReasons}", 1, result.flagReasons["B2_mixed_digits_input"])
+            assertEquals("the mixed input must be counted: ${result.flagReasons}", 1, result.flagReasons["B2_mixed_digits_from_translator"])
         } finally {
             AssetTextTransformer.numerals = wrap
         }
