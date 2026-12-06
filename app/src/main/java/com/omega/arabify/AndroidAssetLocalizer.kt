@@ -209,7 +209,7 @@ internal object AssetTextTransformer {
  var tokenWrapMode:TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.SKIP_PRESHAPING
  /** What a bracket means on the game this run localizes. The Android lane declares a binding, because a game's
   *  bracketed input binding is the documented A10 case; a game whose brackets are its own markup declares that. */
- var bracketSyntax:TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.BINDING
+ var bracketSyntax:TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
  /** True when the last [declareBracketSyntax] call found no declaration for the engine and fell back to plain text. */
  var bracketSyntaxUndeclared:Boolean = false
  /** Declares the bracket meaning for an engine by name. An engine that declares nothing gets plain text and a

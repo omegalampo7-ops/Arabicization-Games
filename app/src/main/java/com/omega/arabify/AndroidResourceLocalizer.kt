@@ -107,15 +107,24 @@ internal object AndroidResourceLocalizer {
    var tokenWrapMode: TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
    /** What a bracket means on this lane. Android resources carry no bracket syntax of their own, so the lane
     *  declares a binding and a game that uses brackets as markup declares it before the run. */
-   var bracketSyntax: TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.BINDING
+   var bracketSyntax: TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
    /** True when the game declared no bracket meaning and the lane fell back to plain text. */
    var bracketSyntaxUndeclared: Boolean = false
+   /** The engine whose bracket meaning a caller declared for this run, if any. */
+   var bracketSyntaxDeclaredBy: String? = null
 
    /** Declares the bracket meaning for a game's engine by name, falling back to plain text and a report flag. */
    fun declareBracketSyntax(engineName: String) {
        val declared = TokenIntegrityGate.bracketSyntaxFor(engineName)
        bracketSyntax = declared ?: TokenIntegrityGate.BracketSyntax.PLAIN_TEXT
        bracketSyntaxUndeclared = declared == null
+       bracketSyntaxDeclaredBy = engineName
+   }
+
+   /** The lane's own default, used only when the game declared nothing: Android resources, where a bracket is a
+    *  binding. A game that declared its engine keeps that declaration. */
+   internal fun ensureDefaultBracketSyntax(engineName: String) {
+       if (bracketSyntaxDeclaredBy == null) declareBracketSyntax(engineName)
    }
  suspend fun localizeEnglishStrings(
   inputApk: File,
@@ -138,6 +147,7 @@ internal object AndroidResourceLocalizer {
   context: android.content.Context,
   onProgress: (Int, Int) -> Unit = { _, _ -> }
  ): AndroidLocalizationReport {
+   AndroidResourceLocalizer.ensureDefaultBracketSyntax("android")
   val report = transformEnglishStringsToUnsigned(inputApk, unsignedApk, translate, onProgress)
   ApkSigningService.signAndVerify(context, unsignedApk, outputApk)
   return report.copy(signedApk = outputApk)
@@ -156,6 +166,7 @@ internal object AndroidResourceLocalizer {
   translate: suspend (String) -> String,
   onProgress: (Int, Int) -> Unit = { _, _ -> }
  ): AndroidLocalizationReport {
+   AndroidResourceLocalizer.ensureDefaultBracketSyntax("android")
   require(inputApk.isFile) { "ملف اللعبة الأصلي غير موجود." }
   val module = ApkModule.loadApkFile(inputApk)
   try {

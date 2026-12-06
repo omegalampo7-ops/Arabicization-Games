@@ -279,6 +279,7 @@ class MindustryLocaleSlotInstrumentedTest {
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
                         "bracketSyntax=${report.bracketSyntax}\n" +
                         "bracketSyntaxUndeclared=${AssetTextTransformer.bracketSyntaxUndeclared}\n" +
+                        "bracketSyntaxWarning=${report.bracketSyntaxWarning}\n" +
                         "wrapModes=" + report.wrapModes.entries.sortedByDescending { it.value }
                             .joinToString(", ") { (mode, count) -> "$mode:$count" } + "\n" +
                         "tokenRejectSamples:\n" + report.tokenRejectSamples.joinToString("\n") + "\n" +

@@ -87,6 +87,8 @@ internal object LocaleSlotLocalizer {
         val wrapModes: Map<String, Int> = emptyMap(),
         /** What a bracket meant on this game, as declared for its engine. */
         val bracketSyntax: String? = null,
+        /** Set when the game's engine declares nothing: the lane used plain text and the run says so. */
+        val bracketSyntaxWarning: String? = null,
         /** Up to ten token-gate rejections, one line each, so a per-class count can be read against real strings. */
         val tokenRejectSamples: List<String> = emptyList(),
     )
@@ -412,7 +414,11 @@ internal object LocaleSlotLocalizer {
                 listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null },
                 result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings,
                 result.fitWarningSamples, quality, unreadableArabic, fontLicenceStatus,
-                result.wrapModes, AssetTextTransformer.bracketSyntax.id, result.tokenRejectSamples
+                result.wrapModes, AssetTextTransformer.bracketSyntax.id,
+                if (AssetTextTransformer.bracketSyntaxUndeclared) {
+                    "لم تعلن اللعبة معنى الأقواس في محركها؛ عاملنا الأقواس كنص عادي. أضف المحرك إلى engine-brackets.properties."
+                } else null,
+                result.tokenRejectSamples
             )
         }
     }

@@ -287,24 +287,40 @@ internal object TokenIntegrityGate {
      * The bracket meaning each engine path declares. Null means the path has not declared one, and the caller has to
      * record that rather than assume; [checkAndWrap] then treats brackets as plain text.
      */
-    fun bracketSyntaxFor(engine: GameEngine): BracketSyntax? = when (engine) {
-        // Android has no bracket syntax of its own: the game's engine does, and it is declared per game.
-        GameEngine.ANDROID -> BracketSyntax.BINDING
-        GameEngine.GODOT, GameEngine.UNITY, GameEngine.UNREAL, GameEngine.HTML5 -> BracketSyntax.PLAIN_TEXT
-        GameEngine.UNKNOWN -> null
+    fun bracketSyntaxFor(engine: GameEngine): BracketSyntax? =
+        if (engine == GameEngine.UNKNOWN) null else bracketSyntaxFor(engine.name)
+
+    /**
+     * The declared bracket meaning per engine, from `engine-brackets.properties`. One file, read here, so a game's
+     * bracket meaning is configuration and not a branch in code: Mindustry's colour markup was judged by the binding
+     * rule until it declared itself, and that rejected good Arabic while looking like a translation defect.
+     */
+    internal val bracketDeclarations: Map<String, BracketSyntax> by lazy { loadBracketDeclarations() }
+
+    private fun loadBracketDeclarations(): Map<String, BracketSyntax> {
+        val stream = TokenIntegrityGate::class.java.classLoader
+            ?.getResourceAsStream("engine-brackets.properties") ?: return emptyMap()
+        val declared = linkedMapOf<String, BracketSyntax>()
+        stream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.forEach { raw ->
+                val line = raw.substringBefore('#').trim()
+                if (line.isEmpty() || '=' !in line) return@forEach
+                val engine = line.substringBefore('=').trim().lowercase()
+                val syntax = BracketSyntax.entries.firstOrNull { it.id.equals(line.substringAfter('=').trim(), true) }
+                    ?: return@forEach
+                declared[engine] = syntax
+            }
+        }
+        return declared
     }
 
     fun bracketSyntaxFor(engineName: String): BracketSyntax? {
         val name = engineName.trim().lowercase()
-        return when {
-            // Mindustry's bracketed colour and formatting tags are markup, not bindings.
-            name.contains("mindustry") -> BracketSyntax.ENGINE_MARKUP
-            name.contains("renpy") -> BracketSyntax.BINDING
-            name.contains("android") || name.contains("java") || name.contains("libgdx") -> BracketSyntax.BINDING
-            name.contains("godot") || name.contains("unity") || name.contains("unreal") -> BracketSyntax.PLAIN_TEXT
-            name.isBlank() -> null
-            else -> null
-        }
+        if (name.isEmpty()) return null
+        bracketDeclarations[name]?.let { return it }
+        // Names carry versions and vendor prefixes ("Mindustry 1115", "libGDX 1.12"), so a declared key that the name
+        // contains still counts as a declaration.
+        return bracketDeclarations.entries.firstOrNull { name.contains(it.key) }?.value
     }
 
     /** The wrapping a lane writes in, from the engine that will draw the string. */

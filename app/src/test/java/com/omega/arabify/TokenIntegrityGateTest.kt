@@ -11,6 +11,27 @@ import org.junit.Test
  * the per-class table is printed so the gate's precision and recall are a number in the report, not a claim.
  */
 class TokenIntegrityGateTest {
+ @Test fun theBracketMeaningComesFromTheConfigFile() {
+  // One file declares the meaning per engine. Mindustry's colour markup is markup, an Android resource bracket is a
+  // binding, and an engine nobody listed is not declared at all.
+  assertTrue(TokenIntegrityGate.bracketDeclarations.isNotEmpty())
+  assertEquals(TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP, TokenIntegrityGate.bracketSyntaxFor("mindustry"))
+  assertEquals(TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP, TokenIntegrityGate.bracketSyntaxFor("Mindustry 1115"))
+  assertEquals(TokenIntegrityGate.BracketSyntax.BINDING, TokenIntegrityGate.bracketSyntaxFor("android"))
+  assertEquals(TokenIntegrityGate.BracketSyntax.BINDING, TokenIntegrityGate.bracketSyntaxFor("libGDX 1.12"))
+  assertEquals(null, TokenIntegrityGate.bracketSyntaxFor("an-engine-nobody-listed"))
+ }
+ @Test fun anUndeclaredEngineGetsPlainTextAndAFlag() {
+  AndroidResourceLocalizer.declareBracketSyntax("an-engine-nobody-listed")
+  assertEquals(TokenIntegrityGate.BracketSyntax.PLAIN_TEXT, AndroidResourceLocalizer.bracketSyntax)
+  assertTrue(AndroidResourceLocalizer.bracketSyntaxUndeclared)
+  // The Android resource lane declares itself, so it keeps the binding rule and clears the flag.
+  AndroidResourceLocalizer.ensureDefaultBracketSyntax("android")
+  AndroidResourceLocalizer.declareBracketSyntax("android")
+  assertEquals(TokenIntegrityGate.BracketSyntax.BINDING, AndroidResourceLocalizer.bracketSyntax)
+  assertFalse(AndroidResourceLocalizer.bracketSyntaxUndeclared)
+ }
+
 
     private data class PassSeed(val name: String, val source: String, val translated: String)
 

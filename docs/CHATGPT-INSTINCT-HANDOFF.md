@@ -2682,3 +2682,14 @@ own line, the wrap modes and five rejected strings verbatim.
 The Mindustry test now declares `mindustry` before the run. Until it did, the gate judged Mindustry's `[accent]` colour
 markup by the binding rule, which is a false-reject source on a game whose brackets are markup; the report records
 which meaning was used and whether it was declared or fell back.
+
+## 2026-12-06 - bracket meaning is configuration, not a code branch
+
+`engine-brackets.properties` under `app/src/main/resources` is now the one place a game's bracket meaning is declared,
+and the gate reads it: `binding`, `engine_markup` or `plain_text` per engine. Both lanes default to plain text, so an
+engine nobody listed is never judged by the binding rule, and `declareBracketSyntax` flags the fallback in the report
+(`bracketSyntaxUndeclared=`, `bracketSyntaxWarning=`). The Android resource lane declares `android` at its entry points
+through `ensureDefaultBracketSyntax`, so its binding rule is a declaration rather than a default.
+
+Why: Mindustry's `[accent]` colour markup was judged as an input binding until its test declared it, which would have
+rejected good Arabic and read as a translation defect. A new game now inherits a rule it can see and change in one file.
