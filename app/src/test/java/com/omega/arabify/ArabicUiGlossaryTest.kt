@@ -42,23 +42,51 @@ class ArabicUiGlossaryTest {
 
     @Test
     fun unattestedEntriesAreCandidatesAndDoNotOverrideTranslation() {
-        // Same Arabic, different English label: "Exit" was never attested on its own, so it stays a candidate.
-        assertNull(ArabicUiGlossary.translateExact("Exit"))
-        assertNull(ArabicUiGlossary.translateExact("New Game"))
-        assertNull(ArabicUiGlossary.translateExact("Cancel"))
-        // The difficulty labels are attested now (see reviewedKeys), so the example moved on again.
-        assertNull(ArabicUiGlossary.translateExact("Beginner"))
-        // "NG"/"NF" used to be the unattested example here. They were attested on 2026-12-06 (see the
-        // reviewedKeys comment in AndroidResourceLocalizer), so the example moved to another candidate.
-        assertNull(ArabicUiGlossary.translateExact("Settings"))
-        assertNull(ArabicUiGlossary.translateExact("About"))
+        // What is still a candidate after the 2026-12-06 pass, and why: two legitimate renderings for "more info"
+        // (مزيد من المعلومات / معلومات إضافية), two accepted spellings for the game's own name, and وضع/نمط for
+        // "mode" inside the two mode-editing labels.
+        assertNull(ArabicUiGlossary.translateExact("More info"))
+        assertNull(ArabicUiGlossary.translateExact("More information"))
+        assertNull(ArabicUiGlossary.translateExact("Minesweeper"))
+        assertNull(ArabicUiGlossary.translateExact("Add mode"))
+        assertNull(ArabicUiGlossary.translateExact("Edit mode"))
 
-        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("cancel"))
-        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("exit"))
+        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("minesweeper"))
+        assertTrue(ArabicUiGlossary.candidateTerms.containsKey("add mode"))
         assertEquals(
             ArabicUiGlossary.entries,
             ArabicUiGlossary.reviewedTerms.size + ArabicUiGlossary.candidateTerms.size,
         )
+    }
+
+    @Test
+    fun theStandardControlLabelsAnswer() {
+        // Words where the standard Arabic form is the one a player expects and there is no tone to argue about.
+        assertEquals("خروج", ArabicUiGlossary.translateExact("Exit"))
+        assertEquals("حول", ArabicUiGlossary.translateExact("About"))
+        assertEquals("استئناف", ArabicUiGlossary.translateExact("Resume"))
+        assertEquals("إيقاف مؤقت", ArabicUiGlossary.translateExact("Pause"))
+        assertEquals("لعبة جديدة", ArabicUiGlossary.translateExact("New Game"))
+        assertEquals("الإعدادات", ArabicUiGlossary.translateExact("Settings"))
+        assertEquals("متابعة", ArabicUiGlossary.translateExact("Continue"))
+        assertEquals("رجوع", ArabicUiGlossary.translateExact("Back"))
+        assertEquals("حفظ", ArabicUiGlossary.translateExact("Save"))
+        assertEquals("إضافة", ArabicUiGlossary.translateExact("Add"))
+        assertEquals("تعديل", ArabicUiGlossary.translateExact("Edit"))
+        assertEquals("حذف", ArabicUiGlossary.translateExact("Delete"))
+        assertEquals("إلغاء", ArabicUiGlossary.translateExact("Cancel"))
+        assertEquals("إغلاق", ArabicUiGlossary.translateExact("Close"))
+        assertEquals("فتح", ArabicUiGlossary.translateExact("Open"))
+        assertEquals("تطبيق", ArabicUiGlossary.translateExact("Apply"))
+        assertEquals("الوضع", ArabicUiGlossary.translateExact("Mode"))
+        assertEquals("الاسم", ArabicUiGlossary.translateExact("Name"))
+        assertEquals("العرض", ArabicUiGlossary.translateExact("Width"))
+        assertEquals("الارتفاع", ArabicUiGlossary.translateExact("Height"))
+        assertEquals("الألغام", ArabicUiGlossary.translateExact("Mines"))
+        assertEquals("مبتدئ", ArabicUiGlossary.translateExact("Beginner"))
+        assertEquals("خبير", ArabicUiGlossary.translateExact("Expert"))
+        assertEquals("وضع دون تخمين", ArabicUiGlossary.translateExact("No guess mode"))
+        assertEquals("وضع دون أعلام", ArabicUiGlossary.translateExact("No flag mode"))
     }
 
     @Test

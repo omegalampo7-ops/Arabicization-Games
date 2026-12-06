@@ -2582,3 +2582,13 @@ With the badges attested, the instrumented Minesweeper run got past them and fai
 The general point, recorded because it will come up again: a test that asserts an exact Arabic word produced by machine translation is testing the engine, not the pipeline. Wherever a label has a standard Arabic form - difficulty, menu items, buttons - it belongs in the reviewed set, and the test can then assert it deterministically.
 
 The instrumented test now logs the three difficulty values it read out of the translated `ar` block before asserting them, so the next failure of that kind names what the engine produced instead of leaving it to be guessed. The assertions are unchanged.
+
+## 2026-12-06: the standard control labels are attested, in one pass
+
+The UI glossary carried 46 entries and served 11 of them. The other 35 sat as candidates, which meant the offline engine chose the Arabic for buttons a player presses all day: Save, Delete, Cancel, Close, Open, Back, Settings, New Game, and the field labels on the mode editor.
+
+One pass, not one attestation per failing test. 29 entries joined the reviewed set: exit, about, resume, pause, new game, settings, continue, back, save, add, edit, delete, cancel, close, open, apply, mode, name, width, height, mines, beginner, intermediate, expert, support minesweeper, create anyway, use existing, no guess mode, no flag mode. The set now serves 41 of 46 entries. Each one is a word where the standard Arabic form is the one a player expects and there is no register choice to argue about.
+
+Five stay candidates, on purpose, and the comment above `reviewedKeys` says why for each: "more info" and "more information" have two legitimate renderings (مزيد من المعلومات / معلومات إضافية), "minesweeper" has two accepted spellings (كاسحة الألغام / كانسة الألغام) and choosing one is the owner's call, and "add mode"/"edit mode" would have to choose وضع or نمط for "mode" together.
+
+This is a product change, not test hygiene: those controls now ship in the standard Arabic a player recognises instead of whatever the engine produced for that string on that day.

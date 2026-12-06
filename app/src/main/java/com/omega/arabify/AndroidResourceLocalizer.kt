@@ -409,10 +409,26 @@ internal object ArabicUiGlossary {
     // standard Arabic form - سهل، متوسط، صعب - and leaving it to the engine is
     // how "Hard" came back as something other than صعب on the 2026-12-06 run.
     private val reviewedKeys = setOf(
-        "play", "quit", "credits", "mods", "join game", "options", "create",
-        "ng", "nf",
-        "easy", "medium", "hard",
+        // Menu and control labels whose standard Arabic form is the one a player expects and where there is no
+        // register choice to argue about.
+        "play", "quit", "credits", "mods", "join game", "options", "create", "exit", "about", "resume", "pause",
+        "new game", "settings", "continue", "back", "save", "add", "edit", "delete", "cancel", "close", "open",
+        "apply", "mode", "name", "width", "height", "mines",
+        // The compact mode badges and the difficulty labels, with the game's own strings and layout behind them.
+        "ng", "nf", "easy", "medium", "hard", "beginner", "intermediate", "expert",
+        // Mode and support lines that restate the badges above, so they have to agree with them.
+        "no guess mode", "no flag mode", "support minesweeper", "create anyway", "use existing",
     )
+
+    /**
+     * Entries deliberately left as candidates, each for a reason rather than for lack of attention:
+     * - "more info" / "more information": two legitimate renderings (مزيد من المعلومات / معلومات إضافية), a tone
+     *   choice, not a fact.
+     * - "minesweeper": the game's name has two accepted Arabic spellings (كاسحة الألغام / كانسة الألغام); picking
+     *   one for the player is the owner's call, not the pipeline's.
+     * - "add mode" / "edit mode": وضع and نمط are both current for "mode" in Arabic games, and the two would have
+     *   to be chosen together.
+     */
 
     val reviewedEntries: Int get() = reviewedKeys.size
     val entries: Int get() = exactTranslations.size
