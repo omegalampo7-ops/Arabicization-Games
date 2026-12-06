@@ -2580,3 +2580,5 @@ With the badges attested, the instrumented Minesweeper run got past them and fai
 `easy`, `medium` and `hard` now join the reviewed set: سهل، متوسط، صعب. Context: `prepare-minesweeper-fixture.sh` adds `difficulty_easy/medium/hard` to the game's own `strings.xml`, `HomeActivity` renders them as the mode card meta line, and the instrumented test reads them back out of the translated `ar` block. These are standard Arabic difficulty words, not the engine's to choose.
 
 The general point, recorded because it will come up again: a test that asserts an exact Arabic word produced by machine translation is testing the engine, not the pipeline. Wherever a label has a standard Arabic form - difficulty, menu items, buttons - it belongs in the reviewed set, and the test can then assert it deterministically.
+
+The instrumented test now logs the three difficulty values it read out of the translated `ar` block before asserting them, so the next failure of that kind names what the engine produced instead of leaving it to be guessed. The assertions are unchanged.
