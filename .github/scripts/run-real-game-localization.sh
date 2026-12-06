@@ -108,6 +108,14 @@ if [[ -s "$REPORT_FILE" ]]; then
     echo '```'
   } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
   echo "::notice::LOCALIZATION-COUNTS $(grep -E '^(translatedStrings|skippedStrings|skipReasons)=' "$REPORT_FILE" | tr '\n' ' ')"
+  # A zero has to be readable as "nothing to check" or as "checked and clean", and the report is the only place that
+  # can tell them apart: if no token class ever appears in skipReasons, the token gate was not exercised.
+  if grep -q 'token:' "$REPORT_FILE"; then
+    echo "TOKEN-GATE: the report carries token-class rejections."
+  else
+    echo "::warning::TOKEN-GATE-VACUOUS: no token class appeared in the report's skipReasons, so the token gate was not exercised on this run; a zero here is not evidence of clean output."
+    echo "TOKEN-GATE-VACUOUS: no token class in skipReasons; a zero is not evidence of clean output." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  fi
   cp "$REPORT_FILE" build/test-game/localized/arabify-report.txt 2>/dev/null || true
 fi
 

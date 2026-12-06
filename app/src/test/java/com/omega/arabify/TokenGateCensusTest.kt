@@ -1,5 +1,6 @@
 package com.omega.arabify
 
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -16,6 +17,17 @@ class TokenGateCensusTest {
         val brackets: TokenIntegrityGate.BracketSyntax,
     )
 
+    /** Real strings the repo holds that carry tokens: the resource fixture a game is localized from. */
+    private fun fixtureStrings(): List<String> {
+        val file = java.io.File("src/test/resources/arscfixture/res/values/strings.xml")
+        if (!file.isFile) return emptyList()
+        return Regex("<(?:string|item)[^>]*>([^<]+)</(?:string|item)>")
+            .findAll(file.readText())
+            .map { it.groupValues[1].trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+    }
+
     @Test
     fun censusOfTheStringsThisRepoHolds() {
         val rows = buildList {
@@ -25,6 +37,16 @@ class TokenGateCensusTest {
             MindustryGlossary.instance.terms.filter { it.ar.isNotBlank() }.forEach { term ->
                 add(Row("mindustry-glossary", term.en, term.ar, TokenIntegrityGate.BracketSyntax.ENGINE_MARKUP))
             }
+        }
+
+        // A zero is only worth reporting if there was something to check. Every class has to appear at least once
+        // across the corpus, or the census fails as vacuous instead of printing 0 and being read as clean.
+        val corpus = rows.flatMap { listOf(it.english, it.arabic) } + fixtureStrings() + SeedCorpus.strings
+        val uncovered = TokenIntegrityGate.TokenClass.entries.filter { cls ->
+            corpus.none { text -> TokenIntegrityGate.extract(text).any { it.cls == cls } }
+        }
+        if (uncovered.isNotEmpty()) {
+            fail("vacuous: nothing to check for " + uncovered.joinToString(", ") { "${it.id} (${it.label})" })
         }
 
         val rejected = rows.mapNotNull { row ->
