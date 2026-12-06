@@ -2816,3 +2816,15 @@ lane hands the translator the protected text (`[interact] Open the door` arrives
 marker), so a lookup on the whole string never matched. The test now translates the prose inside the protected text, and
 asserts four translated with exactly one refusal - the bare `[interact]` entry, which has no prose and is correctly
 refused as `no_arabic_output`. Asserting zero skips would have hidden the difference between that and a real rejection.
+
+## 2026-12-06 - A13: mixed digit storage is named, counted, and refused after the policy
+
+`ArabicStyleLint` has raised `B2_mixed_digits` as an ERROR since the style work landed, and nothing acted on it: the
+asset lane counted only the `B2_digits*` conversion codes, so a translator that returned «٣ من 5» was silently
+normalised and the mix never appeared in any report.
+
+A13 says a stored string carries one digit family, so `hasMixedDigitFamilies` is now the single test, used by the lint
+and by the lane. The lane counts a mixed input as `B2_mixed_digits_input` (the policy conversion then normalises the
+stored value, which is the right outcome) and refuses the string outright if it is still mixed after the policy
+(`digits:mixed_after_policy`) - that would be a converter defect, not a translator one. `DigitStorageTest` pins the
+detection, the lint's ERROR, both policies producing a uniform value, and the run-level count.

@@ -418,6 +418,11 @@ internal object AssetTextTransformer {
      // Compare against the text the gate handed over, not the pre-wrap restore: the isolates are not a style fix.
      if(styled!=tokens.text){repaired++;countRepair("style_fixed")}
      if(style.findings.any{it.code.startsWith("B2_digits")})countRepair("style_digits_converted")
+     // A13: the translator handed back a string with both digit families in it. The policy conversion above normalises
+     // the stored value, so this is counted rather than rejected - but a value that is still mixed after conversion is
+     // a converter defect and must not ship.
+     if(style.findings.any{it.code=="B2_mixed_digits"})countFlag("B2_mixed_digits_input")
+     if(ArabicStyleLint.hasMixedDigitFamilies(styled)){skipped++;countSkip("digits:mixed_after_policy");return value}
      // Gates that report rather than rewrite: their findings are counted so the report shows them.
      ArabicContentCoverage.check(value,styled).forEach{countFlag(it.code)}
      ArabicReviewWatchlists.check(value).forEach{countFlag(it.code)}

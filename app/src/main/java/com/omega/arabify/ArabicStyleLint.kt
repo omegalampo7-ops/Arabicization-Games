@@ -118,6 +118,14 @@ object ArabicStyleLint {
 
     private fun isTokenChar(c: Char): Boolean = c.isLetterOrDigit() && !isArabicLetter(c) || c in TOKEN_CHARS
 
+    /**
+     * A13's one hard rule about storage: a string carries one digit family or the other, never both. The policy then
+     * decides which family the stored value holds; a mix means something downstream concatenated two strings written
+     * under different policies, and the number it produces is ambiguous to a reader.
+     */
+    fun hasMixedDigitFamilies(text: String): Boolean =
+        text.any { isWesternDigit(it) } && text.any { isArabicIndicDigit(it) }
+
     fun lint(input: String, numerals: NumeralPolicy = NumeralPolicy.REPORT_ONLY): Result {
         val findings = mutableListOf<Finding>()
         var text = input
@@ -185,9 +193,7 @@ object ArabicStyleLint {
         }
 
         // B2: one digit family per string; a mix is the error the standard names.
-        val hasWestern = text.any { isWesternDigit(it) }
-        val hasArabicIndic = text.any { isArabicIndicDigit(it) }
-        if (hasWestern && hasArabicIndic) {
+        if (hasMixedDigitFamilies(text)) {
             findings += Finding("B2_mixed_digits", Severity.ERROR, "Western and Arabic-Indic digits in one string")
         }
         val digits = convertDigits(text, numerals)
