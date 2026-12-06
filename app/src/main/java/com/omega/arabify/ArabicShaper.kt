@@ -35,7 +35,7 @@ internal object ArabicShaper {
     val emittedCodepoints: Set<Int> =
         forms.values.flatMap { it.asIterable() }.toSet() +
             lamAlef.values.flatMap { listOf(it, it + 1) }.toSet() + 0xFE80
-    private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
+    private val placeholder = Regex("""__ARABIFY_TOKEN_[A-Za-z0-9_]+__|\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
     private val mirror = mapOf('(' to ')', ')' to '(', '[' to ']', ']' to '[', '<' to '>', '>' to '<', '«' to '»', '»' to '«')
 
     /**
