@@ -185,10 +185,20 @@ class DispatchPathInstrumentedTest {
             // Deterministic path, so the number is pinned rather than floored: the reviewed-only map yields exactly
             // one string for this fixture. A change here means the glossary or the gate changed, and that has to be
             // explained rather than absorbed by a looser bar.
+            // This fixture holds three entries and all three now translate: "New Game" and "Quit" from the reviewed
+            // glossary, and the plural "Hit one vehicle"/"Hit %# vehicles" through the placeholder repair path. The
+            // old pin of 1 was measured before this lane ran the token gate and the repair tiers, and it was stale:
+            // run 578 on cd9d12c already reported 3, before any of the gate work landed. The pin stays exact, and
+            // the assertion below is what keeps it honest: nothing may be silently dropped.
             assertEquals(
                 "gettext fixture count changed: translated=${poReport.stringsTranslated} " +
                     "skipped=${poReport.stringsSkipped} reasons=${poReport.skipReasons}",
-                1, poReport.stringsTranslated,
+                3, poReport.stringsTranslated,
+            )
+            assertEquals(
+                "every fixture entry must be accounted for: translated=${poReport.stringsTranslated} " +
+                    "skipped=${poReport.stringsSkipped}",
+                3, poReport.stringsTranslated + poReport.stringsSkipped,
             )
 
             val unsigned = output.outputApk
