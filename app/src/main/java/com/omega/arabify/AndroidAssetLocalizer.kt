@@ -45,7 +45,7 @@ internal object AssetTextTransformer {
  // glossary phrases never reach the MT engine.
  private val phraseTermBase by lazy { PhraseTermBase(ArabicUiGlossary.terms) }
 
- data class Result(val text:String,val translated:Int,val skipped:Int,val skipReasons:Map<String,Int> = emptyMap(),val repaired:Int = 0,val repairReasons:Map<String,Int> = emptyMap(),val fitWarnings:Int = 0,val fitWarningSamples:List<String> = emptyList(),val flagReasons:Map<String,Int> = emptyMap())
+ data class Result(val text:String,val translated:Int,val skipped:Int,val skipReasons:Map<String,Int> = emptyMap(),val repaired:Int = 0,val repairReasons:Map<String,Int> = emptyMap(),val fitWarnings:Int = 0,val fitWarningSamples:List<String> = emptyList(),val flagReasons:Map<String,Int> = emptyMap(),val wrapModes:Map<String,Int> = emptyMap(),val tokenRejectSamples:List<String> = emptyList())
 
  suspend fun transform(
   path:String,
@@ -201,6 +201,9 @@ internal object AssetTextTransformer {
  // The digit family is a game-level setting, not a rule inside the conversion. The product default is
  // Western (standard 1.8); a game that ships Arabic-Indic digits sets [numerals] for the whole run.
  var numerals:ArabicStyleLint.NumeralPolicy = ArabicStyleLint.PRODUCT_DEFAULT
+ /** Isolate wrapping for this lane, from the engine that draws the string. Android's text stack handles
+  *  isolates; a lane writing for an engine that does its own bidi, or for a pre-shaped path, turns them off. */
+ var tokenWrapMode:TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
 
  internal fun styleLintResult(text:String, policy:ArabicStyleLint.NumeralPolicy = numerals):ArabicStyleLint.Result =
   if(text.isBlank()) ArabicStyleLint.Result(text, emptyList()) else ArabicStyleLint.lint(text, policy)
@@ -245,6 +248,10 @@ internal object AssetTextTransformer {
   fun countRepair(reason:String){repairReasons[reason]=(repairReasons[reason] ?: 0)+1}
   val flagReasons=mutableMapOf<String,Int>()
   fun countFlag(reason:String){flagReasons[reason]=(flagReasons[reason] ?: 0)+1}
+  // Which wrapping each string was written in, so a wrong mode shows up in the report instead of on a screen.
+  val wrapModes=mutableMapOf<String,Int>()
+  fun countWrap(mode:TokenIntegrityGate.WrapMode){wrapModes[mode.id]=(wrapModes[mode.id] ?: 0)+1}
+  val tokenRejectSamples=mutableListOf<String>()
   // A package pre-shaped by an earlier tool arrives in presentation forms. Normalise before anything reads the
   // text: glossary matching, placeholder protection, the quality gate and the shaper all expect base letters,
   // and a shaper handed presentation forms distorts them a second time.
@@ -376,9 +383,21 @@ internal object AssetTextTransformer {
     if(!quality.accepted){skipped++;countSkip("quality_gate:"+quality.reason);gq?.recordSkip(quality.reason?:"?",value,result);value}
     else {
      val restored=PlaceholderProtector.restore(result,protected)
-     val style=styleLintResult(restored)
+     // A1 + A11: the tokens are a contract with the source line, so a string whose placeholders, tags, bindings,
+     // entities or escapes do not match is rejected here and the source stays in the game.
+     val tokens=TokenIntegrityGate.checkAndWrap(value,restored,tokenWrapMode)
+     countWrap(tokens.wrapMode)
+     if(!tokens.ok){
+      val failure=tokens.failures.first()
+      skipped++;countSkip("token:"+failure.code)
+      if(tokenRejectSamples.size<10)tokenRejectSamples+=TokenIntegrityGate.describe(currentKey,failure)
+      gq?.recordSkip("token:"+failure.code,value,result)
+      return value
+     }
+     val style=styleLintResult(tokens.text)
      val styled=style.text
-     if(styled!=restored){repaired++;countRepair("style_fixed")}
+     // Compare against the text the gate handed over, not the pre-wrap restore: the isolates are not a style fix.
+     if(styled!=tokens.text){repaired++;countRepair("style_fixed")}
      if(style.findings.any{it.code.startsWith("B2_digits")})countRepair("style_digits_converted")
      // Gates that report rather than rewrite: their findings are counted so the report shows them.
      ArabicContentCoverage.check(value,styled).forEach{countFlag(it.code)}
@@ -409,7 +428,7 @@ internal object AssetTextTransformer {
      root.startsWith("[") -> transformArray(JSONArray(root),::tx).toString(2)
      else -> body.also{skipped++;countSkip("unsupported_json_root")}
     }
-    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
+    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons,wrapModes,tokenRejectSamples)
    }catch(cancelled:CancellationException){throw cancelled}
    catch(_:Exception){Result(body,0,1,mapOf("unparseable" to 1))}
    "properties" -> {
@@ -428,11 +447,11 @@ internal object AssetTextTransformer {
       }
      }
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons,wrapModes,tokenRejectSamples)
    }
    "csv" -> {
     val output=transformCsv(body,::tx){skipped++;countSkip("csv_structure")}
-    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
+    Result(output,translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons,wrapModes,tokenRejectSamples)
    }
    "strings" -> {
     val pattern=Regex("^(\\s*\"(?:\\\\.|[^\"])*\"\\s*=\\s*\")(.*?)(\"\\s*;\\s*)$")
@@ -442,14 +461,14 @@ internal object AssetTextTransformer {
      if(match==null){if(line.trim().isNotEmpty()&&!line.trim().startsWith("//")){skipped++;countSkip("malformed_line")};output+=line}
      else output+=match.groupValues[1]+tx(match.groupValues[2])+match.groupValues[3]
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons,wrapModes,tokenRejectSamples)
    }
    "txt" -> {
     val output=mutableListOf<String>()
     for(line in body.split("\n")) {
      output+=if(line.isBlank()||line.trimStart().startsWith("#"))line else tx(line)
     }
-    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons)
+    Result(output.joinToString("\n"),translated,skipped,skipReasons,repaired,repairReasons,fitWarnings,fitWarningSamples,flagReasons,wrapModes,tokenRejectSamples)
    }
    else -> Result(body,0,1,mapOf("unsupported_extension" to 1))
   }

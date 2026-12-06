@@ -2614,3 +2614,20 @@ It is now a reviewed entry: فنجان قهوة سيساعدني حقا :) - the
 The proof that the game's name survives inside a sentence was riding on the alongside-install lane, which fails at the PackageInstaller step often enough that the proof never ran. That is the wrong vehicle for proving a translation.
 
 `sentence-proof` is now its own job in `android.yml`, `needs: build`, and shares nothing with that lane: it downloads the app and instrumentation APKs the build job already produced, builds the pinned game, installs all three, runs the one instrumentation test that writes the localized APK to Downloads, installs that APK directly with adb, switches the emulator to Arabic, launches the game, dumps the accessibility hierarchy and fails unless the game's name reads كانسة الألغام and «كسات» is absent. It also screenshots the screen into the artifact `arabify-sentence-proof`.
+
+## 2026-12-06: A1 and A11 as one gate, with a bug-seeded self-test
+
+A lost `%s` and a renamed `<color=#F2E6BD>` fail the same way: the string renders, and it renders wrong. Both are a broken contract with the source line, and neither can be repaired by guessing, so `TokenIntegrityGate` treats them as one gate over eight token classes - input bindings, markup tags, printf (numbered and not, `%%` included), braces and ICU groups, dollar and handlebars, HTML entities, escapes and real newlines - compared as multisets per class with the spelling intact.
+
+The rules that are not multiset equality: numbered and named tokens may reorder because Arabic swaps verb and object, un-numbered printf may not because its order is its meaning; tags must be balanced, nested, in the source's order, with no space moved inside one and no Arabic in one; Arabic-Indic digits inside a token are a rejection on their own. A failing string keeps the source and writes one report line with the key, the class and what was expected against what was found.
+
+Isolate wrapping runs only after the check passes, never around tags, escapes or newlines, and only on engine paths that want it. `WrapMode` records the decision per string - `isolated`, `skip:preshaping`, `skip:engine_native`, `skip:no_bidi` - so a run that wrote a string without isolates says so in its report instead of leaving it to be found on a screen. Android resources and assets are `isolated`; Ren'Py and Godot are `skip:engine_native` because they do their own bidi; Unity is `skip:preshaping`.
+
+Both Android lanes now run the same gate. The resource lane had no tag guard at all before this, so a moved or dropped rich-text tag in `resources.arsc` could ship; `finishArabicValue` is the single step both the pipeline and the tests call, and the value that gets checked is the value that gets written.
+
+Two defects the gate found in the existing pipeline, on its first run against real strings:
+
+- **`ArabicStyleLint` was corrupting HTML entities.** B1 rewrote the `;` that closes `&amp;` into an Arabic semicolon whenever Arabic followed it, so `&amp;` became `&amp؛` and the ampersand was lost. The lint now asks the gate where the tokens are and never rewrites punctuation inside one.
+- **The asset lane counts style repairs it never ships.** `transform` computes the B1/B3 rewrites into `styled`, reports `style_fixed`, and then returns `restored`. That is a false repair line in every report that had one; it is queued as its own fix rather than folded into this commit.
+
+`TokenIntegrityGateTest` is the D7 bug-seeded self-test: 8 good strings that must pass, 16 broken ones that must be rejected and named by class, and 4 wrapping cases. Per-class precision and recall are computed from the seeds and printed, so the gate's accuracy is a number rather than a claim; every class scores 1.0/1.0 on this seed set.

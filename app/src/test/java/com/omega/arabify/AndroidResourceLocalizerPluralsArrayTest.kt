@@ -77,14 +77,16 @@ class AndroidResourceLocalizerPluralsArrayTest {
                 val byKey = (0 until plurals.size()).associate { i ->
                     plurals.get(i).getNameId() to plurals.get(i).getValueAsString()
                 }
-                assertEquals("%d عملة", byKey[ArabicPluralBagKeys.ONE])
+                // A1 wrapping, per the standard: a value substituted into Arabic carries FSI..PDI so the
+                // neighbouring punctuation cannot attach to the wrong side of it.
+                assertEquals("\u2068%d\u2069 عملة", byKey[ArabicPluralBagKeys.ONE])
                 // Every non-one category reuses the plural translation: the
                 // documented no-fake-inflection policy.
                 for (key in listOf(
                     ArabicPluralBagKeys.ZERO, ArabicPluralBagKeys.TWO,
                     ArabicPluralBagKeys.FEW, ArabicPluralBagKeys.MANY, ArabicPluralBagKeys.OTHER
                 )) {
-                    assertEquals("%d عملات", byKey[key])
+                    assertEquals("\u2068%d\u2069 عملات", byKey[key])
                 }
 
                 val menu = arabicEntry(pkg, "array", "menu")

@@ -74,13 +74,35 @@ internal fun AndroidLocalizationReport.summaryReasonsLine(): String? {
     if (skipReasons.isEmpty()) return null
     val parts = skipReasons.entries
         .sortedByDescending { it.value }
-        .map { (reason, count) -> "${skipReasonLabels[reason] ?: reason}: $count" }
+        .map { (reason, count) -> "${skipReasonLabel(reason)}: $count" }
     return "أسباب ترك النصوص: " + parts.joinToString("، ")
+}
+
+/** A token reason reads as its class, not as a bare code, in the Arabic summary line. */
+private fun skipReasonLabel(reason: String): String =
+    if (reason.startsWith("token:")) "مخالفة رموز (" + reason.removePrefix("token:") + ")" else skipReasonLabels[reason] ?: reason
+
+internal data class FinishedArabicValue(val text: String? = null, val reason: String? = null)
+
+/**
+ * A1 and A11 on the resource lane: the value keeps the tags, placeholders, entities and escapes its source line
+ * carries, or it does not ship. The check runs on the text that would be written into resources.arsc, after the
+ * safe style rewrites, so the string a resource gets is the string that was checked. A moved `<b>` in a resource is
+ * a visible break: the tag either formats the wrong half of the line or takes the rest of the screen with it.
+ */
+internal fun finishArabicValue(source: String, restored: String): FinishedArabicValue {
+    val styled = ArabicStyleLint.lint(restored, AndroidResourceLocalizer.numerals).text
+    val check = TokenIntegrityGate.checkAndWrap(source, styled, AndroidResourceLocalizer.tokenWrapMode)
+    if (!check.ok) return FinishedArabicValue(null, "token:" + check.failures.first().code)
+    return FinishedArabicValue(check.text)
 }
 
 internal object AndroidResourceLocalizer {
    /** Game-level digit family. Western by default per the standard; a game overrides it for its run. */
    var numerals: ArabicStyleLint.NumeralPolicy = ArabicStyleLint.PRODUCT_DEFAULT
+   /** Isolate wrapping for this lane, from the engine that draws the string. Android resources are drawn by the
+    *  platform text stack, which handles isolates; a lane writing for a pre-shaped path turns them off. */
+   var tokenWrapMode: TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
  suspend fun localizeEnglishStrings(
   inputApk: File,
   outputApk: File,
@@ -207,8 +229,12 @@ internal object AndroidResourceLocalizer {
      }
      val quality = TranslationQualityGate.review(source, translatedText, protected.markers)
      if (quality.accepted) {
-      // Safe Layer B rewrites only; digits stay as the engine produced them.
-      restored = ArabicStyleLint.lint(PlaceholderProtector.restore(translatedText, protected), numerals).text
+      // Style rewrites, then A1/A11 on the value that would actually be written. A token mismatch keeps the source.
+      val finished = finishArabicValue(source, PlaceholderProtector.restore(translatedText, protected))
+      if (finished.reason != null) {
+       rejected = true
+       lastSkipReason = finished.reason!!
+      } else restored = finished.text
      } else {
       rejected = true
       lastSkipReason = quality.reason ?: "quality_gate"

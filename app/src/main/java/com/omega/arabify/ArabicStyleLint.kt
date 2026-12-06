@@ -136,10 +136,18 @@ object ArabicStyleLint {
         }
 
         // B1: the ASCII punctuation marks are defects when they sit between Arabic letters.
+        // A mark inside a token is part of that token, not punctuation: rewriting the `;` that closes `&amp;`
+        // turns an entity into text and the ampersand disappears from the screen. The token gate found this on
+        // the resource lane, so the lint asks it where the tokens are instead of deciding for itself.
+        val tokenSpans = TokenIntegrityGate.extract(text).map { it.start until it.start + it.text.length }
         val punctuation = StringBuilder(text.length)
         var replaced = 0
         for (i in text.indices) {
             val c = text[i]
+            if (tokenSpans.any { i in it }) {
+                punctuation.append(c)
+                continue
+            }
             val replacement = when (c) {
                 ',' -> ARABIC_COMMA
                 ';' -> ARABIC_SEMICOLON
