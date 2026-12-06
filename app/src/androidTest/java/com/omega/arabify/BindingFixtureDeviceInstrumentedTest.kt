@@ -99,11 +99,12 @@ class BindingFixtureDeviceInstrumentedTest {
                 translate = { source -> translate(source) },
             )
         }
-        // Four of the fixture's five strings are prose and must translate. The fifth is the bare binding `[interact]`
-        // on its own, which has no prose to translate: the lane refuses it as `no_arabic_output`, and that refusal is
-        // correct. Asserting zero skips would have hidden the difference between that and a real rejection.
-        assertEquals("the pipeline's translated set changed: ${report.skipReasons}", 4, report.translatedStrings)
-        assertEquals("an unexpected string was refused: ${report.skipReasons}", mapOf("no_arabic_output" to 1), report.skipReasons)
+        // All five of the fixture's resources are handled and none is refused. The fifth is the bare binding
+        // `[interact]` on its own: it carries no prose, so its value travels through unchanged with the token intact,
+        // and what proves it reached the game is the screen assertion below - the fixture's own swap finds the token
+        // and shows the icon, which it cannot do if the token was rewritten.
+        assertEquals("the pipeline's handled set changed: ${report.skipReasons}", 5, report.translatedStrings)
+        assertEquals("a fixture string was refused: ${report.skipReasons}", emptyMap<String, Int>(), report.skipReasons)
         ApkSigningService.signAndVerify(context, unsigned, arabic)
 
         runShell("pm uninstall $fixturePackage")
