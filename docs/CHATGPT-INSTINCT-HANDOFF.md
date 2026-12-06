@@ -2669,3 +2669,16 @@ one marker and come back in the wrong order. `MarkerPattern` is the single defin
 index), shared by recovery code and tests. New tests: every occurrence carries its own marker, two placeholders come
 back in their own slots after a translation that swaps them, and the same source protected twice yields different
 markers while a literal `__ARABIFY_TOKEN_0__` in the source survives untouched.
+
+## 2026-12-06 - the bundle lane publishes its token evidence
+
+The libGDX bundle lane (`LocaleSlotLocalizer` -> `AssetTextTransformer`) has run the token gate since A1, but nothing
+published what it rejected: the report carried `skipReasons` only, so a per-class count was unreadable and no rejected
+string could be inspected. `SlotReport` now carries the wrap modes, the declared bracket meaning and up to ten
+token-gate rejection lines, the Mindustry report writes `bracketSyntax=`, `bracketSyntaxUndeclared=`, `wrapModes=` and a
+`tokenRejectSamples:` section, and the workflow annotation prints `tokenRejectByClass`, `segmentedPlaceholders` on its
+own line, the wrap modes and five rejected strings verbatim.
+
+The Mindustry test now declares `mindustry` before the run. Until it did, the gate judged Mindustry's `[accent]` colour
+markup by the binding rule, which is a false-reject source on a game whose brackets are markup; the report records
+which meaning was used and whether it was declared or fell back.

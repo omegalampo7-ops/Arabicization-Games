@@ -156,6 +156,32 @@ except ValueError:
 labels = [l for l in lines[start:] if l.strip()][:20]
 encoded = "%0A".join(l.replace("%", "%25") for l in counts + ["---"] + labels)
 print(f"::notice::TRANSLATIONS%0A{encoded}")
+# Per-class token-gate rejections, five rejected strings verbatim, and the segmented-placeholder count on its own
+# line: a placeholder split across a segment is either a real translation break or a false reject, and the count
+# alone cannot say which, so the samples go out with it.
+def kv(prefix):
+    out = []
+    for l in lines:
+        if l.startswith(prefix):
+            for part in l[len(prefix):].split(","):
+                part = part.strip()
+                if part:
+                    out.append(part)
+    return out
+token = [c for c in kv("skipReasons=") if c.startswith("token:")]
+seg = [c for c in kv("repairReasons=") if c.startswith("segmented_placeholders:")]
+samples = []
+try:
+    start = lines.index("tokenRejectSamples:") + 1
+except ValueError:
+    start = len(lines)
+for l in lines[start:start + 5]:
+    if l.strip():
+        samples.append(l.strip()[:250].replace("%", "%25"))
+wraps = [l for l in lines if l.startswith(("bracketSyntax=", "bracketSyntaxUndeclared=", "wrapModes="))]
+body = ["tokenRejectByClass=" + (", ".join(token) if token else "none"),
+        "segmentedPlaceholders=" + (seg[0].split(":")[-1] if seg else "0")] + wraps + ["---"] + samples
+print("::notice::TOKEN-GATE%0A" + "%0A".join(body))
 # Quality review samples and the repeated-word diagnostic, one warning each (annotation cap is 10).
 def section(name):
     if name not in lines:

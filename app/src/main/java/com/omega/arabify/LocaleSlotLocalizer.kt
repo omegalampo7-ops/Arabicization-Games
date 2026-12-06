@@ -83,6 +83,12 @@ internal object LocaleSlotLocalizer {
         val unreadableArabic: String? = null,
         /** What the merge rested on: the game font's licence status and the authority it was merged under. */
         val fontLicenceStatus: String? = null,
+        /** How many strings each wrap mode produced, so a lane's isolate policy is visible in the report. */
+        val wrapModes: Map<String, Int> = emptyMap(),
+        /** What a bracket meant on this game, as declared for its engine. */
+        val bracketSyntax: String? = null,
+        /** Up to ten token-gate rejections, one line each, so a per-class count can be read against real strings. */
+        val tokenRejectSamples: List<String> = emptyList(),
     )
 
     private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
@@ -401,7 +407,13 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality, unreadableArabic, fontLicenceStatus)
+            return SlotReport(
+                base, slotPath, result.translated, result.skipped, outputApk, fontEntryName,
+                listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null },
+                result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings,
+                result.fitWarningSamples, quality, unreadableArabic, fontLicenceStatus,
+                result.wrapModes, AssetTextTransformer.bracketSyntax.id, result.tokenRejectSamples
+            )
         }
     }
 

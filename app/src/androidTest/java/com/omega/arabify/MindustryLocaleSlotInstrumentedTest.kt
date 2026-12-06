@@ -93,6 +93,10 @@ class MindustryLocaleSlotInstrumentedTest {
                 }
                 val quality = GameQuality(MindustryGlossary.instance)
                 val contentDiagnostic = mutableListOf<String>()
+                // Mindustry's brackets are its own colour and formatting markup, not input bindings. Declaring the
+                // engine keeps the token gate from judging its markup by the binding rule, and the report records
+                // which meaning was used.
+                AssetTextTransformer.declareBracketSyntax("mindustry")
                 val report = LocaleSlotLocalizer.addArabicLocaleSlotWithQuality(installedGameApk, unsigned, fonts, quality) { text ->
                     if (translator != null) {
                         if (text.isBlank()) {
@@ -273,6 +277,11 @@ class MindustryLocaleSlotInstrumentedTest {
                         "repairedStrings=${report.stringsRepaired}\n" +
                         "repairReasons=" + report.repairReasons.entries.sortedByDescending { it.value }
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
+                        "bracketSyntax=${report.bracketSyntax}\n" +
+                        "bracketSyntaxUndeclared=${AssetTextTransformer.bracketSyntaxUndeclared}\n" +
+                        "wrapModes=" + report.wrapModes.entries.sortedByDescending { it.value }
+                            .joinToString(", ") { (mode, count) -> "$mode:$count" } + "\n" +
+                        "tokenRejectSamples:\n" + report.tokenRejectSamples.joinToString("\n") + "\n" +
                         "fontReplaced=${report.fontReplaced}\n" +
                         "fontReason=${report.fontReason}\n" +
                         "qualitySummary=${quality.summary()}\n" +
