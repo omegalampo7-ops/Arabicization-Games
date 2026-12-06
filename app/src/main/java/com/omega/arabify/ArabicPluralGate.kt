@@ -53,6 +53,40 @@ internal object ArabicPluralGate {
         return findings
     }
 
+    /**
+     * How a ZERO slot was produced, so a run reports how many strings took each route instead of assuming one.
+     */
+    enum class ZeroRoute(val id: String) {
+        /** Zero governs the singular in Arabic: «٠ عنصر» reads right where «٠ عناصر» reads as a wrong count. */
+        FROM_SINGULAR("zero_from_singular"),
+
+        /** No distinct singular to take, and the plural is sound feminine («ات»): «لا توجد عناصر». */
+        NEGATION("zero_negation"),
+
+        /** Neither route fits this string, so the counted copy stays and the report counts it. */
+        COPIES_PLURAL("zero_copies_plural"),
+    }
+
+    /**
+     * The zero form and the route it took. Zero governs the singular in Arabic, so a distinct singular is used when
+     * the source has one. With no distinct singular, only a sound feminine plural is negated: «ات» is always
+     * non-human, so «لا توجد» is right for it. Human and broken plurals are deliberately not negated, because
+     * guessing their agreement would put wrong Arabic on screen, which is worse than a count that reads as a count.
+     */
+    fun zeroForm(singular: String?, plural: String?): Pair<String, ZeroRoute> {
+        val one = singular?.trim().orEmpty()
+        val many = plural?.trim().orEmpty()
+        if (one.isNotEmpty() && one != many) return one to ZeroRoute.FROM_SINGULAR
+        if (many.isNotEmpty() && many.substringBefore(' ').endsWith("ات") && isPlainPhrase(many)) {
+            return "لا توجد $many" to ZeroRoute.NEGATION
+        }
+        return many to ZeroRoute.COPIES_PLURAL
+    }
+
+    private fun isPlainPhrase(text: String): Boolean =
+        text.length <= 40 && text.first().isLetter() &&
+            text.none { it.isDigit() || it in "{}[]%" } && '\u2068' !in text
+
     /** True when the entry needs a morphological pass before it reads correctly at every count. */
     /** The six CLDR categories Arabic needs. A catalogue missing any of them falls back silently to other. */
     val REQUIRED_QUANTITIES = listOf("zero", "one", "two", "few", "many", "other")

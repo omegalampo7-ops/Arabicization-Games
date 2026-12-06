@@ -2749,3 +2749,25 @@ zero and two. Refusing those would leave the game with no string at all, so the 
 
 Not done yet on the gettext lane: `buildArPo` writes the six forms from `pickText` and only counts
 `pluralsNeedingMorphology`; its REJECT path is not wired, so a writer regression there would not be refused.
+
+## 2026-12-06 - A7: the zero form stops copying the plural
+
+The counted copy for zero was the one part of the plural limit that reads wrong to an Arabic speaker every time. Zero
+governs the singular in Arabic, so `ArabicPluralRules.pickTextWithRoute` now sends the ZERO slot through
+`ArabicPluralGate.zeroForm`, which picks a route and names it:
+
+- `zero_from_singular` - the source has a distinct singular, so zero takes it: «٠ عنصر», not «٠ عناصر».
+- `zero_negation` - no distinct singular, and the plural is sound feminine («ات», always non-human), so «لا توجد وحدات».
+- `zero_copies_plural` - neither route fits (human or broken plural, or a placeholder at the front), so the counted
+  copy stays.
+
+Human and broken plurals are deliberately not negated: their agreement cannot be known from one string, and guessing
+would put wrong Arabic on screen, which is worse than a count that reads as a count. TWO still takes the plural,
+because the dual needs morphology this app does not have.
+
+Every route is counted where the forms are written. The resource lane reports them in `zeroRoutes` and in its status
+line; the gettext lane folds them into `repairReasons`, so a Mindustry run shows how many strings took each route.
+
+A7's REJECT path is now wired on both lanes. `buildArPo` assembles and checks the six forms before writing a single
+line, and refuses an entry whose forms are incomplete (`plural_incomplete` in `skipReasons`) instead of counting it as
+written. That was the same defect class the resource lane had.

@@ -67,6 +67,34 @@ class ArabicPluralGateTest {
     }
 
     @Test
+    fun `zero takes the singular when the source has one`() {
+        // «٠ عناصر» reads as a wrong count to an Arabic speaker; zero governs the singular.
+        val (text, route) = ArabicPluralRules.pickTextWithRoute(ArabicPluralRules.Category.ZERO, "عملة واحدة", "عملات")
+        assertEquals("عملة واحدة", text)
+        assertEquals(ArabicPluralGate.ZeroRoute.FROM_SINGULAR, route)
+    }
+
+    @Test
+    fun `zero is negated only for a sound feminine plural with no distinct singular`() {
+        // «ات» is a sound feminine plural and always non-human, so «لا توجد» is right for it.
+        val (text, route) = ArabicPluralGate.zeroForm("وحدات", "وحدات")
+        assertEquals("لا توجد وحدات", text)
+        assertEquals(ArabicPluralGate.ZeroRoute.NEGATION, route)
+    }
+
+    @Test
+    fun `zero keeps the counted copy when neither route fits`() {
+        // A broken or human plural whose agreement we cannot know is not negated, and a placeholder at the front
+        // blocks the negation route outright: guessing would put wrong Arabic on screen.
+        val (broken, brokenRoute) = ArabicPluralGate.zeroForm("لاعبون", "لاعبون")
+        assertEquals("لاعبون", broken)
+        assertEquals(ArabicPluralGate.ZeroRoute.COPIES_PLURAL, brokenRoute)
+        val (token, tokenRoute) = ArabicPluralGate.zeroForm("%d وحدات", "%d وحدات")
+        assertEquals("%d وحدات", token)
+        assertEquals(ArabicPluralGate.ZeroRoute.COPIES_PLURAL, tokenRoute)
+    }
+
+    @Test
     fun aCatalogueMissingACategoryIsRejected() {
         assertEquals(listOf("two", "few"), ArabicPluralGate.missingQuantities(listOf("zero", "one", "many", "other")))
         assertTrue(ArabicPluralGate.missingQuantities(ArabicPluralGate.REQUIRED_QUANTITIES).isEmpty())

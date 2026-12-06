@@ -308,7 +308,9 @@ msgstr[1] ""
             val arPo = String(readEntry(output, "assets/po/ar.po")!!, Charsets.UTF_8)
             assertTrue(arPo.contains("msgid \"Quit\"\nmsgstr \"${ArabicShaper.toVisual("خروج")}\""))
             assertTrue(arPo.contains("msgid \"Collect %s\"\nmsgstr \"${ArabicShaper.toVisual("اجمع %s")}\""))
-            assertTrue(arPo.contains("msgid_plural \"Hit %# vehicles\"\nmsgstr[0] \"${ArabicShaper.toVisual("اضرب %# مركبات")}\""))
+            // msgstr[0] is the zero slot, and zero governs the singular: «اضرب مركبة واحدة». The plural wording sits
+            // in the 3..10 and 11..99 slots.
+            assertTrue(arPo.contains("msgid_plural \"Hit %# vehicles\"\nmsgstr[0] \"${ArabicShaper.toVisual("اضرب مركبة واحدة")}\""))
             assertFalse(arPo.contains("__ARABIFY_TOKEN_"))
             assertTrue("existing Arabic fonts still require pre-shaped output", arPo.any { it.code in 0xFE70..0xFEFF })
             assertTrue("no font merge is needed for the Amiri fixture", report.fontsMerged.isEmpty())

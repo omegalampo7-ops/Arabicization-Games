@@ -44,7 +44,9 @@ internal data class AndroidLocalizationReport(
   * A7's documented limit, counted: plural bags whose zero/two form is a copy of the plural. Reported, never blocking,
   * because refusing the bag would leave the game with no string at all.
   */
- val pluralMorphologyCopied: Int = 0
+ val pluralMorphologyCopied: Int = 0,
+ /** How many plural bags took each zero route (`zero_from_singular`, `zero_negation`, `zero_copies_plural`). */
+ val zeroRoutes: Map<String, Int> = emptyMap()
 )
 
 /**
@@ -56,6 +58,8 @@ internal fun AndroidLocalizationReport.summaryLine(): String {
     val parts = mutableListOf("${translatedStrings} نصًا من ${discoveredStrings}")
     if (existingArabicStrings > 0) parts += "$existingArabicStrings عربي أصلًا"
     if (skippedStrings > 0) parts += "$skippedStrings بقيت بلغتها الأصلية"
+    zeroRoutes["zero_from_singular"]?.let { parts += "$it صيغة صفر من المفرد" }
+    zeroRoutes["zero_negation"]?.let { parts += "$it صيغة صفر بالنفي" }
     if (pluralMorphologyCopied > 0) parts += "$pluralMorphologyCopied مجموعة جمع اتكتبت بصيغة الجمع للصفر والاثنين"
     return "اكتمل إنشاء الموارد العربية: " + parts.joinToString("، ")
 }
@@ -321,6 +325,8 @@ internal object AndroidResourceLocalizer {
    var bagItemsDone = 0
    // Bags whose zero/two form is a copy of the plural: the documented morphology limit, counted so the report says it.
    var copiedMorphologyBags = 0
+   // Which route each zero form took: from the singular, by negation, or the counted copy.
+   val zeroRoutes = LinkedHashMap<String, Int>()
    for (bag in bagSources) {
     currentCoroutineContext().ensureActive()
     val existing = packageBlock.getEntry(arabicConfig, bag.typeName, bag.name)
@@ -358,7 +364,9 @@ internal object AndroidResourceLocalizer {
      // it. The check is on the exact map that gets written, not on the pair it came from.
      val written = LinkedHashMap<ArabicPluralRules.Category, String>()
      for (category in ArabicPluralRules.Category.values()) {
-      written[category] = ArabicPluralRules.pickText(category, singular, plural)
+      val (text, route) = ArabicPluralRules.pickTextWithRoute(category, singular, plural)
+      written[category] = text
+      if (route != null) zeroRoutes[route.id] = (zeroRoutes[route.id] ?: 0) + 1
      }
      val pluralFindings = ArabicPluralGate.findings(written)
      val incomplete = pluralFindings.firstOrNull { it.severity == ArabicIntegrityGate.Severity.REJECT }
@@ -427,6 +435,7 @@ internal object AndroidResourceLocalizer {
     packageName, totalUnits, translated, existingArabic, skipped, unsignedApk, skipReasons.toMap(),
     reviewFindings = ArabicFileReview.findings(fileEntries, ArabicFileReview.reviewedTerms(MindustryGlossary.instance)),
     pluralMorphologyCopied = copiedMorphologyBags,
+    zeroRoutes = zeroRoutes.toMap(),
    )
   } finally {
    module.close()

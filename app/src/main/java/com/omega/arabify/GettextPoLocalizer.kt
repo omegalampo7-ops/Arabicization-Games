@@ -59,6 +59,10 @@ internal object GettextPoLocalizer {
         val missingGlyphs: List<Int> = emptyList(),
         /** Plural entries whose 0 or 2 wording is the same as the 3..10 wording: they need a morphological pass. */
         val pluralsNeedingMorphology: Int = 0,
+        /** How many plural entries took each zero route, so the choice is reported rather than assumed. */
+        val zeroRoutes: Map<String, Int> = emptyMap(),
+        /** Plural entries refused because the assembled forms were incomplete. Refused, not counted as written. */
+        val pluralsIncomplete: Int = 0,
     )
 
     internal class FontInjection(
@@ -222,6 +226,11 @@ internal object GettextPoLocalizer {
                 }
                 coroutineContext.ensureActive()
                 outputComplete = true
+                if (arPo.pluralsIncomplete > 0) {
+                    skipReasons["plural_incomplete"] = (skipReasons["plural_incomplete"] ?: 0) + arPo.pluralsIncomplete
+                    skipped += arPo.pluralsIncomplete
+                }
+                arPo.zeroRoutes.forEach { (route, count) -> repairReasons[route] = (repairReasons[route] ?: 0) + count }
                 return PoReport(
                     arPoPath, translated, skipped, outputApk, fontPlan.fontsMerged, fontPlan.reason,
                     skipReasons = skipReasons.toMap(), stringsRepaired = repaired, repairReasons = repairReasons.toMap(),
@@ -437,6 +446,8 @@ internal object GettextPoLocalizer {
         var missingStrings = 0
         var pluralsNeedingMorphology = 0
         val missingGlyphs = LinkedHashSet<Int>()
+        val zeroRoutes = LinkedHashMap<String, Int>()
+        var pluralsIncomplete = 0
         fun note(text: String) {
             if (coveredGlyphs == null) return
             val findings = ArabicIntegrityGate.glyphFindings(text, coveredGlyphs)
@@ -454,31 +465,45 @@ internal object GettextPoLocalizer {
         out.append("\"Language: ar\\n\"\n")
         out.append("\"Plural-Forms: ").append(ARABIC_PLURALS.replace("\"", "\\\"")).append("\\n\"\n")
         for ((entry, texts) in entries) {
+            val (singular, plural) = texts
+            // The six forms are assembled and checked before a single line is written, so a writer regression is
+            // refused here rather than counted. A blank category would fall back to `other` at runtime.
+            var pluralForms: LinkedHashMap<ArabicPluralRules.Category, String>? = null
+            if (entry.msgidPlural != null) {
+                val one = shape(singular ?: entry.msgid)
+                val many = shape(plural ?: singular ?: entry.msgidPlural)
+                val written = LinkedHashMap<ArabicPluralRules.Category, String>()
+                for (category in ArabicPluralRules.Category.entries) {
+                    val (text, route) = ArabicPluralRules.pickTextWithRoute(category, one, many)
+                    written[category] = text
+                    if (route != null) zeroRoutes[route.id] = (zeroRoutes[route.id] ?: 0) + 1
+                }
+                val findings = ArabicPluralGate.findings(written)
+                if (findings.any { it.severity == ArabicIntegrityGate.Severity.REJECT }) {
+                    pluralsIncomplete++
+                    continue
+                }
+                if (findings.any { it.severity == ArabicIntegrityGate.Severity.FLAG }) pluralsNeedingMorphology++
+                pluralForms = written
+            }
             out.append("\n")
             for (comment in entry.comments) out.append(comment).append("\n")
             if (entry.msgctxt != null) out.append("msgctxt ").append(quote(entry.msgctxt)).append("\n")
             out.append("msgid ").append(quote(entry.msgid)).append("\n")
-            val (singular, plural) = texts
-            if (entry.msgidPlural != null) {
+            val forms = pluralForms
+            if (entry.msgidPlural != null && forms != null) {
                 out.append("msgid_plural ").append(quote(entry.msgidPlural)).append("\n")
-                val one = shape(singular ?: entry.msgid)
-                val many = shape(plural ?: singular ?: entry.msgidPlural)
-                // CLDR category order via ArabicPluralRules; without noun
-                // inflection only ONE takes the singular - ZERO/TWO would need
-                // "لا + اسم" / dual morphology, a documented limit.
-                val written = LinkedHashMap<ArabicPluralRules.Category, String>()
-                for (category in ArabicPluralRules.Category.entries) {
-                    val i = ArabicPluralRules.gettextIndex(category)
-                    val text = ArabicPluralRules.pickText(category, one, many)
-                    written[category] = text
-                    out.append("msgstr[").append(i).append("] ").append(quote(text)).append("\n")
+                for ((category, text) in forms) {
+                    out.append("msgstr[").append(ArabicPluralRules.gettextIndex(category)).append("] ")
+                        .append(quote(text)).append("\n")
                 }
-                if (ArabicPluralGate.needsMorphology(written)) pluralsNeedingMorphology++
             } else {
                 out.append("msgstr ").append(quote(shape(singular ?: entry.msgid))).append("\n")
             }
         }
-        return ArPoResult(out.toString(), missingStrings, missingGlyphs.sorted(), pluralsNeedingMorphology)
+        return ArPoResult(
+            out.toString(), missingStrings, missingGlyphs.sorted(), pluralsNeedingMorphology, zeroRoutes.toMap(), pluralsIncomplete,
+        )
     }
 
     private fun quote(text: String): String = "\"" + text

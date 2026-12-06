@@ -54,7 +54,8 @@ class AndroidResourceLocalizerPluralsArrayTest {
         val forms = ArabicPluralRules.Category.values().associateWith { ArabicPluralRules.pickText(it, "عملة", "عملات") }
         assertEquals(ArabicPluralGate.REQUIRED_QUANTITIES.size, forms.size)
         val findings = ArabicPluralGate.findings(forms)
-        assertTrue("the gate must see the zero/two copies", findings.any { it.check == "plural_zero_copies_few" })
+        // Zero no longer copies the plural (it takes the singular), so the copy the gate sees is the dual's.
+        assertTrue("the gate must see the dual copy", findings.any { it.check == "plural_two_copies_few" })
         assertTrue(findings.none { it.severity == ArabicIntegrityGate.Severity.REJECT })
         val broken = forms.toMutableMap()
         broken.remove(ArabicPluralRules.Category.MANY)
@@ -104,7 +105,11 @@ class AndroidResourceLocalizerPluralsArrayTest {
                     ArabicPluralBagKeys.ZERO, ArabicPluralBagKeys.TWO,
                     ArabicPluralBagKeys.FEW, ArabicPluralBagKeys.MANY, ArabicPluralBagKeys.OTHER
                 )) {
-                    assertEquals("\u2068%d\u2069 عملات", byKey[key])
+                    // Zero takes the singular now: «٠ عملة» instead of «٠ عملات». The rest still take the plural.
+                    assertEquals(
+                        if (key == ArabicPluralBagKeys.ZERO) "\u2068%d\u2069 عملة" else "\u2068%d\u2069 عملات",
+                        byKey[key],
+                    )
                 }
 
                 val menu = arabicEntry(pkg, "array", "menu")

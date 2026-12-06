@@ -50,7 +50,21 @@ internal object ArabicPluralRules {
      * forms - flagged in the report as a known limit, never silently faked.
      */
     fun pickText(category: Category, singular: String, plural: String): String =
-        if (category == Category.ONE) singular else plural
+        pickTextWithRoute(category, singular, plural).first
+
+    /**
+     * The same pick, plus which route the ZERO slot took. Zero is the one category where the plural is the wrong
+     * answer in Arabic; TWO is left alone, because the dual needs morphology this app does not have.
+     */
+    fun pickTextWithRoute(
+        category: Category,
+        singular: String,
+        plural: String,
+    ): Pair<String, ArabicPluralGate.ZeroRoute?> = when (category) {
+        Category.ONE -> singular to null
+        Category.ZERO -> ArabicPluralGate.zeroForm(singular, plural)
+        else -> plural to null
+    }
 }
 
 /**
