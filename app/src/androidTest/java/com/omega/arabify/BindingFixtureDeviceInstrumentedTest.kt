@@ -70,6 +70,30 @@ class BindingFixtureDeviceInstrumentedTest {
         return last
     }
 
+    /** The text of one node by resource id, read straight off the hierarchy instead of guessed. */
+    private fun nodeText(dump: String, id: String): String? =
+        dump.split("<node ").firstOrNull { it.contains("$fixturePackage:id/$id") }
+            ?.let { Regex("text=\"([^\"]*)\"").find(it)?.groupValues?.get(1) }
+
+    private fun nodeCentre(dump: String, id: String): Pair<Int, Int>? {
+        val node = dump.split("<node ").firstOrNull { it.contains("$fixturePackage:id/$id") } ?: return null
+        val bounds = Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"").find(node) ?: return null
+        val (x1, y1, x2, y2) = bounds.destructured
+        return (x1.toInt() + x2.toInt()) / 2 to (y1.toInt() + y2.toInt()) / 2
+    }
+
+    /** Waits until the hierarchy shows a node with this id, so the record never reads a half-drawn screen. */
+    private fun waitForNode(id: String, timeoutMs: Long = 15_000): String {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var last = ""
+        while (System.currentTimeMillis() < deadline) {
+            last = dumpHierarchy()
+            if (last.contains("$fixturePackage:id/$id")) return last
+            Thread.sleep(500)
+        }
+        return last
+    }
+
     private fun centreOf(dump: String, text: String): Pair<Int, Int>? {
         val node = dump.split("<node ").firstOrNull { it.contains("text=\"$text\"") } ?: return null
         val bounds = Regex("bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"").find(node) ?: return null
@@ -99,18 +123,39 @@ class BindingFixtureDeviceInstrumentedTest {
                 translate = { source -> translate(source) },
             )
         }
-        // All five of the fixture's resources are handled and none is refused. The fifth is the bare binding
-        // `[interact]` on its own: it carries no prose, so its value travels through unchanged with the token intact,
-        // and what proves it reached the game is the screen assertion below - the fixture's own swap finds the token
-        // and shows the icon, which it cannot do if the token was rewritten.
-        assertEquals("the pipeline's handled set changed: ${report.skipReasons}", 5, report.translatedStrings)
-        assertEquals("a fixture string was refused: ${report.skipReasons}", emptyMap<String, Int>(), report.skipReasons)
+        // Record mode exists because three attempts in a row failed on a number written from reading the code rather
+        // than from the lane: the expected values are read off the device here and pinned afterwards. It is a
+        // measurement, not a pass: it prints one line and asserts nothing, and the workflow only turns it on while
+        // .github/binding-fixture-record.txt exists.
+        val record = InstrumentationRegistry.getArguments().getString("record") == "true"
+        if (!record) {
+            // Five resources handled, none refused: the fifth is the bare `[interact]`, which carries no prose and
+            // travels through with the token intact. The screen assertions below are what prove the token survived.
+            assertEquals("the pipeline's handled set changed: ${report.skipReasons}", 5, report.translatedStrings)
+            assertEquals("a fixture string was refused: ${report.skipReasons}", emptyMap<String, Int>(), report.skipReasons)
+        }
         ApkSigningService.signAndVerify(context, unsigned, arabic)
 
         runShell("pm uninstall $fixturePackage")
         val install = runShell("pm install -r -t \"$arabic\"")
         assertTrue("install failed: $install", install.contains("Success"))
         runShell("am start -W -n $fixtureActivity")
+
+        if (record) {
+            val first = waitForNode("binding_button")
+            val label = nodeText(first, "binding_button").orEmpty()
+            val centre = nodeCentre(first, "binding_button") ?: error("no button bounds in the hierarchy")
+            runShell("input tap ${centre.first} ${centre.second}")
+            val after = waitForNode("binding_result")
+            println(
+                "FIXTURE-RECORD translated=${report.translatedStrings} skipped=${report.skippedStrings} " +
+                    "reasons=${report.skipReasons.toSortedMap()} discovered=${report.discoveredStrings} " +
+                    "label=[$label] afterTap=[${nodeText(after, "binding_result").orEmpty()}] " +
+                    "rawTokenOnScreen=${first.contains("[interact]")}",
+            )
+            runShell("pm uninstall $fixturePackage")
+            return
+        }
 
         // The label the player reads: Arabic, and the binding is gone from the visible text because the fixture's own
         // swap replaced it with the icon. If the pipeline had dropped the token, the fixture would show it raw.

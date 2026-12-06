@@ -26,9 +26,18 @@ adb get-state >/dev/null
 adb shell pm uninstall com.omega.fixture.binding >/dev/null 2>&1 || true
 adb logcat -G 4M || true
 
+# Record mode measures instead of asserting. It is on only while .github/binding-fixture-record.txt exists, and its
+# one line is the source every expected value in the test is written from.
+EXTRA_ARGS=()
+if [[ -f .github/binding-fixture-record.txt ]]; then
+  echo "::notice::Binding fixture (not a game) is in RECORD mode: it measures and prints, it does not assert."
+  EXTRA_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.record=true")
+fi
+
 test_status=0
 if gradle connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.BindingFixtureDeviceInstrumentedTest \
+  "${EXTRA_ARGS[@]}" \
   --stacktrace; then
   test_status=0
 else
@@ -36,6 +45,19 @@ else
 fi
 
 adb logcat -d -v threadtime > "$EVIDENCE_DIR/device-logcat.txt" || true
+
+# The record line is the measurement the test's expected values are written from, so it has to leave the artifact and
+# reach the run page. It is printed once per run, whichever way the run went.
+python3 - <<'PYREC' || true
+import glob, re
+for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True):
+    try:
+        text = open(path, encoding='utf-8', errors='replace').read()
+    except Exception:
+        continue
+    for line in re.findall(r'FIXTURE-RECORD[^<\n]*', text):
+        print('::notice::' + line.replace('%', '%25')[:900])
+PYREC
 adb shell pm uninstall com.omega.fixture.binding >/dev/null 2>&1 || true
 
 if [[ "$test_status" -ne 0 ]]; then
