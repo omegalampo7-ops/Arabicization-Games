@@ -180,7 +180,9 @@ class TokenIntegrityGateTest {
     @Test
     fun theResourceLaneWrapsInItsOwnMode() {
         assertEquals(TokenIntegrityGate.WrapMode.ISOLATED, AndroidResourceLocalizer.tokenWrapMode)
-        assertEquals(TokenIntegrityGate.WrapMode.ISOLATED, AssetTextTransformer.tokenWrapMode)
+        // The asset lane writes text an engine draws itself and pre-shapes, so it writes no isolates by default;
+        // an isolate there is a box on screen. The resource lane keeps them, because Android views render them.
+        assertEquals(TokenIntegrityGate.WrapMode.SKIP_PRESHAPING, AssetTextTransformer.tokenWrapMode)
         val written = finishArabicValue("You have %d coins", "لديك %d عملة")
         assertTrue(written.text!!, written.text!!.contains("\u2068%d\u2069"))
     }

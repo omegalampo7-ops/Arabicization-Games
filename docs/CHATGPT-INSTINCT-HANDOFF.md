@@ -2639,3 +2639,12 @@ Two defects the gate found in the existing pipeline, on its first run against re
 So the meaning is declared per engine path, in `TokenIntegrityGate.BracketSyntax`: `BINDING`, `ENGINE_MARKUP`, or `PLAIN_TEXT`. Mindustry declares markup; Ren'Py, libGDX, Java and Android declare a binding; Godot, Unity and Unreal declare plain text. An engine that declares nothing gets plain text and a `bracket_syntax_undeclared` flag in the run report, because guessing in either direction is worse than recording that the path is unknown. `declareBracketSyntax(engineName)` is how a run sets it.
 
 Two rules follow from the declaration. Bracket markup is self-contained, so it never enters the tag nesting stack, and it is never wrapped. And an isolate that lands around declared markup now fails the gate with `b_markup_isolated` instead of being quietly written - so the next engine with an undeclared or misdeclared bracket syntax cannot reach a screen without someone seeing it in the report.
+
+## 2026-12-06: the text that ships is the text the report counted
+
+`transform` computed the Layer B rewrites into `styled`, counted `style_fixed` when they changed anything, and then returned the pre-lint `restored`. Every report with a style repair in it claimed a fix the game never received, which makes every other number in that report worth less than it looks.
+
+The lane now returns the styled text. Two consequences, both deliberate:
+
+- The asset lane writes no isolates by default (`SKIP_PRESHAPING`). It targets engines that draw the text themselves and pre-shape Arabic through `ArabicShaper`, and an isolate there is a box on screen. The resource lane keeps `ISOLATED`, because Android views render them. A game whose engine does its own bidi declares `ISOLATED` before the run.
+- The isolate that appears around a placeholder still comes from `PlaceholderProtector`, which has always isolated the values it puts back. That behaviour is unchanged; what changed is that the text with it in it is the text that ships.

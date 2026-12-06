@@ -203,7 +203,10 @@ internal object AssetTextTransformer {
  var numerals:ArabicStyleLint.NumeralPolicy = ArabicStyleLint.PRODUCT_DEFAULT
  /** Isolate wrapping for this lane, from the engine that draws the string. Android's text stack handles
   *  isolates; a lane writing for an engine that does its own bidi, or for a pre-shaped path, turns them off. */
- var tokenWrapMode:TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.ISOLATED
+ /** The asset lane writes text an engine draws itself, and the engines it targets pre-shape Arabic through
+  *  [ArabicShaper]; an isolate there is a box on screen. So the lane writes no isolates unless the game declares
+  *  that its engine does its own bidi. The resource lane keeps isolates, because Android views render them. */
+ var tokenWrapMode:TokenIntegrityGate.WrapMode = TokenIntegrityGate.WrapMode.SKIP_PRESHAPING
  /** What a bracket means on the game this run localizes. The Android lane declares a binding, because a game's
   *  bracketed input binding is the documented A10 case; a game whose brackets are its own markup declares that. */
  var bracketSyntax:TokenIntegrityGate.BracketSyntax = TokenIntegrityGate.BracketSyntax.BINDING
@@ -426,7 +429,9 @@ internal object AssetTextTransformer {
       translated++;countFit(value,styled)
       gq?.record(if(effectiveTerms!=null&&termsRestored==effectiveTerms.expected)GameQuality.Provenance.MT_TERMS else GameQuality.Provenance.MT,value,styled)
       if(context==StringContext.LORE)gq?.flagCounts?.merge("lore_needs_human_review",1,Int::plus)
-      restored
+      // The style rewrites and the isolates were counted and reported, so this is the text that ships. Returning
+      // the pre-lint restore claimed a repair the game never received.
+      styled
      }
     }
    }catch(cancelled:CancellationException){throw cancelled}
