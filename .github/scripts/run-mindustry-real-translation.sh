@@ -371,6 +371,12 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 # Custom game map list: left column, second tile row.
 tour_step custom-game-maps 8 411 1105
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+# Mods screen: left column, fourth tile row of the same pixel_5 menu grid as the
+# settings tile, so the English and Arabic frames are the same screen in the
+# same place.
+tour_step mods 8 405 1565
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0
