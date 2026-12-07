@@ -6,7 +6,7 @@ package com.omega.arabify
  */
 internal object TranslationReview {
     private val arabicLetter = Regex("[\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF]")
-    private val protectedSyntax = Regex("%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|__ARABIFY_[A-Za-z0-9_]*__|\\\\[nt]")
+    private val protectedSyntax = Regex("%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|__ARABIFY_[A-Za-z0-9_]*__|\\\\[nt]|:[a-zA-Z][a-zA-Z0-9_-]{1,24}:")
     private val latinWord = Regex("[A-Za-z]{3,}")
     private val punctuation = Regex("[\\p{P}\\p{S}\\s]+")
 
