@@ -1,0 +1,203 @@
+gamePackage=io.anuke.mindustry
+translationMode=real
+slotEntry=assets/bundles/bundle_ar.properties
+translatedStrings=3399
+skippedStrings=102
+skipReasons=source_language:not_english:26, not_translatable:22, quality_gate:placeholder_lost:14, digits:mixed_after_converter:11, token:g_missing:10, quality_gate:no_arabic_output:6, malformed_line:5, token:b_tag_nesting:4, token:c_missing:4
+repairedStrings=571
+repairReasons=segmented_placeholders:502, style_fixed:69, style_digits_converted:69, phrase_term_base:8
+bracketSyntax=engine_markup
+bracketSyntaxUndeclared=false
+bracketSyntaxWarning=null
+wrapModes=skip:preshaping:3389
+tokenRejectSamples:
+token|key=none|class=b markup tag|code=b_tag_nesting|expected=<none>|found=-
+token|key=mods.initfailed|class=g escape|code=g_missing|expected=\u26A0 \n \n|found=\n \n
+token|key=mod.warning|class=g escape|code=g_missing|expected=\u26a0 \n \n|found=\n \n
+token|key=research.progress|class=c printf|code=c_missing|expected=% c|found=-
+token|key=empty|class=b markup tag|code=b_tag_nesting|expected=<empty>|found=-
+token|key=editor.worldprocessors.none|class=g escape|code=g_missing|expected=\n \ue813|found=\n
+token|key=waves.spawn.all|class=b markup tag|code=b_tag_nesting|expected=<all>|found=-
+token|key=objective.nuclearlaunch|class=g escape|code=g_missing|expected=\u26A0|found=-
+token|key=announce.nuclearstrike|class=g escape|code=g_missing|expected=\u26A0 \u26A0 \n|found=\n
+token|key=campaign.playtime|class=g escape|code=g_missing|expected=\uF129|found=-
+fontReplaced=assets/fonts/font.woff
+fontReason=تم دمج الحروف العربية من Noto Naskh Arabic داخل خط الأيقونات 'fontello' مع الحفاظ على كل أيقوناته (397 رمزاً عربياً، 407 شكلاً). Game font 'fontello' maps to role ui and style sans_modern (weight 400). Chose Noto Naskh Arabic (OFL-1.1, weight 400): no verified catalog font of that style for this role, score 40.
+qualitySummary=game=mindustry glossaryNativeReviewed=false strings=3399 glossaryOnly=39(١٫١%) mtWithGlossaryTerms=0(٠٫٠%) mtOnly=3360(٩٨٫٩%) flagged=176(٥٫٢%) breakdown={glossary_exact=31, game_glossary_exact=0, phrase_terms=8, game_override=0, mt_with_glossary_terms=0, mt=3360} flags={leftover_english=128, lore_needs_human_review=2, mixed_direction=75, repeated_adjacent_token=32, untranslated=3} contexts={BUTTON_VERB=93, LORE=2, SENTENCE=1222, UI_LABEL=2131} uiGlossaryEntries=47 uiGlossaryReviewed=47
+qualitySamples:
+leftover_english :: itch.io page with PC downloads -> صفحة ITCH.IO مع تنزيلات الكمبيوتر
+leftover_english :: F-Droid listing -> قائمة F Droid
+leftover_english+mixed_direction :: Failed to open link!\nThe URL has been copied to y -> فشل في فتح الرابط!\nتم نسخ عنوان URL إلى الحافظة الخاصة بك.
+leftover_english+mixed_direction :: Failed to take screenshot. Your device likely does -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+mixed_direction :: {0}x{1}, {2} blocks -> {0}x{1}، {2} كتل
+leftover_english+mixed_direction :: Requires game version: [accent]{0}[]\nYour game is -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أح
+leftover_english :: This mod is incompatible with the latest version o -> هذا الدش غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإض
+leftover_english :: Import Mod -> استيراد mod
+leftover_english :: Before publishing this mod in the workshop, you mu -> قبل نشر هذه وزارة الدفاع في ورشة العمل، يجب عليك إضافة معاينة الصورة.\
+leftover_english+mixed_direction :: The [accent]host[] button hosts a server on the sp -> ال [accent]مضيف[] زر يستضيف خادم على المنفذ المحدد.\nأي شخص على نفسه [
+leftover_english+mixed_direction :: Here, you can enter a [accent]server IP[] to conne -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة ا
+leftover_english :: Discovering LAN games -> اكتشاف ألعاب LAN
+flagSamplesLeftover:
+-:itch.io page with PC downloads -> صفحة ITCH.IO مع تنزيلات الكمبيوتر
+-:F-Droid listing -> قائمة F Droid
+-:Failed to open link!\nThe URL has been copied to your clipbo -> فشل في فتح الرابط!\nتم نسخ عنوان URL إلى الحافظة الخاصة بك.
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+-:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+-:This mod is incompatible with the latest version of the game -> هذا الدش غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإضافة [accen
+-:Import Mod -> استيراد mod
+-:Before publishing this mod in the workshop, you must add an  -> قبل نشر هذه وزارة الدفاع في ورشة العمل، يجب عليك إضافة معاينة الصورة.\nضع صورة ا
+-:The [accent]host[] button hosts a server on the specified po -> ال [accent]مضيف[] زر يستضيف خادم على المنفذ المحدد.\nأي شخص على نفسه [lightgray]
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+-:Discovering LAN games -> اكتشاف ألعاب LAN
+-:Timed out while receiving UDP snapshots.\nThis may be caused -> انتهت مهلة أثناء تلقي لقطات UDP.\nقد يكون سبب هذا شبكة أو اتصال غير مستقر.
+-:Are you sure you want to publish this map?\n\n[lightgray]Mak -> هل أنت متأكد أنك تريد نشر هذه الخريطة؟\n\n[lightgray]تأكد من أنك توافق على ورشة 
+-:Are you sure you want to publish this?\n\n[lightgray]Make su -> هل أنت متأكد أنك تريد نشر هذا؟\n\n[lightgray]تأكد من أنك توافق على ورشة عمل EULA
+-:Export Asset Zip -> تصدير aspet zip
+-:Audio file could not be loaded.\nEnsure that it is a valid O -> لا يمكن تحميل ملف الصوت.\nتأكد من أنه ملف OGG أو ملف MP3 صالح.
+-:No valid PNG files found in zip archive. -> لا توجد ملفات PNG صالحة موجودة في أرشيف البريدي.
+-:[accent]Uses Environment Atlas: [lightgray]{0} -> [accent]يستخدم البيئة ATLAS: [lightgray]{0}
+-:Here, you can add locale bundles for specific languages to y -> هنا، يمكنك إضافة حزم اللغة لغات محددة إلى خريطتك. في حزم اللغة المحلية، كل خاصية
+-:Banned Units As Whitelist -> وحدات محظورة مثل whitelist
+-:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+-:Mycelial Bastion -> معقل mycelial
+-:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+-:Water has accumulated in this crater, relic of the old wars. -> لقد تراكمت المياه في هذه الحفرة، بقايا الحروب القديمة. استعادة المنطقة. جمع الرم
+-:[gray][optional objective][]\nRich in oil reserves, this sec -> [gray][optional objective][]\nغني باحتياطيات النفط، يحتوي هذا القطاع على جماهير 
+-:This sector contains varied terrain and will require a varie -> يحتوي هذا القطاع على تضاريس متنوعة وسيتطلب مجموعة متنوعة من الوحدات للهجوم بفعال
+-:This sector has an abundance of arkycite, but has limited ve -> هذا القطاع لديه وفرة من Arkycite، ولكن لديه فتحات محدودة.\nبناء [accent]غرف الاح
+-:[scarlet]WARNING![]\nThis will clear all data, including sav -> [scarlet]تحذير![]\nسيقوم ذلك بمسح جميع البيانات، بما في ذلك المحفز والخرائط والا
+-:Throughput is often not linear and tied to FPS/TPS. -> غالبا ما لا يكون الإنتاجية خطيا وربطا إلى FPS / TPS.
+-:Affected by overdrive. Throughput can be increased by placin -> تتأثر overdrive. يمكن زيادة الإنتاجية عن طريق وضع غير ملفات غير منفذة.
+flagSamplesMixed:
+-:Failed to open link!\nThe URL has been copied to your clipbo -> فشل في فتح الرابط!\nتم نسخ عنوان URL إلى الحافظة الخاصة بك.
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+-:{0}x{1}, {2} blocks -> {0}x{1}، {2} كتل
+-:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+-:The [accent]host[] button hosts a server on the specified po -> ال [accent]مضيف[] زر يستضيف خادم على المنفذ المحدد.\nأي شخص على نفسه [lightgray]
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+-:Are you sure you want to publish this map?\n\n[lightgray]Mak -> هل أنت متأكد أنك تريد نشر هذه الخريطة؟\n\n[lightgray]تأكد من أنك توافق على ورشة 
+-:Are you sure you want to publish this?\n\n[lightgray]Make su -> هل أنت متأكد أنك تريد نشر هذا؟\n\n[lightgray]تأكد من أنك توافق على ورشة عمل EULA
+-:Audio file could not be loaded.\nEnsure that it is a valid O -> لا يمكن تحميل ملف الصوت.\nتأكد من أنه ملف OGG أو ملف MP3 صالح.
+-:No valid PNG files found in zip archive. -> لا توجد ملفات PNG صالحة موجودة في أرشيف البريدي.
+-:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+-:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+-:This sector contains varied terrain and will require a varie -> يحتوي هذا القطاع على تضاريس متنوعة وسيتطلب مجموعة متنوعة من الوحدات للهجوم بفعال
+-:Base Deflect Chance -> الفرصة deflect قاعدة
+-:Ammo Use -> ammo استخدام
+-:{0} dmg/{1} sec -> {0} dmg /{1} ثانية
+-:[red]{0}x[lightgray] armor weakness -> [red]{0}x[lightgray] الضعف درع
+-:[stat]{0}x[lightgray] anti-armor -> [stat]{0}x[lightgray] المضادة للدروع
+-:[red]{0}x[lightgray] building armor weakness -> [red]{0}x[lightgray] بناء الضعف درع
+-:[stat]{0}x[lightgray] building anti-armor -> [stat]{0}x[lightgray] بناء مضاد للدروع
+-:[stat]{0}x[lightgray] frag bullets: -> [stat]{0}x[lightgray] برصاصة تشطيت:
+-:[stat]{0}x[lightgray] lightning ~ [stat]{1}[lightgray] damag -> [stat]{0}x[lightgray] البرق ~ [stat]{1}[lightgray] الضرر
+-:[stat]{0}x[lightgray] spawned bullets: -> [stat]{0}x[lightgray] نقطات مبكرة:
+-:[stat]{0}x[lightgray] pierce -> [stat]{0}x[lightgray] بيرس
+-:UI Edge Padding -> حافة ui الحشد
+-:Enables the in-game Javascript console. -> تمكن وحدة تحكم JavaScript في اللعبة.
+-:On MacOS devices with a notch, lowers the UI to avoid it.\nR -> على أجهزة MacOS مع درجة، يخفض واجهة المستخدم لتجنب ذلك.\nإعادة التشغيل المطلوبة 
+-:[scarlet]Most keybinds here are not functional on mobile. On -> [scarlet]معظم Keybinds هنا ليست وظيفية على الهاتف المحمول. الحركة الأساسية فقط م
+-:RTS Attack AI -> RTS مهاجمة منظمة العفو الدولية
+-:Large Deconstructor -> deconstressor كبير
+flagSamplesGlossary:
+
+skipSamples:
+placeholder_lost :: Created by [royal]Anuken[] - [sky]anukendev@gmail.com[] -> Created by __arabify_token_b8fae905d1e14b28a0cf1d2a1dbfafe0_0__anu ken
+no_arabic_output :: Google Play store listing -> Google Play store listing
+placeholder_lost :: [lightgray][Latest] -> __arabify_token_067a90af2fab49f2b02d4cc195f97901_0____arabify_token_06
+no_arabic_output :: Search schematics... -> Search Schematics ...
+placeholder_lost :: < Core is under attack! > -> __arabify_token_3ba0a6470711433d8966320a94aec360_0__
+token:b_tag_nesting :: <none> -> __ARABIFY_TOKEN_05c935a7cd20478bb285477de426e490_0__
+placeholder_lost :: [lightgray]<none found> -> __arabify_token_6447145b2e04454d9845c80f0e4c1ef7_0____arabify_token_64
+placeholder_lost :: [lightgray]<none in map> -> __arabify_token_189702ee9fb443099d7caed33b46e80c_0____arabify_token_18
+placeholder_lost :: Created by: {0} -> تم إنشاؤه بواسطة: __arabify_token_3eae02c55097482fb796c1339a7737db_0__
+token:g_missing :: [red]\u26A0[] The previous Mindustry instance failed to init -> __ARABIFY_TOKEN_7d6ef2dc501d49a283118df635269bb8_0__\ u26a0__ARABIFY_T
+token:g_missing :: \u26a0 Mods can execute arbitrary code.\n\nNever download mo -> \ U26A0 تعديل يمكن تنفيذ التعليمات البرمجية التعسفي.__ARABIFY_TOKEN_04
+placeholder_lost :: [[Installed] -> [__arabify_token_9c71163189574d349ce0820a59aeeb7a_0__
+placeholder_lost :: < Unlock in campaign for details > -> __arabify_token_4b5cc7c8c22945caac8393143acdfc6d_0__
+token:c_missing :: {0}% complete -> __ARABIFY_TOKEN_d5ef5d6cda5646a4aac1beb5cc839802_0__٪ كاملة
+placeholder_lost :: [gray]v{0} {1} -> __arabify_token_2dc99599d2ee481b8bddae96008d9241_0__ v__arabify_token_
+token:b_tag_nesting :: <empty> -> __ARABIFY_TOKEN_517b68f08ba140c5b65315fc20160bc6_0__
+placeholder_lost :: Gamemode: {0} -> gamemode: __arabify_token_b5cd68723e454826ac9976a41dcb2195_0____
+token:g_missing :: [lightgray]No world processor blocks found!\nAdd one in the  -> __ARABIFY_TOKEN_7fd3e521481442678cb60e4d09b23416_0__لم يتم العثور على 
+placeholder_lost :: Patchset: {0} -> بسعة: __arabify_token_1e19bd65d4734a65af1a552967ddefa9_0____
+token:b_tag_nesting :: <all> -> __ARABIFY_TOKEN_81160c9275c146e2b9d7d672e5adde59_0__
+placeholder_lost :: [lightgray]<Default> -> __arabify_token_dbc6c134258c45ba9cd33b37d571a862_0____arabify_token_db
+token:g_missing :: [accent]\u26A0 Missile launch detected: [lightgray]{0} -> __ARABIFY_TOKEN_886bc7906b374fc2aadb149b2172427e_0__\ U26A0 إطلاق الصو
+token:g_missing :: [red]\u26A0 MISSILE STRIKE INBOUND \u26A0\n[lightgray]constr -> __ARABIFY_TOKEN_ac35516078974a9bb6293dcef76f98d8_0__\ U26A0 سترايك الص
+token:g_missing :: \uF129 [lightgray]Sector Playtime: {0} -> \ uf129 __ARABIFY_TOKEN_6aae651f63874368b2b4892d1623767a_0__قطاع اللعب
+token:g_missing :: \ue80d View Submission -> \ UE80D عرض التقديم
+surrogateProbe:
+mod/plugin alone=البرنامج المساعد hits=3/4 :: هذا البرنامج المساعد غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل البرنامج المساعد من مصدر غير  | لا يمكن تحميل البرنامج المساعد. | لديك مساعد مع الأخطاء.
+mod/addon alone=الملحق hits=4/4 :: هذا الملحق غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل ملحق من مصدر غير معروف. | لا يمكن تحميل الملحق. | لديك ملحق مع أخطاء.
+mod/expansion alone=توسيع hits=1/4 :: هذا التوسع غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل توسع من مصدر غير معروف. | لا يمكن تحميل التوسع. | لديك توسيع مع الأخطاء.
+mod/module alone=وحدة hits=4/4 :: هذه الوحدة غير متوافقة مع اللعبة. | لا تقم أبدا بتنزيل وحدة نمطية من مصدر غير معروف. | لا يمكن تحميل الوحدة. | لديك وحدة نمطية مع الأخطاء.
+mod/patch alone=تصحيح hits=2/4 :: هذا التصحيح غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل رقعة من مصدر غير معروف. | لا يمكن تحميل التصحيح. | لديك رقعة مع الأخطاء.
+mods/plugins alone=الإضافات hits=4/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | هذه الإضافات يمكن تشغيل التعليمات البرمجية. | تعطيل الإضافات.
+mods/addons alone=ادونس hits=0/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | يمكن أن تعمل هذه الإضافات التعليمات البرمجية. | تعطيل المرض.
+mods/expansions alone=التوسعات hits=4/4 :: بعض التوسعات مفقودة التبعيات. | لديك توسعات مع الأخطاء. | هذه التوسعات يمكن تشغيل التعليمات البرمجية. | تعطيل التوسعات.
+mods/modules alone=وحدات hits=4/4 :: بعض الوحدات النمطية مفقودة التبعيات. | لديك وحدات مع الأخطاء. | هذه الوحدات يمكن أن تعمل رمز. | تعطيل الوحدات النمطية.
+modStringsA:
+load.mod :: Mods |
+mods.browser :: Mod Browser |
+mods.browser.selected :: Selected mod |
+mods.browser.noreleases :: [scarlet]No Releases Found\n[accent]Couldn't find any releases for this mod. Check if the mod's repository has any releases published. |
+mods.initfailed :: [red]\u26A0[] The previous Mindustry instance failed to initialize. This was likely caused by misbehaving mods.\n\nTo prevent a crash loop, [red]all mods have been disabled.[] |
+mods :: Mods |
+mods.name :: Mod: |
+mods.none :: [lightgray]No mods found! |
+mods.reloadexit :: To reload mods, the game will now exit. |
+mods.update.all :: Update All Mods |
+mods.downloading :: [accent]Downloading Mod: {0} |
+mod.warning :: \u26a0 Mods can execute arbitrary code.\n\nNever download mods from sources you don't trust - they could steal data or compromise your computer. |
+modStringsB:
+mod.warning.deny :: Disable my mods |
+mod.display :: [gray]Mod:[accent] {0} |
+mod.delete.error :: Unable to delete mod. File may be in use. |
+mod.requiresversion.details :: Requires game version: [accent]{0}[]\nYour game is outdated. This mod requires a newer version of the game (possibly a beta/alpha release) to function. |
+mod.incompatiblemod.details :: This mod is incompatible with the latest version of the game. The author must update it, and add [accent]minGameVersion: 154[] to its [accent]mod.json[] file. |
+mod.blacklisted.details :: This mod has been manually blacklisted for causing crashes or other issues with this version of the game. Do not use it. |
+mod.missingdependencies.details :: This mod is missing dependencies: {0} |
+mod.erroredcontent.details :: This mod caused errors when loading. Ask the mod author to fix them. |
+mod.circulardependencies.details :: This mod has dependencies that depends on each other. |
+mod.incompletedependencies.details :: This mod is unable to be loaded due to invalid or missing dependencies: {0}. |
+mod.noerrorplay :: [red]You have mods with errors.[] Either disable the affected mods or fix the errors before playing. |
+mod.requiresrestart :: The game will now close to apply the mod changes. |
+modStringsC:
+mod.import :: Import Mod |
+mod.jarwarn :: [scarlet]JAR mods are inherently unsafe.[]\nMake sure you're importing this mod from a trustworthy source! |
+mod.item.remove :: This item is part of the[accent] '{0}'[] mod. To remove it, uninstall that mod. |
+mod.remove.confirm :: This mod will be deleted. |
+mod.missing :: This save contains mods that you have recently updated or no longer have installed. Save corruption may occur. Are you sure you want to load it?\n[lightgray]Mods:\n{0} |
+mod.preview.missing :: Before publishing this mod in the workshop, you must add an image preview.\nPlace an image named[accent] preview.png[] into the mod's folder and try again. |
+mod.folder.missing :: Only mods in folder form can be published on the workshop.\nTo convert any mod into a folder, simply unzip its file into a folder and delete the old zip, then restart your game or reload your mods. |
+mod.scripts.disable :: Your device does not support mods with scripts. You must disable these mods to play the game. |
+mod.dependencies.error :: [scarlet]Mods are missing dependencies |
+mod.dependencies.imported :: This mod requires dependencies. Download? |
+editor.filters.modname :: Mod Name |
+error.moddex :: Mindustry is unable to load this mod.\nYour device is blocking import of Java mods due to recent changes in Android.\nThis will not be fixed. There is no known workaround for this issue. |
+repeatedTokenInMtOutput:
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+Due to lack of water, establishing a presence in this location may pose a challe => نظرا لقلة المياه، قد تشكل وجود وجود في هذا الموقع تحديا. كن مستعدا للهجمات من اتجاهات متعددة.
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+Due to lack of water, establishing a presence in this location may pose a challe => نظرا لقلة المياه، قد تشكل وجود وجود في هذا الموقع تحديا. كن مستعدا للهجمات من اتجاهات متعددة.
+__ARABIFY_TOKEN_76aaacbf79ec46bf8053e314cf44e2b9_0____ARABIFY_TOKEN_76aaacbf79ec => __arabify_token_76AACBF79EC46BF8053E314CF44E2B9_0___ _arabify_oken_76AACBF79EC46BF8053E314CF44E2B9_1____ Arabify_Token_7
+Double-Tap to Mine => انقر نقرا مزدوجا لي
+signatureVerified=true
+menuTranslations:
+play | Play => العب [glossary]
+newgame | New Game => لعبة جديدة [glossary]
+loadgame | Load Game => تحميل لعبة
+joingame | Join Game => انضم للعبة [glossary]
+customgame | Custom Game => لعبة مخصصة
+campaign | Campaign => حملة
+tutorial | Tutorial => البرنامج التعليمي
+editor | Editor => محرر
+maps | Maps => خرائط
+mods | Mods => إضافات [glossary]
+database | Core Database => قاعدة البيانات الأساسية
+schematics | Schematics => الخطط
+settings | Settings => الإعدادات [glossary]
+credits | Credits => فريق العمل [glossary]
+load | Load => تحميل
+quit | Quit => خروج [glossary]
