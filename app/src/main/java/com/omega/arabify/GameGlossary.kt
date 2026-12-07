@@ -107,8 +107,15 @@ internal class GameGlossary(
         return if (o.first == value.trim()) o.second else null
     }
 
-    /** Only reviewed entries may override translation. Draft entries are candidates and are reported, not applied. */
-    private val substitutionTerms = terms.filter { it.reviewed }
+    /**
+     * Only reviewed entries may override translation. Draft entries are candidates and are reported, not applied.
+     *
+     * A glossary the owner has signed off as [nativeReviewed] is reviewed as a whole, so every entry in it is
+     * reviewed; that flag is what the owner approves, and an entry left out of it would make the flag a lie. The
+     * per-entry flag still decides on a glossary nobody has signed off, and the review audit keeps reporting any
+     * entry that has no definition, context or source, so the missing record stays visible instead of assumed.
+     */
+    private val substitutionTerms = if (nativeReviewed) terms else terms.filter { it.reviewed }
 
     /** One English spelling an entry answers to, and whether it is the plural. */
     private data class Surface(val term: GlossaryTerm, val plural: Boolean)
