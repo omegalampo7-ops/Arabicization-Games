@@ -2866,3 +2866,8 @@ per build 0.91 / 1.00 / 0.00.
 
 Conclusion: no text-shape signal is safe as a write gate. The tool ships review-only by default; the
 automatic tier exists but requires `--allow-auto-write`, and a future gate needs a non-text signal.
+
+## Stage: leftover-English reduction (2 commits)
+
+- 712f550 - Mindustry keepEnglish extended with protocol/brand/file tokens (url, uri, lan, udp, tcp, eula, macos, javascript, rts, png, jpg, jpeg, gif, ogg, mp3, fps, tps, itch, droid); leftover_english and untranslated now report up to 400 strings instead of 30. Proof run 47770724198: flagged 176 -> 156, leftover_english 128 -> 110, mixed_direction 75 -> 64.
+- next commit - Mindustry :icon: markup (:tree: style) is protected as a placeholder and stripped before the leftover scan, so the translator cannot mangle it and it is no longer counted as English. Strings that keep a Latin game noun (overdrive, hitbox, Cryofluid, Regen) are still counted; those need reviewed glossary terms, not this fix.
