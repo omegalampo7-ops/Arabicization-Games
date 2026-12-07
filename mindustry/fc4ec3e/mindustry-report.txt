@@ -1,0 +1,343 @@
+gamePackage=io.anuke.mindustry
+translationMode=real
+slotEntry=assets/bundles/bundle_ar.properties
+translatedStrings=3402
+skippedStrings=99
+skipReasons=source_language:not_english:26, not_translatable:22, quality_gate:placeholder_lost:14, digits:mixed_after_converter:11, token:g_missing:8, quality_gate:no_arabic_output:5, malformed_line:5, token:b_tag_nesting:4, token:c_missing:4
+repairedStrings=573
+repairReasons=segmented_placeholders:501, style_fixed:70, style_digits_converted:70, phrase_term_base:16, terms_post_edited:2
+bracketSyntax=engine_markup
+bracketSyntaxUndeclared=false
+bracketSyntaxWarning=null
+wrapModes=skip:preshaping:3326
+tokenRejectSamples:
+token|key=none|class=b markup tag|code=b_tag_nesting|expected=<none>|found=-
+token|key=research.progress|class=c printf|code=c_missing|expected=% c|found=-
+token|key=empty|class=b markup tag|code=b_tag_nesting|expected=<empty>|found=-
+token|key=editor.worldprocessors.none|class=g escape|code=g_missing|expected=\n \ue813|found=\n
+token|key=waves.spawn.all|class=b markup tag|code=b_tag_nesting|expected=<all>|found=-
+token|key=objective.nuclearlaunch|class=g escape|code=g_missing|expected=\u26A0|found=-
+token|key=announce.nuclearstrike|class=g escape|code=g_missing|expected=\u26A0 \u26A0 \n|found=\n
+token|key=campaign.playtime|class=g escape|code=g_missing|expected=\uF129|found=-
+token|key=sectors.viewsubmission|class=g escape|code=g_missing|expected=\ue80d|found=-
+token|key=stat.efficiency|class=c printf|code=c_missing|expected=% E|found=-
+fontReplaced=assets/fonts/font.woff
+fontReason=تم دمج الحروف العربية من Noto Naskh Arabic داخل خط الأيقونات 'fontello' مع الحفاظ على كل أيقوناته (397 رمزاً عربياً، 407 شكلاً). Game font 'fontello' maps to role ui and style sans_modern (weight 400). Chose Noto Naskh Arabic (OFL-1.1, weight 400): no verified catalog font of that style for this role, score 40.
+qualitySummary=game=mindustry glossaryNativeReviewed=true strings=3402 glossaryOnly=103(٣٫٠%) mtWithGlossaryTerms=775(٢٢٫٨%) mtOnly=2524(٧٤٫٢%) flagged=244(٧٫٢%) breakdown={glossary_exact=29, game_glossary_exact=48, phrase_terms=16, game_override=10, mt_with_glossary_terms=775, mt=2524} flags={glossary_violation=69, leftover_english=141, lore_needs_human_review=2, mixed_direction=120, repeated_adjacent_token=17, untranslated=1} contexts={BUTTON_VERB=93, LORE=2, SENTENCE=1222, UI_LABEL=2131} uiGlossaryEntries=47 uiGlossaryReviewed=47
+qualitySamples:
+leftover_english+mixed_direction :: Failed to take screenshot. Your device likely does -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+glossary_violation :: Mod Browser -> متصفح الإضافات
+mixed_direction :: A schematic by that name already exists. Replace i -> a مخطط بموجب هذا الاسم موجود بالفعل. استبدالها؟
+mixed_direction :: A schematic by that name already exists. -> a مخطط بموجب هذا الاسم موجود بالفعل.
+glossary_violation :: [accent][[{0}][]/[accent][[{1}][]: Flip Schematic -> [accent][[{0}][]/[accent][[{1}][]: الوجه التخطيطي
+mixed_direction :: {0}x{1}, {2} blocks -> {0}x{1}، {2} كتل
+mixed_direction :: [red]\u26A0[] The previous Mindustry instance fail -> [red]\u26A0[] فشلت النسخة السابقة من Mindustry في البدء. غالبا بسبب إض
+mixed_direction :: \u26a0 Mods can execute arbitrary code.\n\nNever d -> \u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\n\nلا تنزّل إضافات من مصاد
+glossary_violation :: [gray]Mod:[accent] {0} -> [gray]مدير الجلسة:[accent] {0}
+glossary_violation+leftover_english+mixed_direction :: Requires game version: [accent]{0}[]\nYour game is -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أح
+leftover_english :: This mod is incompatible with the latest version o -> هذا الدش غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإض
+glossary_violation :: This mod is missing dependencies: {0} -> هذا وزارة الدفاع مفقود التبعيات: {0}
+flagSamplesLeftover:
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:This mod is incompatible with the latest version of the game -> هذا الدش غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإضافة [accen
+T:This mod caused errors when loading. Ask the mod author to f -> تسبب هذا الإضافة في أخطاء عند التحميل. اسأل مؤلف Addon لإصلاحها.
+T:Before publishing this mod in the workshop, you must add an  -> قبل نشر هذه وزارة الدفاع في ورشة العمل، يجب عليك إضافة معاينة الصورة.\nضع صورة ا
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+-:Export Asset Zip -> تصدير aspet zip
+-:[accent]Uses Environment Atlas: [lightgray]{0} -> [accent]يستخدم البيئة ATLAS: [lightgray]{0}
+T:max units -> MAX وحدات
+-:Here, you can add locale bundles for specific languages to y -> هنا، يمكنك إضافة حزم اللغة لغات محددة إلى خريطتك. في حزم اللغة المحلية، كل خاصية
+T:Banned Units As Whitelist -> محظور وحدات كما whitelist
+T:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+-:Mycelial Bastion -> معقل mycelial
+T:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+T:Water has accumulated in this crater, relic of the old wars. -> لقد تراكمت المياه في هذه الحفرة، بقايا الحروب القديمة. استعادة المنطقة. جمع الرم
+T:[gray][optional objective][]\nRich in oil reserves, this sec -> [gray][optional objective][]\nغني باحتياطيات النفط، يحتوي هذا القطاع على جماهير 
+T:This sector contains varied terrain and will require a varie -> يحتوي هذا القطاع على تضاريس متنوعة وسيتطلب مجموعة متنوعة من الوحدات للهجوم بفعال
+T:The minimal enemy presence in this sector makes it perfect f -> وجود Minimal عدو وجود في هذا قطاع يجعل من الممكن اختبار تقنية النقل الجديدة.
+T:This sector has an abundance of arkycite, but has limited ve -> هذا القطاع لديه وفرة من Arkycite، ولكن لديه فتحات محدودة.\nبناء [accent]غرف الاح
+-:[scarlet]WARNING![]\nThis will clear all data, including sav -> [scarlet]تحذير![]\nسيقوم ذلك بمسح جميع البيانات، بما في ذلك المحفز والخرائط والا
+-:Base Deflect Chance -> الفرصة deflect قاعدة
+-:Ammo Use -> ammo استخدام
+T:Cargo Unit Cap Reached -> تم الوصول إلى Cargo وحدة
+-:Launch Cooldown -> إطلاق Cooldown
+-:[stat]{0}/sec[lightgray] regen rate -> [stat]{0}/ ثانية[lightgray] Regen Rate
+-:{0} dmg/{1} sec -> {0} dmg /{1} ثانية
+-:[stat]{0}[lightgray] area dmg ~ [stat]{1}[lightgray] tiles -> [stat]{0}[lightgray] منطقة DMG ~ [stat]{1}[lightgray] البلاط
+-:[stat]{0}[lightgray] tiles EMP radius -> [stat]{0}[lightgray] البلاط دائرة نصف قطرها EMP
+-:SFX Volume -> حجم SFX
+-:Rebind Keys -> مفاتيح Rebind
+-:[scarlet]Most keybinds here are not functional on mobile. On -> [scarlet]معظم Keybinds هنا ليست وظيفية على الهاتف المحمول. الحركة الأساسية فقط م
+T:Toggle Power Lasers -> Toggle طاقة الليزر
+T:Select All Units -> حدد All وحدات
+T:Drop Unit -> Drop وحدة
+T:Infinite resources and no timer for waves. -> Infinite موارد ولا يوجد مؤقت ل موجات.
+T:Infinite Resources -> Infinite موارد
+T:When enabled in attack mode, waves spawn near all enemy core -> عند تمكينه في وضع الهجوم، تفرخ موجات بالقرب من All عدو نوى.
+T:In attack maps, makes units group up and attack player bases -> في خرائط الهجوم، يجعل Group وحدات ومهاجمة قواعد اللاعب بطريقة أكثر ذكاء.
+-:Clean Up Defeated Team Buildings (PvP) -> تنظيف مباني فريق هزم (PVP)
+T:Polygonal Core Protection -> polygonal نواة الحماية
+T:Infinite Enemy Team Resources -> Infinite عدو Team موارد
+T:Solar Power Multiplier -> Solar طاقة المضاعف
+T:Legacy Launch Pad Mechanics -> Legacy منصة إطلاق ميكانيكا
+T:Spore Wall -> Spore جدار
+T:Shale Wall -> shale جدار
+T:Gigantic Scrap Wall -> Gignicant graph جدار
+T:Core: Shard -> نواة: Shard
+T:Dacite Wall -> dacite جدار
+T:Ice Wall -> ICE جدار
+T:Dune Wall -> Dune جدار
+T:Dirt Wall -> Dirt جدار
+T:Plastanium Wall -> PlastaNium جدار
+T:Large Plastanium Wall -> كبير plastanium جدار
+T:Plastanium Conveyor -> PlastaNium ناقل
+T:Large Power Node -> NORE طاقة العقدة
+T:Airblast Drill -> Airblast مثقاب
+-:RTG Generator -> مولد RTG
+-:Large Deconstructor -> deconstressor كبير
+-:Arkyic Vent -> تنفيس arkonic
+T:Regolith Wall -> Regolith جدار
+T:Rhyolite Wall -> Ryolite جدار
+T:Arkyic Wall -> arkonic جدار
+T:Red Ice Wall -> أحمر ICE جدار
+T:Graphitic Wall -> graphitic جدار
+T:Beryllium Wall -> Beryllium جدار
+T:Large Beryllium Wall -> beryllium كبير جدار
+-:Regen Projector -> Regen العارض
+-:Duct Unloader -> قناة unloader
+T:Core: Bastion -> نواة: Bastion
+T:Reinforced Payload Conveyor -> حمولة Paymoad ناقل
+-:Prime Refabricator -> رئيس Refabrator
+-:Neoplasia Reactor -> مفاعل Neoplasia
+T:2: Alternatively, drop naval units here to launch a surprise -> 2: بدلا من ذلك، Drop Naval وحدات هنا لإطلاق هجوم مفاجئ.
+T:1: Command Mega units to [accent]move over[] the ground unit -> 1: قيادة وحدات Mega ل [accent]تحرك[] الوحدات الأرضية.
+T:Follow these instructions to airdrop more units near the ene -> اتبع هذه الإرشادات إلى Airdrop المزيد وحدات بالقرب من قاعدة العدو.
+T:This base is too well-fortified to destroy with air units. -> هذه القاعدة محصنة بشكل جيد للغاية لتدميرها مع Air وحدات.
+-:More complex blocks require :graphite: [accent]graphite[].\n -> كتل أكثر تعقيدا تتطلب :graphite: [accent]الجرافيت[].\nقم بإعداد ممل البلازما ل G
+T:Used in advanced units, insulation and fragmentation ammunit -> المستخدمة في Advanced وحدات، العزل وذخيرة التجزئة.
+T:Used as coolant in reactors, turrets and factories. -> تستخدم coolant في المفاعلات، أبراج والمصانع.
+-:A dangerous biological byproduct of the Neoplasia reactor. Q -> نتيجة ثانوية بيولوجية خطيرة لمفاعل Neoplasia. ينتشر بسرعة إلى أي كتلة تحتوي على 
+-:Smelts sand and lead into metaglass. -> رائحة الرائحة والرموز الرائدة في metaglass.
+-:Mixes water and fine titanium powder to produce cryofluid. -> يمزج الماء ومسحوق التيتانيوم الجميلة لإنتاج cryfluid.
+-:Generates large amounts of energy. Utilizes the temperature  -> يولد كميات كبيرة من الطاقة. يستخدم الفرق في درجة الحرارة بين cryfluid وحرق البير
+T:Fires clumps of lead, scrap or metaglass flak at enemy aircr -> حرائق كتل من الرصاص أو الخردة أو metaglass flak في طائرة عدو.
+T:Fires explosive clumps of flak at nearby enemies. -> حرائق كتل متفجرة من Flak في قريب أعداء.
+-:Fires massive charged orbs of fragmentary flak. Requires hea -> حرائق أجراف مملوكة هائلة من Frak Flak. يتطلب التدفئة.
+-:Fires bursts of flak at aerial targets. -> حرائق رشقات تنفجر من Flak للأهداف الجوية.
+-:Synthesizes cyanogen from arkycite and graphite. Requires he -> توليف cyanogen من arkycite والجرافيت. يتطلب الحرارة.
+T:Equally distributes items in three directions from surge con -> ينزيع عناصر على قدم المساواة في ثلاثة اتجاهات من Surge نواقل. يمكن أن تسرع من طا
+T:Generates power from arkycite and ozone. -> يولد طاقة من Arkycite والأوزون.
+T:Generates large amounts of power from arkycite and slag. Pro -> يولد كميات كبيرة من طاقة من Arkycite و Slag. تنتج الماء كمنتجز ثانوي.
+T:Uses arkycite, water and phase fabric to generate large amou -> يستخدم قماش Arkycite والمياه والمرحلة لتوليد كميات كبيرة من الطاقة. تنتج نايتلاش
+T:Constructs Stell units. Outputted units can be used directly -> يبني ستيل وحدات. يمكن استخدام وحدات المخرجين مباشرة، أو نقل إلى Refababatorcator
+T:Constructs Elude units. Outputted units can be used directly -> يبني Elude وحدات. يمكن استخدام وحدات المخرجين مباشرة، أو نقل إلى Refababatorcato
+T:Constructs Merui units. Outputted units can be used directly -> يبني Merui وحدات. يمكن استخدام وحدات المخرجين مباشرة، أو نقل إلى Refababatorcato
+T:Fires salvos of missiles at enemy targets. -> حرائق Salvos الصواريخ في أهداف عدو.
+T:Fires two piercing lasers and a barrage of flak at enemy tar -> حرائق اثنين من الليزر ثقب وبحاب من Flak في أهداف عدو.
+T:Fires a long-range piercing railgun bolt at enemy targets. -> حرائق أهداف RAILGUN BOLT الثابت لمدة طويلة المدى في أهداف عدو.
+T:Defends the Shard core from enemies. Builds structures. -> يدافع عن Shard نواة من أعداء. يبني الهياكل.
+T:Fires explosive EMP projectiles, dealing significant damage  -> حرائق مقذوف EMP المتفجرة، والتعامل مع أضرار كبيرة لشبكات عدو طاقة وإصلاح هياكل ا
+T:Builds structures to defend the Acropolis core. Repairs stru -> يبني الهياكل للدفاع عن Acropolis نواة. إصلاح الهياكل مع الحزم. قادرة على حمل هيا
+-:Add a UTF-16 character or content icon to the print buffer.\ -> أضف حرف أو أيقونة محتوى UTF-16 إلى المخزن المؤقت للطباعة.\nلا يعرض أي شيء حتى [a
+T:Look up an item/liquid/unit/block type by ID.\nTotal counts  -> ابحث عن عنصر / وحدة سائلة / وحدة / كتلة حسب المعرف.\nيمكن الوصول إلى إجمالي الته
+T:Bind to the next unit of a type, and store it in [accent]@un -> ربط الوحدة التالية من النوع، وتخزينها في [accent]unit[].
+-:Pack [0, 1] RGBA components into a single number for drawing -> حزمة [0, 1] مكونات RGBA إلى رقم واحد للرسم أو إعداد القواعد.
+-:Unpack RGBA components from a color that was packed using Pa -> تفريغ مكونات RGBA من لون تعبأ باستخدام لون العبوة.
+-:Display a message on the screen from the text buffer.\nIf th -> عرض رسالة على الشاشة من المخزن المؤقت للنص.\nإذا كان متغير نتائج النجاح هو [acce
+-:Add map locale property value to the text buffer.\nTo set ma -> إضافة خريطة خاصية خاصية Local إلى المخزن المؤقت للنص.\nلتعيين خريطة البيانات الم
+T:Queries units/buildings in a specified area.\nResults are ou -> وحدات استفسارات / المباني في منطقة محددة.\nيتم إخراج النتائج في [accent]queries[
+-:Network/Clientside [World Processor Only] -> شبكة / clientside [World Processor Only]
+-:True if the code is running on a server or in singleplayer,  -> صحيح إذا كان الرمز يعمل على خادم أو في GoAplayer، خطأ خلاف ذلك
+T:Type of building/unit.\ne.g. for any router, this will retur -> نوع المبنى / الوحدة.\nعلى سبيل المثال، لأي جهاز توجيه، سيعود هذا [accent]router[
+T:Current ammo item/liquid of a turret. -> Immo Itmo الحالي / السائل من برج.
+T:Returns:\n[accent]@ctrlProcessor[] if unit controller is pro -> العوائد:\n[accent]ctrlprocessor[] إذا وحدة تحكم الوحدة هي المعالج\n[accent]ctrlp
+-:First item contained, or null if empty. -> البند الأول الوارد، أو null إذا فارغ.
+T:Total power stored in the connected power grid. -> Total طاقة المخزنة في شبكة الإنترنت المتصلة طاقة.
+T:Y velocity of a unit, in tiles/sec. -> سرعة YAR وحدة، في البلاط / ثانية.
+T:X tile coordinate a unit is mining, or -1 if not mining. -> X Tile تنسيق A وحدة هو التعدين، أو -1 إن لم يكن التعدين.
+T:Y tile coordinate a unit is mining, or -1 if not mining. -> Y Tile تنسيق A وحدة هو التعدين، أو -1 إن لم يكن التعدين.
+T:X tile coordinate a unit is building at, or -1 if not buildi -> X Tile تنسيق A وحدة يقوم ببناء أو -1 إذا لم يكن بناء.
+T:Y tile coordinate a unit is building at, or -1 if not buildi -> Y Tile Tiels تنسيق A وحدة هو بناء، أو -1 إن لم يكن بناء.
+-:Text of a player's current ping, or null if not pinging. -> نص Ping الحالي للاعب، أو NULL إذا لم يتغير.
+T:Name of the player controlling this unit, or null. -> اسم اللاعب السيطرة على هذا وحدة، أو null.
+-:Block currently selected by the controlling player, or null. -> كتلة محددة حاليا من قبل مشغل التحكم، أو null.
+-:Draw an image of some content or copies another display.\nex -> ارسم صورة لبعض المحتويات أو نسخ عرض آخر.\nالمحتوى السابق: [accent]router[]، [acc
+-:Draws text from the print buffer.\nOnly ASCII characters are -> يرسم النص من المخزن المؤقت للطباعة.\nأحرف ASCII فقط مسموح بها.\nمسح المخزن المؤق
+-:Bitwise OR. -> bitwise أو.
+-:Bitwise AND. -> bitwise و.
+-:Bitwise flip. -> الوجه bitwise.
+T:Resupply points.\nOnly relevant when [accent]"Unit Ammo"[] i -> نقاط resupply.\nذات الصلة فقط عندما [accent]"وحدة الذخيرة"[] تم تمكين.
+-:Pathfind to the specified position. -> pathfind إلى الموضع المحدد.
+T:Automatically pathfinds to the nearest enemy core or drop po -> تلقائيا Pathfinds إلى أقرب نقطة عدو أو نقطة إسقاط.\nهذا هو نفسه مسار الأمواج الع
+-:Fetch building, floor and block type at coordinates.\nUnit m -> جلب المبنى، الكلمة والنوع كتلة في الإحداثيات.\nيجب أن تكون الوحدة في نطاق الموقف
+-:Flush print buffer's content to marker, if applicable.\nIf f -> مسح محتوى المخزن المؤقت طباعة إلى علامة، إن أمكن.\nإذا تم تعيين جلب إلى True، يح
+-:Texture name straight from game's texture atlas (using kebab -> اسم الملمس مباشرة من الملمس لعبة Atlas (باستخدام أسلوب Naming-Case Kebab).\nإذا 
+-:Determines if gamemode is attack mode. -> يحدد ما إذا كان Gamemode وضع الهجوم.
+T:Unban a unit or block. -> unban a وحدة أو كتلة.
+-:powernet stored -> Powernet تخزين
+-:powernet capacity -> سعة Powernet
+-:ping text -> نص Ping
+T:max units -> MAX وحدات
+flagSamplesMixed:
+-:Failed to take screenshot. Your device likely does not suppo -> فشل في أخذ لقطة شاشة. من المحتمل عدم دعم جهازك Screenshots هذا كبير.
+T:A schematic by that name already exists. Replace it? -> a مخطط بموجب هذا الاسم موجود بالفعل. استبدالها؟
+T:A schematic by that name already exists. -> a مخطط بموجب هذا الاسم موجود بالفعل.
+-:{0}x{1}, {2} blocks -> {0}x{1}، {2} كتل
+T:[red]\u26A0[] The previous Mindustry instance failed to init -> [red]\u26A0[] فشلت النسخة السابقة من Mindustry في البدء. غالبا بسبب إضافات تعمل 
+T:\u26a0 Mods can execute arbitrary code.\n\nNever download mo -> \u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\n\nلا تنزّل إضافات من مصادر لا تثق ب
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:This mod caused errors when loading. Ask the mod author to f -> تسبب هذا الإضافة في أخطاء عند التحميل. اسأل مؤلف Addon لإصلاحها.
+-:Here, you can enter a [accent]server IP[] to connect to, or  -> هنا، يمكنك إدخال [accent]خادم IP[] للاتصال، أو اكتشاف [accent]الشبكة المحلية[] أ
+T:max units -> MAX وحدات
+T:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+T:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+T:This sector contains varied terrain and will require a varie -> يحتوي هذا القطاع على تضاريس متنوعة وسيتطلب مجموعة متنوعة من الوحدات للهجوم بفعال
+T:The minimal enemy presence in this sector makes it perfect f -> وجود Minimal عدو وجود في هذا قطاع يجعل من الممكن اختبار تقنية النقل الجديدة.
+-:Base Deflect Chance -> الفرصة deflect قاعدة
+-:Ammo Use -> ammo استخدام
+T:Cargo Unit Cap Reached -> تم الوصول إلى Cargo وحدة
+-:{0} dmg/{1} sec -> {0} dmg /{1} ثانية
+-:[red]{0}x[lightgray] armor weakness -> [red]{0}x[lightgray] الضعف درع
+-:[stat]{0}x[lightgray] anti-armor -> [stat]{0}x[lightgray] المضادة للدروع
+-:[red]{0}x[lightgray] building armor weakness -> [red]{0}x[lightgray] بناء الضعف درع
+-:[stat]{0}x[lightgray] building anti-armor -> [stat]{0}x[lightgray] بناء مضاد للدروع
+-:[stat]{0}x[lightgray] frag bullets: -> [stat]{0}x[lightgray] برصاصة تشطيت:
+-:[stat]{0}x[lightgray] lightning ~ [stat]{1}[lightgray] damag -> [stat]{0}x[lightgray] البرق ~ [stat]{1}[lightgray] الضرر
+-:[stat]{0}x[lightgray] spawned bullets: -> [stat]{0}x[lightgray] نقطات مبكرة:
+-:[stat]{0}x[lightgray] pierce -> [stat]{0}x[lightgray] بيرس
+-:UI Edge Padding -> حافة ui الحشد
+-:[scarlet]Most keybinds here are not functional on mobile. On -> [scarlet]معظم Keybinds هنا ليست وظيفية على الهاتف المحمول. الحركة الأساسية فقط م
+T:Toggle Power Lasers -> Toggle طاقة الليزر
+T:Select All Units -> حدد All وحدات
+flagSamplesGlossary:
+T:Mod Browser -> متصفح الإضافات
+T:[accent][[{0}][]/[accent][[{1}][]: Flip Schematic -> [accent][[{0}][]/[accent][[{1}][]: الوجه التخطيطي
+T:[gray]Mod:[accent] {0} -> [gray]مدير الجلسة:[accent] {0}
+T:Requires game version: [accent]{0}[]\nYour game is outdated. -> يتطلب إصدار اللعبة: [accent]{0}[]\nلعبتك قديمة. يتطلب هذا MOD إصدار أحدث من اللع
+T:This mod is missing dependencies: {0} -> هذا وزارة الدفاع مفقود التبعيات: {0}
+T:This mod is unable to be loaded due to invalid or missing de -> لا يمكن تحميل هذا وزارة الدفاع بسبب التبعيات غير الصالحة أو المفقودة: {0}.
+T:[red]You have mods with errors.[] Either disable the affecte -> [red]لديك تعديل مع الأخطاء.[] إما تعطيل التعديل المتأثر أو إصلاح الأخطاء قبل الل
+T:[scarlet]JAR mods are inherently unsafe.[]\nMake sure you're -> [scarlet]مع تعديلات جرة غير آمنة بطبيعتها.[]\nتأكد من استيراد هذا وزارة الدفاع م
+T:This item is part of the[accent] '{0}'[] mod. To remove it,  -> هذا البند هو جزء من[accent] '{0}'[] وزارة الدفاع. لإزالته، قم بإلغاء تثبيت هذا و
+T:This save contains mods that you have recently updated or no -> يحتوي هذا الحفظ على تعديلات قمت بتحديثها مؤخرا أو لم تعد قد تم تثبيتها. حفظ الفس
+T:Only mods in folder form can be published on the workshop.\n -> يمكن نشر تعديل فقط في نموذج المجلد في ورشة العمل.\nلتحويل أي وزارة الدفاع إلى مج
+T:[scarlet]Mods are missing dependencies -> [scarlet]المكونات الإضافية مفقودة التبعيات
+T:Wave {0} -> موجات {0}
+T:[no units] -> [no units]
+T:[accent]Wave {0} -> [accent]موجات {0}
+T:[accent]Wave {0}/{1} -> [accent]موجات {0}/{1}
+T:[lightgray]Wave in {0} -> [lightgray]وضوح {0}
+T:Guardian approaching in [accent]{0}[] wave. -> الوصي يقترب في [accent]{0}[] موجات.
+T:This map does not have any cores for the player to spawn in! -> لا تحتوي هذه الخريطة على أي نوى للاعب لتفرخها! أضف {0} الأساسية لهذه الخريطة في 
+T:[accent]Destroy: [][lightgray]{0}[]x Units -> [accent]تدمير: [][lightgray]{0}[]وحدة X
+T:Mindustry is unable to load this mod.\nYour device is blocki -> مانع غير قادر على تحميل هذا وزارة الدفاع.\nيقوم جهازك بحظر استيراد Mods Java بسب
+T:This sector's core(s) will self-destruct.\nContinue? -> سيؤدي أساسية (أساسية) هذا القطاع إلى التدمير الذاتي.\nهل تريد المتابعة؟
+T:Even here, closer to mountains, the spores have spread. The  -> حتى هنا، أقرب إلى الجبال، انتشرت الجراثيم. تعذر على درجات الحرارة Frigid احتواءه
+T:On the outskirts of the desert lie the Salt Flats. Few resou -> على مشارف الصحراء تكمن شقق الملح. يمكن العثور على عدد قليل من الموارد في هذا الم
+T:A remote outpost, constructed by the enemy for the purpose o -> موقع بعيد عن بعد، شيده العدو لغرض إطلاق الموارد إلى القطاعات الأخرى.\n\nتكنولوجي
+T:[gray][optional objective][]\nThis channel system harbors ab -> [gray][optional objective][]\nهذا نظام القناة يتولى موارد وفيرة. الأرض الأساسية 
+T:This sector contains deposits of tungsten.\nResearch the [ac -> يحتوي هذا القطاع على رواسب التنغستن.\nالبحث [accent]حفر التأثير[] لي هذا المورد،
+T:This sector has an abundance of arkycite, but has limited ve -> هذا القطاع لديه وفرة من Arkycite، ولكن لديه فتحات محدودة.\nبناء [accent]غرف الاح
+T:This sector is rich in resources, but will be attacked by th -> هذا القطاع غني بالموارد، لكنه سيؤدي إلى هجوم من قبل العدو بمجرد أراضي أساسية جدي
+T:Drill Speed: {0}/s -> سرعة الحفر: {0}/ س
+skipSamples:
+placeholder_lost :: Created by [royal]Anuken[] - [sky]anukendev@gmail.com[] -> Created by __arabify_token_d2707c61fca746978e9c9bd007c4ea9_0__anu ken_
+no_arabic_output :: Google Play store listing -> Google Play store listing
+placeholder_lost :: [lightgray][Latest] -> __arabify_token_8b524e1ff6d248afb5b69ca92140cfe4_0____arabify_token_8b
+placeholder_lost :: < Core is under attack! > -> __arabify_token_9627149edc88488e888e9b91f86aa1a0_0__
+token:b_tag_nesting :: <none> -> __ARABIFY_TOKEN_ffdfdaec3e5a451c858ee9037734322d_0__
+placeholder_lost :: [lightgray]<none found> -> __arabify_token_42680e3f8b844de08514b3f1756543c7_0____arabify_token_42
+placeholder_lost :: [lightgray]<none in map> -> __arabify_token_5783b5cb29bf4b109f45b47e39ab57cc_0____arabify_token_57
+placeholder_lost :: Created by: {0} -> تم إنشاؤه بواسطة: __arabify_token_d281383068A94A9FA29A872B135740B5_0__
+placeholder_lost :: [[Installed] -> [__arabify_token_354e70ae6c3b47f0bdacfcbec2133879_0__
+placeholder_lost :: < Unlock in campaign for details > -> __arabify_token_0f02ca258c3b4a1f96ff0925c02dfa09_0__
+token:c_missing :: {0}% complete -> __ARABIFY_TOKEN_ee7eba8324494e6cae1e6a86d420bf68_0__٪ كاملة
+placeholder_lost :: [gray]v{0} {1} -> __arabify_token_2b86550202dc4a8dbd589be3d17fccd_0__________ v__arabify
+token:b_tag_nesting :: <empty> -> __ARABIFY_TOKEN_31bdea7eb1394031976567997617d593_0__
+placeholder_lost :: Gamemode: {0} -> gamemode: __arabify_token_5b9a53477988499584fea2f33278b1e_0__
+token:g_missing :: [lightgray]No world processor blocks found!\nAdd one in the  -> __ARABIFY_TOKEN_76120bde9205485b9b455c85a86bfc8f_0__لم يتم العثور على 
+placeholder_lost :: Patchset: {0} -> بسعة: __arabify_oken_106fc7b722324c74b23070954706ba1b_0__
+token:b_tag_nesting :: <all> -> __ARABIFY_TOKEN_a5c3fe570fc24ba5b2a8669cf2221ab9_0__
+placeholder_lost :: [lightgray]<Default> -> __arabify_token_116eacf0745d4051aa5ca4c69fc7cf42_0____arabify_token_11
+token:g_missing :: [accent]\u26A0 Missile launch detected: [lightgray]{0} -> __ARABIFY_TOKEN_a845b1ee488d4aafadc36b9789520976_0__\ U26A0 إطلاق الصو
+token:g_missing :: [red]\u26A0 MISSILE STRIKE INBOUND \u26A0\n[lightgray]constr -> __ARABIFY_TOKEN_03ccb5cc4b1f4683af59f8c137d4a1d4_0__\ U26A0 سترايك الص
+token:g_missing :: \uF129 [lightgray]Sector Playtime: {0} -> \ uf129 __ARABIFY_TOKEN_9fe8c860eaa4412aa52b9ee9b8c61813_0__قطاع اللعب
+token:g_missing :: \ue80d View Submission -> \ UE80D عرض التقديم
+placeholder_lost :: [accent]< Paused > -> __arabify_token_3d6476361b6e4b8083a7d37d759e98e3_0____arabify_token_3d
+placeholder_lost :: <load map to show> -> __arabify_token_4ceaf50209864c738cf66c34f7d945a3_0__
+token:c_missing :: {0}% Efficiency -> __ARABIFY_TOKEN_fc856624008a434393592ea3a4136b25_0__كفاءة٪
+surrogateProbe:
+mod/plugin alone=البرنامج المساعد hits=3/4 :: هذا البرنامج المساعد غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل البرنامج المساعد من مصدر غير  | لا يمكن تحميل البرنامج المساعد. | لديك مساعد مع الأخطاء.
+mod/addon alone=الملحق hits=4/4 :: هذا الملحق غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل ملحق من مصدر غير معروف. | لا يمكن تحميل الملحق. | لديك ملحق مع أخطاء.
+mod/expansion alone=توسيع hits=1/4 :: هذا التوسع غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل توسع من مصدر غير معروف. | لا يمكن تحميل التوسع. | لديك توسيع مع الأخطاء.
+mod/module alone=وحدة hits=4/4 :: هذه الوحدة غير متوافقة مع اللعبة. | لا تقم أبدا بتنزيل وحدة نمطية من مصدر غير معروف. | لا يمكن تحميل الوحدة. | لديك وحدة نمطية مع الأخطاء.
+mod/patch alone=تصحيح hits=2/4 :: هذا التصحيح غير متوافق مع اللعبة. | لا تقم أبدا بتنزيل رقعة من مصدر غير معروف. | لا يمكن تحميل التصحيح. | لديك رقعة مع الأخطاء.
+mods/plugins alone=الإضافات hits=4/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | هذه الإضافات يمكن تشغيل التعليمات البرمجية. | تعطيل الإضافات.
+mods/addons alone=ادونس hits=0/4 :: بعض الإضافات مفقودة التبعيات. | لديك إضافات مع الأخطاء. | يمكن أن تعمل هذه الإضافات التعليمات البرمجية. | تعطيل المرض.
+mods/expansions alone=التوسعات hits=4/4 :: بعض التوسعات مفقودة التبعيات. | لديك توسعات مع الأخطاء. | هذه التوسعات يمكن تشغيل التعليمات البرمجية. | تعطيل التوسعات.
+mods/modules alone=وحدات hits=4/4 :: بعض الوحدات النمطية مفقودة التبعيات. | لديك وحدات مع الأخطاء. | هذه الوحدات يمكن أن تعمل رمز. | تعطيل الوحدات النمطية.
+modStringsA:
+load.mod :: Mods |
+mods.browser :: Mod Browser |
+mods.browser.selected :: Selected mod |
+mods.browser.noreleases :: [scarlet]No Releases Found\n[accent]Couldn't find any releases for this mod. Check if the mod's repository has any releases published. |
+mods.initfailed :: [red]\u26A0[] The previous Mindustry instance failed to initialize. This was likely caused by misbehaving mods.\n\nTo prevent a crash loop, [red]all mods have been disabled.[] |
+mods :: Mods |
+mods.name :: Mod: |
+mods.none :: [lightgray]No mods found! |
+mods.reloadexit :: To reload mods, the game will now exit. |
+mods.update.all :: Update All Mods |
+mods.downloading :: [accent]Downloading Mod: {0} |
+mod.warning :: \u26a0 Mods can execute arbitrary code.\n\nNever download mods from sources you don't trust - they could steal data or compromise your computer. |
+modStringsB:
+mod.warning.deny :: Disable my mods |
+mod.display :: [gray]Mod:[accent] {0} |
+mod.delete.error :: Unable to delete mod. File may be in use. |
+mod.requiresversion.details :: Requires game version: [accent]{0}[]\nYour game is outdated. This mod requires a newer version of the game (possibly a beta/alpha release) to function. |
+mod.incompatiblemod.details :: This mod is incompatible with the latest version of the game. The author must update it, and add [accent]minGameVersion: 154[] to its [accent]mod.json[] file. |
+mod.blacklisted.details :: This mod has been manually blacklisted for causing crashes or other issues with this version of the game. Do not use it. |
+mod.missingdependencies.details :: This mod is missing dependencies: {0} |
+mod.erroredcontent.details :: This mod caused errors when loading. Ask the mod author to fix them. |
+mod.circulardependencies.details :: This mod has dependencies that depends on each other. |
+mod.incompletedependencies.details :: This mod is unable to be loaded due to invalid or missing dependencies: {0}. |
+mod.noerrorplay :: [red]You have mods with errors.[] Either disable the affected mods or fix the errors before playing. |
+mod.requiresrestart :: The game will now close to apply the mod changes. |
+modStringsC:
+mod.import :: Import Mod |
+mod.jarwarn :: [scarlet]JAR mods are inherently unsafe.[]\nMake sure you're importing this mod from a trustworthy source! |
+mod.item.remove :: This item is part of the[accent] '{0}'[] mod. To remove it, uninstall that mod. |
+mod.remove.confirm :: This mod will be deleted. |
+mod.missing :: This save contains mods that you have recently updated or no longer have installed. Save corruption may occur. Are you sure you want to load it?\n[lightgray]Mods:\n{0} |
+mod.preview.missing :: Before publishing this mod in the workshop, you must add an image preview.\nPlace an image named[accent] preview.png[] into the mod's folder and try again. |
+mod.folder.missing :: Only mods in folder form can be published on the workshop.\nTo convert any mod into a folder, simply unzip its file into a folder and delete the old zip, then restart your game or reload your mods. |
+mod.scripts.disable :: Your device does not support mods with scripts. You must disable these mods to play the game. |
+mod.dependencies.error :: [scarlet]Mods are missing dependencies |
+mod.dependencies.imported :: This mod requires dependencies. Download? |
+editor.filters.modname :: Mod Name |
+error.moddex :: Mindustry is unable to load this mod.\nYour device is blocking import of Java mods due to recent changes in Android.\nThis will not be fixed. There is no known workaround for this issue. |
+repeatedTokenInMtOutput:
+A former facility for the production and processing of thorium, reduced to ruins => منشأة سابقة لإنتاج ومعالجة الثوريوم، مخفضة إلى أنقاض. __ Arabify_Token_ab5A44FA8365467180A53FB23F06B1D4_0__Research مفاع
+Further past the shoreline is this remote chain of islands. Records show they on => بعد الماضي الساحلي هو هذه السلسلة النائية من الجزر. تظهر السجلات التي كانت لها هياكل تنتج PlastaNium .__ Arabify_Token_D
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+Due to lack of water, establishing a presence in this location may pose a challe => نظرا لقلة المياه، قد تشكل وجود وجود في هذا الموقع تحديا. كن مستعدا للهجمات من اتجاهات متعددة.
+A crater-riddled desert valley, formerly used as a testing ground for military p => وادي صحراء مهرج مهرج، يستخدم سابقا كأرض اختبار للمشاريع العسكرية.
+Due to lack of water, establishing a presence in this location may pose a challe => نظرا لقلة المياه، قد تشكل وجود وجود في هذا الموقع تحديا. كن مستعدا للهجمات من اتجاهات متعددة.
+signatureVerified=true
+menuTranslations:
+play | Play => العب [glossary]
+newgame | New Game => لعبة جديدة [glossary]
+loadgame | Load Game => تحميل لعبة
+joingame | Join Game => انضم للعبة [glossary]
+customgame | Custom Game => لعبة مخصصة
+campaign | Campaign => حملة
+tutorial | Tutorial => البرنامج التعليمي
+editor | Editor => محرر
+maps | Maps => خرائط
+mods | Mods => إضافات [glossary]
+database | Core Database => قاعدة البيانات الأساسية
+schematics | Schematics => مخططات [glossary]
+settings | Settings => الإعدادات [glossary]
+credits | Credits => فريق العمل [glossary]
+load | Load => تحميل [glossary]
+quit | Quit => خروج [glossary]
