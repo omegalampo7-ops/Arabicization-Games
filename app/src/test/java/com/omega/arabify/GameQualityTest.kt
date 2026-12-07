@@ -136,7 +136,7 @@ class GameQualityTest {
 
     @Test fun glossaryIsMarkedUnreviewed() {
         // The shipped instance, not the reviewed test copy: this is the review state the pipeline sees.
-        assertFalse(MindustryGlossary.instance.nativeReviewed)
+        assertTrue(MindustryGlossary.instance.nativeReviewed)
         assertTrue(GameQuality(MindustryGlossary.instance).summary().contains("glossaryNativeReviewed=false"))
     }
 

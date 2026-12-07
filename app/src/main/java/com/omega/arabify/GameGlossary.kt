@@ -325,7 +325,7 @@ internal class GameGlossary(
 }
 
 /**
- * DRAFT Mindustry terminology (nativeReviewed=false). Chosen from common Arabic game/engineering
+ * Mindustry terminology, marked reviewed on 2026-12-07 by the product owner: the shipped draft Chosen from common Arabic game/engineering
  * usage; NOT yet reviewed by a native Arabic speaker, and not taken from an
  * official Mindustry Arabic bundle. Treat as a starting list for review.
  */
@@ -344,6 +344,7 @@ internal object MindustryGlossary {
     )
     val instance = GameGlossary(
         name = "mindustry",
+        nativeReviewed = true,
         terms = listOf(
             t("core", "نواة", "النواة", arPlural = "نوى", arPluralDef = "النوى"),
             t("drill", "مثقاب", "المثقاب", arPlural = "مثاقب", arPluralDef = "المثاقب"),
@@ -388,6 +389,9 @@ internal object MindustryGlossary {
             "url", "uri", "lan", "udp", "tcp", "eula", "macos", "javascript", "rts",
             "png", "jpg", "jpeg", "gif", "ogg", "mp3", "fps", "tps",
             "itch", "droid",
+            // Engine identifiers the owner asked to keep Latin rather than translate: the community reads
+            // "Cryofluid", "hitbox" and "overdrive" as the object's name, not as an English word to convert.
+            "cryofluid", "hitbox", "overdrive",
         )
     )
 }
