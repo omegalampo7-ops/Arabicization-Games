@@ -84,18 +84,19 @@ retain_shot "$DEMO_DIR/mindustry-before-main-menu.png" "before-main-menu"
 # comes from the measured grid, and the capture is then verified rather than
 # assumed: the frame has to read as the mods screen before it is published
 # under that name.
-MODS_CAPTURED=0
+MODS_STATUS=0
+MODS_CAND="build/demo-candidates"
+mkdir -p "$MODS_CAND"
 adb shell input tap 405 1565 >/dev/null 2>&1 || true
-sleep 8
-capture_frames "$DEMO_DIR/mindustry-before-mods.png" 1 || true
-if [[ -s "$DEMO_DIR/mindustry-before-mods.png" ]]; then
-  MODS_WORDS="$(bash .github/scripts/find-menu-tile.sh "$DEMO_DIR/mindustry-before-mods.png" '^(mods|import|browser|folder)$' || true)"
-  if [[ -n "$MODS_WORDS" ]]; then
-    retain_shot "$DEMO_DIR/mindustry-before-mods.png" "before-mods"
-    MODS_CAPTURED=1
-  else
-    note_failure "the frame captured at the Mods tile coordinate does not read as the mods screen"
-  fi
+sleep 10
+capture_frames "$MODS_CAND/mindustry-before-mods.png" 1 || true
+# The candidate frame lives outside the publish folder, so an unverified capture
+# cannot be published by the glob that copies build/demo/*.png.
+if bash .github/scripts/publish-verified-frame.sh "$MODS_CAND/mindustry-before-mods.png" "$DEMO_DIR/mindustry-before-mods.png" '^(mods|import|browser|folder)$'; then
+  retain_shot "$DEMO_DIR/mindustry-before-mods.png" "before-mods"
+else
+  note_failure "the English frame at the Mods tile coordinate does not read as the mods screen"
+  MODS_STATUS=1
 fi
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
@@ -119,14 +120,16 @@ after_status=$?
 
 [[ -s build/test-game/localized/real/mindustry-real-translation-screen.png ]] && cp build/test-game/localized/real/mindustry-real-translation-screen.png "$DEMO_DIR/mindustry-after-main-menu.png"
 [[ -s build/test-game/localized/real/mindustry-tour-settings.png ]] && cp build/test-game/localized/real/mindustry-tour-settings.png "$DEMO_DIR/mindustry-after-settings.png"
-[[ -s build/test-game/localized/real/mindustry-tour-mods.png ]] && cp build/test-game/localized/real/mindustry-tour-mods.png "$DEMO_DIR/mindustry-after-mods.png"
-[[ -s "$DEMO_DIR/mindustry-after-mods.png" ]] && retain_shot "$DEMO_DIR/mindustry-after-mods.png" "after-mods"
-# The Arabic frame is verified too: a tour whose BACK left the game one level
-# deeper once published the campaign planets under the name Mods, and a frame
-# that does not read as the mods screen must fail instead of shipping.
-if [[ -s "$DEMO_DIR/mindustry-after-mods.png" ]]; then
-  MODS_AR_WORDS="$(bash .github/scripts/find-menu-tile.sh "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng || true)"
-  [[ -n "$MODS_AR_WORDS" ]] || note_failure "the Arabic frame captured for the mods screen does not read as the mods screen"
+# The Arabic frame goes through the same gate: the tour labels a frame captured
+# after a relaunch differently, so the candidate is whichever one it wrote, and
+# a frame that does not read as the mods screen fails the whole run.
+AFTER_MODS_CAND="build/test-game/localized/real/mindustry-tour-mods.png"
+[[ -s "$AFTER_MODS_CAND" ]] || AFTER_MODS_CAND="build/test-game/localized/real/mindustry-tour-mods-after-relaunch.png"
+if bash .github/scripts/publish-verified-frame.sh "$AFTER_MODS_CAND" "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng; then
+  retain_shot "$DEMO_DIR/mindustry-after-mods.png" "after-mods"
+else
+  note_failure "the Arabic frame for the mods screen is missing or does not read as the mods screen"
+  MODS_STATUS=1
 fi
 [[ -s build/test-game/localized/real/mindustry-arabic-real.apk ]] && cp build/test-game/localized/real/mindustry-arabic-real.apk "$DEMO_DIR/"
 [[ -s build/test-game/localized/real/mindustry-report-real.txt ]] && cp build/test-game/localized/real/mindustry-report-real.txt "$DEMO_DIR/"
@@ -143,13 +146,9 @@ missing=0
 for pair in "$DEMO_DIR/mindustry-before-main-menu.png" "$DEMO_DIR/mindustry-before-settings.png" "$DEMO_DIR/mindustry-after-main-menu.png" "$DEMO_DIR/mindustry-after-settings.png"; do
   [[ -s "$pair" ]] || { note_failure "before/after set incomplete: missing $pair"; missing=1; }
 done
-# The mods pair is required only when the English pass actually found the tile,
-# so a screen that was never reached cannot pass as captured.
-if [[ "$MODS_CAPTURED" -eq 1 ]]; then
-  for pair in "$DEMO_DIR/mindustry-before-mods.png" "$DEMO_DIR/mindustry-after-mods.png"; do
-    [[ -s "$pair" ]] || { note_failure "mods screen pair incomplete: missing $pair"; missing=1; }
-  done
-fi
+# The mods pair fails the run on its own evidence: a missing or unverified frame
+# in either language is a failure whether or not the other language passed.
+[[ "$MODS_STATUS" -eq 0 ]] || missing=1
 [[ "$missing" -eq 0 ]] || exit 1
 [[ "$after_status" -eq 0 ]] || exit "$after_status"
 echo "::notice::DEMO-OK before/after main menu and settings captured; the Arabic APK and the app's own report are in build/demo"
