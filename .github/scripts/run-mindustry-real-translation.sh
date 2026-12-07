@@ -364,6 +364,14 @@ tour_step() {
 tour_step settings 6 670 1364
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
+# Mods screen: left column, fourth tile row of the same pixel_5 menu grid as the
+# settings tile. Visited straight after settings, while the main menu is known
+# to be the current screen: later in the tour a BACK can leave the game one
+# level deeper than expected and the tap then lands on another screen (run
+# 47774406164 captured the campaign planets and called them Mods).
+tour_step mods 8 405 1565
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
 # Campaign planet/sector screen: left column, first tile row. The 3D planet
 # needs render time on swiftshader.
 tour_step campaign-map 20 411 845
@@ -371,12 +379,6 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 # Custom game map list: left column, second tile row.
 tour_step custom-game-maps 8 411 1105
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-# Mods screen: left column, fourth tile row of the same pixel_5 menu grid as the
-# settings tile, so the English and Arabic frames are the same screen in the
-# same place.
-tour_step mods 8 405 1565
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0

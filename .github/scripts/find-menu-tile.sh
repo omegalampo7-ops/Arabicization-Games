@@ -16,17 +16,22 @@ set -uo pipefail
 
 shot="${1:?screenshot path required}"
 label="${2:?label regex required}"
+# Third argument: tesseract language list. Arabic screens need ara+eng.
+lang="${3:-eng}"
 [[ -s "$shot" ]] || exit 1
 
-if ! command -v tesseract >/dev/null 2>&1; then
+packages="tesseract-ocr"
+[[ "$lang" == *ara* ]] && packages="$packages tesseract-ocr-ara"
+if ! command -v tesseract >/dev/null 2>&1 || ! tesseract --list-langs 2>/dev/null | grep -qx "${lang%%+*}"; then
   # Same install path the screenshot OCR uses; the runner image has no tesseract.
   sudo apt-get update -qq >/dev/null 2>&1 || true
-  sudo apt-get install -y -qq tesseract-ocr >/dev/null 2>&1 || exit 1
+  # shellcheck disable=SC2086
+  sudo apt-get install -y -qq $packages >/dev/null 2>&1 || exit 1
 fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-tesseract "$shot" "$work/ocr" tsv >/dev/null 2>&1 || exit 1
+tesseract "$shot" "$work/ocr" -l "$lang" tsv >/dev/null 2>&1 || exit 1
 [[ -s "$work/ocr.tsv" ]] || exit 1
 
 hits="$(awk -F'\t' -v pat="$label" '

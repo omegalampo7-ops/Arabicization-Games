@@ -121,6 +121,13 @@ after_status=$?
 [[ -s build/test-game/localized/real/mindustry-tour-settings.png ]] && cp build/test-game/localized/real/mindustry-tour-settings.png "$DEMO_DIR/mindustry-after-settings.png"
 [[ -s build/test-game/localized/real/mindustry-tour-mods.png ]] && cp build/test-game/localized/real/mindustry-tour-mods.png "$DEMO_DIR/mindustry-after-mods.png"
 [[ -s "$DEMO_DIR/mindustry-after-mods.png" ]] && retain_shot "$DEMO_DIR/mindustry-after-mods.png" "after-mods"
+# The Arabic frame is verified too: a tour whose BACK left the game one level
+# deeper once published the campaign planets under the name Mods, and a frame
+# that does not read as the mods screen must fail instead of shipping.
+if [[ -s "$DEMO_DIR/mindustry-after-mods.png" ]]; then
+  MODS_AR_WORDS="$(bash .github/scripts/find-menu-tile.sh "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng || true)"
+  [[ -n "$MODS_AR_WORDS" ]] || note_failure "the Arabic frame captured for the mods screen does not read as the mods screen"
+fi
 [[ -s build/test-game/localized/real/mindustry-arabic-real.apk ]] && cp build/test-game/localized/real/mindustry-arabic-real.apk "$DEMO_DIR/"
 [[ -s build/test-game/localized/real/mindustry-report-real.txt ]] && cp build/test-game/localized/real/mindustry-report-real.txt "$DEMO_DIR/"
 retain_shot "$DEMO_DIR/mindustry-after-main-menu.png" "after-main-menu"
