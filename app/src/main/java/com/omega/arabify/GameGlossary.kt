@@ -380,6 +380,14 @@ internal object MindustryGlossary {
             "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
                 "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),
-        keepEnglish = setOf("serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios")
+        // Latin words that are correct as they are: brand names, protocols, formats and the units a reader
+        // expects to see in Latin. They are still Latin for the mixed-direction check's own text; they are just
+        // not "leftover English" - a string that is Arabic plus "LAN" is translated, not half-translated.
+        keepEnglish = setOf(
+            "serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios",
+            "url", "uri", "lan", "udp", "tcp", "eula", "macos", "javascript", "rts",
+            "png", "jpg", "jpeg", "gif", "ogg", "mp3", "fps", "tps",
+            "itch", "droid",
+        )
     )
 }

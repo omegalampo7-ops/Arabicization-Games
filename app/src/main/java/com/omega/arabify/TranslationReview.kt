@@ -78,7 +78,10 @@ internal class GameQuality(val glossary: GameGlossary) {
             val tag = if (glossary.termsIn(sourceText).isNotEmpty()) "T:" else "-:"
             for (f in flags) {
                 val l = flagSamples.getOrPut(f) { mutableListOf() }
-                if (l.size < 30) l += tag + sourceText.trim().take(60) + " -> " + output.trim().take(80)
+                // leftover_english and untranslated are the two the owner tracks as "how much is still not
+                // Arabic", so the report keeps every one of them instead of a sample of thirty.
+                val cap = if (f == "leftover_english" || f == "untranslated") 400 else 30
+                if (l.size < cap) l += tag + sourceText.trim().take(60) + " -> " + output.trim().take(80)
             }
             if (samples.size < 12) samples += flags.joinToString("+") + " :: " + sourceText.trim().take(50) + " -> " + output.trim().take(70)
         }
