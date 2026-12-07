@@ -378,6 +378,14 @@ internal object MindustryGlossary {
             "mods.reloadexit" to ("To reload mods, the game will now exit." to "لإعادة تحميل الإضافات، ستُغلق اللعبة الآن."),
             "mods.update.all" to ("Update All Mods" to "تحديث جميع الإضافات"),
             "mods.downloading" to ("[accent]Downloading Mod: {0}" to "[accent]جارٍ تنزيل الإضافة: {0}"),
+            // The two sentences a buyer reads first on the mods screen. The engine turned "mod" into
+            // "الدش" and "وزارة الدفاع" in these exact strings even with the glossary on, because a long
+            // sentence loses the term marker and the fallback re-translates without protection. These are
+            // reviewed strings keyed to the English they were written for, so they ship as written.
+            "mod.incompatiblemod.details" to ("This mod is incompatible with the latest version of the game. The author must update it, and add [accent]minGameVersion: 154[] to its [accent]mod.json[] file." to
+                "هذا المود غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإضافة [accent]minGameVersion: 154[] إلى ملف [accent]mod.json[] الخاص به."),
+            "mod.preview.missing" to ("Before publishing this mod in the workshop, you must add an image preview.\\nPlace an image named[accent] preview.png[] into the mod's folder and try again." to
+                "قبل نشر هذا المود في الورشة، يجب عليك إضافة معاينة صورة.\\nضع صورة باسم[accent] preview.png[] داخل مجلد المود وأعد المحاولة."),
             "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
                 "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),

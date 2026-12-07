@@ -2871,3 +2871,9 @@ automatic tier exists but requires `--allow-auto-write`, and a future gate needs
 
 - 712f550 - Mindustry keepEnglish extended with protocol/brand/file tokens (url, uri, lan, udp, tcp, eula, macos, javascript, rts, png, jpg, jpeg, gif, ogg, mp3, fps, tps, itch, droid); leftover_english and untranslated now report up to 400 strings instead of 30. Proof run 47770724198: flagged 176 -> 156, leftover_english 128 -> 110, mixed_direction 75 -> 64.
 - next commit - Mindustry :icon: markup (:tree: style) is protected as a placeholder and stripped before the leftover scan, so the translator cannot mangle it and it is no longer counted as English. Strings that keep a Latin game noun (overdrive, hitbox, Cryofluid, Regen) are still counted; those need reviewed glossary terms, not this fix.
+
+## Stage: the two mod sentences (2026-12-07)
+
+- In-sentence glossary substitution was enabled for the whole signed-off glossary and measured: mtWithGlossaryTerms 0 -> 775, but flagged 126 -> 244, leftover_english 93 -> 141, mixed_direction 65 -> 120, plus a new glossary_violation 69. Reverted (f677d939 reverted by 0f4844aa); it was a regression, not a fix.
+- Cause found in the code, not guessed: when a term marker is lost in a long sentence the engine re-translates the unprotected English, and the post-edit repair searches for the engine word while the text carries it with the definite article, so "mod" ships as "الدش".
+- Interim, deterministic: `mod.incompatiblemod.details` and `mod.preview.missing` are reviewed overrides keyed to their exact English, reading "هذا المود غير متوافق..." and "قبل نشر هذا المود في الورشة...". The menu label stays the game own "إضافات".
