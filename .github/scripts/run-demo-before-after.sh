@@ -39,6 +39,13 @@ done
 
 # A paragraph-only run answers one question: does a real paragraph wrap in
 # logical order on screen. It stops right after the paragraph walk.
+# A feudal-only run installs one release-signed APK and captures its main menu,
+# its language list and its tutorial.
+if [[ -f .github/feudal-only.txt ]]; then
+  echo "::notice::feudal-only run"
+  bash .github/scripts/run-feudal-check.sh || true
+  exit 0
+fi
 if [[ -f .github/paragraph-only.txt ]]; then
   echo "::notice::paragraph-only run"
   bash .github/scripts/run-mindustry-paragraph.sh || true
