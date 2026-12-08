@@ -63,6 +63,10 @@ echo "::notice::SHOTS screen $(adb shell wm size 2>/dev/null | tr -d '\r') $(adb
 locale_ok || { echo "::error::device locale is not ar-EG; refusing to run"; exit 1; }
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
+# run 48102812103: a «واجهة مستخدم النظام لا يستجيب» dialog covered the menu and
+# swallowed every tap, and one blind tap hit its «إغلاق التطبيق» button (black
+# frame 04 while System UI restarted). Suppress system error dialogs outright.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 
 if [ ! -f "$APK" ]; then
   curl --fail --location --retry 3 --retry-all-errors -o "$APK" "$URL" || { echo "::error::APK not reachable at $URL"; exit 1; }
@@ -120,6 +124,8 @@ fi
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell input tap 151 679 >/dev/null 2>&1 || true
 sleep 4
+shot shots-00-before-taps
+echo "::notice::SHOTS focus before taps $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus|mFocusedApp')"
 shot shots-01-menu
 # The settings dialog was still open after the «رجوع» tap in run 48097199025
 # because the button sits at the very bottom of the screen (its border starts at
