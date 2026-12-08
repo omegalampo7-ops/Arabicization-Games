@@ -39,7 +39,13 @@ tap_shot() { # tap_shot X Y LABEL SHOT
   shot "$name"
   cp "$OUT/$name.png" "$OUT/.last.png" 2>/dev/null || true
   after="$(md5sum "$OUT/$name.png" 2>/dev/null | cut -d' ' -f1)"
-  [[ "$after" == "$before" ]] && echo "::warning::SHOTS tap $label at $x,$y did not change the screen"
+  if [[ "$after" == "$before" ]]; then
+    echo "::warning::SHOTS tap $label at $x,$y did not change the screen; retrying once"
+    sleep 3
+    adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+    sleep 8
+    shot "$name"
+  fi
 }
 
 
@@ -172,7 +178,7 @@ shot shots-01-menu
 # because the button sits at the very bottom of the screen (its border starts at
 # y=2234, not 2142), and the next tap landed on «اللعبة» inside the dialog. So
 # the campaign comes first, straight from the menu, and settings afterwards.
-tap_shot 408 869 "campaign tile" "shots-02-campaign"
+tap_shot 388 832 "campaign tile" "shots-02-campaign"
 sleep 12
 shot shots-03-campaign-late
 tap_shot 540 1170 "campaign middle" "shots-04-sector-tap"
