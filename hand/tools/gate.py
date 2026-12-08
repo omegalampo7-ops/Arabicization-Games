@@ -47,13 +47,55 @@ def check(k, L, V):
     if a != b:
         fails.append(('letters', f'{a}/{b}'))
     def words(t):
-        t = S.TAG.sub(' ', t).replace('[[', '[')
+        # the bundle stores line breaks as the two characters \n, not as
+        # whitespace; counting them as part of a word made 598 keys fail
+        t = S.TAG.sub(' ', t).replace('[[', '[').replace('\\n', ' ')
+        # punctuation merges with a neighbouring token when the line is
+        # reversed, so count word and placeholder units only
+        t = re.sub(r'[^\w\u0600-\u06FF\uFE70-\uFEFF]+', ' ', t)
         return len(t.split())
     if words(L) != words(V):
         fails.append(('words', str(words(L)) + '/' + str(words(V))))
+    # W4: a lone separator between two digits survives verbatim
+    for run in W4_RUN.findall(L):
+        if run not in V:
+            fails.append(('w4', run))
     if any(0x0621 <= ord(c) <= 0x064A and c != '\u0640' for c in V):
         fails.append(('unshaped', ''.join(c for c in V if 0x0621 <= ord(c) <= 0x064A)[:8]))
     return fails
+
+# W4 (UBA N1/CS): one separator in ". , : /" with a digit on both sides stays
+# inside the number and is never reversed with the surrounding RTL run. A
+# spaced separator does not get the rule: the numbers swap around it.
+DIGIT = '0-9\u0660-\u0669\u06F0-\u06F9'
+W4_RUN = re.compile('[' + DIGIT + '][.,:/][' + DIGIT + ']')
+W4_CASES = [
+    ('الإصدار 1.5.5 متاح', '1.5.5'),
+    ('الوقت 12:30', '12:30'),
+    ('من 3 / 10 لاعب', '10 / 3'),
+]
+W4_ABSENT = [('من 3 / 10 لاعب', '3 / 10')]
+
+def w4_selftest():
+    """The three W4 cases, run on every gate invocation. A shaper change that
+    breaks the rule fails here before any bundle is measured."""
+    bad = []
+    for text, needle in W4_CASES:
+        vis = S.to_visual(text)
+        if needle not in vis:
+            bad.append((text, 'must contain ' + needle, vis))
+    for text, needle in W4_ABSENT:
+        vis = S.to_visual(text)
+        if needle in vis:
+            bad.append((text, 'must not contain ' + needle, vis))
+    if bad:
+        print('w4: FAILED')
+        for t, n, v in bad:
+            print('  in  :', t)
+            print('  want:', n)
+            print('  got :', v)
+        sys.exit(1)
+    print('w4: 3/3 cases pass')
 
 src = open(sys.argv[1], encoding='utf-8').read().splitlines()
 vis = {}
@@ -61,6 +103,7 @@ for line in open(sys.argv[2], encoding='utf-8'):
     line = line.rstrip('\n')
     if '=' in line:
         k, v = line.split('=', 1); vis[k.strip()] = v.strip()
+w4_selftest()
 total = passed = 0; failures = []
 for line in src:
     if '=' not in line or line.lstrip().startswith('#'): continue

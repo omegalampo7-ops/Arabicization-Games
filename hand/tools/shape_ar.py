@@ -141,7 +141,29 @@ def visual_group(pieces, lead_space=False):
                     islands.append(('RTL', ''.join(t for _, t in units[i:start])))
                 end = j
                 while end > start and units[end - 1][0] == 'N': end -= 1
-                islands.append(('ISL', ''.join(t for _, t in units[start:end])))
+                # UBA W4: one separator between two digits stays inside the
+                # number. A spaced separator is an RTL break: the numbers on
+                # either side become separate islands and swap in visual order.
+                k = start
+                buf = []
+                while k < end:
+                    if units[k][0] == 'N':
+                        m = k
+                        while m < end and units[m][0] == 'N': m += 1
+                        if m - k >= 2:
+                            if buf:
+                                islands.append(('ISL', ''.join(buf))); buf = []
+                            islands.append(('RTL', ''.join(t for _, t in units[k:m])))
+                        else:
+                            buf.extend(t for _, t in units[k:m])
+                        k = m
+                        continue
+                    m = k
+                    while m < end and units[m][0] == 'L': m += 1
+                    buf.extend(t for _, t in units[k:m])
+                    k = m
+                if buf:
+                    islands.append(('ISL', ''.join(buf)))
                 i = end
             else:
                 islands.append(('RTL', ''.join(t for _, t in run)))
