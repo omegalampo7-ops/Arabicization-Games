@@ -2883,3 +2883,16 @@ automatic tier exists but requires `--allow-auto-write`, and a future gate needs
 - New test `GameGlossaryPostEditTest` pins what `postEdit` does: it replaces the engine word for a term with and without the definite article, and leaves a sentence that already carries the glossary form alone. Android CI run 47993723422 (commit ac7661bc, branch feat/postedit-unit-test, deleted after reading): unit tests success, whole run success.
 - Therefore the "الدش" defect is NOT in `postEdit`. It is upstream: the repair is not reached with term occurrences attached for those sentences, or they take another path. Unproven which; the next step is to instrument the path, not to change `postEdit`.
 - `GameQualityTest.glossaryIsMarkedUnreviewed` became `glossaryIsMarkedReviewed` and now asserts the shipped state the owner signed off (glossaryNativeReviewed=true).
+
+## 2026-12-08 evening — Mindustry HUD/tech tree and Feudal dialog proven on the emulator
+
+Mindustry (Arabicized hand build, ar-EG, 1080x2340), run ci-fg15 / 48134465609:
+- The campaign tile only opens from a plain tap on the **icon centre (388,748)**. A 120 ms held press on the label (388,832) and a double tap on the label both did nothing — 388,832 sits on the label text, not on the tile's hit area.
+- Reached and captured in Arabic: the planet picker («اختر كوكبًا للبدء», «سيرپولو», «إريكير»), the tech tree («شجرة التقنية», «أضف مهمة البداية», «موارد الكوكب», «إنتاجك»), and the in-game HUD («قطاع البداية», «نحاس», «رصاص», the core, the control bar).
+- Earlier failures (fg11, fg12) were the device, not the game: the script trusted `sys.boot_completed` alone and tapped while the device still showed the boot screen. It now waits for the boot animation to stop, the package manager to answer, and two identical captures 8 s apart, and it refuses to tap unless the game owns the foreground.
+
+Feudal Tactics 1.5.5 (20), run ci-feudal14 / 48134494316:
+- The achievement dialog opens, «رجوع» closes it, it reopens, and **OK dismisses it** (frames 09 and 09b, six and ten seconds after the tap). The earlier "OK does nothing" reading was a frame captured mid-animation.
+- Cosmetic only: the dialog is translucent enough that the card text behind it shows through.
+
+LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while the UI and camera are rebuilt. The Arabic star-name table for all 107 stars and 53 constellations is on branch `docs/star-names-ar` at `docs/lampbook-star-names-ar.json`.
