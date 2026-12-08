@@ -120,43 +120,45 @@ for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d
 }
 
 echo "== الجوار tab"
-tap_text "الجوار" 500 231
+tap_text "الجوار" 500 386
 sleep 8
 adb exec-out screencap -p > "$OUT/lamp-04-neighborhood.png" 2>/dev/null; echo "captured lamp-04"
-echo "== tap points across the star map"
-i=0
-for xy in "540 1020" "380 880" "700 1150" "500 1300"; do
+echo "== tap stars; keep the visible text after each tap"
+for xy in "540 1020" "380 880" "700 1150" "500 1300" "620 950"; do
   set -- $xy
-  i=$((i+1))
   adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
   sleep 4
-  adb exec-out screencap -p > "$OUT/lamp-05-star-$i.png" 2>/dev/null; echo "captured star tap $i at $1,$2"
+  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-after-star-$1-$2.txt" 2>/dev/null || true
+  adb exec-out screencap -p > "$OUT/lamp-05-star-$1-$2.png" 2>/dev/null; echo "captured star tap $1,$2"
 done
 echo "== المجرات tab"
-tap_text "المجرات" 700 231
+tap_text "المجرات" 700 386
 sleep 8
 adb exec-out screencap -p > "$OUT/lamp-06-galaxies.png" 2>/dev/null; echo "captured lamp-06"
-echo "== tap until أندروميدا is the focused object"
-FOUND=""
-for y in 800 1000 1200 1400; do
-  for x in 200 400 600 800; do
-    adb shell input tap $x $y >/dev/null 2>&1 || true
-    sleep 3
-    if dump_ui | grep -q "أندروميدا"; then FOUND="$x $y"; break 2; fi
-  done
-done
-if [ -n "$FOUND" ]; then
-  echo "::notice::LAMP Andromeda focused after tapping $FOUND"
+# sprite centres measured from that frame: the biggest blob is Andromeda (its
+# sprite is the largest because its angular size is the largest of the ten)
+echo "== tap the measured sprite centres until a galaxy panel opens"
+GOTHIT=""
+for xy in "532 924" "538 1180" "719 998" "386 1209" "739 1044" "199 1346"; do
+  set -- $xy
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
   sleep 5
-  adb exec-out screencap -p > "$OUT/lamp-07-andromeda.png" 2>/dev/null; echo "captured lamp-07"
-  sleep 8
-  adb exec-out screencap -p > "$OUT/lamp-08-andromeda-late.png" 2>/dev/null; echo "captured lamp-08"
-else
-  echo "::warning::LAMP no tap landed on Andromeda; capturing the map as it stands"
-  adb exec-out screencap -p > "$OUT/lamp-07-andromeda.png" 2>/dev/null; echo "captured lamp-07"
-fi
+  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null || true
+  adb exec-out screencap -p > "$OUT/lamp-07-galaxy-$1-$2.png" 2>/dev/null; echo "captured galaxy tap $1,$2"
+  if grep -q "الكوكبة" "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null; then
+    GOTHIT="$1 $2"
+    echo "::notice::LAMP a galaxy panel opened after tapping $1,$2"
+    if grep -q "أندروميدا" "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null; then
+      echo "::notice::LAMP that galaxy is أندروميدا"
+      sleep 8
+      adb exec-out screencap -p > "$OUT/lamp-08-andromeda-settled.png" 2>/dev/null; echo "captured lamp-08"
+      break
+    fi
+  fi
+done
+echo "::notice::LAMP galaxy tap that opened a panel: ${GOTHIT:-none}"
 echo "== رجوع"
-tap_text "رجوع" 800 400
+tap_text "رجوع" 800 500
 sleep 8
 adb exec-out screencap -p > "$OUT/lamp-09-back.png" 2>/dev/null; echo "captured lamp-09"
 sleep 6
