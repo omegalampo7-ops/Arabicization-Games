@@ -1,0 +1,1340 @@
+{
+ "meta": {
+  "app": "LampBook",
+  "build_measured": "1.1-levels (sha256 ee798a0b)",
+  "source": "assets/content.json → stars[] (107 عنصر)",
+  "rule": "الاسم العربي أولًا، والاسم اللاتيني بين قوسين صغيرين. الأرقام داخل الأسماء بالهندية، والأرقام في واجهات العدّادات تفضل لاتينية.",
+  "usage": "طابق على الحقل n كما هو في content.json. لو ar_name = null اعرض التعيين اللاتيني زي ما هو.",
+  "generated": "2026-12-08",
+  "coverage_in_1_2": "التطبيق ١.٢ فيه AR_STAR بـ٢٦ مدخل، منها ١٨ بيطابق بيانات النجوم الحالية، وAR_CONS بـ٨٦ كوكبة. الناقص: ٨٩ نجم بيفضلوا لاتيني، وكوكبة UMi (الدب الأصغر) مش موجودة في AR_CONS فبتظهر «Ursa Minor» بس.",
+  "parenthetical": "التطبيق دلوقتي بيعرض الاسم الكامل من البيانات بين قوسين: «الشعرى اليمانية (Sirius (Alpha Canis Majoris) A)». الأنسب يعرض latin_short من الملف ده."
+ },
+ "constellations": {
+  "And": {
+   "ar": "المرأة المسلسلة",
+   "latin": "Andromeda"
+  },
+  "Ant": {
+   "ar": "مفرغة الهواء",
+   "latin": "Antlia"
+  },
+  "Aql": {
+   "ar": "العقاب",
+   "latin": "Aquila"
+  },
+  "Aqr": {
+   "ar": "الدلو",
+   "latin": "Aquarius"
+  },
+  "Ara": {
+   "ar": "المذبح",
+   "latin": "Ara"
+  },
+  "Ari": {
+   "ar": "الحمل",
+   "latin": "Aries"
+  },
+  "Aur": {
+   "ar": "ممسك الأعنة",
+   "latin": "Auriga"
+  },
+  "Boo": {
+   "ar": "العوّاء",
+   "latin": "Boötes"
+  },
+  "CMa": {
+   "ar": "الكلب الأكبر",
+   "latin": "Canis Major"
+  },
+  "CMi": {
+   "ar": "الكلب الأصغر",
+   "latin": "Canis Minor"
+  },
+  "Cam": {
+   "ar": "الزرافة",
+   "latin": "Camelopardalis"
+  },
+  "Cap": {
+   "ar": "الجدي",
+   "latin": "Capricornus"
+  },
+  "Car": {
+   "ar": "القاعدة",
+   "latin": "Carina"
+  },
+  "Cas": {
+   "ar": "ذات الكرسي",
+   "latin": "Cassiopeia"
+  },
+  "Cen": {
+   "ar": "قنطورس",
+   "latin": "Centaurus"
+  },
+  "Cep": {
+   "ar": "قيفاوس",
+   "latin": "Cepheus"
+  },
+  "Cet": {
+   "ar": "القيطس",
+   "latin": "Cetus"
+  },
+  "Cnc": {
+   "ar": "السرطان",
+   "latin": "Cancer"
+  },
+  "Cyg": {
+   "ar": "الدجاجة",
+   "latin": "Cygnus"
+  },
+  "Dra": {
+   "ar": "التنين",
+   "latin": "Draco"
+  },
+  "Eri": {
+   "ar": "النهر",
+   "latin": "Eridanus"
+  },
+  "Gem": {
+   "ar": "التوأمان",
+   "latin": "Gemini"
+  },
+  "Gru": {
+   "ar": "الكركي",
+   "latin": "Grus"
+  },
+  "Her": {
+   "ar": "الجاثي",
+   "latin": "Hercules"
+  },
+  "Hor": {
+   "ar": "الساعة",
+   "latin": "Horologium"
+  },
+  "Hya": {
+   "ar": "الشجاع",
+   "latin": "Hydra"
+  },
+  "Ind": {
+   "ar": "الهندي",
+   "latin": "Indus"
+  },
+  "Lac": {
+   "ar": "العظاءة",
+   "latin": "Lacerta"
+  },
+  "Leo": {
+   "ar": "الأسد",
+   "latin": "Leo"
+  },
+  "Lep": {
+   "ar": "الأرنب",
+   "latin": "Lepus"
+  },
+  "Lib": {
+   "ar": "الميزان",
+   "latin": "Libra"
+  },
+  "Lup": {
+   "ar": "السبع",
+   "latin": "Lupus"
+  },
+  "Lyr": {
+   "ar": "القيثارة",
+   "latin": "Lyra"
+  },
+  "Mic": {
+   "ar": "المجهر",
+   "latin": "Microscopium"
+  },
+  "Mon": {
+   "ar": "وحيد القرن",
+   "latin": "Monoceros"
+  },
+  "Mus": {
+   "ar": "الذبابة",
+   "latin": "Musca"
+  },
+  "Nor": {
+   "ar": "مسطرة النجار",
+   "latin": "Norma"
+  },
+  "Oph": {
+   "ar": "الحوّاء",
+   "latin": "Ophiuchus"
+  },
+  "Ori": {
+   "ar": "الجبار",
+   "latin": "Orion"
+  },
+  "Pav": {
+   "ar": "الطاووس",
+   "latin": "Pavo"
+  },
+  "Pic": {
+   "ar": "المرسم",
+   "latin": "Pictor"
+  },
+  "PsA": {
+   "ar": "الحوت الجنوبي",
+   "latin": "Piscis Austrinus"
+  },
+  "Psc": {
+   "ar": "الحوت",
+   "latin": "Pisces"
+  },
+  "Ret": {
+   "ar": "الشبكة",
+   "latin": "Reticulum"
+  },
+  "Scl": {
+   "ar": "النحات",
+   "latin": "Sculptor"
+  },
+  "Sex": {
+   "ar": "السدس",
+   "latin": "Sextans"
+  },
+  "Sgr": {
+   "ar": "القوس",
+   "latin": "Sagittarius"
+  },
+  "Tel": {
+   "ar": "المقراب",
+   "latin": "Telescopium"
+  },
+  "TrA": {
+   "ar": "المثلث الجنوبي",
+   "latin": "Triangulum Australe"
+  },
+  "UMa": {
+   "ar": "الدب الأكبر",
+   "latin": "Ursa Major"
+  },
+  "UMi": {
+   "ar": "الدب الأصغر",
+   "latin": "Ursa Minor"
+  },
+  "Vel": {
+   "ar": "الشراع",
+   "latin": "Vela"
+  },
+  "Vir": {
+   "ar": "العذراء",
+   "latin": "Virgo"
+  }
+ },
+ "stars": [
+  {
+   "n": "Proxima Centauri",
+   "constellation_code": "Cen",
+   "constellation_ar": "قنطورس",
+   "ly": 4.247,
+   "ar_name": "القنطور الأقرب (بروكسيما)",
+   "latin_short": "Proxima Centauri",
+   "tier": "اسم عربي",
+   "confidence": "medium"
+  },
+  {
+   "n": "Rigil Kentaurus",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 4.344,
+   "ar_name": "رجل القنطور",
+   "latin_short": "Rigil Kentaurus",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Toliman",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 4.344,
+   "ar_name": "الظلمان",
+   "latin_short": "Toliman",
+   "tier": "اسم عربي",
+   "confidence": "medium"
+  },
+  {
+   "n": "Barnard's Star",
+   "constellation_code": "Oph",
+   "constellation_ar": "الحوّاء",
+   "ly": 5.963,
+   "ar_name": "نجم برنارد",
+   "latin_short": "Barnard's Star",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Luhman 16 (WISE 1049−5319) A",
+   "constellation_code": "Vel",
+   "constellation_ar": "الشراع",
+   "ly": 6.51,
+   "ar_name": "لومان ١٦ (WISE ١٠٤٩−٥٣١٩) A",
+   "latin_short": "Luhman 16 (WISE 1049−5319) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium",
+   "needs_review": "تعيين فلكي بحت (لومان ١٦ + WISE)؛ الأنسب يفضل لاتيني أو «لومان ١٦»."
+  },
+  {
+   "n": "WISE 0855−0714",
+   "constellation_code": "Hya",
+   "constellation_ar": "الشجاع",
+   "ly": 7.43,
+   "ar_name": null,
+   "latin_short": "WISE 0855−0714",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Wolf 359",
+   "constellation_code": "Leo",
+   "constellation_ar": "الأسد",
+   "ly": 7.856,
+   "ar_name": "وولف ٣٥٩",
+   "latin_short": "Wolf 359",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Lalande 21185",
+   "constellation_code": "UMa",
+   "constellation_ar": "الدب الأكبر",
+   "ly": 8.304,
+   "ar_name": "لالاند ٢١١٨٥",
+   "latin_short": "Lalande 21185",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Sirius (Alpha Canis Majoris) A",
+   "constellation_code": "CMa",
+   "constellation_ar": "الكلب الأكبر",
+   "ly": 8.709,
+   "ar_name": "الشعرى اليمانية",
+   "latin_short": "Sirius",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Gliese 65 (Luyten 726–8) A",
+   "constellation_code": "Cet",
+   "constellation_ar": "القيطس",
+   "ly": 8.77,
+   "ar_name": "غليزه ٦٥ (Luyten ٧٢٦–٨) A",
+   "latin_short": "Gliese 65 (Luyten 726–8) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Ross 154",
+   "constellation_code": "Sgr",
+   "constellation_ar": "القوس",
+   "ly": 9.706,
+   "ar_name": "روس ١٥٤",
+   "latin_short": "Ross 154",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Ross 248",
+   "constellation_code": "And",
+   "constellation_ar": "المرأة المسلسلة",
+   "ly": 10.306,
+   "ar_name": "روس ٢٤٨",
+   "latin_short": "Ross 248",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Epsilon Eridani",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 10.475,
+   "ar_name": "إبسلون النهر",
+   "latin_short": "Epsilon Eridani",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "Gliese 887",
+   "constellation_code": "PsA",
+   "constellation_ar": "الحوت الجنوبي",
+   "ly": 10.724,
+   "ar_name": "غليزه ٨٨٧",
+   "latin_short": "Gliese 887",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Ross 128",
+   "constellation_code": "Vir",
+   "constellation_ar": "العذراء",
+   "ly": 11.007,
+   "ar_name": "روس ١٢٨",
+   "latin_short": "Ross 128",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "EZ Aquarii (Gliese 866, Luyten 789-6) A",
+   "constellation_code": "Aqr",
+   "constellation_ar": "الدلو",
+   "ly": 11.109,
+   "ar_name": null,
+   "latin_short": "EZ Aquarii (Gliese 866, Luyten 789-6) A",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "61 Cygni A",
+   "constellation_code": "Cyg",
+   "constellation_ar": "الدجاجة",
+   "ly": 11.404,
+   "ar_name": "٦١ الدجاجة أ",
+   "latin_short": "61 Cygni A",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "61 Cygni B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 11.404,
+   "ar_name": "٦١ الدجاجة ب",
+   "latin_short": "61 Cygni B",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "Procyon (Alpha Canis Minoris) A",
+   "constellation_code": "CMi",
+   "constellation_ar": "الكلب الأصغر",
+   "ly": 11.463,
+   "ar_name": "الشعرى الشامية",
+   "latin_short": "Procyon",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Struve 2398 (Gliese 725, BD+59°1915) A",
+   "constellation_code": "Dra",
+   "constellation_ar": "التنين",
+   "ly": 11.491,
+   "ar_name": "شتروفه ٢٣٩٨ (Gliese ٧٢٥, BD+٥٩°١٩١٥) A",
+   "latin_short": "Struve 2398 (Gliese 725, BD+59°1915) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Struve 2398 (Gliese 725, BD+59°1915) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 11.491,
+   "ar_name": "شتروفه ٢٣٩٨ (Gliese ٧٢٥, BD+٥٩°١٩١٥) B",
+   "latin_short": "Struve 2398 (Gliese 725, BD+59°1915) B",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Groombridge 34 (Gliese 15) A",
+   "constellation_code": "And",
+   "constellation_ar": "المرأة المسلسلة",
+   "ly": 11.619,
+   "ar_name": "غرومبريدج ٣٤ (Gliese ١٥) A",
+   "latin_short": "Groombridge 34 (Gliese 15) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "DX Cancri",
+   "constellation_code": "Cnc",
+   "constellation_ar": "السرطان",
+   "ly": 11.68,
+   "ar_name": null,
+   "latin_short": "DX Cancri",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Epsilon Indi (CPD−57°10015) A",
+   "constellation_code": "Ind",
+   "constellation_ar": "الهندي",
+   "ly": 11.867,
+   "ar_name": "إبسلون الهندي أ",
+   "latin_short": "Epsilon Indi A",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "medium"
+  },
+  {
+   "n": "Epsilon Indi (CPD−57°10015) Ba",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 11.867,
+   "ar_name": "إبسلون الهندي ب أ",
+   "latin_short": "Epsilon Indi Ba",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "low"
+  },
+  {
+   "n": "Tau Ceti",
+   "constellation_code": "Cet",
+   "constellation_ar": "القيطس",
+   "ly": 11.912,
+   "ar_name": "تاو القيطس",
+   "latin_short": "Tau Ceti",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "GJ 1061",
+   "constellation_code": "Hor",
+   "constellation_ar": "الساعة",
+   "ly": 11.984,
+   "ar_name": "غليزه ١٠٦١",
+   "latin_short": "GJ 1061",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "YZ Ceti",
+   "constellation_code": "Cet",
+   "constellation_ar": "القيطس",
+   "ly": 12.122,
+   "ar_name": null,
+   "latin_short": "YZ Ceti",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Luyten's Star",
+   "constellation_code": "CMi",
+   "constellation_ar": "الكلب الأصغر",
+   "ly": 12.348,
+   "ar_name": "نجم لوتن",
+   "latin_short": "Luyten's Star",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Teegarden's Star",
+   "constellation_code": "Ari",
+   "constellation_ar": "الحمل",
+   "ly": 12.497,
+   "ar_name": "نجم تيجاردن",
+   "latin_short": "Teegarden's Star",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Kapteyn's Star",
+   "constellation_code": "Pic",
+   "constellation_ar": "المرسم",
+   "ly": 12.831,
+   "ar_name": "نجم كابتين",
+   "latin_short": "Kapteyn's Star",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Lacaille 8760",
+   "constellation_code": "Mic",
+   "constellation_ar": "المجهر",
+   "ly": 12.947,
+   "ar_name": null,
+   "latin_short": "Lacaille 8760",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "SCR 1845−6357 A",
+   "constellation_code": "Pav",
+   "constellation_ar": "الطاووس",
+   "ly": 13.064,
+   "ar_name": null,
+   "latin_short": "SCR 1845−6357 A",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "SCR 1845−6357 B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 13.064,
+   "ar_name": null,
+   "latin_short": "SCR 1845−6357 B",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Kruger 60 (BD+56°2783) A",
+   "constellation_code": "Cep",
+   "constellation_ar": "قيفاوس",
+   "ly": 13.072,
+   "ar_name": "كروجر ٦٠ (BD+٥٦°٢٧٨٣) A",
+   "latin_short": "Kruger 60 (BD+56°2783) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "DENIS J1048−3956",
+   "constellation_code": "Ant",
+   "constellation_ar": "مفرغة الهواء",
+   "ly": 13.193,
+   "ar_name": null,
+   "latin_short": "DENIS J1048−3956",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Ross 614 (V577 Monocerotis, Gliese 234) A",
+   "constellation_code": "Mon",
+   "constellation_ar": "وحيد القرن",
+   "ly": 13.363,
+   "ar_name": "روس ٦١٤ (V٥٧٧ Monocerotis, Gliese ٢٣٤) A",
+   "latin_short": "Ross 614 (V577 Monocerotis, Gliese 234) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Wolf 1061",
+   "constellation_code": "Oph",
+   "constellation_ar": "الحوّاء",
+   "ly": 14.05,
+   "ar_name": "وولف ١٠٦١",
+   "latin_short": "Wolf 1061",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Van Maanen's Star",
+   "constellation_code": "Psc",
+   "constellation_ar": "الحوت",
+   "ly": 14.072,
+   "ar_name": "نجم فان مانين",
+   "latin_short": "Van Maanen's Star",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "Gliese 1",
+   "constellation_code": "Scl",
+   "constellation_ar": "النحات",
+   "ly": 14.175,
+   "ar_name": "غليزه ١",
+   "latin_short": "Gliese 1",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "TZ Arietis",
+   "constellation_code": "Ari",
+   "constellation_ar": "الحمل",
+   "ly": 14.578,
+   "ar_name": null,
+   "latin_short": "TZ Arietis",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Wolf 424 (FL Virginis, LHS 333, Gliese 473) A",
+   "constellation_code": "Vir",
+   "constellation_ar": "العذراء",
+   "ly": 14.595,
+   "ar_name": "وولف ٤٢٤ (FL Virginis, LHS ٣٣٣, Gliese ٤٧٣) A",
+   "latin_short": "Wolf 424 (FL Virginis, LHS 333, Gliese 473) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 687",
+   "constellation_code": "Dra",
+   "constellation_ar": "التنين",
+   "ly": 14.839,
+   "ar_name": "غليزه ٦٨٧",
+   "latin_short": "Gliese 687",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 674",
+   "constellation_code": "Ara",
+   "constellation_ar": "المذبح",
+   "ly": 14.849,
+   "ar_name": "غليزه ٦٧٤",
+   "latin_short": "Gliese 674",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "LHS 292",
+   "constellation_code": "Sex",
+   "constellation_ar": "السدس",
+   "ly": 14.871,
+   "ar_name": null,
+   "latin_short": "LHS 292",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 440",
+   "constellation_code": "Mus",
+   "constellation_ar": "الذبابة",
+   "ly": 15.123,
+   "ar_name": "غليزه ٤٤٠",
+   "latin_short": "Gliese 440",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "GJ 1245 A",
+   "constellation_code": "Cyg",
+   "constellation_ar": "الدجاجة",
+   "ly": 15.2,
+   "ar_name": "غليزه ١٢٤٥ A",
+   "latin_short": "GJ 1245 A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "GJ 1245 B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 15.2,
+   "ar_name": "غليزه ١٢٤٥ B",
+   "latin_short": "GJ 1245 B",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "GJ 1245 C",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 15.2,
+   "ar_name": "غليزه ١٢٤٥ C",
+   "latin_short": "GJ 1245 C",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "WISE 1741+2553",
+   "constellation_code": "Her",
+   "constellation_ar": "الجاثي",
+   "ly": 15.22,
+   "ar_name": null,
+   "latin_short": "WISE 1741+2553",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 876",
+   "constellation_code": "Aqr",
+   "constellation_ar": "الدلو",
+   "ly": 15.238,
+   "ar_name": "غليزه ٨٧٦",
+   "latin_short": "Gliese 876",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "WISE 1639−6847",
+   "constellation_code": "TrA",
+   "constellation_ar": "المثلث الجنوبي",
+   "ly": 15.336,
+   "ar_name": null,
+   "latin_short": "WISE 1639−6847",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "LHS 288",
+   "constellation_code": "Car",
+   "constellation_ar": "القاعدة",
+   "ly": 15.759,
+   "ar_name": null,
+   "latin_short": "LHS 288",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "GJ 1002",
+   "constellation_code": "Cet",
+   "constellation_ar": "القيطس",
+   "ly": 15.806,
+   "ar_name": "غليزه ١٠٠٢",
+   "latin_short": "GJ 1002",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "DENIS 0255−4700",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 15.877,
+   "ar_name": null,
+   "latin_short": "DENIS 0255−4700",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Groombridge 1618",
+   "constellation_code": "UMa",
+   "constellation_ar": "الدب الأكبر",
+   "ly": 15.886,
+   "ar_name": "غرومبريدج ١٦١٨",
+   "latin_short": "Groombridge 1618",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 412 A",
+   "constellation_code": "UMa",
+   "constellation_ar": "الدب الأكبر",
+   "ly": 15.997,
+   "ar_name": "غليزه ٤١٢ A",
+   "latin_short": "Gliese 412 A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 412 B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 15.997,
+   "ar_name": "غليزه ٤١٢ B",
+   "latin_short": "Gliese 412 B",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "AD Leonis",
+   "constellation_code": "Leo",
+   "constellation_ar": "الأسد",
+   "ly": 16.194,
+   "ar_name": null,
+   "latin_short": "AD Leonis",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 832",
+   "constellation_code": "Gru",
+   "constellation_ar": "الكركي",
+   "ly": 16.201,
+   "ar_name": "غليزه ٨٣٢",
+   "latin_short": "Gliese 832",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Keid",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 16.333,
+   "ar_name": "القيد",
+   "latin_short": "Keid",
+   "tier": "اسم عربي",
+   "confidence": "medium"
+  },
+  {
+   "n": "Omicron 2 Eridani (40 Eridani, Gliese 166) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 16.333,
+   "ar_name": "أوميكرون ٢ النهر ب",
+   "latin_short": "Omicron² Eridani B",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "Omicron 2 Eridani (40 Eridani, Gliese 166) C",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 16.333,
+   "ar_name": "أوميكرون ٢ النهر ج",
+   "latin_short": "Omicron² Eridani C",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "EV Lacertae",
+   "constellation_code": "Lac",
+   "constellation_ar": "العظاءة",
+   "ly": 16.476,
+   "ar_name": null,
+   "latin_short": "EV Lacertae",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "70 Ophiuchi (Gliese 702) A",
+   "constellation_code": "Oph",
+   "constellation_ar": "الحوّاء",
+   "ly": 16.707,
+   "ar_name": "٧٠ الحوّاء أ",
+   "latin_short": "70 Ophiuchi A",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "70 Ophiuchi (Gliese 702) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 16.707,
+   "ar_name": "٧٠ الحوّاء ب",
+   "latin_short": "70 Ophiuchi B",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "Altair",
+   "constellation_code": "Aql",
+   "constellation_ar": "العقاب",
+   "ly": 16.73,
+   "ar_name": "النسر الطائر",
+   "latin_short": "Altair",
+   "tier": "اسم عربي",
+   "confidence": "high"
+  },
+  {
+   "n": "EI Cancri (GJ 1116, G 9-38) A",
+   "constellation_code": "Cnc",
+   "constellation_ar": "السرطان",
+   "ly": 16.8,
+   "ar_name": null,
+   "latin_short": "EI Cancri (GJ 1116, G 9-38) A",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "WISE J150649.97+702736.1",
+   "constellation_code": "UMi",
+   "constellation_ar": "الدب الأصغر",
+   "ly": 16.856,
+   "ar_name": null,
+   "latin_short": "WISE J150649.97+702736.1",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "GJ 3379",
+   "constellation_code": "Ori",
+   "constellation_ar": "الجبار",
+   "ly": 16.986,
+   "ar_name": "غليزه ٣٣٧٩",
+   "latin_short": "GJ 3379",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "DENIS J081730.0−615520",
+   "constellation_code": "Car",
+   "constellation_ar": "القاعدة",
+   "ly": 17.002,
+   "ar_name": null,
+   "latin_short": "DENIS J081730.0−615520",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 445",
+   "constellation_code": "Cam",
+   "constellation_ar": "الزرافة",
+   "ly": 17.137,
+   "ar_name": "غليزه ٤٤٥",
+   "latin_short": "Gliese 445",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "2MASS J15404342−5101357",
+   "constellation_code": "Nor",
+   "constellation_ar": "مسطرة النجار",
+   "ly": 17.374,
+   "ar_name": null,
+   "latin_short": "2MASS J15404342−5101357",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "2MASS 0939−2448 A",
+   "constellation_code": "Ant",
+   "constellation_ar": "مفرغة الهواء",
+   "ly": 17.41,
+   "ar_name": null,
+   "latin_short": "2MASS 0939−2448 A",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "GJ 3323",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 17.531,
+   "ar_name": "غليزه ٣٣٢٣",
+   "latin_short": "GJ 3323",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 526",
+   "constellation_code": "Boo",
+   "constellation_ar": "العوّاء",
+   "ly": 17.726,
+   "ar_name": "غليزه ٥٢٦",
+   "latin_short": "Gliese 526",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "WISE 0350−5658",
+   "constellation_code": "Ret",
+   "constellation_ar": "الشبكة",
+   "ly": 17.84,
+   "ar_name": null,
+   "latin_short": "WISE 0350−5658",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Stein 2051 (Gliese 169.1, G 175-34) A",
+   "constellation_code": "Cam",
+   "constellation_ar": "الزرافة",
+   "ly": 17.992,
+   "ar_name": "شتاين ٢٠٥١ (Gliese ١٦٩.١, G ١٧٥-٣٤) A",
+   "latin_short": "Stein 2051 (Gliese 169.1, G 175-34) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Stein 2051 (Gliese 169.1, G 175-34) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 17.992,
+   "ar_name": "شتاين ٢٠٥١ (Gliese ١٦٩.١, G ١٧٥-٣٤) B",
+   "latin_short": "Stein 2051 (Gliese 169.1, G 175-34) B",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "2MASS J11145133−2618235",
+   "constellation_code": "Hya",
+   "constellation_ar": "الشجاع",
+   "ly": 18.2,
+   "ar_name": null,
+   "latin_short": "2MASS J11145133−2618235",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 251",
+   "constellation_code": "Gem",
+   "constellation_ar": "التوأمان",
+   "ly": 18.215,
+   "ar_name": "غليزه ٢٥١",
+   "latin_short": "Gliese 251",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "LP 816-60",
+   "constellation_code": "Cap",
+   "constellation_ar": "الجدي",
+   "ly": 18.331,
+   "ar_name": null,
+   "latin_short": "LP 816-60",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "LSR J1835+3259",
+   "constellation_code": "Lyr",
+   "constellation_ar": "القيثارة",
+   "ly": 18.553,
+   "ar_name": null,
+   "latin_short": "LSR J1835+3259",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 205",
+   "constellation_code": "Ori",
+   "constellation_ar": "الجبار",
+   "ly": 18.604,
+   "ar_name": "غليزه ٢٠٥",
+   "latin_short": "Gliese 205",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "2MASS J04151954−0935066",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 18.62,
+   "ar_name": null,
+   "latin_short": "2MASS J04151954−0935066",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 229 (HD 42581) A",
+   "constellation_code": "Lep",
+   "constellation_ar": "الأرنب",
+   "ly": 18.791,
+   "ar_name": "غليزه ٢٢٩ (HD ٤٢٥٨١) A",
+   "latin_short": "Gliese 229 (HD 42581) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Alsafi",
+   "constellation_code": "Dra",
+   "constellation_ar": "التنين",
+   "ly": 18.799,
+   "ar_name": "الصافي",
+   "latin_short": "Alsafi",
+   "tier": "اسم عربي",
+   "confidence": "medium"
+  },
+  {
+   "n": "Ross 47",
+   "constellation_code": "Ori",
+   "constellation_ar": "الجبار",
+   "ly": 18.888,
+   "ar_name": "روس ٤٧",
+   "latin_short": "Ross 47",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "WISE 1541−2250",
+   "constellation_code": "Lib",
+   "constellation_ar": "الميزان",
+   "ly": 18.93,
+   "ar_name": null,
+   "latin_short": "WISE 1541−2250",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 570 (Lalande 27173, 33 G. Librae) A",
+   "constellation_code": "Lib",
+   "constellation_ar": "الميزان",
+   "ly": 19.199,
+   "ar_name": "غليزه ٥٧٠ (Lalande ٢٧١٧٣, ٣٣ G. Librae) A",
+   "latin_short": "Gliese 570 (Lalande 27173, 33 G. Librae) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 693",
+   "constellation_code": "Pav",
+   "constellation_ar": "الطاووس",
+   "ly": 19.208,
+   "ar_name": "غليزه ٦٩٣",
+   "latin_short": "Gliese 693",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 754",
+   "constellation_code": "Tel",
+   "constellation_ar": "المقراب",
+   "ly": 19.272,
+   "ar_name": "غليزه ٧٥٤",
+   "latin_short": "Gliese 754",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 908",
+   "constellation_code": "Psc",
+   "constellation_ar": "الحوت",
+   "ly": 19.274,
+   "ar_name": "غليزه ٩٠٨",
+   "latin_short": "Gliese 908",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 752 (Wolf 1055, HD 180617) A",
+   "constellation_code": "Aql",
+   "constellation_ar": "العقاب",
+   "ly": 19.292,
+   "ar_name": "غليزه ٧٥٢ (Wolf ١٠٥٥, HD ١٨٠٦١٧) A",
+   "latin_short": "Gliese 752 (Wolf 1055, HD 180617) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 752 (Wolf 1055, HD 180617) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 19.292,
+   "ar_name": "غليزه ٧٥٢ (Wolf ١٠٥٥, HD ١٨٠٦١٧) B",
+   "latin_short": "Gliese 752 (Wolf 1055, HD 180617) B",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Gliese 588",
+   "constellation_code": "Lup",
+   "constellation_ar": "السبع",
+   "ly": 19.3,
+   "ar_name": "غليزه ٥٨٨",
+   "latin_short": "Gliese 588",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Achird",
+   "constellation_code": "Cas",
+   "constellation_ar": "ذات الكرسي",
+   "ly": 19.331,
+   "ar_name": null,
+   "latin_short": "Achird",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true,
+   "needs_review": "اسم لاتيني أصله غير مؤكد في المصادر العربية؛ يحتاج مراجعة قبل التعريب."
+  },
+  {
+   "n": "36 Ophiuchi (Gliese 663) B",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 19.419,
+   "ar_name": "٣٦ الحوّاء ب",
+   "latin_short": "36 Ophiuchi B",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "36 Ophiuchi (Gliese 663) C",
+   "constellation_code": "",
+   "constellation_ar": "",
+   "ly": 19.419,
+   "ar_name": "٣٦ الحوّاء ج",
+   "latin_short": "36 Ophiuchi C",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "Guniibuu",
+   "constellation_code": "Oph",
+   "constellation_ar": "الحوّاء",
+   "ly": 19.419,
+   "ar_name": null,
+   "latin_short": "Guniibuu",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true,
+   "needs_review": "اسم من تراث كاميلاروي الأسترالي، ماله اسم عربي؛ يحتاج قرار."
+  },
+  {
+   "n": "2MASS 0937+2931",
+   "constellation_code": "Leo",
+   "constellation_ar": "الأسد",
+   "ly": 19.5,
+   "ar_name": null,
+   "latin_short": "2MASS 0937+2931",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "YZ Canis Minoris",
+   "constellation_code": "CMi",
+   "constellation_ar": "الكلب الأصغر",
+   "ly": 19.533,
+   "ar_name": null,
+   "latin_short": "YZ Canis Minoris",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "GJ 1005 (Luyten 722-22, G 158-50) A",
+   "constellation_code": "Cet",
+   "constellation_ar": "القيطس",
+   "ly": 19.577,
+   "ar_name": "غليزه ١٠٠٥ (Luyten ٧٢٢-٢٢, G ١٥٨-٥٠) A",
+   "latin_short": "GJ 1005 (Luyten 722-22, G 158-50) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "82 G. Eridani",
+   "constellation_code": "Eri",
+   "constellation_ar": "النهر",
+   "ly": 19.704,
+   "ar_name": null,
+   "latin_short": "82 G. Eridani",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  },
+  {
+   "n": "Gliese 268 (Ross 986, QY Aurigae) A",
+   "constellation_code": "Aur",
+   "constellation_ar": "ممسك الأعنة",
+   "ly": 19.741,
+   "ar_name": "غليزه ٢٦٨ (Ross ٩٨٦, QY Aurigae) A",
+   "latin_short": "Gliese 268 (Ross 986, QY Aurigae) A",
+   "tier": "تعيين فهرس (نقحرة اسم العائلة)",
+   "confidence": "medium"
+  },
+  {
+   "n": "Delta Pavonis",
+   "constellation_code": "Pav",
+   "constellation_ar": "الطاووس",
+   "ly": 19.893,
+   "ar_name": "دلتا الطاووس",
+   "latin_short": "Delta Pavonis",
+   "tier": "تعيين باير/فلامستيد",
+   "confidence": "high"
+  },
+  {
+   "n": "SIMP J013656.5+093347",
+   "constellation_code": "Psc",
+   "constellation_ar": "الحوت",
+   "ly": 19.955,
+   "ar_name": null,
+   "latin_short": "SIMP J013656.5+093347",
+   "tier": "تعيين فهرس لاتيني",
+   "confidence": "high",
+   "keep_latin": true
+  }
+ ],
+ "summary": {
+  "اسم عربي": 13,
+  "تعيين فهرس (نقحرة اسم العائلة)": 48,
+  "تعيين فهرس لاتيني": 33,
+  "تعيين باير/فلامستيد": 13
+ }
+}
