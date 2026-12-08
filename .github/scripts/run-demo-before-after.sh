@@ -48,6 +48,11 @@ if [[ -f .github/mindustry-shots.txt ]]; then
   OUT=build/demo bash .github/scripts/run-mindustry-shots.sh || true
   exit 0
 fi
+if [[ -f .github/feudal-prefs.txt ]]; then
+  echo "::notice::feudal-prefs run"
+  APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh || true
+  exit 0
+fi
 if [[ -f .github/feudal-only.txt ]]; then
   echo "::notice::feudal-only run"
   # the workflow uploads build/demo, and run 48051587455 wrote to artifacts/,
