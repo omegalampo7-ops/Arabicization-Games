@@ -2908,3 +2908,18 @@ LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while th
 - The itch edit page fails silently on validation: `game[short_text]` is capped at 120 BYTES (Arabic is ~2 bytes/char, so ~55 chars max). With a longer short text every save is rejected and the page reloads from the database.
 - `game[payment_mode]` accepts only `free`, `paid`, `disable_payments`.
 - An external upload row needs `type` from the enum (default, flash, unity, java, html, soundtrack, book, video, documentation, mod, audio_assets, graphical_assets, sourcecode, other), `hidden` unchecked, and `p_android` set.
+
+## 2026-12-09 early morning — Unciv published on itch
+
+- Unciv 5.0.1 + our Arabic slot: itch game 5556020, https://omegalampo.itch.io/unciv-ar (PUBLISHED, free, Strategy, no payments).
+- APK asset on GitHub Release `unciv-ar-0.1` (asset 852619308): https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/unciv-ar-0.1/unciv-ar-0.1.apk — 27,859,396 bytes, sha256 7509931802f7fbe934fc6147b637f23199e35416d7897959164195cffd0e0dee, anonymous download re-verified 200 + matching hash.
+- Proof the picker path works with no settings file at all: run 48174254087 (unciv-slot.yml, branch docs/publish-itch, head e3e4435) pressed the Arabic row (frame changed: highlight + button lit) and Pick language, and the menu came up fully Arabic — لعبة سريعة، ابدأ لعبة جديدة، تحميل لعبة، متعددة، محرر الخريطة، إضافات، خيارات، الإصدار 5.0.1. Frames: picker-01-first-run, picker-02-selected-row, picker-03-menu in artifact `arabify-unciv-slot-test`.
+
+### What the two failed picker runs actually were
+- 48169747605: the press DID land (row highlighted, button enabled) and the run died on a stale `${ROW_X}` echo left from an earlier rewrite, under `set -u`. Fixed by deleting the line.
+- The Pick-language x fraction was 0.752 of the frame width, computed on a portrait frame; on the landscape surface the button's centre is 0.938. Presses are in the rotated surface space (2340x1080) even though `wm size` reports 1080x2340.
+
+### itch page facts learned
+- Creating a page through the browser: the description editor is a WYSIWYG that only syncs into `textarea[name="game[description]"]`; filling the HTML-source toggle does NOT persist. Reliable route: reveal the hidden textarea with JS, focus it, `form-input` with `tab_id` and no ref, then Save.
+- Cover upload fails from this environment on both PNG and JPEG: itch answers "Failed to read image from disk" for the staged file, so all three published pages (mindustry-ar, feudal-ar, unciv-ar) have no cover. Not a regression, still unfixed.
+- Visibility: `game[published]` radio must be set to `published` before Save; the draft page otherwise shows "There doesn't appear to be anything here…".
