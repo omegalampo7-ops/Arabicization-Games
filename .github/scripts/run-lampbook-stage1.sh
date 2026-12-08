@@ -94,11 +94,19 @@ sleep 10
 adb exec-out screencap -p > "$OUT/lamp-02.png" 2>/dev/null; echo "captured lamp-02"
 sleep 15
 adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-03"
+# one tap on a body in the scene, then one on a planet, then a drag: the owner
+# asked whether a tap zooms the camera and whether a finger drag rotates it.
+echo "== tap the sun (stage centre)"; adb shell input tap 540 1020 >/dev/null 2>&1 || true
+sleep 6
+adb exec-out screencap -p > "$OUT/lamp-04-tap-sun.png" 2>/dev/null; echo "captured lamp-04"
+echo "== tap where a planet sat in the previous build"; adb shell input tap 700 1150 >/dev/null 2>&1 || true
+sleep 6
+adb exec-out screencap -p > "$OUT/lamp-05-tap-planet.png" 2>/dev/null; echo "captured lamp-05"
 adb shell input swipe 800 1400 250 1400 500 >/dev/null 2>&1 || true
-echo "drag across the scene"; sleep 3
-adb exec-out screencap -p > "$OUT/lamp-04-after-drag.png" 2>/dev/null; echo "captured lamp-04"
-sleep 5
-adb exec-out screencap -p > "$OUT/lamp-05-later.png" 2>/dev/null; echo "captured lamp-05"
+echo "drag across the scene"; sleep 4
+adb exec-out screencap -p > "$OUT/lamp-06-after-drag.png" 2>/dev/null; echo "captured lamp-06"
+sleep 10
+adb exec-out screencap -p > "$OUT/lamp-07-later.png" 2>/dev/null; echo "captured lamp-07"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
@@ -118,13 +126,3 @@ echo "== LAMPBOOK_TEXTEST_RESULT"
 grep -a 'LAMPBOOK_TEXTEST_RESULT' "$OUT/lampbookweb.txt" || echo "NO LAMPBOOK_TEXTEST_RESULT LINE"
 echo "== webgl / console / egl / errors"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -aiE 'SecurityError|three|webgl|chromium|console|EGL|GLSurface|fallback|nasa|textest' | tail -60
 echo "== app lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i lampbook | tail -30
-echo "== webgl probe (separate page, same device)"
-python3 -m http.server 8000 --directory .github/scripts >/dev/null 2>&1 &
-HTTP_PID=$!
-sleep 2
-adb reverse tcp:8000 tcp:8000 >/dev/null 2>&1 || true
-adb shell am start -a android.intent.action.VIEW -d http://localhost:8000/webgl-probe.html >/dev/null 2>&1 || true
-sleep 10
-adb exec-out screencap -p > "$OUT/lamp-06-webgl-probe.png" 2>/dev/null; echo "captured lamp-06"
-kill $HTTP_PID >/dev/null 2>&1 || true
-adb reverse --remove tcp:8000 >/dev/null 2>&1 || true
