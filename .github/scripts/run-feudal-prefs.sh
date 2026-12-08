@@ -104,15 +104,16 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
-# 1) the Android back key inside preferences: 5f14c8cd claims to fix it
+# the back key on a plain LIST screen (item 1), not a dialog
+tap 540 1446 "extras (50%,62%)" && shot 02_extras
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "tap back-key in preferences"; sleep 6; shot 03_after_back_key
-# reopen and leave the way a user does, so the rest of the walk can continue
-tap 540 1146 "preferences again (50%,49%)" && shot 04_preferences_again
-tap 540 2192 "done button (50%,94%)" && shot 05_after_done
-tap 540 1446 "extras (50%,62%)" && shot 06_extras
-tap 540 880 "first extras button (50%,38%)" && shot 07_achievements_grid
-tap 540 491 "first achievement card (50%,21%)" && shot 08_achievement_dialog
+echo "KEYCODE_BACK on extras"; sleep 6; shot 03_extras_back
+tap 540 1446 "extras again (50%,62%)" && shot 04_extras_again
+tap 540 880 "first extras button (50%,38%)" && shot 05_achievements_grid
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "tap back-key in achievements"; sleep 5; shot 09_after_dialog_back
+echo "KEYCODE_BACK on the achievements grid"; sleep 6; shot 06_grid_back
+# the dialog: hardware back first, then the on-screen button (item 2)
+tap 540 491 "first achievement card (50%,21%)" && shot 07_dialog
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "KEYCODE_BACK on the achievement dialog"; sleep 6; shot 08_dialog_back
+tap 540 1395 "OK in the dialog (50%,60%)" && shot 09_dialog_ok
