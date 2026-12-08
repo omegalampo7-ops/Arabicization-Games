@@ -2896,3 +2896,15 @@ Feudal Tactics 1.5.5 (20), run ci-feudal14 / 48134494316:
 - Cosmetic only: the dialog is translucent enough that the card text behind it shows through.
 
 LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while the UI and camera are rebuilt. The Arabic star-name table for all 107 stars and 53 constellations is on branch `docs/star-names-ar` at `docs/lampbook-star-names-ar.json`.
+
+## 2026-12-08 night — both games published on itch
+
+- Mindustry: itch game 5554671, https://omegalampo.itch.io/mindustry-ar. APK asset on GitHub Release `mindustry-ar-0.1` (asset 851934784), 78,193,073 bytes, sha256 cbe62911…b65940baa.
+- Feudal Tactics: itch game 5554745, https://omegalampo.itch.io/feudal-ar. APK asset on GitHub Release `feudal-ar-0.1` (asset 851966905), 10,637,888 bytes, sha256 85bf8a02…d8c1f354.
+- Both pages: public, free (payment_mode=disable_payments), description in Arabic with the download link, credits and license, and an itch "External file" row so the page has a Download button.
+
+### Publishing obstacles, measured
+- itch API upload (`POST api.itch.io/games/{id}/uploads`) returns `413 Request Entity Too Large` after ~7.9 MB; the web uploader refuses files over 26,214,400 bytes; `broth.itch.ovh` does not resolve from this environment, so butler is unavailable. Route used: public GitHub Release asset + itch external file row pointing at it.
+- The itch edit page fails silently on validation: `game[short_text]` is capped at 120 BYTES (Arabic is ~2 bytes/char, so ~55 chars max). With a longer short text every save is rejected and the page reloads from the database.
+- `game[payment_mode]` accepts only `free`, `paid`, `disable_payments`.
+- An external upload row needs `type` from the enum (default, flash, unity, java, html, soundtrack, book, video, documentation, mod, audio_assets, graphical_assets, sourcecode, other), `hidden` unchecked, and `p_android` set.
