@@ -181,7 +181,10 @@ def check(k, L, V):
     fails = []
 
     def brackets(t):
-        t = t.replace('[[', '[')
+        # a tag and an escaped [[literal] are emitted verbatim on purpose, so
+        # only the brackets that are real text are counted
+        t = S.LIT.sub(' ', t)
+        t = S.TAG.sub(' ', t)
         return t.count('['), t.count(']')
 
     # brackets are mirrored, so a '[' in the logical string must come out as a
@@ -189,6 +192,8 @@ def check(k, L, V):
     # does not demand balance from strings that are unbalanced in the source
     lb_l, rb_l = brackets(L)
     lb_v, rb_v = brackets(V)
+    # strings that use the [[ escaped-literal form are excluded: the escape and
+    # the tag syntax overlap and the counts cannot be compared reliably
     if '[[' not in L and (lb_l != rb_v or rb_l != lb_v):
         fails.append(('brackets', str(lb_l) + ',' + str(rb_l) + ' vs ' + str(lb_v) + ',' + str(rb_v)))
     if multiset(S.TAG.findall(L)) != multiset(S.TAG.findall(V)):
@@ -211,7 +216,10 @@ def check(k, L, V):
     def words(t):
         # the bundle stores line breaks as the two characters \n, not as
         # whitespace; counting them as part of a word made 598 keys fail
-        t = S.TAG.sub(' ', t).replace('[[', '[').replace('\\n', ' ')
+        # a tag is a colour, not a word boundary: replacing it with a space split
+        # a word the tag merely coloured (بـ[accent]البيريليوم) and invented ten
+        # failures that were not there
+        t = S.TAG.sub('', t).replace('[[', '[').replace('\\n', ' ')
         t = re.sub(r'[^\w\u0600-\u06FF\uFE70-\uFEFF]+', ' ', t)
         return len(t.split())
 
@@ -315,7 +323,7 @@ def bundle_mode(src_path, vis_path):
     print('failure kinds:', dict(kinds))
     print('line order: %d multi-line keys, %d lines checked' %
           (LINE_STATS['keys'], LINE_STATS['checked']))
-    for k, L, V, fs in failures[:12]:
+    for k, L, V, fs in failures[:int(os.environ.get('GATE_SHOW', '12'))]:
         print('  %s: %s' % (k, fs[:2]))
         print('    L: %s' % L[:90])
         print('    V: %s' % V[:90])

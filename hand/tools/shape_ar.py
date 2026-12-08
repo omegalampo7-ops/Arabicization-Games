@@ -25,7 +25,9 @@ FORMS[0x0621] = (0xFE80,)
 LAM_ALEF = {0x0622:0xFEF5, 0x0623:0xFEF7, 0x0625:0xFEF9, 0x0627:0xFEFB}
 MARKS = [(0x0610,0x061A),(0x064B,0x065F),(0x0670,0x0670),(0x06D6,0x06DC),(0x06DF,0x06E4),
          (0x06E7,0x06E8),(0x06EA,0x06ED),(0x08D3,0x08E1),(0x08E3,0x08FF)]
-MIRROR = {ord('('):ord(')'), ord(')'):ord('('), ord('<'):ord('>'), ord('>'):ord('<'), ord('«'):ord('»'), ord('»'):ord('«')}
+MIRROR = {ord('('):ord(')'), ord(')'):ord('('), ord('<'):ord('>'), ord('>'):ord('<'),
+          ord('«'):ord('»'), ord('»'):ord('«'),
+          ord('['):ord(']'), ord(']'):ord('['), ord('{'):ord('}'), ord('}'):ord('{')}
 
 def is_mark(c): return any(a <= c <= b for a,b in MARKS)
 def is_arabic_letter(c): return c in FORMS or c == 0x0640
@@ -246,12 +248,29 @@ def to_visual(s, budget=0):
                     continue
             merged_groups.append((tags_, pieces))
         groups = merged_groups
+        # A space that sat between two groups is lost when the groups are
+        # emitted in reverse order, which glues the word before a colour tag to
+        # the word after it. Trim the boundary spaces off the groups, remember
+        # where they were, and put one back at the same boundary.
+        seps, trimmed = [], []
+        for tags_, pieces in groups:
+            lead = bool(pieces) and pieces[0][1].startswith(' ')
+            trail = bool(pieces) and pieces[-1][1].endswith(' ')
+            seps.append((lead, trail))
+            ps = list(pieces)
+            if ps and ps[0][1].startswith(' '):
+                ps[0] = (ps[0][0], ps[0][1].lstrip(' '))
+            if ps and ps[-1][1].endswith(' '):
+                ps[-1] = (ps[-1][0], ps[-1][1].rstrip(' '))
+            trimmed.append((tags_, ps))
         out = []
-        for tags_, pieces in reversed(groups):
+        for gi in reversed(range(len(trimmed))):
+            tags_, pieces = trimmed[gi]
+            if gi + 1 < len(trimmed) and (seps[gi][1] or seps[gi + 1][0]):
+                out.append(' ')
             out.extend(tags_)
-            if pieces:
-                lead = pieces[0][1].startswith(' ')
-                out.append(visual_group(pieces, lead))
+            if pieces and any(t for _, t in pieces):
+                out.append(visual_group(pieces, False))
         rendered.append(''.join(out))
     return '\\n'.join(rendered)
 
