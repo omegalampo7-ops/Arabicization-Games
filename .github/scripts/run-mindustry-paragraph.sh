@@ -52,6 +52,28 @@ shot paragraph-02-after-campaign.png
 sleep 8
 shot paragraph-03-after-campaign-late.png
 
+# The planet screen is Arabic and already carries a two-line hint. Walk on from
+# what it shows: the Serpulo card, then the confirm button at the bottom.
+tap 312 1083 "planet Serpulo"
+sleep 8
+shot paragraph-04-after-planet.png
+tap 539 2243 "confirm"
+sleep 10
+shot paragraph-05-after-confirm.png
+sleep 6
+shot paragraph-06-sector-map-late.png
+# A sector in the middle of the map, then the confirm button again.
+tap 540 1150 "sector"
+sleep 8
+shot paragraph-07-after-sector.png
+tap 539 2243 "confirm/launch"
+sleep 14
+shot paragraph-08-ingame.png
+# The pause menu carries the database entry.
+tap 70 90 "pause"
+sleep 5
+shot paragraph-09-pause-menu.png
+
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | tail -n 1 | tr -d '\r' | sed 's/^/::notice::PARAGRAPH foreground /'
 adb logcat -d -v brief 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -120 > "$OUT/paragraph-logcat.txt" || true
 echo "::notice::PARAGRAPH done"
