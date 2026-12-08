@@ -178,7 +178,24 @@ shot shots-01-menu
 # because the button sits at the very bottom of the screen (its border starts at
 # y=2234, not 2142), and the next tap landed on «اللعبة» inside the dialog. So
 # the campaign comes first, straight from the menu, and settings afterwards.
-tap_shot 388 832 "campaign tile" "shots-02-campaign"
+# The campaign tile ignored a plain 388,832 tap in run 48131834814 while the
+# settings tile opened on the same run, so the tap reaches the game. Try the
+# press shapes libGDX is known to read differently: a held press, the icon
+# centre, and two taps 300 ms apart. Each attempt is its own frame.
+echo "== opening the campaign, attempt 1: a 120 ms held press on the label"
+adb shell input swipe 388 832 388 832 120 >/dev/null 2>&1 || true
+sleep 8
+shot shots-02a-campaign-hold
+echo "== attempt 2: the icon centre (388,748)"
+adb shell input tap 388 748 >/dev/null 2>&1 || true
+sleep 8
+shot shots-02b-campaign-icon
+echo "== attempt 3: two taps on the label 300 ms apart"
+adb shell input tap 388 832 >/dev/null 2>&1 || true
+sleep 0.3
+adb shell input tap 388 832 >/dev/null 2>&1 || true
+sleep 8
+shot shots-02c-campaign-double
 sleep 12
 shot shots-03-campaign-late
 tap_shot 540 1170 "campaign middle" "shots-04-sector-tap"
