@@ -79,8 +79,20 @@ shot paragraph-03-after-campaign-late.png
 cp "$OUT/paragraph-03-after-campaign-late.png" "$OUT/last-frame.png" 2>/dev/null || true
 # The planet screen is Arabic and already carries a two-line hint. Walk on from
 # what it shows, and prove each tap moved the screen.
+# The same screen drew Arabic at the campaign frame and English at the sector
+# frame inside one process. Keep an unfiltered logcat around each of those two
+# moments so a bundle reload can be found in the exact window between them.
+adb logcat -d -v time > "$OUT/paragraph-logcat-02-campaign.txt" 2>/dev/null || true
 tap_expect 324 1128 "planet Serpulo" "paragraph-04-after-planet.png"
 tap_expect 539 2243 "confirm" "paragraph-05-after-confirm.png"
+adb logcat -d -v time > "$OUT/paragraph-logcat-05-sector.txt" 2>/dev/null || true
+# Come back to the same sector screen inside the same process and look again:
+# a screen that is English on the first visit and Arabic on the second points
+# at a bundle that is replaced during the transition, not at the screen.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 4
+tap_expect 324 1128 "planet Serpulo again" "paragraph-05b-planet-again.png"
+tap_expect 539 2243 "confirm again" "paragraph-05c-sector-again.png"
 tap_expect 540 1150 "sector" "paragraph-07-after-sector.png"
 tap_expect 539 2243 "confirm/launch" "paragraph-08-ingame.png"
 tap_expect 70 90 "pause" "paragraph-09-pause-menu.png"
