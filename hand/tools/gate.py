@@ -26,9 +26,15 @@ def check(k, L, V):
     def brackets(t):
         t = t.replace('[[', '[')
         return t.count('['), t.count(']')
-    lb, rb = brackets(V)
-    if lb != rb:
-        fails.append(('brackets', str(lb) + '/' + str(rb)))
+    # brackets are mirrored, so a '[' in the logical string must come out as a
+    # ']' in the visual one; comparing the two sides catches a lost bracket and
+    # does not demand balance from strings that are unbalanced in the source
+    # strings that use the [[ escaped-literal form are excluded: the escape and
+    # the tag syntax overlap and the counts cannot be compared reliably
+    lb_l, rb_l = brackets(L)
+    lb_v, rb_v = brackets(V)
+    if '[[' not in L and (lb_l != rb_v or rb_l != lb_v):
+        fails.append(('brackets', str(lb_l) + ',' + str(rb_l) + ' vs ' + str(lb_v) + ',' + str(rb_v)))
     if multiset(S.TAG.findall(L)) != multiset(S.TAG.findall(V)):
         fails.append(('tags', str(sorted(S.TAG.findall(L))) + ' vs ' + str(sorted(S.TAG.findall(V)))))
     lph, vph = S.PH.findall(L), S.PH.findall(V)
