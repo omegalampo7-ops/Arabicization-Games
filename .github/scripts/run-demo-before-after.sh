@@ -205,6 +205,11 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   # settings frame (row centre 940/1578 of the image, device 1080x2340). The
   # main menu labels are drawn in the game's own font and tesseract cannot read
   # them, so the row coordinate is measured, not OCR'd.
+  # The gameplay page is still open at this point; without a BACK the next tap
+  # lands inside it (that is how the first attempt photographed the same page
+  # twice). BACK once to the settings list, then open game data.
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
   adb shell input tap 500 1394 >/dev/null 2>&1 || true
   sleep 6
   capture_frames "$DEMO_DIR/mindustry-after-gamedata.png" 1 || true
@@ -307,10 +312,10 @@ if curl --fail --location --retry 3 --retry-all-errors -o build/test-game/sanaye
   adb exec-out screencap -p > "$DEMO_DIR/sanaye3-1-start.png" 2>/dev/null || true
   adb shell uiautomator dump /sdcard/sanaye3-ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/sanaye3-ui.xml "$DEMO_DIR/sanaye3-ui.xml" >/dev/null 2>&1 || true
-  adb shell input tap 540 1400 >/dev/null 2>&1 || true
+  adb shell input tap 540 690 >/dev/null 2>&1 || true
   sleep 5
   adb exec-out screencap -p > "$DEMO_DIR/sanaye3-2-after-tap.png" 2>/dev/null || true
-  adb shell input tap 540 1700 >/dev/null 2>&1 || true
+  adb shell input tap 540 859 >/dev/null 2>&1 || true
   sleep 5
   adb exec-out screencap -p > "$DEMO_DIR/sanaye3-3-after-tap2.png" 2>/dev/null || true
   adb logcat -d -v brief 2>/dev/null | grep -E "$SANAYE3_PKG|AndroidRuntime|FATAL" | tail -200 > "$DEMO_DIR/sanaye3-logcat.txt" || true

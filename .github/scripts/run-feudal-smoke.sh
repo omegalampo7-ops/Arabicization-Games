@@ -7,7 +7,7 @@ set -uo pipefail
 PKG=de.sesu8642.feudaltactics
 ACT=$PKG.android.AndroidLauncher
 APK=${APK:-android/build/outputs/apk/debug/android-debug.apk}
-OUT=artifacts
+OUT=${OUT:-artifacts}
 mkdir -p "$OUT"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
