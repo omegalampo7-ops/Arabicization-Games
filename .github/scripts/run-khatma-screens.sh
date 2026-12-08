@@ -50,6 +50,28 @@ else
   echo "::warning::KHATMA uiautomator dump unavailable"
 fi
 
+# State 2 and 3: the view hierarchy from the first pass gave the exact bounds.
+#   add5  [55,1978][529,2110]   days field [99,790][981,921]
+if [[ "$fg" == *"$PKG"* ]]; then
+  adb shell input tap 292 2044 >/dev/null 2>&1 || true
+  sleep 3
+  adb exec-out screencap -p > "$OUT/khatma-2-after5.png" 2>/dev/null || true
+  [[ -s "$OUT/khatma-2-after5.png" ]] && echo "::notice::SCREENSHOT khatma-after5 captured"
+
+  adb shell input tap 540 855 >/dev/null 2>&1 || true
+  sleep 2
+  for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DEL >/dev/null 2>&1 || true; done
+  adb shell input text 100 >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 2
+  adb exec-out screencap -p > "$OUT/khatma-3-days100.png" 2>/dev/null || true
+  [[ -s "$OUT/khatma-3-days100.png" ]] && echo "::notice::SCREENSHOT khatma-days100 captured"
+
+  adb shell uiautomator dump /sdcard/khatma-ui2.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/khatma-ui2.xml "$OUT/khatma-ui2.xml" >/dev/null 2>&1 || true
+fi
+
 adb logcat -d -v brief 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -200 > "$OUT/khatma-logcat.txt" || true
 echo "::notice::KHATMA logcat lines: $(wc -l < "$OUT/khatma-logcat.txt" 2>/dev/null || echo 0)"
 exit 0
