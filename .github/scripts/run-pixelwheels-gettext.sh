@@ -326,6 +326,16 @@ if [[ "$launch_status" -eq 0 ]]; then
   fi
 fi
 if [[ "$launch_status" -eq 0 ]]; then
+  # Which language did the game pick, and did the gettext catalogue load? The
+  # game's own log answers both, so keep it in the artifact on EVERY run: the
+  # previous lane only kept logcat when the launch died, which is why an English
+  # menu could sit under a green "Arabic activated" annotation.
+  adb logcat -d -v time > build/test-game/localized/game-launch-logcat.txt || true
+  lang_log=$(grep -aiE 'language|gettext|\.po\b|translat' build/test-game/localized/game-launch-logcat.txt 2>/dev/null \
+    | grep -aivE 'ActivityManager|PackageManager|SurfaceFlinger|audio' | tail -n 15 | tr '\n' ' ' | cut -c1-1500)
+  echo "::notice::GAME-LANGUAGE-LOG ${lang_log:-<no language or gettext lines in logcat>}"
+fi
+if [[ "$launch_status" -eq 0 ]]; then
   # libGDX renders every label in OpenGL, so a uiautomator hierarchy usually
   # carries zero text nodes; the retained screenshots are the decisive
   # evidence (same policy as the Unciv and Mindustry jobs).
@@ -368,6 +378,22 @@ PYNG
     echo "::notice::ARABIC-ACTIVATION Arabized Pixel Wheels booted under an ar-MA system locale (Latin digits; ar-EG crashes this game, see handoff) (the game maps Locale.getDefault to the registered ar language via Languages.findBestLanguageId); process alive, valid frames (${shots_ok:-none}) retained in the private workflow artifact per the privacy rule. SCOPE: build/sign/dispatch/merge + locale-driven in-game activation covered; public evidence is these annotations"
   fi
 fi
+# The game stores its chosen language in its own preferences; on a fresh
+# install the value is derived from the system locale. Read the stored value so
+# a screenshot is interpreted from evidence instead of guessed at. Best-effort:
+# the google_apis emulator image allows adb root, a release build does not
+# expose its data otherwise.
+if adb root >/dev/null 2>&1; then
+  sleep 3
+  adb_with_reconnect shell "cat /data/data/com.agateau.tinywheels.android/shared_prefs/*.xml" 2>/dev/null | head -c 1500 > build/test-game/localized/game-prefs.txt || true
+  adb_with_reconnect shell "ls -la /data/data/com.agateau.tinywheels.android/files" 2>/dev/null | head -20 > build/test-game/localized/game-files.txt || true
+fi
+if [[ -s build/test-game/localized/game-prefs.txt ]]; then
+  echo "::notice::GAME-PREFS $(tr '\n' ' ' < build/test-game/localized/game-prefs.txt | head -c 900)"
+else
+  echo "::notice::GAME-PREFS unavailable (adb root or the shared_prefs read failed)"
+fi
+
 if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
   test_status="$launch_status"
 fi
