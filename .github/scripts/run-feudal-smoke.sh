@@ -49,7 +49,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 
 tap 50 51; sleep 5;  shot 03_play_menu
 tap 50 74; sleep 6;  shot 04_game_setup
-tap 86 95; sleep 18; shot 05_ingame
+tap 86 95; sleep 35; shot 05_ingame; sleep 25; shot 06_ingame_after_60s
 
 echo "== logcat"
 adb logcat -d > "$OUT/logcat.txt"
