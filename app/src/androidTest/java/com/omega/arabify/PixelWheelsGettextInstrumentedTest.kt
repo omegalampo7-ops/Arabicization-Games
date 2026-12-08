@@ -61,7 +61,16 @@ class PixelWheelsGettextInstrumentedTest {
                     )
                     translator.prepareReverseForOfflineUse(requireWifi = false)
                 }
-                val fonts = GettextPoLocalizer.FontInjection { f ->
+                // Both licences are required to merge a catalogue font into a game's own font, and this
+                // harness used to hand over only the bytes. The merge was then refused as unlicensed, which
+                // is what the Fontello assertion caught: fontReplaced was null with the licence as the reason.
+                val fonts = GettextPoLocalizer.FontInjection(
+                    licenseText = { f ->
+                        runCatching {
+                            context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+                        }.getOrNull()
+                    },
+                ) { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
                 val report = GettextPoLocalizer.addArabicGettextSlot(installedGameApk, unsigned, fonts) { text ->
@@ -142,6 +151,7 @@ class PixelWheelsGettextInstrumentedTest {
                     val deps = AdapterRuntimeDeps(
                         stagingDir = stage,
                         fontBytes = { f -> context.assets.open(f.assetPath).use { it.readBytes() } },
+                        fontLicenseText = { f -> runCatching { context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() },
                         translate = { text ->
                             val trimmed = text.trim()
                             if (trimmed.length >= 3) "العربية ${trimmed.length}" else text
@@ -180,6 +190,11 @@ class PixelWheelsGettextInstrumentedTest {
                         "repairedStrings=${report.stringsRepaired}\n" +
                         "repairReasons=" + report.repairReasons.entries.sortedByDescending { it.value }
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
+                        // One or two real strings per zero route, so the counts can be read against actual Arabic
+                        // instead of trusted: a number nobody can check is not evidence.
+                        "zeroRouteSamples:\n" + report.zeroRouteSamples.entries.joinToString("\n") { (route, samples) ->
+                            samples.joinToString("\n") { "$route|$it" }
+                        } + "\n" +
                         "fontsMerged=${report.fontsMerged}\n" +
                         "fontReason=${report.fontReason}\n" +
                         "signatureVerified=${verification.isVerified}\n"

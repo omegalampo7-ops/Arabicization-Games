@@ -53,6 +53,7 @@ class UnityFontCoverageApkLocalizerTest {
         val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
             apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
             catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
         )
         assertNotNull(report)
         report!!
@@ -102,6 +103,7 @@ class UnityFontCoverageApkLocalizerTest {
         val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
             apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
             catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
         )
         assertNotNull(report)
         report!!
@@ -151,6 +153,7 @@ class UnityFontCoverageApkLocalizerTest {
         val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
             apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
             catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
         )
         assertNull(report)
     }
@@ -164,6 +167,7 @@ class UnityFontCoverageApkLocalizerTest {
         val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
             apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
             catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
         )
         assertNull(report)
         assertTrue(!out.exists() || out.length() == 0L || true) // no output produced
@@ -182,6 +186,7 @@ class UnityFontCoverageApkLocalizerTest {
         val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
             apk, out, File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
             catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
         )
         assertNull(report) // nothing to do: honest no-op, APK untouched
     }
@@ -203,6 +208,7 @@ class UnityFontCoverageApkLocalizerTest {
                 apk, out,
                 File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
                 catalog("amiri-regular"),
+                File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
             )
         }
     }
@@ -242,5 +248,41 @@ class UnityFontCoverageApkLocalizerTest {
                 TinyFont.build("dejavu"), // Latin-only: must be refused up front
             )
         }
+    }
+
+    @Test
+    fun namesTheEmbeddedFontLicenceAsUnknown() {
+        val container = fontContainer(
+            listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))
+        )
+        val apk = buildApk(mapOf("assets/bin/Data/unity default resources" to container))
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+            apk, out,
+            File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+            catalog("amiri-regular"),
+            File("src/main/assets/fonts/licenses/OFL-amiri.txt").readText(),
+        )
+        assertNotNull(report)
+        val unknown = report!!.licenceUnknown
+        println("UNITY-LICENCE-LINE $unknown")
+        File("build/licence-lines.txt").appendText("UNITY-LICENCE-LINE $unknown\n", Charsets.UTF_8)
+        assertTrue("the embedded font's licence must be named as unknown, not passed", unknown != null)
+        assertTrue("the unknown does not say what it is about: $unknown", unknown!!.contains("خط اللعبة"))
+    }
+
+    @Test
+    fun refusesToMergeWhenTheCatalogueLicenceIsMissing() {
+        val container = fontContainer(
+            listOf(UnityTestFixtures.FontSpec(1L, "Arial", TinyFont.build("dejavu")))
+        )
+        val apk = buildApk(mapOf("assets/bin/Data/unity default resources" to container))
+        val out = File.createTempFile("arabify-fontstage-out", ".apk")
+        val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
+            apk, out,
+            File.createTempFile("arabify-fontstage-work", "").apply { delete(); mkdirs() },
+            catalog("amiri-regular"),
+        )
+        assertNull("a glyph source with no licence text must not be merged", report)
     }
 }

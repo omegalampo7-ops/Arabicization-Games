@@ -43,11 +43,17 @@ internal object UnityTmpStaticApkLocalizer {
         val reserveBytes: Long = MIN_FREE_SPACE_RESERVE_BYTES,
     )
 
-    fun tryPatchApk(inputApk: File, outputApk: File, workDir: File, fontBytes: ByteArray): Report? {
+    fun tryPatchApk(
+        inputApk: File,
+        outputApk: File,
+        workDir: File,
+        fontBytes: ByteArray,
+        spaceProbe: (File) -> Long = { it.usableSpace },
+    ): Report? {
         if (!inputApk.isFile || inputApk.canonicalFile == outputApk.canonicalFile) return null
         workDir.mkdirs()
         return try {
-            ZipFile(inputApk).use { zip -> patch(zip, inputApk, outputApk, workDir, fontBytes) }
+            ZipFile(inputApk).use { zip -> patch(zip, inputApk, outputApk, workDir, fontBytes, spaceProbe) }
         } catch (_: Exception) {
             null
         } finally {
@@ -55,7 +61,14 @@ internal object UnityTmpStaticApkLocalizer {
         }
     }
 
-    private fun patch(zip: ZipFile, inputApk: File, outputApk: File, workDir: File, fontBytes: ByteArray): Report? {
+    private fun patch(
+        zip: ZipFile,
+        inputApk: File,
+        outputApk: File,
+        workDir: File,
+        fontBytes: ByteArray,
+        spaceProbe: (File) -> Long = { it.usableSpace },
+    ): Report? {
         val bundleEntry = zip.getEntry(BUNDLE_ENTRY) ?: return null
         if (bundleEntry.isDirectory || bundleEntry.size <= 0 || bundleEntry.size > MAX_BUNDLE_BYTES) return null
         val bundle = UnitySceneTextApkLocalizer.assembleEntryBounded(
@@ -99,7 +112,7 @@ internal object UnityTmpStaticApkLocalizer {
         ) ?: return null
         if (report.patched.isEmpty()) return null
 
-        rebuildApk(zip, inputApk, outputApk, mapOf(BUNDLE_ENTRY to patchedBundle))
+        rebuildApk(zip, inputApk, outputApk, mapOf(BUNDLE_ENTRY to patchedBundle), spaceProbe = spaceProbe)
         return Report(
             report.patched.size, report.refused.size,
             report.patched.maxOf { it.addedUnicodes.size }, outputApk
@@ -210,6 +223,9 @@ internal object UnityTmpStaticApkLocalizer {
         replacements: Map<String, File>,
         limits: RebuildLimits = RebuildLimits(),
         additions: Map<String, File> = emptyMap(),
+        // The Android callers pass the platform's own figure (StoragePreflight). The default keeps
+        // the raw directory reading for pure JVM callers and tests.
+        spaceProbe: (File) -> Long = { it.usableSpace },
     ) {
         require(inputApk.isFile) { "ملف APK الأصلي غير موجود." }
         require(inputApk.canonicalFile != outputApk.canonicalFile) {
@@ -228,7 +244,7 @@ internal object UnityTmpStaticApkLocalizer {
         }
         val outputBytes = validateArchiveEntries(entries, replacements, limits, additions)
         require(BoundedArchiveInput.hasSufficientSpace(
-            parent.usableSpace,
+            spaceProbe(parent),
             outputBytes,
             limits.maxTotalBytes,
             limits.reserveBytes,

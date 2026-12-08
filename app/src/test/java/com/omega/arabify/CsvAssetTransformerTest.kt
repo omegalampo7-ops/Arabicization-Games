@@ -4,9 +4,19 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class CsvAssetTransformerTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
  @Test fun csvTranslatesCellsAndKeepsHeaderAndKeyColumn()=runBlocking {
   val source="key,en,notes\nstart_button,Start Game,ui\nexit_button,Exit Game,ui\n"
   val result=AssetTextTransformer.transform("assets/lang/game.csv",source){value->
@@ -73,16 +83,17 @@ class CsvAssetTransformerTest {
  }
 
  @Test fun glossaryLabelIsTranslatedWithoutCallingTranslator()=runBlocking {
-  val source="Cancel\n"
+  // Options is one of the entries a verified run attests; Cancel is still a candidate, so it would go to the translator.
+  val source="Options\n"
   val result=AssetTextTransformer.transform("assets/dialogue.txt",source){error("translator must not run for glossary hits")}
-  assertEquals("إلغاء\n",result.text)
+  assertEquals("خيارات\n",result.text)
   assertEquals(1,result.translated)
   assertEquals(0,result.skipped)
  }
 
  @Test fun glossaryPreservesSurroundingWhitespace()=runBlocking {
-  val result=AssetTextTransformer.transform("assets/dialogue.txt","Cancel "){error("translator must not run")}
-  assertEquals("إلغاء ",result.text)
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","Options "){error("translator must not run")}
+  assertEquals("خيارات ",result.text)
   assertEquals(1,result.translated)
  }
 

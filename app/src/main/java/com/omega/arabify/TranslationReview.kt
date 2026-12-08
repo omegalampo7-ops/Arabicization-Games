@@ -6,7 +6,7 @@ package com.omega.arabify
  */
 internal object TranslationReview {
     private val arabicLetter = Regex("[\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF]")
-    private val protectedSyntax = Regex("%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|__ARABIFY_[A-Za-z0-9_]*__|\\\\[nt]")
+    private val protectedSyntax = Regex("%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z]|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|__ARABIFY_[A-Za-z0-9_]*__|\\\\[nt]|:[a-zA-Z][a-zA-Z0-9_-]{1,24}:")
     private val latinWord = Regex("[A-Za-z]{3,}")
     private val punctuation = Regex("[\\p{P}\\p{S}\\s]+")
 
@@ -78,7 +78,10 @@ internal class GameQuality(val glossary: GameGlossary) {
             val tag = if (glossary.termsIn(sourceText).isNotEmpty()) "T:" else "-:"
             for (f in flags) {
                 val l = flagSamples.getOrPut(f) { mutableListOf() }
-                if (l.size < 30) l += tag + sourceText.trim().take(60) + " -> " + output.trim().take(80)
+                // leftover_english and untranslated are the two the owner tracks as "how much is still not
+                // Arabic", so the report keeps every one of them instead of a sample of thirty.
+                val cap = if (f == "leftover_english" || f == "untranslated") 400 else 30
+                if (l.size < cap) l += tag + sourceText.trim().take(60) + " -> " + output.trim().take(80)
             }
             if (samples.size < 12) samples += flags.joinToString("+") + " :: " + sourceText.trim().take(50) + " -> " + output.trim().take(70)
         }
@@ -96,6 +99,7 @@ internal class GameQuality(val glossary: GameGlossary) {
         return "game=${glossary.name} glossaryNativeReviewed=${glossary.nativeReviewed} strings=$total glossaryOnly=$glossaryShare(${pct(glossaryShare)}) " +
             "mtWithGlossaryTerms=${provenance["mt_with_glossary_terms"]}(${pct(provenance["mt_with_glossary_terms"]!!)}) " +
             "mtOnly=${provenance["mt"]}(${pct(provenance["mt"]!!)}) flagged=$flaggedStrings(${pct(flaggedStrings)}) " +
-            "breakdown=$provenance flags=$flagCounts contexts=$contexts"
+            "breakdown=$provenance flags=$flagCounts contexts=$contexts" +
+            " " + ArabicUiGlossary.reviewSummary
     }
 }

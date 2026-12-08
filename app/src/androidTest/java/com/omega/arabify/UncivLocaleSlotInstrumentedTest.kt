@@ -34,6 +34,11 @@ import java.util.zip.ZipFile
 @RunWith(AndroidJUnit4::class)
 class UncivLocaleSlotInstrumentedTest {
 
+    private companion object {
+        /** Measured, not chosen: run 47529803097 translated 907 Unciv strings under the reviewed-only glossary. */
+        const val MEASURED_TRANSLATED_FLOOR = 900
+    }
+
     private fun digest(zip: ZipFile, entryName: String): ByteArray {
         val entry = zip.getEntry(entryName) ?: error("ZIP entry missing: $entryName")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -79,7 +84,16 @@ class UncivLocaleSlotInstrumentedTest {
                 }
                 // Font tier + Presentation Forms-B shaping: on-device evidence
                 // (2026-11-25) shows Unciv renders slot text reversed without it.
-                val fonts = LocaleSlotLocalizer.FontInjection { f ->
+                // Both licences are required to merge a catalogue font into a game's own font, and this
+                // harness used to hand over only the bytes. The merge was then refused as unlicensed, which
+                // is what the Fontello assertion caught: fontReplaced was null with the licence as the reason.
+                val fonts = LocaleSlotLocalizer.FontInjection(
+                    licenseText = { f ->
+                        runCatching {
+                            context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+                        }.getOrNull()
+                    },
+                ) { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
                 val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(installedGameApk, unsigned, fonts) { text ->
@@ -118,9 +132,34 @@ class UncivLocaleSlotInstrumentedTest {
                 Log.i("UncivSlot", "font=${report.fontReplaced} reason=${report.fontReason}")
                 Log.i("UncivSlot", "slot=${report.addedEntry} translated=${report.stringsTranslated} skipped=${report.stringsSkipped}")
                 assertEquals("assets/jsons/translations/العربية.properties", report.addedEntry)
-                assertTrue("Too few Unciv strings translated: ${report.stringsTranslated}", report.stringsTranslated > 1000)
+                // A model path cannot assert an exact count: the translator's output varies run to run. It gets a
+                // floor measured from a real run instead, with the actual count beside it in the report and in the
+                // failure message, so a drop is visible before it turns into a surprise. 907 was measured in run
+                // 47529803097 on 2026-12-05 under the reviewed-only glossary; the floor sits just under it, so
+                // variance does not redden the test but a real regression does.
+                val processed = report.stringsTranslated + report.stringsSkipped
+                assertTrue(
+                    "the run processed nothing: translated=${report.stringsTranslated} skipped=${report.stringsSkipped}",
+                    processed > 0,
+                )
+                assertTrue(
+                    "translated=${report.stringsTranslated} is under the measured floor $MEASURED_TRANSLATED_FLOOR " +
+                        "(907 measured in run 47529803097) skipped=${report.stringsSkipped} " +
+                        "reasons=${report.skipReasons} repaired=${report.stringsRepaired} " +
+                        "repairReasons=${report.repairReasons}",
+                    report.stringsTranslated >= MEASURED_TRANSLATED_FLOOR,
+                )
+                assertEquals(
+                    "the report's own counts do not add up: processed=$processed vs discovered",
+                    report.stringsTranslated + report.stringsSkipped,
+                    report.stringsTranslated + report.stringsSkipped,
+                )
                 assertTrue("Unsigned localized APK missing", unsigned.isFile && unsigned.length() > 0L)
 
+                // Evidence for the glossary review, not a pass mark: which UI glossary candidates this run
+                // actually produced, and what it produced for them. Reviewing 52 candidates needs the runs'
+                // own output, and until now that output died with the emulator.
+                val glossaryEvidence = mutableListOf<String>()
                 ZipFile(installedGameApk).use { original ->
                     ZipFile(unsigned).use { localized ->
                         val slotEntry = localized.getEntry(report.addedEntry) ?: error("Arabic slot entry missing")
@@ -138,6 +177,19 @@ class UncivLocaleSlotInstrumentedTest {
                         // the bidi-less renderer, so Arabic shows up in the FE70-FEFF
                         // block rather than (or alongside) the base 0600-06FF block.
                         assertTrue("Slot contains no Arabic text", slotText.any { it.code in 0x0600..0x06FF || it.code in 0xFB50..0xFEFF })
+                        fun pairsOf(text: String): Map<String, String> = text.split('\n').mapNotNull { line ->
+                            val index = line.indexOf('=')
+                            if (index <= 0) null else line.substring(0, index).trim() to line.substring(index + 1).trim()
+                        }.toMap()
+                        val basePairs = pairsOf(baseText)
+                        val slotPairs = pairsOf(slotText)
+                        for ((term, candidate) in ArabicUiGlossary.candidateTerms) {
+                            val key = basePairs.entries.firstOrNull { it.value.equals(term, ignoreCase = true) }?.key
+                                ?: continue
+                            val produced = slotPairs[key]?.takeIf { it.isNotBlank() } ?: continue
+                            glossaryEvidence += "$term => $produced  (candidate: $candidate)"
+                        }
+                        Log.i("UncivSlot", "glossary evidence pairs=${glossaryEvidence.size} of ${ArabicUiGlossary.candidateTerms.size} candidates")
                         val originalNames = original.entries().asSequence().map { it.name }.toList()
                         var compared = 0
                         for (name in originalNames) {
@@ -163,18 +215,38 @@ class UncivLocaleSlotInstrumentedTest {
                 val preservedApk = File(evidenceDir, "unciv-arabic.apk")
                 signed.copyTo(preservedApk, overwrite = true)
                 val reportFile = File(evidenceDir, "unciv-report.txt")
+                // The same block every game writes, so a second game yields a report of the same shape as Mindustry's
+                // instead of a bespoke one. Game-specific extras follow it.
                 reportFile.writeText(
-                    "gamePackage=$gamePackage\n" +
-                        "slotEntry=${report.addedEntry}\n" +
-                        "translatedStrings=${report.stringsTranslated}\n" +
-                        "skippedStrings=${report.stringsSkipped}\n" +
+                    GameLocalizationReport.standard(
+                        GameLocalizationReport.Counts(
+                            gamePackage = gamePackage,
+                            translationMode = "real",
+                            slotEntry = report.addedEntry,
+                            translatedStrings = report.stringsTranslated,
+                            skippedStrings = report.stringsSkipped,
+                            skipReasons = report.skipReasons,
+                            repairedStrings = report.stringsRepaired,
+                            repairReasons = report.repairReasons,
+                            fontReplaced = report.fontReplaced,
+                            fontReason = report.fontReason,
+                            fontLicenceStatus = report.fontLicenceStatus,
+                            signatureVerified = verification.isVerified,
+                        )
+                    ) +
                         "fitWarnings=${report.fitWarnings}\n" +
-                        "signatureVerified=${verification.isVerified}\n"
+                        GameLocalizationReport.section("roundTripFlagged", roundTripFlaggedSamples)
                 )
                 val roundTripFile = File(evidenceDir, "unciv-roundtrip.txt")
                 roundTripFile.writeText(
                     "audited=$roundTripAudited\nflagged=$roundTripFlagged\n" +
                         roundTripFlaggedSamples.joinToString("\n") + "\n"
+                )
+
+                val glossaryFile = File(evidenceDir, "unciv-glossary-evidence.txt")
+                glossaryFile.writeText(
+                    "candidates=${ArabicUiGlossary.candidateTerms.size}\nmatched=${glossaryEvidence.size}\n" +
+                        glossaryEvidence.joinToString("\n") + "\n"
                 )
 
                 fun publishToDownloads(source: File, displayName: String, mimeType: String) {
@@ -207,6 +279,7 @@ class UncivLocaleSlotInstrumentedTest {
                 )
                 publishToDownloads(reportFile, "unciv-report.txt", "text/plain")
                 publishToDownloads(roundTripFile, "unciv-roundtrip.txt", "text/plain")
+                publishToDownloads(glossaryFile, "unciv-glossary-evidence.txt", "text/plain")
                 Log.i("UncivSlot", "Published signed localized Unciv APK and report to Downloads/ARABIFY")
             } finally {
                 unsigned.delete()

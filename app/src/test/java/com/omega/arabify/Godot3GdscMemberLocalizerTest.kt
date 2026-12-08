@@ -65,15 +65,49 @@ class Godot3GdscMemberLocalizerTest {
 
     @Test fun mergesArabicIntoBundledTtfWithoutArabic() = runBlocking {
         val tiny = TinyFont.build("fontello")
-        val input = apk("assets/localization/en.gdc" to gdc(listOf("The gate is closed. Find the old key.")), "assets/fonts/game.ttf" to tiny)
+        val input = apk(
+            "assets/localization/en.gdc" to gdc(listOf("The gate is closed. Find the old key.")),
+            "assets/fonts/game.ttf" to tiny,
+            // Labelled fixture licence: the fixture font is a synthetic test double, not a real typeface.
+            "assets/fonts/OFL.txt" to FIXTURE_FONT_LICENCE.toByteArray(),
+        )
         val out = File(tmp.root, "outf.apk")
         val assets = File("src/main/assets")
-        val (_, stats) = Godot3GdscMemberLocalizer.transform(input, out, { f -> File(assets, f.assetPath).readBytes() }) { "البوابة مغلقة." }!!
+        val (_, stats) = Godot3GdscMemberLocalizer.transform(
+            input, out,
+            { f -> File(assets, f.assetPath).readBytes() },
+            { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() },
+        ) { "البوابة مغلقة." }!!
         assertEquals(1, stats.fontsMerged)
         ZipFile(out).use { z ->
             val p = FontAnalyzer.analyze(z.getInputStream(z.getEntry("assets/fonts/game.ttf")).readBytes())
             assertTrue(p.hasArabicCore)
             assertTrue(p.supports(0x41))
+        }
+    }
+
+    @Test fun refusesToMergeIntoABundledTtfWhenNoLicenceIsInHand() = runBlocking {
+        val tiny = TinyFont.build("fontello")
+        val input = apk(
+            "assets/localization/en.gdc" to gdc(listOf("The gate is closed. Find the old key.")),
+            "assets/fonts/game.ttf" to tiny,
+        )
+        val out = File(tmp.root, "outn.apk")
+        val assets = File("src/main/assets")
+        // No catalogue licence and no sidecar: both fonts entering the merge are unlicensed.
+        val (_, stats) = Godot3GdscMemberLocalizer.transform(
+            input, out, { f -> File(assets, f.assetPath).readBytes() },
+        ) { "البوابة مغلقة." }!!
+
+        assertEquals(0, stats.fontsMerged)
+        val note = stats.fontNotes.joinToString(" ")
+        println("GODOT-BLOCKED-LINE $note")
+        File("build/licence-lines.txt").appendText("GODOT-BLOCKED-LINE $note\n", Charsets.UTF_8)
+        assertTrue("the note does not say the merge was blocked: $note", note.contains("تم منع دمج"))
+        assertTrue("the note does not name the game font: $note", note.contains("fontello"))
+        assertTrue("the note does not name the glyph source: $note", note.contains("Noto Naskh Arabic"))
+        ZipFile(out).use { z ->
+            assertArrayEquals(tiny, z.getInputStream(z.getEntry("assets/fonts/game.ttf")).readBytes())
         }
     }
 }

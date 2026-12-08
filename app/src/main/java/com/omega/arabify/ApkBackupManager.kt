@@ -23,7 +23,6 @@ internal object ApkBackupManager {
     private const val MANIFEST = "manifest.json"
     private const val MAX_APK_BYTES = 1_500L * 1024L * 1024L
     private const val MAX_TOTAL_BYTES = 3L * 1024L * 1024L * 1024L
-    private const val MIN_FREE_SPACE_RESERVE_BYTES = 8L * 1024L * 1024L
     private const val MAX_APK_COUNT = 64
     private const val MAX_MANIFEST_BYTES = 1024L * 1024L
     private const val MAX_ZIP_ENTRIES = MAX_APK_COUNT + 1
@@ -52,7 +51,8 @@ internal object ApkBackupManager {
         versionName: String?,
         apkFiles: List<File>,
         output: File,
-        trustedRoot: File? = null
+        trustedRoot: File? = null,
+        spaceProbe: (File) -> Long = { it.usableSpace }
     ) {
         require(packageName.isNotBlank()) { "اسم حزمة التطبيق غير صالح." }
         require(apkFiles.isNotEmpty() && apkFiles.size <= MAX_APK_COUNT) { "عدد ملفات APK غير صالح." }
@@ -65,7 +65,7 @@ internal object ApkBackupManager {
         Files.createDirectories(outputParent)
         // The temporary ZIP and its verification extraction coexist until the
         // atomic replacement succeeds, so reserve space for both worst cases.
-        requireSufficientSpace(outputParent.toFile(), Math.multiplyExact(total, 2L))
+        requireSufficientSpace(outputParent.toFile(), Math.multiplyExact(total, 2L), spaceProbe)
         requireNoSymbolicLinks(outputPath, "ملف النسخة الاحتياطية هدفه رابط رمزي غير آمن.", trustedRoot?.toPath())
         val canonicalOutput = output.absoluteFile.canonicalFile
         require(apkFiles.none { it.absoluteFile.canonicalFile == canonicalOutput }) {
@@ -128,7 +128,12 @@ internal object ApkBackupManager {
         }
     }
 
-    fun extractAndVerify(archive: File, destination: File, trustedRoot: File? = null): VerifiedApkBackup {
+    fun extractAndVerify(
+        archive: File,
+        destination: File,
+        trustedRoot: File? = null,
+        spaceProbe: (File) -> Long = { it.usableSpace }
+    ): VerifiedApkBackup {
         require(archive.isFile) { "ملف النسخة الاحتياطية غير موجود." }
         validateArchiveEnvelope(archive)
         val destinationPath = destination.toPath().toAbsolutePath().normalize()
@@ -170,7 +175,7 @@ internal object ApkBackupManager {
                     require(next <= MAX_TOTAL_BYTES) { "الحجم الإجمالي للنسخة الاحتياطية أكبر من الحد." }
                     next
                 }
-                requireSufficientSpace(destination, declaredTotal)
+                requireSufficientSpace(destination, declaredTotal, spaceProbe)
                 var total = 0L
                 val expectedEntries = linkedSetOf(MANIFEST)
                 val verified = ArrayList<BackupApk>(array.length())
@@ -283,16 +288,15 @@ internal object ApkBackupManager {
         }
     }
 
-    internal fun hasSufficientSpace(requiredBytes: Long, availableBytes: Long): Boolean {
-        if (requiredBytes <= 0L || availableBytes < 0L || requiredBytes > availableBytes) return false
-        val reserveBytes = maxOf(MIN_FREE_SPACE_RESERVE_BYTES, requiredBytes / 100L)
-        return availableBytes - requiredBytes >= reserveBytes
-    }
-
-    private fun requireSufficientSpace(directory: File, requiredBytes: Long) {
-        val availableBytes = directory.usableSpace
-        require(hasSufficientSpace(requiredBytes, availableBytes)) {
-            "المساحة الحرة غير كافية لإكمال العملية بأمان. المطلوب: ${requiredBytes / (1024L * 1024L)} MiB، المتاح: ${availableBytes / (1024L * 1024L)} MiB."
+    /**
+     * Refuses the write before any file is created. The figure comes from [spaceProbe], which on
+     * Android is [StoragePreflight] asking the platform, not the raw directory reading this used to
+     * do, and the headroom is the one policy every writer shares.
+     */
+    private fun requireSufficientSpace(directory: File, requiredBytes: Long, spaceProbe: (File) -> Long) {
+        val availableBytes = spaceProbe(directory)
+        require(StoragePreflight.hasRoom(requiredBytes, availableBytes)) {
+            StoragePreflight.shortageMessage(requiredBytes, availableBytes)
         }
     }
 
