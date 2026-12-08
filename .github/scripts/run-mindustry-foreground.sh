@@ -113,6 +113,14 @@ adb shell input tap 151 679 >/dev/null 2>&1 || true
 sleep 4
 shot shots-01-menu
 tap_shot 691 1320 "settings tile" "shots-02-settings"
-sleep 45
-shot shots-01-menu-late
-echo "::notice::SHOTS done $(fg)"
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "back from settings"; sleep 6; shot shots-03-menu-back
+# the tech tree and the HUD only exist inside a game: start a campaign
+tap_shot 408 869 "campaign tile" "shots-04-campaign"
+sleep 15
+shot shots-05-campaign-late
+tap_shot 540 1400 "sector (50%,60%)" "shots-06-sector"
+tap_shot 540 2000 "launch (50%,85%)" "shots-07-launch"
+sleep 30
+shot shots-08-ingame
+shot shots-09-ingame-late
