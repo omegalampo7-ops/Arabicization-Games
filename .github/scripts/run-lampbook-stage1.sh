@@ -119,61 +119,94 @@ for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d
   fi
 }
 
-echo "== الجوار tab"
+echo "== الجوار (level: cosmos, first frame without any zoom)"
 tap_text "الجوار" 500 386
-sleep 8
-adb exec-out screencap -p > "$OUT/lamp-04-neighborhood.png" 2>/dev/null; echo "captured lamp-04"
-echo "== tap stars; keep the visible text after each tap"
-for xy in "540 1020" "380 880" "700 1150" "500 1300" "620 950"; do
+sleep 10
+adb exec-out screencap -p > "$OUT/lamp-04-cosmos-open.png" 2>/dev/null; echo "captured lamp-04-cosmos-open"
+dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-cosmos.txt" 2>/dev/null || true
+echo "== tap measured star centres; keep the panel text of each"
+for xy in "532 924" "538 1180" "719 998" "386 1209"; do
   set -- $xy
   adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
-  sleep 4
-  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-after-star-$1-$2.txt" 2>/dev/null || true
+  sleep 5
+  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-star-$1-$2.txt" 2>/dev/null || true
   adb exec-out screencap -p > "$OUT/lamp-05-star-$1-$2.png" 2>/dev/null; echo "captured star tap $1,$2"
 done
-echo "== المجرات tab"
+echo "== المجرات at open, no zoom"
 tap_text "المجرات" 700 386
-sleep 8
-adb exec-out screencap -p > "$OUT/lamp-06-galaxies.png" 2>/dev/null; echo "captured lamp-06"
-# sprite centres measured from that frame: the biggest blob is Andromeda (its
-# sprite is the largest because its angular size is the largest of the ten)
-echo "== tap the measured sprite centres until a galaxy panel opens"
+sleep 10
+adb exec-out screencap -p > "$OUT/lamp-06-galaxies-open.png" 2>/dev/null; echo "captured lamp-06-galaxies-open"
+dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-galaxies.txt" 2>/dev/null || true
 GOTHIT=""
 for xy in "532 924" "538 1180" "719 998" "386 1209" "739 1044" "199 1346"; do
   set -- $xy
   adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
-  sleep 5
-  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null || true
-  adb exec-out screencap -p > "$OUT/lamp-07-galaxy-$1-$2.png" 2>/dev/null; echo "captured galaxy tap $1,$2"
-  if grep -q "الكوكبة" "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null; then
-    GOTHIT="$1 $2"
-    echo "::notice::LAMP a galaxy panel opened after tapping $1,$2"
-    if grep -q "أندروميدا" "$OUT/ui-after-galaxy-$1-$2.txt" 2>/dev/null; then
-      echo "::notice::LAMP that galaxy is أندروميدا"
-      sleep 8
-      adb exec-out screencap -p > "$OUT/lamp-08-andromeda-settled.png" 2>/dev/null; echo "captured lamp-08"
-      break
-    fi
+  sleep 4
+  adb exec-out screencap -p > "$OUT/lamp-07-galaxy-$1-$2-zoom.png" 2>/dev/null; echo "captured zoom after $1,$2"
+  dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-galaxy-$1-$2.txt" 2>/dev/null || true
+  if grep -q "الكوكبة" "$OUT/ui-galaxy-$1-$2.txt" 2>/dev/null; then
+    GOTHIT="$1 $2"; echo "::notice::LAMP a galaxy panel opened after tapping $1,$2"
+    sleep 8
+    adb exec-out screencap -p > "$OUT/lamp-08-galaxy-settled.png" 2>/dev/null; echo "captured lamp-08-galaxy-settled"
+    grep -o 'text="[^"]*"' "$OUT/ui-galaxy-$1-$2.txt" | head -20
+    break
   fi
 done
 echo "::notice::LAMP galaxy tap that opened a panel: ${GOTHIT:-none}"
-echo "== رجوع"
+echo "== رجوع inside the galaxies level"
 tap_text "رجوع" 800 500
 sleep 8
-adb exec-out screencap -p > "$OUT/lamp-09-back.png" 2>/dev/null; echo "captured lamp-09"
+adb exec-out screencap -p > "$OUT/lamp-09-back.png" 2>/dev/null; echo "captured lamp-09-back"
+dump_ui | grep -o 'text="[^"]*"' > "$OUT/ui-back.txt" 2>/dev/null || true
 sleep 6
-adb exec-out screencap -p > "$OUT/lamp-10-back-late.png" 2>/dev/null; echo "captured lamp-10"
-echo "== scroll to the facts panel for the number check"
-adb shell input swipe 540 1900 540 700 400 >/dev/null 2>&1 || true
+adb exec-out screencap -p > "$OUT/lamp-10-back-late.png" 2>/dev/null; echo "captured lamp-10-back-late"
+echo "== محاكيات: the weight box and the sea-depth box"
+tap_text "محاكيات" 800 386
+sleep 6
+adb exec-out screencap -p > "$OUT/lamp-11-sims.png" 2>/dev/null; echo "captured lamp-11-sims"
+adb shell input swipe 540 1900 540 700 500 >/dev/null 2>&1 || true
 sleep 3
-adb exec-out screencap -p > "$OUT/lamp-11-facts.png" 2>/dev/null; echo "captured lamp-11"
-adb shell input swipe 540 1900 540 900 400 >/dev/null 2>&1 || true
+adb exec-out screencap -p > "$OUT/lamp-12-sims-scroll1.png" 2>/dev/null; echo "captured lamp-12"
+adb shell input swipe 540 1900 540 700 500 >/dev/null 2>&1 || true
 sleep 3
-adb exec-out screencap -p > "$OUT/lamp-12-facts2.png" 2>/dev/null; echo "captured lamp-12"
-echo "== the النظام الشمسي tab (the way out of a level)"
+adb exec-out screencap -p > "$OUT/lamp-13-sims-scroll2.png" 2>/dev/null; echo "captured lamp-13"
+dump_ui > "$OUT/ui-sims.xml" 2>/dev/null || true
+echo "== any SeekBar in the dump (the depth slider)"
+grep -o 'class="android.widget.SeekBar"[^>]*bounds="[^"]*"' "$OUT/ui-sims.xml" 2>/dev/null | head -5 || echo "no SeekBar node exposed"
+SB="$(python3 - "$OUT/ui-sims.xml" <<'PY'
+import re,sys
+try: data=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+except Exception: sys.exit(0)
+for m in re.finditer(r'class="android\.widget\.SeekBar"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', data):
+    print(m.group(0).split('bounds=')[1]); break
+PY
+)"
+echo "::notice::LAMP seekbar bounds ${SB:-none}"
+if [ -n "$SB" ]; then
+  for frac in 20 55 90; do
+    set -- $(python3 - "$SB" "$frac" <<'PY'
+import sys,re
+b=sys.argv[1]; f=int(sys.argv[2])
+x1,y1,x2,y2=map(int,re.findall(r'\d+',b))
+print(int(x1+(x2-x1)*f/100), (y1+y2)//2)
+PY
+)
+    adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+    sleep 3
+    adb exec-out screencap -p > "$OUT/lamp-14-sea-$1.png" 2>/dev/null; echo "captured sea tap $1"
+  done
+else
+  for xy in "850 1500" "540 1500" "200 1500"; do
+    set -- $xy
+    adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+    sleep 3
+    adb exec-out screencap -p > "$OUT/lamp-14-sea-fallback-$1.png" 2>/dev/null; echo "captured sea fallback $1"
+  done
+fi
+echo "== back to النظام الشمسي through the tab"
 tap_text "النظام الشمسي" 800 386
 sleep 8
-adb exec-out screencap -p > "$OUT/lamp-13-solar-tab.png" 2>/dev/null; echo "captured lamp-13"
+adb exec-out screencap -p > "$OUT/lamp-15-solar-tab.png" 2>/dev/null; echo "captured lamp-15"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
