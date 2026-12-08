@@ -378,6 +378,8 @@ PYNG
     echo "::notice::ARABIC-ACTIVATION Arabized Pixel Wheels booted under an ar-MA system locale (Latin digits; ar-EG crashes this game, see handoff) (the game maps Locale.getDefault to the registered ar language via Languages.findBestLanguageId); process alive, valid frames (${shots_ok:-none}) retained in the private workflow artifact per the privacy rule. SCOPE: build/sign/dispatch/merge + locale-driven in-game activation covered; public evidence is these annotations"
   fi
 fi
+# The build helper clones Pixel Wheels by branch or tag: GitHub refuses a
+# depth-1 fetch by SHA, which failed the first attempt (run 48184506383).
 # Source-build leg. Injecting an ar.po into the upstream APK cannot render
 # Arabic: the game's po parser whitelists plural expressions, the six-form
 # Arabic rule is not one of them, and the load fails ("Unknown plural
