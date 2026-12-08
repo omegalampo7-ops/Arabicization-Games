@@ -41,6 +41,13 @@ done
 # logical order on screen. It stops right after the paragraph walk.
 # A feudal-only run installs one release-signed APK and captures its main menu,
 # its language list and its tutorial.
+# A mindustry-shots run captures the three screens the owner asked for by
+# name - settings, tech tree, in-game HUD - on a device proven Arabic.
+if [[ -f .github/mindustry-shots.txt ]]; then
+  echo "::notice::mindustry-shots run"
+  OUT=build/demo bash .github/scripts/run-mindustry-shots.sh || true
+  exit 0
+fi
 if [[ -f .github/feudal-only.txt ]]; then
   echo "::notice::feudal-only run"
   # the workflow uploads build/demo, and run 48051587455 wrote to artifacts/,
