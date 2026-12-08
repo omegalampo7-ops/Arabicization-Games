@@ -121,4 +121,4 @@ tap 540 491 "first achievement card (50%,21%)" && shot 06_dialog
 adb shell input keyevent 4 >/dev/null 2>&1 || true
 echo "TEST2 BACK on the achievement dialog"; sleep 6; shot 07_dialog_back
 tap 540 491 "first achievement card again (50%,21%)" && shot 08_dialog2
-tap 540 1395 "OK button (50%,60%)" && shot 09_dialog_ok
+tap 540 1395 "OK button (50%,60%)" && { sleep 6; shot 09_dialog_ok; sleep 4; shot 09b_dialog_ok_late; }
