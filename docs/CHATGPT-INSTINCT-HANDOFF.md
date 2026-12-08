@@ -2923,3 +2923,11 @@ LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while th
 - Creating a page through the browser: the description editor is a WYSIWYG that only syncs into `textarea[name="game[description]"]`; filling the HTML-source toggle does NOT persist. Reliable route: reveal the hidden textarea with JS, focus it, `form-input` with `tab_id` and no ref, then Save.
 - Cover upload fails from this environment on both PNG and JPEG: itch answers "Failed to read image from disk" for the staged file, so all three published pages (mindustry-ar, feudal-ar, unciv-ar) have no cover. Not a regression, still unfixed.
 - Visibility: `game[published]` radio must be set to `published` before Save; the draft page otherwise shows "There doesn't appear to be anything here…".
+
+### Cover image: second browser config worked
+- The cover upload fails on one browser config ("Failed to read image from disk" for both PNG and JPEG) and succeeds on another: the same 630x500 image uploaded first try there, previewed as an itch CDN image, saved, and the public page now serves `img.itch.zone/.../347x500`. unciv-ar is the only one of the three published pages with a cover; mindustry-ar and feudal-ar still have none and can be fixed the same way.
+
+### Andor's Trail: license blocks a public repackage
+- Code is GPL v2, but the assets are not uniformly free: andorstrail.com/wiki/test/license.html says several graphical resources are used under explicit written approval given to the Andor's Trail project ("you will be required to get your own explicit written approval"), and the REFMAP tiles carry "You must not use the graphic data which is in this software, for the purpose except playing this game".
+- F-Droid ships it with a non-free-assets antifeature for that reason, as the project's own build. A repackaged APK of ours redistributes those assets, which the permissions granted to the upstream project do not cover.
+- Decision: do not publish an Andor's Trail repackage. Publishing needs written permission from upstream, or a different game with fully free assets.
