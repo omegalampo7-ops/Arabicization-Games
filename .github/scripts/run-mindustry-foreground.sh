@@ -92,13 +92,26 @@ echo "resolve-activity: $ACT"
 
 echo "== start"
 adb logcat -c
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-sleep 3
-START_OUT=$(adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" 2>&1 | tr -d '\r')
-echo "$START_OUT"
-sleep ${WAIT:-90}
-
-FG=$(fg)
+# run 48114913042: the system killed the game right after launch to refresh the
+# configuration it picked up from the locale reboot ("TimedProcessReaper:
+# Scheduling killing of process to refresh configuration"), so the launcher was
+# in front. Retry the launch until the package really owns the foreground.
+FG=""
+for attempt in 1 2 3; do
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 3
+  START_OUT=$(adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" 2>&1 | tr -d '\r')
+  echo "$START_OUT"
+  for _ in $(seq 1 30); do
+    sleep 3
+    FG=$(fg)
+    case "$FG" in *"$PKG"*) break;; esac
+  done
+  case "$FG" in
+    *"$PKG"*) echo "::notice::SHOTS foreground confirmed on attempt $attempt"; break;;
+    *) echo "::warning::SHOTS attempt $attempt left the app out of the foreground ($FG); retrying"; sleep 20;;
+  esac
+done
 echo "::notice::SHOTS topResumedActivity $FG"
 echo "::notice::SHOTS focus $(focus)"
 echo "::notice::SHOTS pid $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
