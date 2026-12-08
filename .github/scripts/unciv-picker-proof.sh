@@ -56,10 +56,34 @@ LANG_NAME="$(python3 .github/scripts/arabic_pfb.py "العربية")"
 echo "::notice::UNCIV-PICKER registering the slot as $LANG_NAME in completionPercentages.properties"
 python3 .github/scripts/unciv-picker-register.py --apk "$PINNED_APK" --arabic "$ARABIC_PROPS" --percent 100 --language "$LANG_NAME" --flag fixtures/unciv/flag-eg-128.png --out "$REGISTERED" || fail "registration script failed"
 
-unzip -p "$REGISTERED" assets/jsons/translations/completionPercentages.properties > "$OUT_DIR/completionPercentages.properties"
-unzip -l "$REGISTERED" | grep -q "Flags2.png" || fail "the Egypt flag page is missing from the picker build"
-unzip -p "$REGISTERED" assets/Flags.atlas | grep -qF "$LANG_NAME" || fail "the flag is not registered in Flags.atlas"
-grep -qF "$LANG_NAME" "$OUT_DIR/completionPercentages.properties" || fail "the Arabic entry is not in completionPercentages.properties after registration"
+# Read the built APK with python, not unzip: a non-ASCII entry name makes Info-ZIP exit non-zero, and with
+# `set -o pipefail` that turned a correct listing into a failed gate on the 2026-12-08 22:40 run.
+python3 - "$REGISTERED" "$OUT_DIR" "$LANG_NAME" <<'PYCHECK'
+import sys
+import zipfile
+
+apk, out_dir, name = sys.argv[1], sys.argv[2], sys.argv[3]
+z = zipfile.ZipFile(apk)
+names = set(z.namelist())
+open(out_dir + "/zip-listing.txt", "w", encoding="utf-8").write("\n".join(sorted(names)))
+open(out_dir + "/completionPercentages.properties", "w", encoding="utf-8").write(
+    z.read("assets/jsons/translations/completionPercentages.properties").decode("utf-8"))
+atlas = z.read("assets/Flags.atlas").decode("utf-8")
+problems = []
+if "assets/Flags2.png" not in names:
+    problems.append("the Egypt flag page (assets/Flags2.png) is missing")
+if "FlagIcons/" + name not in atlas:
+    problems.append("the flag is not registered in assets/Flags.atlas")
+if "assets/jsons/translations/" + name + ".properties" not in names:
+    problems.append("the Arabic properties entry is missing")
+if not any(line.split("=")[0].strip() == name for line in
+           z.read("assets/jsons/translations/completionPercentages.properties").decode("utf-8").splitlines() if "=" in line):
+    problems.append("the Arabic entry is not in completionPercentages.properties")
+for p in problems:
+    print("::error::UNCIV-PICKER " + p)
+raise SystemExit(1 if problems else 0)
+PYCHECK
+[[ $? -eq 0 ]] || fail "the picker build is missing the Arabic slot or its flag (see zip-listing.txt)"
 echo "::notice::UNCIV-PICKER picker source now lists: $(grep -F "$LANG_NAME" "$OUT_DIR/completionPercentages.properties")"
 
 BUILD_TOOLS="$(find "${ANDROID_HOME:?}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n1)"
