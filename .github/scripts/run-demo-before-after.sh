@@ -59,65 +59,15 @@ capture_frames() {
   return 0
 }
 
-# --- sanaye3 1.1.4 notification test -------------------------------------
-# Runs first, before the Mindustry captures, because it needs a live socket and
-# an external trigger. The debuggable build and the QA session are only used
-# when the session file is present in the repo; otherwise this block is skipped
-# and says so, so a missing file can never look like a pass.
-NOTIFY_PKG=com.omegalampo.sanaye3
-NOTIFY_APK_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/sanaye3-114-test.apk"
-if [[ -s test/plumber-prefs.xml ]] && curl --fail --location --retry 3 --retry-all-errors -o build/test-game/sanaye3-test.apk "$NOTIFY_APK_URL"; then
-  echo "::notice::NOTIFY apk downloaded; installing the QA session"
-  adb uninstall "$NOTIFY_PKG" >/dev/null 2>&1 || true
-  adb install -r build/test-game/sanaye3-test.apk >/dev/null 2>&1 || adb install -r build/test-game/sanaye3-test.apk 2>&1 | tail -3
-  adb shell pm grant "$NOTIFY_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-  adb shell "run-as $NOTIFY_PKG mkdir -p shared_prefs" >/dev/null 2>&1 || true
-  adb push test/plumber-prefs.xml /data/local/tmp/sanaye3.xml >/dev/null 2>&1 || true
-  adb shell "run-as $NOTIFY_PKG cp /data/local/tmp/sanaye3.xml shared_prefs/sanaye3.xml" >/dev/null 2>&1 || true
-  adb shell "run-as $NOTIFY_PKG ls -l shared_prefs/" 2>&1 | tail -3
-  adb shell am force-stop "$NOTIFY_PKG" >/dev/null 2>&1 || true
-  adb logcat -c >/dev/null 2>&1 || true
-  adb shell am start -n "$NOTIFY_PKG/.Main" >/dev/null 2>&1 || true
-  connected=0
-  for i in $(seq 1 40); do
-    sleep 3
-    adb shell uiautomator dump /sdcard/notify.xml >/dev/null 2>&1 || true
-    adb pull /sdcard/notify.xml "$DEMO_DIR/notify-connected.xml" >/dev/null 2>&1 || true
-    if grep -q "متصل" "$DEMO_DIR/notify-connected.xml" 2>/dev/null; then connected=1; break; fi
-  done
-  adb exec-out screencap -p > "$DEMO_DIR/notify-0-connected.png" 2>/dev/null || true
-  echo "::notice::NOTIFY connected flag: $connected after $i polls"
-  if [[ "$connected" -eq 1 ]]; then
-    # Tell the outside world the socket is up, so the request can be fired now.
-    rm -rf /tmp/ev && git clone --depth 1 -b ci-screenshots "https://x-access-token:${GITHUB_TOKEN}@github.com/omegalampo7-ops/Arabicization-Games.git" /tmp/ev >/dev/null 2>&1 || true
-    if [[ -d /tmp/ev ]]; then
-      date -u +%FT%TZ > /tmp/ev/hand/notify-ready.txt
-      ( cd /tmp/ev && git -c user.name=ci -c user.email=ci@local add hand/notify-ready.txt && git -c user.name=ci -c user.email=ci@local commit -qm "ci: notify-ready" && git push -q origin HEAD:ci-screenshots ) 2>&1 | tail -2 || true
-      echo "::notice::NOTIFY marker pushed at $(cat /tmp/ev/hand/notify-ready.txt)"
-    fi
-    # Watch for the posted notification itself, in the system's own record.
-    got=0
-    for i in $(seq 1 120); do
-      adb shell dumpsys notification --noredact 2>/dev/null | grep -a -A4 "$NOTIFY_PKG" > /tmp/notif.txt || true
-      if grep -q "طلب جديد" /tmp/notif.txt 2>/dev/null; then got=1; cp /tmp/notif.txt "$DEMO_DIR/notify-record.txt"; break; fi
-      sleep 2
-    done
-    echo "::notice::NOTIFY record seen: $got after $i polls"
-    adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-    sleep 2
-    adb exec-out screencap -p > "$DEMO_DIR/notify-1-shade.png" 2>/dev/null || true
-    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-    sleep 2
-    adb exec-out screencap -p > "$DEMO_DIR/notify-2-screen.png" 2>/dev/null || true
-    adb shell uiautomator dump /sdcard/notify2.xml >/dev/null 2>&1 || true
-    adb pull /sdcard/notify2.xml "$DEMO_DIR/notify-after.xml" >/dev/null 2>&1 || true
-    [[ -s "$DEMO_DIR/notify-record.txt" ]] || adb shell dumpsys notification --noredact 2>/dev/null | grep -a -A4 "$NOTIFY_PKG" > "$DEMO_DIR/notify-record.txt" || true
-    adb logcat -d -v time 2>/dev/null | grep -aE "$NOTIFY_PKG|AndroidRuntime|FATAL|websocket|WebSocket" | tail -300 > "$DEMO_DIR/notify-logcat.txt" || true
-  else
-    adb logcat -d -v time 2>/dev/null | grep -aE "$NOTIFY_PKG|AndroidRuntime|FATAL|websocket|WebSocket" | tail -300 > "$DEMO_DIR/notify-logcat.txt" || true
-  fi
+# --- sanaye3 notification test -------------------------------------------
+# Sign in through the app's own login screen (no injected session), wait for the
+# socket, then watch the system's notification record for the pushed request.
+NOTIFY_APK_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/sanaye3-test.apk"
+if curl --fail --location --retry 3 --retry-all-errors -o build/test-game/sanaye3-test.apk "$NOTIFY_APK_URL"; then
+  echo "::notice::NOTIFY apk downloaded"
+  python3 .github/scripts/sanaye3-notify-drive.py 2>&1 | tail -80
 else
-  echo "::notice::NOTIFY skipped: no QA session file in the repo or no test APK published"
+  echo "::notice::NOTIFY apk not published; skipping"
 fi
 # --- end sanaye3 notification test ---------------------------------------
 
