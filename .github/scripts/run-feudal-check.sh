@@ -71,13 +71,13 @@ shot 01_main_menu
 # game; each step is captured so a wrong tap is visible instead of silent.
 # Row centres measured on the main menu frame of run 48055441985: Play 36%,
 # Preferences 48%, Add-ons 60%, Info 73%, Community 85%.
+# Preferences rows measured on run 48059636355: three rows at 30%, 38%, 47%,
+# each with its action button at x 32%; the close button "إنهاء" sits at 93%.
 tap 50 48; sleep 6;  shot 02_preferences
-tap 50 88; sleep 6;  shot 03_language_list
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 3
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 4
-shot 04_back_to_menu
+tap 32 30; sleep 6;  shot 03_language_list
+tap 50 93; sleep 6;  shot 04_back_to_menu
 tap 50 36; sleep 6;  shot 05_play_menu
-tap 50 35; sleep 25; shot 06_tutorial
+tap 50 30; sleep 25; shot 06_tutorial
 
 echo "== result"
 adb logcat -d > "$OUT/logcat.txt"
