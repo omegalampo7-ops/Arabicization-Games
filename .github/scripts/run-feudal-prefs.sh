@@ -12,6 +12,13 @@
 #     as text, or every later frame is a silent wrong capture.
 set -uo pipefail
 
+adb wait-for-device
+for _ in $(seq 1 60); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 3
+done
+echo "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+
 PKG=${PKG:-com.omegasong.feudaltactics}
 OUT=${OUT:-build/demo}
 APK=${APK:-hand/feudal-1.5.5-20.apk}
@@ -104,20 +111,15 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-# every test is followed by the bottom "إنهاء" bar, which does work, so the walk
-# always returns to a known screen instead of drifting
+# real coordinates of the Extras screen, read off run 48078627439 frame 02
 tap 540 1446 "extras (50%,62%)" && shot 02_extras
+tap 540 915 "achievements (50%,39%)" && shot 03_grid
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "CASE1 KEYCODE_BACK on the extras list"; sleep 6; shot 03_extras_back
-tap 540 2192 "done (50%,94%)" && shot 04_after_done
-tap 540 1446 "extras (50%,62%)" && shot 05_extras2
-tap 540 880 "first extras button (50%,38%)" && shot 06_grid
+echo "CASE2 KEYCODE_BACK on the achievements grid"; sleep 6; shot 04_grid_back
+tap 540 1928 "back button of the extras screen (50%,82%)" && shot 05_after_back_button
+tap 540 1446 "extras (50%,62%)" && shot 06_extras2
+tap 540 915 "achievements (50%,39%)" && shot 07_grid2
+tap 540 491 "first achievement card (50%,21%)" && shot 08_dialog
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "CASE2 KEYCODE_BACK on the achievements grid"; sleep 6; shot 07_grid_back
-tap 540 2192 "done (50%,94%)" && shot 08_after_done2
-tap 540 1446 "extras (50%,62%)" && shot 09_extras3
-tap 540 880 "first extras button (50%,38%)" && shot 10_grid2
-tap 540 491 "first achievement card (50%,21%)" && shot 11_dialog
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "CASE3 KEYCODE_BACK on the achievement dialog"; sleep 6; shot 12_dialog_back
-tap 540 1395 "OK button (50%,60%)" && shot 13_dialog_ok
+echo "CASE3 KEYCODE_BACK on the achievement dialog"; sleep 6; shot 09_dialog_back
+tap 540 1395 "OK button (50%,60%)" && shot 10_dialog_ok
