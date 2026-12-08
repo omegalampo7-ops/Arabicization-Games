@@ -163,6 +163,17 @@ sleep 8
 adb exec-out screencap -p > "$OUT/lamp-09-back.png" 2>/dev/null; echo "captured lamp-09"
 sleep 6
 adb exec-out screencap -p > "$OUT/lamp-10-back-late.png" 2>/dev/null; echo "captured lamp-10"
+echo "== scroll to the facts panel for the number check"
+adb shell input swipe 540 1900 540 700 400 >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > "$OUT/lamp-11-facts.png" 2>/dev/null; echo "captured lamp-11"
+adb shell input swipe 540 1900 540 900 400 >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > "$OUT/lamp-12-facts2.png" 2>/dev/null; echo "captured lamp-12"
+echo "== the النظام الشمسي tab (the way out of a level)"
+tap_text "النظام الشمسي" 800 386
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-13-solar-tab.png" 2>/dev/null; echo "captured lamp-13"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
