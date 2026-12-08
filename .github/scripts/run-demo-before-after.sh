@@ -124,6 +124,17 @@ HAND_STATUS=0
 mkdir -p build/test-game
 if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK_URL"; then
   echo "::notice::HAND-APK hand-translated build downloaded for the Arabic captures"
+  # The hand bundle is the bundle_ar slot; the game only loads it when the
+  # device locale is Arabic, so the same switch the engine pass relies on runs here.
+  LOCALE_NOW="$(adb shell settings get system system_locales | tr -d '\r')"
+  if [[ "$LOCALE_NOW" != "ar-EG" ]]; then
+    adb shell settings put system system_locales ar-EG || { note_failure "failed to switch emulator system locale to ar-EG"; exit 1; }
+    timeout 30 adb reboot || true
+    timeout 300 adb wait-for-device || { note_failure "emulator did not return after the Arabic locale reboot"; exit 1; }
+    for attempt in $(seq 1 24); do [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] && break; sleep 5; done
+    sleep 25
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  fi
   adb install -r "$HAND_APK" >/dev/null 2>&1 || { note_failure "could not install the hand-translated APK"; exit 1; }
   adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
   sleep 5

@@ -3,6 +3,11 @@ name: ARABIFY demo before/after CI
 # untouched Mindustry main menu and settings in English, then the engine's own
 # localized build on those screens in Arabic, reached by the same taps.
 on:
+ push:
+  branches: ["feat/unity-mono-streamingassets"]
+  paths:
+   - ".github/workflows/arabify-demo-before-after.yml"
+   - ".github/scripts/run-demo-before-after.sh"
  workflow_dispatch:
 concurrency:
  group: arabify-demo-${{ github.ref }}
@@ -62,16 +67,40 @@ jobs:
      env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
      run: bash .github/scripts/publish-open-source-screenshots.sh mindustry build/demo
-   - name: Upload the demo APK as a run artifact (not committed anywhere)
+   - name: Publish the Arabic APK and the app report to the evidence branch
      if: always()
-     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-     with:
-      name: arabify-demo-mindustry-apk
-      path: |
-       build/demo/mindustry-arabic-real.apk
-       build/demo/mindustry-report-real.txt
-      if-no-files-found: warn
-      retention-days: 14
+     env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+     run: |
+      set -uo pipefail
+      if [[ ! -s build/demo/mindustry-arabic-real.apk ]]; then
+        echo "::notice::no localized APK to publish"
+        exit 0
+      fi
+      WORK="$(mktemp -d)"
+      URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+      git clone --quiet --depth 1 --branch ci-screenshots "$URL" "$WORK/repo" 2>/dev/null || {
+        git init --quiet "$WORK/repo"
+        git -C "$WORK/repo" checkout --quiet --orphan ci-screenshots
+      }
+      DEST="$WORK/repo/mindustry/${GITHUB_SHA:0:7}"
+      mkdir -p "$DEST"
+      cp build/demo/mindustry-arabic-real.apk "$DEST/mindustry-arabic.apk"
+      [[ -s build/demo/mindustry-report-real.txt ]] && cp build/demo/mindustry-report-real.txt "$DEST/mindustry-report.txt"
+      git -C "$WORK/repo" add -A
+      if ! git -C "$WORK/repo" -c user.name="Instinct Agent" -c user.email="instinct-agent@users.noreply.github.com" commit --quiet -m "demo(apk): Arabic Mindustry APK and app report for ${GITHUB_SHA:0:7}"; then
+        echo "::notice::nothing new to publish"
+        exit 0
+      fi
+      for attempt in 1 2 3 4; do
+        if git -C "$WORK/repo" push --quiet "$URL" HEAD:refs/heads/ci-screenshots; then
+          echo "::notice::APK-PUBLISHED branch ci-screenshots path mindustry/${GITHUB_SHA:0:7}/mindustry-arabic.apk"
+          exit 0
+        fi
+        git -C "$WORK/repo" fetch --quiet "$URL" ci-screenshots && git -C "$WORK/repo" -c user.name="Instinct Agent" -c user.email="instinct-agent@users.noreply.github.com" rebase --quiet FETCH_HEAD || true
+        sleep $((attempt * 3))
+      done
+      echo "::warning::publishing the APK to ci-screenshots failed after 4 attempts (CI result unaffected)"
    - name: Upload demo evidence
      if: always()
      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
