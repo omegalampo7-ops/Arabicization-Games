@@ -109,9 +109,12 @@ adb exec-out screencap -p > "$OUT_DIR/unciv-picker-01-first-run.png" || true
 # The frames are captured at 1578x728 while the device reports a larger surface (the emulator scales its LCD),
 # so a coordinate read off the frame lands in the wrong place: the 2026-12-08 21:04 run pressed 830,232 and the
 # screen did not change. Ask the device for its size and convert the fractions measured on the frame.
+# The frames are captured at 1578x728 while the device reports 1080x2340 in portrait: the game runs landscape, so
+# the surface is the same numbers swapped, and a coordinate read off the frame has to be scaled into it. The
+# 2026-12-08 21:29 run proved the scaling matters (830,232 pressed nothing); this run swaps the axes first.
 DEVICE_SIZE="$(adb shell wm size | tr -d '\r' | sed 's/.*: //')"
 echo "::notice::UNCIV-PICKER device size ${DEVICE_SIZE:-unknown}"
-read -r ROW_X ROW_Y PICK_X PICK_Y <<< "$(python3 - "$OUT_DIR/unciv-picker-01-first-run.png" "$DEVICE_SIZE" <<'PYTAP'
+read -r DW DH <<< "$(python3 - "$OUT_DIR/unciv-picker-01-first-run.png" "$DEVICE_SIZE" <<'PYTAP'
 import struct
 import sys
 
@@ -123,19 +126,43 @@ try:
     dw, dh = (int(v) for v in size.lower().split("x"))
 except Exception:
     dw, dh = w, h
-# measured on the 1578x728 frame: the Arabic row centre and the Pick language button
-fx = [(830 / 1578), (232 / 728), (1187 / 1578), (671 / 728)]
-print(int(round(fx[0] * dw)), int(round(fx[1] * dh)), int(round(fx[2] * dw)), int(round(fx[3] * dh)))
+if (w > h) != (dw > dh):
+    dw, dh = dh, dw
+print(dw, dh)
 PYTAP
 )"
-[[ -n "${ROW_X:-}" ]] || fail "could not compute the picker tap points"
+[[ -n "${DW:-}" ]] || fail "could not read the device surface size"
+echo "::notice::UNCIV-PICKER frame is the surface scaled: ${DW}x${DH}"
+
+# Press across the Arabic row rather than one guessed point: the row spans the panel, and a press anywhere on it
+# selects it. The first press that changes the frame is the one that worked.
+ROW_Y_FRAC=0.319
+PRESSED=0
+for XF in 0.35 0.52 0.70; do
+  TX="$(python3 -c "print(int(round($XF*$DW)))")"
+  TY="$(python3 -c "print(int(round($ROW_Y_FRAC*$DH)))")"
+  echo "::notice::UNCIV-PICKER pressing the Arabic row at ${TX},${TY}"
+  adb shell input swipe "$TX" "$TY" "$TX" "$TY" 120 || fail "press at ${TX},${TY} failed"
+  sleep 4
+  adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-selected-row.png" || true
+  if ! cmp -s "$OUT_DIR/unciv-picker-01-first-run.png" "$OUT_DIR/unciv-picker-02-selected-row.png"; then
+    PRESSED=1
+    break
+  fi
+done
+if [[ "$PRESSED" -ne 1 ]]; then
+  # Print where the input actually went before failing, so the next run is diagnosable without the artifact.
+  adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
+  adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity || true
+  adb shell dumpsys input 2>/dev/null | grep -m3 -E "FocusedWindow|FocusedApplication" || true
+  fail "no press on the Arabic row changed the screen (see unciv-picker-02-selected-row.png)"
+fi
 echo "::notice::UNCIV-PICKER pressing the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
 # libGDX ignores a plain `input tap` here: the 2026-12-08 run tapped the row and the frame did not change by a
 # single pixel. A short press (swipe to the same point) is what the Mindustry menu needed too.
-adb shell input swipe "$ROW_X" "$ROW_Y" "$ROW_X" "$ROW_Y" 120 || fail "press on the second language row failed"
-sleep 5
-adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-selected-row.png" || true
-cmp -s "$OUT_DIR/unciv-picker-01-first-run.png" "$OUT_DIR/unciv-picker-02-selected-row.png" && fail "the row press changed nothing on screen (see unciv-picker-02-selected-row.png)"
+PICK_X="$(python3 -c "print(int(round(0.752*$DW)))")"
+PICK_Y="$(python3 -c "print(int(round(0.922*$DH)))")"
+echo "::notice::UNCIV-PICKER pressing Pick language at ${PICK_X},${PICK_Y}"
 adb shell input swipe "$PICK_X" "$PICK_Y" "$PICK_X" "$PICK_Y" 120 || fail "press on the Pick language button failed"
 sleep 15
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-after-selecting.png" || true
