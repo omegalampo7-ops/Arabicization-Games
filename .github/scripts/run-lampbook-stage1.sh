@@ -119,30 +119,48 @@ for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d
   fi
 }
 
-echo "== tap the sun (stage centre)"; adb shell input tap 540 1020 >/dev/null 2>&1 || true
-sleep 6
-adb exec-out screencap -p > "$OUT/lamp-04-tap-sun.png" 2>/dev/null; echo "captured lamp-04"
-echo "== خريطة الكون tab"
-tap_text "خريطة الكون" 344 231
+echo "== الجوار tab"
+tap_text "الجوار" 500 231
 sleep 8
-adb exec-out screencap -p > "$OUT/lamp-05-cosmos-tab.png" 2>/dev/null; echo "captured lamp-05"
+adb exec-out screencap -p > "$OUT/lamp-04-neighborhood.png" 2>/dev/null; echo "captured lamp-04"
 echo "== tap points across the star map"
-for xy in "540 1020" "300 800" "800 1200" "600 1450" "420 1150"; do
+i=0
+for xy in "540 1020" "380 880" "700 1150" "500 1300"; do
   set -- $xy
+  i=$((i+1))
   adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
-  sleep 5
-  adb exec-out screencap -p > "$OUT/lamp-06-star-$1-$2.png" 2>/dev/null; echo "captured star tap $1,$2"
+  sleep 4
+  adb exec-out screencap -p > "$OUT/lamp-05-star-$i.png" 2>/dev/null; echo "captured star tap $i at $1,$2"
 done
-echo "== سافر إلى list"
-tap_text "سافر إلى" 250 400
+echo "== المجرات tab"
+tap_text "المجرات" 700 231
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-06-galaxies.png" 2>/dev/null; echo "captured lamp-06"
+echo "== tap until أندروميدا is the focused object"
+FOUND=""
+for y in 800 1000 1200 1400; do
+  for x in 200 400 600 800; do
+    adb shell input tap $x $y >/dev/null 2>&1 || true
+    sleep 3
+    if dump_ui | grep -q "أندروميدا"; then FOUND="$x $y"; break 2; fi
+  done
+done
+if [ -n "$FOUND" ]; then
+  echo "::notice::LAMP Andromeda focused after tapping $FOUND"
+  sleep 5
+  adb exec-out screencap -p > "$OUT/lamp-07-andromeda.png" 2>/dev/null; echo "captured lamp-07"
+  sleep 8
+  adb exec-out screencap -p > "$OUT/lamp-08-andromeda-late.png" 2>/dev/null; echo "captured lamp-08"
+else
+  echo "::warning::LAMP no tap landed on Andromeda; capturing the map as it stands"
+  adb exec-out screencap -p > "$OUT/lamp-07-andromeda.png" 2>/dev/null; echo "captured lamp-07"
+fi
+echo "== رجوع"
+tap_text "رجوع" 800 400
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-09-back.png" 2>/dev/null; echo "captured lamp-09"
 sleep 6
-adb exec-out screencap -p > "$OUT/lamp-07-travel-list.png" 2>/dev/null; echo "captured lamp-07"
-echo "== back to the solar system"
-tap_text "المجموعة الشمسية" 800 400
-sleep 8
-adb exec-out screencap -p > "$OUT/lamp-08-back-solar.png" 2>/dev/null; echo "captured lamp-08"
-sleep 8
-adb exec-out screencap -p > "$OUT/lamp-09-later.png" 2>/dev/null; echo "captured lamp-09"
+adb exec-out screencap -p > "$OUT/lamp-10-back-late.png" 2>/dev/null; echo "captured lamp-10"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
