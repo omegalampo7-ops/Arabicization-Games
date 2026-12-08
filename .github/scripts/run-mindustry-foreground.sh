@@ -121,17 +121,23 @@ adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 
 adb shell input tap 151 679 >/dev/null 2>&1 || true
 sleep 4
 shot shots-01-menu
-tap_shot 691 1320 "settings tile" "shots-02-settings"
-# KEYCODE_BACK leaves the game entirely (run 48089200635: frames 03-09 were the
-# launcher). The settings dialog has its own «رجوع» button at the bottom; tap it.
-tap_shot 540 2195 "settings back button" "shots-03-menu-back"
-echo "back from settings"; sleep 4; shot shots-03b-menu-back-late
-# the tech tree and the HUD only exist inside a game: start a campaign
-tap_shot 408 869 "campaign tile" "shots-04-campaign"
-sleep 15
-shot shots-05-campaign-late
-tap_shot 540 1400 "sector (50%,60%)" "shots-06-sector"
-tap_shot 540 2000 "launch (50%,85%)" "shots-07-launch"
+# The settings dialog was still open after the «رجوع» tap in run 48097199025
+# because the button sits at the very bottom of the screen (its border starts at
+# y=2234, not 2142), and the next tap landed on «اللعبة» inside the dialog. So
+# the campaign comes first, straight from the menu, and settings afterwards.
+tap_shot 408 869 "campaign tile" "shots-02-campaign"
+sleep 12
+shot shots-03-campaign-late
+tap_shot 540 1170 "middle of the campaign screen" "shots-04-sector-tap"
+sleep 10
+shot shots-05-sector-late
+tap_shot 540 2100 "bottom button on the campaign screen" "shots-06-launch"
 sleep 30
-shot shots-08-ingame
-shot shots-09-ingame-late
+shot shots-07-ingame
+sleep 20
+shot shots-08-ingame-late
+# settings, last: the in-dialog «رجوع» button is at the bottom edge of the screen
+tap_shot 691 1320 "settings tile" "shots-09-settings"
+tap_shot 540 2285 "settings back button" "shots-10-menu-back"
+sleep 4
+shot shots-11-menu-back-late
