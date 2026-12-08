@@ -6,16 +6,19 @@ import java.util.zip.ZipFile
 import kotlinx.coroutines.CancellationException
 
 /**
- * Tolerant APK stage for loose-asset Godot 3 games that ship binary
- * PHashTranslation files (verified shape: Ball2Box build 68). It adds one
- * translated locale file and registers it in project.binary; every other APK
- * entry stays byte-identical. Returns null on any refusal. Patched-file
- * evidence only: not device-verified, not wired into the product localizer.
+ * Tolerant APK stage for loose-asset Godot games that ship binary translation resources: Godot 3's
+ * `PHashTranslation` (verified shape: Ball2Box build 68) and Godot 4's `OptimizedTranslation` (verified shape:
+ * Jigsaw build 10302, Godot 4.4). It adds one translated locale file and registers it in `project.binary`; every
+ * other APK entry stays byte-identical. Returns null on any refusal.
  *
- * Message keys are stored only as hashes, so keys are recovered from words in
- * the APK's own files and confirmed by Godot's two-step hash. If any key of
- * the source translation stays unknown the stage refuses rather than ship a
- * partial locale.
+ * Message keys are stored only as hashes, so keys are recovered from words in the APK's own files and confirmed by
+ * Godot's two-step hash, which is the same function in both engines (`OptimizedTranslation::hash`). If any key of
+ * the source translation stays unknown the stage refuses rather than ship a partial locale. On Jigsaw nine of the
+ * twelve keys are recovered and the other three are not written anywhere the scan can read, so the engine falls
+ * back to the source locale for those three strings.
+ *
+ * Godot 4 shapes Arabic with its own text server, so the Arabic written here stays in logical order: nothing in
+ * this path pre-shapes it.
  */
 internal object GodotApkLocalizer {
     data class Report(val sourceEntry: String, val addedEntry: String, val keys: Int, val outputApk: File, val unrecoveredKeys: Int = 0)
@@ -39,7 +42,10 @@ internal object GodotApkLocalizer {
         translator: OfflineArabicTranslator,
     ): AssetLocalizationReport? {
         val work = File(unsignedApk.parentFile, unsignedApk.nameWithoutExtension + "-godotwork")
-        val report = tryLocalize(inputApk, unsignedApk, work) { text ->
+        val report = tryLocalize(
+            inputApk, unsignedApk, work,
+            spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
+        ) { text ->
             if (text.isBlank()) text else translator.translateEnglishToArabic(text)
         } ?: return null
         try {
@@ -55,12 +61,13 @@ internal object GodotApkLocalizer {
         outputApk: File,
         workDir: File,
         locale: String = "ar",
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String?,
     ): Report? {
         if (!inputApk.isFile || inputApk.canonicalFile == outputApk.canonicalFile) return null
         workDir.mkdirs()
         return try {
-            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, locale, translate) }
+            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, locale, spaceProbe, translate) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -72,6 +79,7 @@ internal object GodotApkLocalizer {
 
     private suspend fun run(
         zip: ZipFile, inputApk: File, outputApk: File, workDir: File, locale: String,
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String?,
     ): Report? {
         val projectEntry = zip.getEntry(PROJECT_BINARY) ?: return null
@@ -127,6 +135,7 @@ internal object GodotApkLocalizer {
             zip, inputApk, outputApk,
             replacements = mapOf(PROJECT_BINARY to projectFile),
             additions = mapOf(addedName to localeFile),
+            spaceProbe = spaceProbe,
         )
         return Report(sourceName, addedName, recovered.size, outputApk, source.entries.size - recovered.size)
     }

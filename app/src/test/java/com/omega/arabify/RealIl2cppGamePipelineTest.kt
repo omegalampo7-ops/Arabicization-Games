@@ -39,6 +39,14 @@ class RealIl2cppGamePipelineTest {
     private fun catalog(id: String): ByteArray =
         File("src/main/assets", FontSelector.catalog.first { it.id == id }.assetPath).readBytes()
 
+    /**
+     * The catalogue font's own licence, read from the asset that ships with it. The merge refuses to run without
+     * it: the glyph source's licence is the one we can always read, so it is required before anything merges.
+     * Supplying the real file is what the gate asks for; it is not the same as relaxing the gate.
+     */
+    private fun catalogLicence(id: String): String =
+        File("src/main/assets", FontSelector.catalog.first { it.id == id }.licenseAssetPath).readText()
+
     private fun metadataInventory(apk: File): Il2CppGlobalMetadata.Inventory =
         ZipFile(apk).use { zip ->
             zip.getInputStream(
@@ -89,7 +97,8 @@ class RealIl2cppGamePipelineTest {
 
             val fontOut = File(dir, "fonts.apk")
             val fontReport = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
-                sceneOut, fontOut, File(dir, "font-work"), catalog("amiri-regular")
+                sceneOut, fontOut, File(dir, "font-work"), catalog("amiri-regular"),
+                catalogLicenseText = catalogLicence("amiri-regular"),
             )
             assertNotNull(fontReport)
             fontReport!!
@@ -485,7 +494,8 @@ class RealIl2cppGamePipelineTest {
         try {
             val fontOut = File(dir, "fonts.apk")
             val report = UnityFontCoverageApkLocalizer.tryMergeFontsInApk(
-                apk, fontOut, File(dir, "font-work"), catalog("amiri-regular")
+                apk, fontOut, File(dir, "font-work"), catalog("amiri-regular"),
+                catalogLicenseText = catalogLicence("amiri-regular"),
             )
             assertNotNull("font merge must run on ${apk.name}", report)
             report!!

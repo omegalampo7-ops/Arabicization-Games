@@ -147,6 +147,38 @@ class UnityBundleDeepInspectorTest {
     }
 
     @Test
+    fun refusesToCopyWhenThePlatformReportsAlmostNoScratchSpace() {
+        val bundle = makeUnityFs("fixture payload".toByteArray(Charsets.UTF_8))
+        val apk = createApk(bundle)
+        val scratch = kotlin.io.path.createTempDirectory("arabify-deep-inspector-space-").toFile()
+        try {
+            val inventory = UnityAssetInventoryScanner.inspect(apk)
+
+            val report = UnityBundleDeepInspector.inspect(
+                apk,
+                inventory,
+                scratch,
+                availableScratchBytes = 1L,
+            )
+
+            assertEquals(1, report.bundlesFound)
+            assertEquals(0, report.bundlesInspected)
+            assertEquals(0, report.nodesExtracted)
+            assertTrue(
+                "expected the refusal to be reported, got: " + report.items.single().status,
+                report.items.single().status.contains("مساحة التخزين المؤقت غير كافية"),
+            )
+            assertTrue(
+                "a refused inspection must not create scratch files",
+                scratch.listFiles()!!.isEmpty(),
+            )
+        } finally {
+            apk.delete()
+            scratch.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deepInspectionFindsBundleBeyondVisibleInventoryPreviewLimit() {
         val apk = createApk(
             makeUnityFs("late bundle payload".toByteArray(Charsets.UTF_8)),

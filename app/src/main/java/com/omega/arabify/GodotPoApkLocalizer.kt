@@ -30,7 +30,10 @@ internal object GodotPoApkLocalizer {
         translator: OfflineArabicTranslator,
     ): AssetLocalizationReport? {
         val work = File(unsignedApk.parentFile, unsignedApk.nameWithoutExtension + "-godotpowork")
-        val report = tryLocalize(inputApk, unsignedApk, work) { text ->
+        val report = tryLocalize(
+            inputApk, unsignedApk, work,
+            spaceProbe = { dir -> StoragePreflight.availableBytes(context, dir) },
+        ) { text ->
             if (text.isBlank()) text else translator.translateEnglishToArabic(text)
         } ?: return null
         try {
@@ -45,12 +48,13 @@ internal object GodotPoApkLocalizer {
         inputApk: File,
         outputApk: File,
         workDir: File,
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String,
     ): Report? {
         if (!inputApk.isFile || inputApk.canonicalFile == outputApk.canonicalFile) return null
         workDir.mkdirs()
         return try {
-            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, translate) }
+            ZipFile(inputApk).use { zip -> run(zip, inputApk, outputApk, workDir, spaceProbe, translate) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -62,6 +66,7 @@ internal object GodotPoApkLocalizer {
 
     private suspend fun run(
         zip: ZipFile, inputApk: File, outputApk: File, workDir: File,
+        spaceProbe: (File) -> Long = { it.usableSpace },
         translate: suspend (String) -> String,
     ): Report? {
         val projectEntry = zip.getEntry(PROJECT_BINARY) ?: return null
@@ -98,7 +103,7 @@ internal object GodotPoApkLocalizer {
             e to (singular to plural)
         }
         if (translated == 0) return null
-        val arPo = GettextPoLocalizer.buildArPo(arEntries, shaped = false)
+        val arPo = GettextPoLocalizer.buildArPo(arEntries, shaped = false).text
         val patchedProject = GodotProjectBinary.withTranslation(projectBytes, arPath) ?: return null
 
         val projectFile = File(workDir, "project.binary").apply { writeBytes(patchedProject) }
@@ -107,6 +112,7 @@ internal object GodotPoApkLocalizer {
             zip, inputApk, outputApk,
             replacements = mapOf(PROJECT_BINARY to projectFile),
             additions = mapOf(arEntry to poFile),
+            spaceProbe = spaceProbe,
         )
         return Report(arEntry, seen.size, translated, skipped, outputApk)
     }

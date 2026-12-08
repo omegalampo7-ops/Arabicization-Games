@@ -17,6 +17,13 @@ internal data class UnityFontCoverageReport(
     val codepointsAdded: Int,
     val outputApk: File,
     val rewrittenEntries: Set<String>,
+    /**
+     * Set when the glyph source's licence was read but the game's own embedded font licence could not be located:
+     * the font lives inside a Unity serialized container, not as a file with a sidecar beside it. An unknown, named
+     * as an unknown, so a package report never reads as fully checked. Cleared the day an embedded font can name
+     * its licence through a sidecar or a manifest.
+     */
+    val licenceUnknown: String? = null,
 )
 
 /**
@@ -63,6 +70,7 @@ internal object UnityFontCoverageApkLocalizer {
         outputApk: File,
         workingDir: File,
         catalogFont: ByteArray,
+        catalogLicenseText: String? = null,
     ): UnityFontCoverageReport? {
         require(inputApk.isFile) { "ملف APK غير موجود." }
         require(inputApk.canonicalFile != outputApk.canonicalFile) {
@@ -77,6 +85,13 @@ internal object UnityFontCoverageApkLocalizer {
         require(ArabicShaper.emittedCodepoints.all(catalogProfile::supports)) {
             "خط الفهرس لا يغطي الأشكال التقديمية العربية؛ أُوقفت العملية."
         }
+        // The glyph source's licence is ours to read, so it is required before anything merges.
+        val catalogueLicenceBlock = ArabicFontLicenseAudit.assess(
+            catalogLicenseText, catalogProfile.familyName, catalogProfile.familyName,
+        ).firstOrNull {
+            it.severity == ArabicFontLicenseAudit.Severity.REJECT || it.code == "license_unverified"
+        }
+        if (catalogueLicenceBlock != null) return null
         val operationDir = File(workingDir, "fonts-${System.nanoTime()}")
         require(operationDir.mkdirs() || operationDir.isDirectory) { "تعذر تجهيز مجلد العمل." }
         var temporaryApk: File? = null
@@ -425,6 +440,8 @@ internal object UnityFontCoverageApkLocalizer {
             codepointsAdded = stats.codepointsAdded,
             outputApk = outputApk,
             rewrittenEntries = replacements.keys.toSet(),
+            licenceUnknown = "تم قراءة ترخيص خط الفهرس؛ وترخيص خط اللعبة المدفون لا يمكن تحديده " +
+                "لأن الخط داخل حاوية Unity المتسلسلة وليس ملفاً بجانبه ملف ترخيص.",
         )
     }
 
