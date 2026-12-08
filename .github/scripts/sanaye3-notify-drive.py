@@ -71,7 +71,9 @@ def fill(index, value, tag):
         return False
     edits = [n for n in root.iter("node") if (n.get("class") or "").endswith("EditText")]
     print("NOTIFY " + tag + ": " + str(len(edits)) + " fields")
-    if len(edits) <= index:
+    if index < 0:
+        index = len(edits) + index
+    if index < 0 or len(edits) <= index:
         return False
     c = center(edits[index].get("bounds"))
     sh("adb", "shell", "input", "tap", str(c[0]), str(c[1]))
@@ -107,7 +109,7 @@ def main():
 
     root = dump("notify-01-start")
     print("NOTIFY screen 01: " + all_text(root)[:400])
-    tap_text(root, "صنايعي", "role-provider")
+    tap_text(root, "^أنا صنايعي", "role-provider")
     time.sleep(5)
 
     root = dump("notify-02-trade")
@@ -118,7 +120,7 @@ def main():
     root = dump("notify-03-login")
     print("NOTIFY screen 03: " + all_text(root)[:400])
     fill(0, EMAIL, "notify-03-login")
-    fill(1, PASSWORD, "notify-04-password")
+    fill(-1, PASSWORD, "notify-04-password")
     root = dump("notify-05-filled")
     print("NOTIFY screen 05: " + all_text(root)[:400])
     tap_text(root, "دخول", "login-button")
@@ -126,6 +128,12 @@ def main():
 
     root = dump("notify-06-after-login")
     print("NOTIFY screen 06: " + all_text(root)[:400])
+
+    root = dump("notify-06b-trade-after-login")
+    if "اختار صنعتك" in all_text(root) or "اختار الصنعة" in all_text(root):
+        tap_text(root, "سباك", "trade-plumber-after-login")
+        time.sleep(4)
+        dump("notify-06c-after-trade")
 
     connected = 0
     i = 0
