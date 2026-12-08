@@ -97,27 +97,27 @@ adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-
 echo "== tap the sun (stage centre)"; adb shell input tap 540 1020 >/dev/null 2>&1 || true
 sleep 6
 adb exec-out screencap -p > "$OUT/lamp-04-tap-sun.png" 2>/dev/null; echo "captured lamp-04"
-echo "== switch to الأرض"
-tap_text "الأرض" 440 1858
-sleep 7
-adb exec-out screencap -p > "$OUT/lamp-05-chip-earth.png" 2>/dev/null; echo "captured lamp-05"
-echo "== switch to المريخ"
-tap_text "المريخ" 275 1858
-sleep 7
-adb exec-out screencap -p > "$OUT/lamp-06-chip-mars.png" 2>/dev/null; echo "captured lamp-06"
-echo "== the الفضاء tab"
-tap_text "الفضاء" 344 231
+echo "== خريطة الكون tab"
+tap_text "خريطة الكون" 344 231
 sleep 8
-adb exec-out screencap -p > "$OUT/lamp-07-space-tab.png" 2>/dev/null; echo "captured lamp-07"
-adb shell input swipe 540 1900 540 900 400 >/dev/null 2>&1 || true
-sleep 4
-adb exec-out screencap -p > "$OUT/lamp-08-space-scroll1.png" 2>/dev/null; echo "captured lamp-08"
-adb shell input swipe 540 1900 540 900 400 >/dev/null 2>&1 || true
-sleep 4
-adb exec-out screencap -p > "$OUT/lamp-09-space-scroll2.png" 2>/dev/null; echo "captured lamp-09"
-adb shell input swipe 540 1900 540 900 400 >/dev/null 2>&1 || true
-sleep 4
-adb exec-out screencap -p > "$OUT/lamp-10-space-scroll3.png" 2>/dev/null; echo "captured lamp-10"
+adb exec-out screencap -p > "$OUT/lamp-05-cosmos-tab.png" 2>/dev/null; echo "captured lamp-05"
+echo "== tap points across the star map"
+for xy in "540 1020" "300 800" "800 1200" "600 1450" "420 1150"; do
+  set -- $xy
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+  sleep 5
+  adb exec-out screencap -p > "$OUT/lamp-06-star-$1-$2.png" 2>/dev/null; echo "captured star tap $1,$2"
+done
+echo "== سافر إلى list"
+tap_text "سافر إلى" 250 400
+sleep 6
+adb exec-out screencap -p > "$OUT/lamp-07-travel-list.png" 2>/dev/null; echo "captured lamp-07"
+echo "== back to the solar system"
+tap_text "المجموعة الشمسية" 800 400
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-08-back-solar.png" 2>/dev/null; echo "captured lamp-08"
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-09-later.png" 2>/dev/null; echo "captured lamp-09"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
