@@ -511,6 +511,11 @@ internal object ArabicUiGlossary {
         // register choice to argue about.
         "play", "quit", "credits", "mods", "join game", "options", "create", "exit", "about", "resume", "pause",
         "new game", "settings", "continue", "back", "save", "add", "edit", "delete", "cancel", "close", "open",
+        // Unciv's quickstart button. The template key is "Quickstart" and the model returned the value
+        // unchanged, so the Unciv menu shipped with the Latin word "quickstart" under an otherwise Arabic
+        // menu; the owner saw that frame on 2026-12-08 and asked for "لعبة سريعة". Attested by that frame
+        // (unciv-menu-ar-20261208.png) and decided by the owner, so it is reviewed, not a candidate.
+        "quickstart",
         "apply", "mode", "name", "width", "height", "mines",
         // The compact mode badges and the difficulty labels, with the game's own strings and layout behind them.
         "ng", "nf", "easy", "medium", "hard", "beginner", "intermediate", "expert",
@@ -587,6 +592,7 @@ internal object ArabicUiGlossary {
         "close" to "إغلاق",
         "open" to "فتح",
         "apply" to "تطبيق",
+        "quickstart" to "لعبة سريعة",
         "mode" to "الوضع",
         "name" to "الاسم",
         "width" to "العرض",

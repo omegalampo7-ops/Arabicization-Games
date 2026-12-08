@@ -293,7 +293,10 @@ internal object AssetTextTransformer {
    // so the line goes to review instead of silently committing to one form.
    ArabicVariantGate.findings(value,variantFormsAvailable,variantFormsAvailable).forEach{countFlag(it.code)}
    ArabicVariantGate.contextFinding(currentKey,value)?.let{countFlag(it.code)}
-   if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH){skipped++;countSkip("source_language:not_english");return value}
+   // A reviewed exact label wins over the source-language guard: "quickstart" is one lowercase token, the guard
+   // reads that as not-English, and the Unciv menu shipped with the Latin word while every other label was
+   // Arabic. The guard still skips everything the reviewed glossary does not answer.
+   if(SourceLanguageGuard.classify(value)==SourceLanguageGuard.Verdict.NOT_ENGLISH&&ArabicUiGlossary.translateExact(value)==null){skipped++;countSkip("source_language:not_english");return value}
    val context=gq?.tag(currentKey,value)
    // Context first: a button verb ("Launch") must not become the noun form.
    val overrideHit=gq?.glossary?.override(currentKey,value)

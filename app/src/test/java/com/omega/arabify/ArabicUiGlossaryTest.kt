@@ -20,6 +20,10 @@ class ArabicUiGlossaryTest {
         assertEquals("خيارات", ArabicUiGlossary.translateExact("  OPTIONS  "))
         // The real Minesweeper create_mode run exposed the model's "خلق" as a bad UI noun.
         assertEquals("إنشاء", ArabicUiGlossary.translateExact("Create"))
+        // Unciv's menu shipped with the Latin word "quickstart": the template key is "Quickstart" and the model
+        // returned the value unchanged. The owner saw it on the 2026-12-08 menu frame and asked for لعبة سريعة.
+        assertEquals("لعبة سريعة", ArabicUiGlossary.translateExact("quickstart"))
+        assertEquals("لعبة سريعة", ArabicUiGlossary.translateExact(" Quickstart "))
     }
 
     @Test
