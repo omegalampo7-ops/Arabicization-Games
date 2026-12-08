@@ -94,19 +94,25 @@ sleep 10
 adb exec-out screencap -p > "$OUT/lamp-02.png" 2>/dev/null; echo "captured lamp-02"
 sleep 15
 adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-03"
-# one tap on a body in the scene, then one on a planet, then a drag: the owner
-# asked whether a tap zooms the camera and whether a finger drag rotates it.
+# chips row measured from the previous frames: الشمس is the gold chip at
+# (1010,1715), then عطارد 745, الزهرة 600, الأرض 440, المريخ 275, المشتري ~110.
 echo "== tap the sun (stage centre)"; adb shell input tap 540 1020 >/dev/null 2>&1 || true
 sleep 6
 adb exec-out screencap -p > "$OUT/lamp-04-tap-sun.png" 2>/dev/null; echo "captured lamp-04"
-echo "== tap where a planet sat in the previous build"; adb shell input tap 700 1150 >/dev/null 2>&1 || true
-sleep 6
-adb exec-out screencap -p > "$OUT/lamp-05-tap-planet.png" 2>/dev/null; echo "captured lamp-05"
+echo "== tap the المشتري chip"; adb shell input tap 110 1715 >/dev/null 2>&1 || true
+sleep 7
+adb exec-out screencap -p > "$OUT/lamp-05-chip-jupiter.png" 2>/dev/null; echo "captured lamp-05"
+echo "== scroll the chip row and tap the rightmost chip"; adb shell input swipe 150 1715 950 1715 400 >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > "$OUT/lamp-06-chips-scrolled.png" 2>/dev/null; echo "captured lamp-06"
+adb shell input tap 950 1715 >/dev/null 2>&1 || true
+sleep 7
+adb exec-out screencap -p > "$OUT/lamp-07-chip-scrolled-tap.png" 2>/dev/null; echo "captured lamp-07"
 adb shell input swipe 800 1400 250 1400 500 >/dev/null 2>&1 || true
-echo "drag across the scene"; sleep 4
-adb exec-out screencap -p > "$OUT/lamp-06-after-drag.png" 2>/dev/null; echo "captured lamp-06"
-sleep 10
-adb exec-out screencap -p > "$OUT/lamp-07-later.png" 2>/dev/null; echo "captured lamp-07"
+sleep 4
+adb exec-out screencap -p > "$OUT/lamp-08-after-drag.png" 2>/dev/null; echo "captured lamp-08"
+sleep 8
+adb exec-out screencap -p > "$OUT/lamp-09-later.png" 2>/dev/null; echo "captured lamp-09"
 echo "== fps window (gfxinfo reset, then a fixed 20s window)"
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
 sleep 20
