@@ -5,6 +5,13 @@
 # foreground, so a dead launch can never be captured as a "success".
 set -uo pipefail
 
+adb wait-for-device
+for _ in $(seq 1 60); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 3
+done
+echo "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+
 PKG=${PKG:-io.anuke.mindustry}
 OUT=${OUT:-build/demo}
 URL=${URL:-https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/mind-ar-hand.apk}
@@ -102,6 +109,8 @@ grep -aE 'AndroidRuntime|anuke|ActivityTaskManager|ActivityManager.*(proc|died|k
 if echo "$FG" | grep -q "$PKG"; then
   echo "::notice::SHOTS FOREGROUND CONFIRMED"
 else
+  echo "== crash buffer"; adb shell logcat -b crash -d 2>&1 | tr -d '\r' | tail -40
+  echo "== anuke lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i anuke | tail -20
   echo "::error::SHOTS NOT FOREGROUND: $FG — no screenshot taken, no tap sent"
   exit 0
 fi
