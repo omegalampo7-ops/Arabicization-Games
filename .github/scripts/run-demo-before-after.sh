@@ -114,9 +114,47 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 # already exists, so drop the English copy first.
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 
-# The engine's own pass: offline translation, APK rebuild, Arabic captures.
-bash .github/scripts/run-mindustry-real-translation.sh
-after_status=$?
+# Hand-translated build path: when the hand bundle is published on the
+# ci-screenshots branch, that APK is the Arabic build under test. The engine's
+# own pass still runs when the hand APK is absent, so the demo never silently
+# drops its original evidence.
+HAND_APK_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/mind-ar-hand.apk"
+HAND_APK=build/test-game/hand.apk
+HAND_STATUS=0
+mkdir -p build/test-game
+if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK_URL"; then
+  echo "::notice::HAND-APK hand-translated build downloaded for the Arabic captures"
+  adb install -r "$HAND_APK" >/dev/null 2>&1 || { note_failure "could not install the hand-translated APK"; exit 1; }
+  adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+  sleep 5
+  launch_game
+  capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { launch_game; capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { note_failure "the hand-translated build did not stay in the foreground"; exit 1; }; }
+  retain_shot "$DEMO_DIR/mindustry-after-main-menu.png" "hand-main-menu"
+  adb shell input tap 670 1364 >/dev/null 2>&1 || true
+  sleep 6
+  capture_frames "$DEMO_DIR/mindustry-after-settings.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-settings.png" "hand-settings"
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input tap 405 1565 >/dev/null 2>&1 || true
+  sleep 10
+  HAND_MODS_CAND="build/demo-candidates/hand-mods.png"
+  mkdir -p build/demo-candidates
+  capture_frames "$HAND_MODS_CAND" 1 || true
+  if bash .github/scripts/publish-verified-frame.sh "$HAND_MODS_CAND" "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng; then
+    retain_shot "$DEMO_DIR/mindustry-after-mods.png" "hand-mods"
+  else
+    note_failure "the hand-translated frame at the Mods tile coordinate does not read as the mods screen"
+    HAND_STATUS=1
+  fi
+  after_status=$HAND_STATUS
+  cp "$HAND_APK" "$DEMO_DIR/mindustry-arabic-hand.apk" 2>/dev/null || true
+else
+  echo "::notice::HAND-APK not published; falling back to the engine's own translation pass"
+  # The engine's own pass: offline translation, APK rebuild, Arabic captures.
+  bash .github/scripts/run-mindustry-real-translation.sh
+  after_status=$?
+fi
 
 [[ -s build/test-game/localized/real/mindustry-real-translation-screen.png ]] && cp build/test-game/localized/real/mindustry-real-translation-screen.png "$DEMO_DIR/mindustry-after-main-menu.png"
 [[ -s build/test-game/localized/real/mindustry-tour-settings.png ]] && cp build/test-game/localized/real/mindustry-tour-settings.png "$DEMO_DIR/mindustry-after-settings.png"
