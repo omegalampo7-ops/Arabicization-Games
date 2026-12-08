@@ -134,10 +134,12 @@ class GameQualityTest {
         assertFalse(AssetTextTransformer.hasRepeatedWord("__ARABIFY_TOKEN_0____ARABIFY_TOKEN_1__ المستوردة"))
     }
 
-    @Test fun glossaryIsMarkedUnreviewed() {
+    @Test fun glossaryIsMarkedReviewed() {
         // The shipped instance, not the reviewed test copy: this is the review state the pipeline sees.
+        // The owner signed the Mindustry glossary off on 2026-12-07, so the state the pipeline reports is
+        // reviewed; this test follows the shipped state instead of the draft it used to be.
         assertTrue(MindustryGlossary.instance.nativeReviewed)
-        assertTrue(GameQuality(MindustryGlossary.instance).summary().contains("glossaryNativeReviewed=false"))
+        assertTrue(GameQuality(MindustryGlossary.instance).summary().contains("glossaryNativeReviewed=true"))
     }
 
     @Test fun leadingTagStringsAreTranslatedAsAPhraseNotGluedToTheMarker() = runBlocking {
