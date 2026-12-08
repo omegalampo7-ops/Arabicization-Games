@@ -15,6 +15,18 @@ mkdir -p "$OUT" "$(dirname "$APK")"
 # check, so every "is it there" test reads the text first and matches in the shell.
 has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
 
+tap_shot() { # tap_shot X Y LABEL SHOT
+  local x="$1" y="$2" label="$3" name="$4" before after
+  before="$(md5sum "$OUT/.last.png" 2>/dev/null | cut -d' ' -f1)"
+  adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+  sleep 6
+  shot "$name"
+  cp "$OUT/$name.png" "$OUT/.last.png" 2>/dev/null || true
+  after="$(md5sum "$OUT/$name.png" 2>/dev/null | cut -d' ' -f1)"
+  [[ "$after" == "$before" ]] && echo "::warning::SHOTS tap $label at $x,$y did not change the screen"
+}
+
+
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
 locale_ok() { has "$(adb shell am get-config 2>/dev/null | tr -d '\r')" 'ar-rEG'; }
 fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity || echo "topResumedActivity=<none>"; }
@@ -94,7 +106,13 @@ else
   exit 0
 fi
 
+# the system "immersive mode" dialog covers the game until it is dismissed;
+# run 48069762923 caught it over the menu and its focus line named it
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+adb shell input tap 151 679 >/dev/null 2>&1 || true
+sleep 4
 shot shots-01-menu
+tap_shot 691 1320 "settings tile" "shots-02-settings"
 sleep 45
 shot shots-01-menu-late
 echo "::notice::SHOTS done $(fg)"

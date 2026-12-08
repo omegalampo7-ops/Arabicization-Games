@@ -110,9 +110,12 @@ tap 1004 2176 "close (93%,93%)" && shot 03_after_close
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 5
 shot 04_after_back_key
 # 3) play menu -> achievements grid -> achievement details
-tap 540 842 "play (50%,36%)" && shot 05_play_menu
-tap 540 936 "achievements (50%,40%)" && shot 06_achievements_grid
-tap 540 491 "first achievement card (50%,21%)" && shot 07_achievement_details
+tap 540 842 "play (50%,36%)" && shot 05_play_prompt
+# run 48069758743 showed that Play opens "هل تعرف كيف تلعب؟ نعم/لا" before the
+# play menu, and the tap meant for the achievements landed on that prompt
+tap 583 1240 "yes (54%,53%)" && shot 06_play_menu
+tap 540 936 "achievements (50%,40%)" && shot 07_achievements_grid
+tap 540 491 "first achievement card (50%,21%)" && shot 08_achievement_details
 echo "::notice::FEUDAL foreground at the end $(fg)"
 
 adb logcat -d > "$OUT/logcat.txt"
