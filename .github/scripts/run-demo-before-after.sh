@@ -43,6 +43,11 @@ done
 # its language list and its tutorial.
 # A mindustry-shots run captures the three screens the owner asked for by
 # name - settings, tech tree, in-game HUD - on a device proven Arabic.
+if [[ -f .github/feudal-prefs.txt ]]; then
+  echo "::notice::feudal-prefs run"
+  APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh || true
+  exit 0
+fi
 if [[ -f .github/mindustry-fg.txt ]]; then
   echo "::notice::mindustry-foreground run"
   OUT=build/demo bash .github/scripts/run-mindustry-foreground.sh || true
@@ -51,11 +56,6 @@ fi
 if [[ -f .github/mindustry-shots.txt ]]; then
   echo "::notice::mindustry-shots run"
   OUT=build/demo bash .github/scripts/run-mindustry-shots.sh || true
-  exit 0
-fi
-if [[ -f .github/feudal-prefs.txt ]]; then
-  echo "::notice::feudal-prefs run"
-  APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh || true
   exit 0
 fi
 if [[ -f .github/feudal-only.txt ]]; then
