@@ -94,6 +94,31 @@ sleep 10
 adb exec-out screencap -p > "$OUT/lamp-02.png" 2>/dev/null; echo "captured lamp-02"
 sleep 15
 adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-03"
+# uiautomator exposes the WebView DOM, so tap targets are found by their Arabic
+# text instead of guessed pixel coordinates. Falls back to a measured position.
+dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r'; }
+tap_text() { # tap_text TEXT FALLBACK_X FALLBACK_Y
+  local want="$1" fx="$2" fy="$3" xml center
+  xml="$(dump_ui)"
+  center="$(printf '%s' "$xml" | python3 -c '
+import sys, re
+want = sys.argv[1]
+data = sys.stdin.read()
+for m in re.finditer(r"text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", data):
+    if want in m.group(1):
+        x1, y1, x2, y2 = map(int, m.groups()[1:])
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$want")"
+  if [ -n "$center" ]; then
+    echo "::notice::LAMP tap_text $want -> $center"
+    adb shell input tap $center >/dev/null 2>&1 || true
+  else
+    echo "::warning::LAMP tap_text $want not in the UI dump, falling back to $fx,$fy"
+    adb shell input tap "$fx" "$fy" >/dev/null 2>&1 || true
+  fi
+}
+
 echo "== tap the sun (stage centre)"; adb shell input tap 540 1020 >/dev/null 2>&1 || true
 sleep 6
 adb exec-out screencap -p > "$OUT/lamp-04-tap-sun.png" 2>/dev/null; echo "captured lamp-04"
