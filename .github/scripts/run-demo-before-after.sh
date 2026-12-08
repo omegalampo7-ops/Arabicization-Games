@@ -291,6 +291,34 @@ else
   echo "::notice::FEUDAL apk not published; skipping"
 fi
 
+# Sanaye3 (com.omegalampo.sanaye3): install it and photograph what it actually
+# shows on an Arabic device. A crash is a result, so nothing here fails the run.
+SANAYE3_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/sanaye3.apk"
+SANAYE3_PKG=com.omegalampo.sanaye3
+if curl --fail --location --retry 3 --retry-all-errors -o build/test-game/sanaye3.apk "$SANAYE3_URL"; then
+  echo "::notice::SANAYE3 apk downloaded"
+  adb uninstall "$SANAYE3_PKG" >/dev/null 2>&1 || true
+  adb install -r build/test-game/sanaye3.apk 2>&1 | tail -3 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell monkey -p "$SANAYE3_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 12
+  fg="$(foreground)"
+  echo "::notice::SANAYE3 foreground: ${fg:0:160}"
+  adb exec-out screencap -p > "$DEMO_DIR/sanaye3-1-start.png" 2>/dev/null || true
+  adb shell uiautomator dump /sdcard/sanaye3-ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/sanaye3-ui.xml "$DEMO_DIR/sanaye3-ui.xml" >/dev/null 2>&1 || true
+  adb shell input tap 540 1400 >/dev/null 2>&1 || true
+  sleep 5
+  adb exec-out screencap -p > "$DEMO_DIR/sanaye3-2-after-tap.png" 2>/dev/null || true
+  adb shell input tap 540 1700 >/dev/null 2>&1 || true
+  sleep 5
+  adb exec-out screencap -p > "$DEMO_DIR/sanaye3-3-after-tap2.png" 2>/dev/null || true
+  adb logcat -d -v brief 2>/dev/null | grep -E "$SANAYE3_PKG|AndroidRuntime|FATAL" | tail -200 > "$DEMO_DIR/sanaye3-logcat.txt" || true
+  echo "::notice::SANAYE3 logcat lines: $(wc -l < "$DEMO_DIR/sanaye3-logcat.txt" 2>/dev/null || echo 0)"
+else
+  echo "::notice::SANAYE3 apk not published; skipping"
+fi
+
 missing=0
 for pair in "$DEMO_DIR/mindustry-before-main-menu.png" "$DEMO_DIR/mindustry-before-settings.png" "$DEMO_DIR/mindustry-after-main-menu.png" "$DEMO_DIR/mindustry-after-settings.png"; do
   [[ -s "$pair" ]] || { note_failure "before/after set incomplete: missing $pair"; missing=1; }
