@@ -93,6 +93,24 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
 tap_expect 324 1128 "planet Serpulo again" "paragraph-05b-planet-again.png"
 tap_expect 539 2243 "confirm again" "paragraph-05c-sector-again.png"
+
+# On the second visit the sector map is Arabic, and its own button opens the
+# tech tree - the screen the owner asked for by name.
+tap_expect 780 2262 "tech tree" "paragraph-06-tech-tree.png"
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 5
+# Select the sector in the middle of the planet, then launch it.
+tap_expect 539 1172 "sector hex" "paragraph-07-sector-selected.png"
+tap_expect 537 2144 "launch" "paragraph-08-launching.png"
+sleep 30
+shot paragraph-09-ingame.png
+sleep 20
+shot paragraph-10-ingame-late.png
+# The pause button sits in the top-left corner; the database entry is inside it.
+tap_expect 70 90 "pause" "paragraph-11-pause.png"
+tap_expect 540 1120 "database entry" "paragraph-12-database.png"
+tap_expect 190 420 "first database item" "paragraph-13-item.png"
+tap_expect 190 620 "second database item" "paragraph-14-item2.png"
 tap_expect 540 1150 "sector" "paragraph-07-after-sector.png"
 tap_expect 539 2243 "confirm/launch" "paragraph-08-ingame.png"
 tap_expect 70 90 "pause" "paragraph-09-pause-menu.png"
