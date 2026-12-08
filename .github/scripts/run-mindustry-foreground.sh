@@ -134,16 +134,28 @@ shot shots-01-menu
 tap_shot 408 869 "campaign tile" "shots-02-campaign"
 sleep 12
 shot shots-03-campaign-late
-tap_shot 540 1170 "middle of the campaign screen" "shots-04-sector-tap"
+tap_shot 540 1170 "campaign middle" "shots-04-sector-tap"
 sleep 10
 shot shots-05-sector-late
-tap_shot 540 2100 "bottom button on the campaign screen" "shots-06-launch"
+tap_shot 540 2100 "campaign bottom" "shots-06-launch"
+sleep 12
+shot shots-07-after-bottom
+tap_shot 691 1320 "side panel" "shots-08-side-panel"
+sleep 8
+shot shots-09-side-panel-late
+tap_shot 540 2285 "open the sector" "shots-10-sector-panel"
+sleep 8
+shot shots-11-sector-panel-late
+# run 48108844700 ended on the sector panel: «إطلاق» at (540,2140),
+# «رجوع» at (340,2260), «شجرة التقنية» at (745,2260).
+tap_shot 745 2260 "tech tree button" "shots-12-tech-tree"
+sleep 10
+shot shots-13-tech-tree-late
+tap_shot 340 2260 "back from the tech tree" "shots-14-back"
+sleep 6
+shot shots-15-back-late
+tap_shot 540 2140 "launch" "shots-16-ingame"
 sleep 30
-shot shots-07-ingame
+shot shots-17-ingame-late
 sleep 20
-shot shots-08-ingame-late
-# settings, last: the in-dialog «رجوع» button is at the bottom edge of the screen
-tap_shot 691 1320 "settings tile" "shots-09-settings"
-tap_shot 540 2285 "settings back button" "shots-10-menu-back"
-sleep 4
-shot shots-11-menu-back-late
+shot shots-18-ingame-later
