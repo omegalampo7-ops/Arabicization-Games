@@ -2883,3 +2883,56 @@ automatic tier exists but requires `--allow-auto-write`, and a future gate needs
 - New test `GameGlossaryPostEditTest` pins what `postEdit` does: it replaces the engine word for a term with and without the definite article, and leaves a sentence that already carries the glossary form alone. Android CI run 47993723422 (commit ac7661bc, branch feat/postedit-unit-test, deleted after reading): unit tests success, whole run success.
 - Therefore the "الدش" defect is NOT in `postEdit`. It is upstream: the repair is not reached with term occurrences attached for those sentences, or they take another path. Unproven which; the next step is to instrument the path, not to change `postEdit`.
 - `GameQualityTest.glossaryIsMarkedUnreviewed` became `glossaryIsMarkedReviewed` and now asserts the shipped state the owner signed off (glossaryNativeReviewed=true).
+
+## Stage: hand translation replaces the pipeline for Mindustry (2026-12-08)
+
+The owner rejected the pipeline's output for Mindustry (machine translation, and not a complete Arabicization) and
+asked for a hand translation, not a better converter. The bundle was translated by hand in full: 3496 of 3496 keys,
+with a 167-line glossary (`glossary.md`) that is now the reference for every later string.
+
+Two files are produced from one source of truth:
+- `ar-bundle.properties` - logical order, what a human reads and what the glossary is checked against.
+- `ar-visual.properties` - Presentation Forms-B, visual order, and pre-wrapped per line. This is the file that ships.
+
+Why both: `libarc-freetype.so` in the Mindustry APK carries zero `hb_` symbols on both ABIs, so the engine has no
+HarfBuzz and no bidi. It draws the bytes it is given, left to right. It also stacks wrapped visual pieces top-down,
+so a wrapped paragraph must be broken into lines in logical order first and shaped line by line - a single shaped
+paragraph would come out with its lines in the wrong order.
+
+The gate (`tools/gate.py`) checks tags, placeholders, icon markup and letter coverage against the English source and
+reports zero failures. Residual word-count deltas were traced to punctuation placement and the added line breaks,
+not to dropped content.
+
+Injection is by bundle key, never by matching English text: `assets/bundles/bundle_ar.properties` is replaced inside
+`mind.apk`, the APK is zipaligned and signed (`apksigner verify` passes), and the result is published as
+`hand/mind-ar-hand.apk` on the evidence branch.
+
+First emulator run rendered English: `bundle_ar.properties` only loads when the device locale is Arabic. Setting
+`system_locales ar-EG` and rebooting the emulator fixed it, and that is now part of every capture run.
+
+## Stage: the wrapping defect, found on screen and fixed in the shaper (2026-12-08)
+
+The first real Arabic frame showed «إلى لعبة» above «الانضمام» where the string is «الانضمام إلى لعبة». The engine
+wrapped the shaped visual run and drew the pieces top-down, which reverses the reading order of the wrapped lines.
+
+Fix, in `shape_ar.py`: wrap in logical order before shaping, per line, with a budget of 1.5x the longest English
+line for that key, clamped to 10..45 characters. Verified on screen: the button reads «الانضمام إلى» over «لعبة».
+
+The settings screen confirms eight labels, all Arabic, correct order, no tofu, no printed tags. A genuine multi-line
+paragraph is still to be captured; the settings list is all short lines.
+
+## Stage: the IL2CPP metadata writer rejected its own output (2026-12-08)
+
+Found by reading the code, not by a failing test: the writer padded each section to `align(oldOffset + delta)` while
+the verifier measured the padding from the raw previous section end. Any section whose size change was not a
+multiple of 4 therefore produced padding the verifier called invalid, and the writer refused its own output.
+
+Fix in `3cb96cf` (`feat/il2cpp-metadata-literals2`): the parser measures padding from `align(previousEnd)`, and the
+writer anchors each section where the new previous section actually ends while keeping the original gap mod 4.
+
+## Stage: khatma 1.0.1 - the counter sentences were unreadable (2026-12-08)
+
+Khatma (`com.omegalampo.khatma`) opens, but its four counter sentences rendered as tofu boxes on an Arabic device
+while headings and buttons were correct. Cause: the build compiled the sources without `-encoding UTF-8`, so the
+Arabic literals in `classes.dex` were already mangled before packaging. Verified directly on the artifacts: the
+shipped dex contains no Arabic byte pairs, the rebuilt 1.0.1 dex does. Screen confirmation of the rebuild is pending.
