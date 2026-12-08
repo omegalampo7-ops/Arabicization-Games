@@ -96,7 +96,7 @@ sleep 15
 adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-03"
 # uiautomator exposes the WebView DOM, so tap targets are found by their Arabic
 # text instead of guessed pixel coordinates. Falls back to a measured position.
-dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r'; }
+dump_ui() { timeout 20 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || echo "::warning::LAMP uiautomator dump timed out"; timeout 15 adb shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r'; }
 tap_text() { # tap_text TEXT FALLBACK_X FALLBACK_Y
   local want="$1" fx="$2" fy="$3" xml center
   xml="$(dump_ui)"
