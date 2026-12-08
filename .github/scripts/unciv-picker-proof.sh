@@ -106,10 +106,29 @@ adb exec-out screencap -p > "$OUT_DIR/unciv-picker-01-first-run.png" || true
 # libGDX draws its own surface, so uiautomator reports an empty hierarchy: the list has to be driven by
 # coordinates on the pixel_5 frame. English is pinned first, the system language next, then languages by
 # completion percentage, and the slot is registered at 100%, so Arabic is the second row.
-ROW_X=830
-ROW_Y=232
-PICK_X=1187
-PICK_Y=671
+# The frames are captured at 1578x728 while the device reports a larger surface (the emulator scales its LCD),
+# so a coordinate read off the frame lands in the wrong place: the 2026-12-08 21:04 run pressed 830,232 and the
+# screen did not change. Ask the device for its size and convert the fractions measured on the frame.
+DEVICE_SIZE="$(adb shell wm size | tr -d '\r' | sed 's/.*: //')"
+echo "::notice::UNCIV-PICKER device size ${DEVICE_SIZE:-unknown}"
+read -r ROW_X ROW_Y PICK_X PICK_Y <<< "$(python3 - "$OUT_DIR/unciv-picker-01-first-run.png" "$DEVICE_SIZE" <<'PYTAP'
+import struct
+import sys
+
+frame, size = sys.argv[1], sys.argv[2]
+with open(frame, "rb") as fh:
+    head = fh.read(24)
+w, h = struct.unpack(">II", head[16:24])
+try:
+    dw, dh = (int(v) for v in size.lower().split("x"))
+except Exception:
+    dw, dh = w, h
+# measured on the 1578x728 frame: the Arabic row centre and the Pick language button
+fx = [(830 / 1578), (232 / 728), (1187 / 1578), (671 / 728)]
+print(int(round(fx[0] * dw)), int(round(fx[1] * dh)), int(round(fx[2] * dw)), int(round(fx[3] * dh)))
+PYTAP
+)"
+[[ -n "${ROW_X:-}" ]] || fail "could not compute the picker tap points"
 echo "::notice::UNCIV-PICKER pressing the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
 # libGDX ignores a plain `input tap` here: the 2026-12-08 run tapped the row and the frame did not change by a
 # single pixel. A short press (swipe to the same point) is what the Mindustry menu needed too.
