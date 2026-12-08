@@ -67,7 +67,11 @@ internal object Il2CppMetadataLiteralWriter {
             if (offset <= 0 || size < 0 || offset.toLong() + size > bytes.size) break
             if (previousEnd >= 0) {
                 if (offset % ALIGN != 0) return null
-                val padding = offset - previousEnd
+                // Padding is measured from the ALIGNED end of the previous section: a section
+                // whose size is not a multiple of 4 (the literal blob) ends mid-word, so the gap
+                // to the next aligned start can be up to ALIGN-1 bytes beyond the aligned end.
+                // Measuring from the raw end rejected the writer's own valid output.
+                val padding = offset - align(previousEnd)
                 if (padding < 0 || padding >= ALIGN) return null
             }
             result += Section(position, offset, size, count)
@@ -192,12 +196,22 @@ internal object Il2CppMetadataLiteralWriter {
         if (out.size() != blob.offset) return null
         out.write(newBlob)
         var shifted = 0
+        val placedOffsets = IntArray(sections.size)
+        placedOffsets[0] = sections[0].offset
+        placedOffsets[1] = sections[1].offset
         for (index in 2 until sections.size) {
             val section = sections[index]
-            val target = align(section.offset + delta)
+            val previous = sections[index - 1]
+            // Keep the original gap modulo ALIGN, measured from the aligned previous end, and
+            // anchor it to where the NEW previous section actually ends. Anchoring to
+            // section.offset + delta added up to ALIGN bytes of spurious padding whenever the
+            // blob delta was not a multiple of 4, which the verifier then rejected.
+            val originalGap = section.offset - align(previous.offset + previous.size)
+            val target = align(out.size()) + originalGap
             while (out.size() < target) out.write(0)
             if (out.size() != target) return null
             out.write(source, section.offset, section.size)
+            placedOffsets[index] = target
             shifted++
         }
         val result = out.toByteArray()
@@ -206,7 +220,7 @@ internal object Il2CppMetadataLiteralWriter {
         val header = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
         for (index in sections.indices) {
             val section = sections[index]
-            val newOffset = if (index < 2) section.offset else align(section.offset + delta)
+            val newOffset = placedOffsets[index]
             val newSize = if (index == 1) newBlob.size else section.size
             header.putInt(section.headerOffset, newOffset)
             header.putInt(section.headerOffset + 4, newSize)
