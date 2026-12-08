@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# One decisive question first: after `am start`, is io.anuke.mindustry the
+# foreground activity? Print the proof line and the full refusal reason, and
+# stop there. Screenshots and taps only run after the package owns the
+# foreground, so a dead launch can never be captured as a "success".
+set -uo pipefail
+
+PKG=${PKG:-io.anuke.mindustry}
+OUT=${OUT:-build/demo}
+URL=${URL:-https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/mind-ar-hand.apk}
+APK=${APK:-build/test-game/mind-ar-hand.apk}
+mkdir -p "$OUT" "$(dirname "$APK")"
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
+locale_ok() { adb shell am get-config 2>/dev/null | tr -d '\r' | grep -q 'ar-rEG'; }
+fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity || echo "topResumedActivity=<none>"; }
+focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus|mFocusedApp' || echo "focus=<none>"; }
+pkg_ready() { adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | grep -q '^package:'; }
+wait_pkg() { local n=0; while [ "$n" -lt "$1" ]; do pkg_ready && return 0; sleep 2; n=$((n + 2)); done; return 1; }
+
+for attempt in $(seq 1 24); do
+  [ "$(adb get-state 2>/dev/null | tr -d '\r')" = "device" ] && break
+  adb reconnect >/dev/null 2>&1 || true; sleep 5
+done
+
+adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
+adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+adb reboot >/dev/null 2>&1 || true
+timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the locale reboot"; exit 1; }
+sleep 40
+if ! locale_ok; then
+  adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
+  adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+  adb reboot >/dev/null 2>&1 || true
+  timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the second locale reboot"; exit 1; }
+  sleep 40
+fi
+echo "::notice::SHOTS device config $(adb shell am get-config 2>/dev/null | tr -d '\r' | head -c 140)"
+echo "::notice::SHOTS screen $(adb shell wm size 2>/dev/null | tr -d '\r') $(adb shell wm density 2>/dev/null | tr -d '\r')"
+locale_ok || { echo "::error::device locale is not ar-EG; refusing to run"; exit 1; }
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+
+if [ ! -f "$APK" ]; then
+  curl --fail --location --retry 3 --retry-all-errors -o "$APK" "$URL" || { echo "::error::APK not reachable at $URL"; exit 1; }
+fi
+echo "::notice::SHOTS apk sha256 $(sha256sum "$APK" | cut -c1-16) bytes $(stat -c%s "$APK")"
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$APK" > "$OUT/install.txt" 2>&1
+rc=$?
+cat "$OUT/install.txt"
+if [ "$rc" -ne 0 ]; then
+  echo "::error::INSTALL FAILED rc=$rc"; adb logcat -d > "$OUT/logcat.txt"; exit 0
+fi
+if ! wait_pkg 120; then
+  echo "::error::package never registered after install"; adb logcat -d > "$OUT/logcat.txt"; exit 0
+fi
+echo "::notice::SHOTS installed $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | tr -d '\r')"
+echo "== package state"
+adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m6 -E 'enabled=|stopped=|suspended=|hidden=' || true
+echo "== launcher activity"
+ACT=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
+echo "resolve-activity: $ACT"
+
+echo "== start"
+adb logcat -c
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 3
+START_OUT=$(adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" 2>&1 | tr -d '\r')
+echo "$START_OUT"
+sleep 12
+
+FG=$(fg)
+echo "::notice::SHOTS topResumedActivity $FG"
+echo "::notice::SHOTS focus $(focus)"
+echo "::notice::SHOTS pid $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+echo "::notice::SHOTS am-start-output $(echo "$START_OUT" | tr '\n' ' ' | head -c 300)"
+
+adb logcat -d > "$OUT/logcat.txt"
+echo "== refusal reason (crash buffer)"
+adb logcat -d -b crash 2>/dev/null | tr -d '\r' | tail -40 || true
+echo "== AndroidRuntime / anuke / taskmanager lines"
+grep -aE 'AndroidRuntime|anuke|ActivityTaskManager|ActivityManager.*(proc|died|kill)' "$OUT/logcat.txt" | tail -40 || true
+
+if echo "$FG" | grep -q "$PKG"; then
+  echo "::notice::SHOTS FOREGROUND CONFIRMED"
+else
+  echo "::error::SHOTS NOT FOREGROUND: $FG — no screenshot taken, no tap sent"
+  exit 0
+fi
+
+shot shots-01-menu
+echo "::notice::SHOTS done $(fg)"
