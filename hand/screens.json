@@ -1,0 +1,16 @@
+{
+  "_comment": "Measured bands for every screen a delivery shows. Paths are relative to hand/. A screen with an empty rows list fails the gate on purpose: it was never measured. Bands here come from the Feudal Tactics preferences frame of run 48059636355 at 1080x2340.",
+  "device": {"width": 1080, "height": 2340},
+  "tolerance": {"vcenter_px": 12, "overflow_px": 2},
+  "screens": [
+    {
+      "name": "feudal/preferences",
+      "png": "../build/demo/02_preferences.png",
+      "rows": [
+        {"label": "row1", "y0": 335, "y1": 426, "box": [6, 665], "text_x": [666, 1058]},
+        {"label": "row2", "y0": 512, "y1": 603, "box": [6, 665], "text_x": [666, 1058]},
+        {"label": "row3-language", "y0": 665, "y1": 756, "box": [6, 665], "text_x": [666, 1058]}
+      ]
+    }
+  ]
+}
