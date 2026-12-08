@@ -26,3 +26,4 @@ key.properties
 # CI-staged offline model weights (fetched + hash-verified at build time, never committed)
 app/src/main/assets/arabify-models/
 app/src/androidTest/assets/bergamot/
+app/src/androidTest/assets/binding-fixture/

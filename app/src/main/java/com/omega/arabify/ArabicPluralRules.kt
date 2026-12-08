@@ -1,7 +1,7 @@
 package com.omega.arabify
 
 /**
- * CLDR Arabic plural categories (cdlr 44+): zero, one, two, few, many, other.
+ * CLDR Arabic plural categories (CLDR 44+): zero, one, two, few, many, other.
  * This is the selection algorithm - which category a count falls in - used
  * whenever the app picks a plural form at runtime or writes gettext msgstr
  * slots. It does NOT inflect nouns: real dual/zero-form morphology needs a
@@ -12,15 +12,20 @@ internal object ArabicPluralRules {
 
     enum class Category { ZERO, ONE, TWO, FEW, MANY, OTHER }
 
-    /** CLDR rule: n=0 zero; n=1 one; n=2 two; n%100 3..10 few; 11..99 many; else other. */
+    /**
+     * CLDR rule using the absolute numeric value: 0 -> zero; 1 -> one;
+     * 2 -> two; n%100 in 3..10 -> few; 11..99 -> many; otherwise other.
+     * Avoid abs(n), which overflows for Long.MIN_VALUE.
+     */
     fun category(n: Long): Category {
-        val mod = Math.floorMod(n, 100)
+        val mod = Math.floorMod(n, 100L)
+        val magnitudeMod = if (n < 0L && mod != 0L) 100L - mod else mod
         return when {
             n == 0L -> Category.ZERO
-            n == 1L -> Category.ONE
-            n == 2L -> Category.TWO
-            mod in 3..10 -> Category.FEW
-            mod in 11..99 -> Category.MANY
+            n == 1L || n == -1L -> Category.ONE
+            n == 2L || n == -2L -> Category.TWO
+            magnitudeMod in 3..10 -> Category.FEW
+            magnitudeMod in 11..99 -> Category.MANY
             else -> Category.OTHER
         }
     }
@@ -45,12 +50,26 @@ internal object ArabicPluralRules {
      * forms - flagged in the report as a known limit, never silently faked.
      */
     fun pickText(category: Category, singular: String, plural: String): String =
-        if (category == Category.ONE) singular else plural
+        pickTextWithRoute(category, singular, plural).first
+
+    /**
+     * The same pick, plus which route the ZERO slot took. Zero is the one category where the plural is the wrong
+     * answer in Arabic; TWO is left alone, because the dual needs morphology this app does not have.
+     */
+    fun pickTextWithRoute(
+        category: Category,
+        singular: String,
+        plural: String,
+    ): Pair<String, ArabicPluralGate.ZeroRoute?> = when (category) {
+        Category.ONE -> singular to null
+        Category.ZERO -> ArabicPluralGate.zeroForm(singular, plural)
+        else -> plural to null
+    }
 }
 
 /**
  * AOSP bag keys for <plurals> quantity items inside a compiled resources.arsc
- * (BAG_KEY_PLURALS_START family): other is the base and zero..many follow.
+ * (BAG_KEY_PLURALS_START family). other is the base and zero..many follow.
  * Verified against aapt2 output for a real compiled plurals resource.
  */
 internal object ArabicPluralBagKeys {

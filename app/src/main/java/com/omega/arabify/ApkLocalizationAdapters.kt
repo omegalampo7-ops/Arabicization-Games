@@ -35,6 +35,12 @@ private data class ApkMarkers(val names: List<String>, val truncated: Boolean)
 internal data class AdapterRuntimeDeps(
     val stagingDir: File,
     val fontBytes: (SelectableFont) -> ByteArray,
+    /**
+     * The catalogue licence text for a bundled font, or null when the build has none. Merging a font is a
+     * modification, so the merge step refuses a font whose licence cannot be read; the game's own font takes its
+     * licence from a sidecar inside the game, not from here.
+     */
+    val fontLicenseText: (SelectableFont) -> String? = { null },
     val translate: suspend (String) -> String,
     // Coarse (done,total) progress; only the resources and in-place cores
     // report it today, the slot/gettext localizers take no progress callback.
@@ -186,14 +192,15 @@ internal class LibGdxLocaleSlotAdapter(private val deps: AdapterRuntimeDeps? = n
         budget.requireInputWithinLimit(file.length())
         val output = runtime.outputFor(input, "slot")
         val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(
-            file, output, LocaleSlotLocalizer.FontInjection(runtime.fontBytes), runtime.translate,
+            file, output, LocaleSlotLocalizer.FontInjection(licenseText = runtime.fontLicenseText, fontBytes = runtime.fontBytes), runtime.translate,
         )
         val summary = AdapterReport(
             descriptor.id, AdapterOperation.EXTRACT,
             processed = report.stringsTranslated + report.stringsSkipped,
             succeeded = report.stringsTranslated,
             skipped = report.stringsSkipped,
-            warnings = report.fitWarningSamples.take(3),
+            warnings = report.fitWarningSamples.take(3) +
+                listOfNotNull(report.unreadableArabic?.let { "arabic_unreadable_kept_font: $it" }),
             // DispatchPathInstrumentedTest runs this exact wrapper through
             // PlannerDispatch on real Unciv on the emulator (green 2026-11-26,
             // Unciv slot CI on eb21f61). Other wrappers stay UNIT_FIXTURE.
@@ -252,7 +259,7 @@ internal class GettextPoAdapter(private val deps: AdapterRuntimeDeps? = null) : 
         budget.requireInputWithinLimit(file.length())
         val output = runtime.outputFor(input, "po")
         val report = GettextPoLocalizer.addArabicGettextSlot(
-            file, output, GettextPoLocalizer.FontInjection(runtime.fontBytes), runtime.translate,
+            file, output, GettextPoLocalizer.FontInjection(licenseText = runtime.fontLicenseText, fontBytes = runtime.fontBytes), runtime.translate,
         )
         val summary = AdapterReport(
             descriptor.id, AdapterOperation.EXTRACT,
@@ -266,6 +273,7 @@ internal class GettextPoAdapter(private val deps: AdapterRuntimeDeps? = null) : 
             // Pixel Wheels game (Pixel Wheels gettext CI run 45932475407 on
             // 3c50bef: the game ships no Arabic font, so 395 Amiri glyphs
             // were merged into copies of its Xolonium Regular/Bold fonts).
+            warnings = report.flagReasons.entries.map { "${'$'}{it.key}: ${'$'}{it.value}" },
             evidenceLevel = "EMULATOR_CI",
         )
         lastLocalizationOutput = AdapterLocalizationOutput.Gettext(report, summary)

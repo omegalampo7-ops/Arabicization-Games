@@ -52,7 +52,14 @@ internal object LocaleSlotLocalizer {
     private val translationFolderPattern = Regex("(^|/)translations/English\\.properties$")
 
     /** Supplies the bytes of a catalog font (app assets on device, files in tests). */
-    internal class FontInjection(val fontBytes: (SelectableFont) -> ByteArray)
+    internal class FontInjection(
+        /**
+         * The catalogue licence text for a bundled font, or null when the build has none. Placed first so an
+         * existing `FontInjection { ... }` call site keeps binding its trailing lambda to [fontBytes].
+         */
+        val licenseText: (SelectableFont) -> String? = { null },
+        val fontBytes: (SelectableFont) -> ByteArray,
+    )
 
     data class SlotReport(
         val baseEntry: String,
@@ -67,7 +74,23 @@ internal object LocaleSlotLocalizer {
         val repairReasons: Map<String, Int> = emptyMap(),
         val fitWarnings: Int = 0,
         val fitWarningSamples: List<String> = emptyList(),
-        val quality: GameQuality? = null
+        val quality: GameQuality? = null,
+        /**
+         * Set when the package's Arabic will render as boxes: the font that stayed in the game draws none of the
+         * Arabic the package needs. A fontReason note is not enough for that, because the result looks localised
+         * and reads as nothing.
+         */
+        val unreadableArabic: String? = null,
+        /** What the merge rested on: the game font's licence status and the authority it was merged under. */
+        val fontLicenceStatus: String? = null,
+        /** How many strings each wrap mode produced, so a lane's isolate policy is visible in the report. */
+        val wrapModes: Map<String, Int> = emptyMap(),
+        /** What a bracket meant on this game, as declared for its engine. */
+        val bracketSyntax: String? = null,
+        /** Set when the game's engine declares nothing: the lane used plain text and the run says so. */
+        val bracketSyntaxWarning: String? = null,
+        /** Up to ten token-gate rejections, one line each, so a per-class count can be read against real strings. */
+        val tokenRejectSamples: List<String> = emptyList(),
     )
 
     private val charactersFieldPattern = Regex("(characters:\\s*\")((?:[^\"\\\\]|\\\\.)*)(\")")
@@ -186,6 +209,7 @@ internal object LocaleSlotLocalizer {
             var fontEntryName: String? = null
             var fontBytes: ByteArray? = null
             var fontReason: String? = null
+            var fontLicenceStatus: String? = null
             // These two bundle conventions are read by libGDX-family text
             // stacks that have NO bidi algorithm: logical-order Arabic renders
             // reversed on screen (Unciv rendered خيارات as تارايخ even though
@@ -196,6 +220,10 @@ internal object LocaleSlotLocalizer {
             // device: logical content renders reversed, PFB content renders
             // correctly through the same stack.
             var shapeArabicSlot = fonts != null
+            // The icon font that stayed because the merge was refused, and the family name to blame in the report.
+            var keptUnlicensedFont: ByteArray? = null
+            var keptUnlicensedFamily: String? = null
+            var unreadableArabic: String? = null
             if (fonts != null) {
                 val fe = candidates.firstOrNull { mainFontPattern.containsMatchIn(it) }
                 if (fe == null) {
@@ -222,11 +250,36 @@ internal object LocaleSlotLocalizer {
                             // original glyph byte-identical, and shape the slot values.
                             try {
                                 val choice = FontSelector.selectForMerge(profile, role) { f -> FontAnalyzer.analyze(fonts.fontBytes(f)) }
+                                // A merge modifies both fonts, so both licences must be in hand. The game font's may
+                                // sit next to it inside the game; the catalogue font's comes from the catalogue.
+                                val gameLicence = FontMergeLicence.sidecar(
+                                    zip, fe.substringBeforeLast('/', "") + "/", fe.substringAfterLast('/'), profile.familyName,
+                                )
+                                val blocking = FontMergeLicence.blocking(
+                                    gameLicence = gameLicence,
+                                    gameFamily = profile.familyName,
+                                    sourceLicence = fonts.licenseText(choice.font),
+                                    sourceFamily = choice.font.family,
+                                    mergedFamily = profile.familyName,
+                                    // ARABIFY runs on the owner's device against the owner's own APK and hands the
+                                    // result back to them; nothing is published by us.
+                                    authority = FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
+                                )
+                                fontLicenceStatus = FontMergeLicence.status(
+                                    gameLicence, profile.familyName, FontMergeLicence.Authority.OWNER_LOCAL_BUILD,
+                                )
+                                if (blocking != null) {
+                                    fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تم منع دمج ${choice.font.family} فيه: ${blocking.detail}"
+                                    shapeArabicSlot = true
+                                    keptUnlicensedFont = gameFont
+                                    keptUnlicensedFamily = profile.familyName
+                                } else {
                                 val merged = FontMerger.mergeArabicInto(gameFont, fonts.fontBytes(choice.font))
                                 fontEntryName = fe
                                 fontBytes = merged.fontBytes
                                 fontReason = "تم دمج الحروف العربية من ${choice.font.family} داخل خط الأيقونات '${profile.familyName}' مع الحفاظ على كل أيقوناته (${merged.codepointsAdded} رمزاً عربياً، ${merged.glyphsAdded} شكلاً). " + choice.reason
                                 shapeArabicSlot = true
+                                }
                             } catch (error: Exception) {
                                 fontReason = "تم الحفاظ على خط الأيقونات الأصلي '${profile.familyName}'؛ تعذر دمج الحروف العربية فيه (${error.message ?: "سبب غير معروف"}). عرض العربية بهذا الخط غير مدعوم حتى الآن."
                             }
@@ -261,6 +314,18 @@ internal object LocaleSlotLocalizer {
                 AssetTextTransformer.transform(slotPath, source, Int.MAX_VALUE, quality) { value -> tx(value) }
             }
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
+            // A kept font is only a good outcome if it can draw the Arabic the package now carries. When it draws
+            // none of it the text is boxes, so the package is flagged instead of being reported as localised.
+            val keptFont = keptUnlicensedFont
+            if (keptFont != null) {
+                val assessment = ArabicFontTextCoverage.assess(keptFont, listOf(slotText))
+                val needed = assessment?.required.orEmpty().filter { cp ->
+                    cp in 0x0600..0x06FF || cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF
+                }
+                if (assessment != null && needed.isNotEmpty() && needed.all { it in assessment.missing }) {
+                    unreadableArabic = "خط اللعبة '${keptUnlicensedFamily}' لا يرسم أياً من ${needed.size} حرفاً عربياً تحتاجها الحزمة؛ النص العربي سيظهر مربعات."
+                }
+            }
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 
             // Skin-baked FreeType fonts (patched-file only, not device verified).
@@ -344,7 +409,17 @@ internal object LocaleSlotLocalizer {
                 out.write(slotBytes)
                 out.closeEntry()
             }
-            return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality)
+            return SlotReport(
+                base, slotPath, result.translated, result.skipped, outputApk, fontEntryName,
+                listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null },
+                result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings,
+                result.fitWarningSamples, quality, unreadableArabic, fontLicenceStatus,
+                result.wrapModes, AssetTextTransformer.bracketSyntax.id,
+                if (AssetTextTransformer.bracketSyntaxUndeclared) {
+                    "لم تعلن اللعبة معنى الأقواس في محركها؛ عاملنا الأقواس كنص عادي. أضف المحرك إلى engine-brackets.properties."
+                } else null,
+                result.tokenRejectSamples
+            )
         }
     }
 
@@ -403,6 +478,7 @@ internal object LocaleSlotLocalizer {
         var repaired = 0
         val skipReasons = mutableMapOf<String, Int>()
         val repairReasons = mutableMapOf<String, Int>()
+        val flagReasons = mutableMapOf<String, Int>()
         var fitWarnings = 0
         val fitWarningSamples = mutableListOf<String>()
         fun countSkip(reason: String) {
@@ -432,7 +508,9 @@ internal object LocaleSlotLocalizer {
             }
             val value = line.substring(separator + 1).trim()
             val sourceText = if (value.isEmpty() || value == key) key else value
-            val result = AssetTextTransformer.transformValue(sourceText, tx)
+            // A .properties value is one string with no plural or gendered variant beside it.
+            val result = AssetTextTransformer.transformValue(sourceText, translate = tx)
+            result.flags.forEach { flagReasons[it] = (flagReasons[it] ?: 0) + 1 }
             if (result.translated) {
                 translated++
                 result.repair?.let { repaired++; countRepair(it) }
@@ -444,6 +522,6 @@ internal object LocaleSlotLocalizer {
                 output += if (value.isEmpty()) "$key = " else line
             }
         }
-        return AssetTextTransformer.Result(output.joinToString("\n"), translated, skipped, skipReasons, repaired, repairReasons, fitWarnings, fitWarningSamples)
+        return AssetTextTransformer.Result(output.joinToString("\n"), translated, skipped, skipReasons, repaired, repairReasons, fitWarnings, fitWarningSamples, flagReasons)
     }
 }

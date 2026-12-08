@@ -33,8 +33,47 @@ internal object StringContextTagger {
     }
 }
 
+/**
+ * What kind of word an entry is. Only a noun derives a plural: English verb and adjective inflection is not
+ * predictable from the spelling, and a wrong guess would rewrite a word the sentence did not use.
+ */
+internal enum class PartOfSpeech { NOUN, VERB, ADJECTIVE, PROPER_NOUN }
+
 /** [ar] is the indefinite form, [arDef] the form after English "the". */
-internal data class GlossaryTerm(val en: String, val ar: String, val arDef: String, val surrogate: String? = null)
+internal data class GlossaryTerm(
+    val en: String,
+    val ar: String,
+    val arDef: String,
+    val surrogate: String? = null,
+    val pos: PartOfSpeech = PartOfSpeech.NOUN,
+    /** The English plural when it is not the regular one this class derives. */
+    val plural: String? = null,
+    /**
+     * The Arabic plural, indefinite and after "the". When they are set, one entry answers to the singular and the
+     * plural instead of two entries being listed and reviewed separately. Without them the singular Arabic stands
+     * for the plural too, which is wrong for most nouns and is why they are asked for.
+     */
+    val arPlural: String? = null,
+    val arPluralDef: String? = null,
+    /**
+     * True only when this exact entry has been reviewed against the approval bar: a definition, context or an
+     * attested use, a documented source, and a review. A draft entry is a candidate, and a candidate never
+     * rewrites machine translation - it is reported for review instead.
+     */
+    val reviewed: Boolean = false,
+    /** What the term means, in one line. Required before an entry can be reviewed. */
+    val definition: String? = null,
+    /** Where the term is used or how it was seen in use - an attested example, not a restatement of the definition. */
+    val context: String? = null,
+    /** Where the Arabic came from, as a citation a reviewer can open. */
+    val source: String? = null,
+    /**
+     * The kinds of string this sense was written for, e.g. [StringContext.UI_LABEL] for the storage block's label.
+     * Empty means the general sense: it answers anywhere no other sense of the same spelling is chosen. Two entries
+     * for one English word are two senses, and a context that matches none of them substitutes nothing at all.
+     */
+    val contexts: Set<StringContext> = emptySet(),
+)
 
 internal class TermProtection(
     val text: String,
@@ -63,37 +102,112 @@ internal class GameGlossary(
     val overrides: Map<String, Pair<String, String>> = emptyMap()
 ) {
     fun override(key: String?, value: String): String? {
+        if (!nativeReviewed) return null // an override is unreviewed text by definition until the glossary is
         val o = overrides[key ?: return null] ?: return null
         return if (o.first == value.trim()) o.second else null
     }
 
-    private val ordered = terms.sortedByDescending { it.en.length }
-    private val pattern: Regex? = if (ordered.isEmpty()) null else Regex(
-        "(?i)(?<![A-Za-z])((?:the\\s+)?)(" + ordered.joinToString("|") { Regex.escape(it.en).replace("\\ ", "\\s+") } + ")(?![A-Za-z])"
+    /** Only reviewed entries may override translation. Draft entries are candidates and are reported, not applied. */
+    private val substitutionTerms = terms.filter { it.reviewed }
+
+    /** One English spelling an entry answers to, and whether it is the plural. */
+    private data class Surface(val term: GlossaryTerm, val plural: Boolean)
+
+    private val ordered = substitutionTerms.sortedByDescending { it.en.length }
+
+    /**
+     * Every English form a reviewed entry answers to: its own spelling plus the plural it derives when it carries
+     * [GlossaryTerm.arPlural]. An entry written for the plural already owns that form, so a derived form never
+     * displaces an explicit one.
+     */
+    private val surfaces: Map<String, List<Surface>> = buildSurfaces(ordered)
+
+    private fun buildSurfaces(terms: List<GlossaryTerm>): Map<String, List<Surface>> {
+        val map = LinkedHashMap<String, MutableList<Surface>>()
+        for (t in terms) map.getOrPut(spelling(t.en)) { mutableListOf() } += Surface(t, false)
+        for (t in terms) {
+            if (t.pos != PartOfSpeech.NOUN || t.arPlural == null) continue
+            val form = t.plural ?: englishPlural(t.en) ?: continue
+            val k = spelling(form)
+            if (map[k].orEmpty().any { !it.plural }) continue
+            map.getOrPut(k) { mutableListOf() } += Surface(t, true)
+        }
+        return map
+    }
+
+    private fun surfacePattern(forms: Collection<String>): Regex? = if (forms.isEmpty()) null else Regex(
+        "(?i)(?<![A-Za-z])((?:the\\s+)?)(" +
+            forms.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it).replace("\\ ", "\\s+") } +
+            ")(?![A-Za-z])"
     )
-    private val byEn = ordered.associateBy { it.en.lowercase() }
+
+    private fun spelling(text: String) = text.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    private fun englishPlural(en: String): String? {
+        val words = en.trim().split(Regex("\\s+"))
+        val last = words.lastOrNull() ?: return null
+        if (last.isEmpty() || !last.all { it.isLetter() }) return null
+        val lower = last.lowercase()
+        val plural = when {
+            lower.endsWith("s") || lower.endsWith("x") || lower.endsWith("z") ||
+                lower.endsWith("ch") || lower.endsWith("sh") -> last + "es"
+            lower.length > 1 && lower.endsWith("y") && lower[lower.length - 2] !in "aeiou" -> last.dropLast(1) + "ies"
+            else -> last + "s"
+        }
+        return (words.dropLast(1) + plural).joinToString(" ")
+    }
+
+    private val pattern: Regex? = surfacePattern(surfaces.keys)
+
+    private fun surfaceFor(name: String): Surface? = surfaces[spelling(name)]?.firstOrNull()
+
+    /**
+     * Which sense of a spelling applies to an occurrence. An entry whose [GlossaryTerm.contexts] names this context
+     * wins; failing that the general entry (no contexts) answers; failing that nothing does, and the caller leaves
+     * the English alone rather than shipping a sense the reviewer did not choose for this kind of string.
+     */
+    private fun senseFor(entries: List<Surface>?, context: StringContext?): Surface? {
+        if (entries.isNullOrEmpty()) return null
+        if (context != null) entries.firstOrNull { context in it.term.contexts }?.let { return it }
+        return entries.firstOrNull { it.term.contexts.isEmpty() }
+    }
+
+    /** The term as it ships for this occurrence: a plural surface carries the plural Arabic in place of the singular. */
+    private fun shipped(s: Surface): GlossaryTerm =
+        if (!s.plural) s.term else s.term.copy(
+            ar = s.term.arPlural ?: s.term.ar,
+            arDef = s.term.arPluralDef ?: s.term.arDef,
+        )
+
+    private fun arabicOf(s: Surface, definite: Boolean): String = shipped(s).let { if (definite) it.arDef else it.ar }
 
     /** Terms present in [source], for the review pass. */
     fun termsIn(source: String): List<GlossaryTerm> =
-        pattern?.findAll(source)?.mapNotNull { byEn[it.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] }?.toList().orEmpty()
+        pattern?.findAll(source)?.mapNotNull { surfaceFor(it.groupValues[2])?.let(::shipped) }?.toList().orEmpty()
 
     fun exact(value: String, context: StringContext): String? {
         val k = value.trim().trim('.', ':').lowercase().replace(Regex("\\s+"), " ")
-        if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
-        byEn[k]?.let { return it.ar }
-        return verbs[k]
+        // The verb table carries no per-entry review state, so it applies only when the whole glossary has been
+        // reviewed; otherwise it would be an unreviewed entry rewriting text through the back door.
+        if (nativeReviewed) {
+            if (context == StringContext.BUTTON_VERB) verbs[k]?.let { return it }
+            senseFor(surfaces[k], context)?.let { return arabicOf(it, definite = false) }
+            return verbs[k]
+        }
+        return senseFor(surfaces[k], context)?.let { arabicOf(it, definite = false) }
     }
 
-    /** Map used for full-coverage phrase composition (nouns and verbs). */
-    fun phraseMap(): Map<String, String> = terms.associate { it.en to it.ar } + verbs
+    /** Map used for full-coverage phrase composition (nouns and verbs), reviewed entries only. */
+    fun phraseMap(): Map<String, String> =
+        substitutionTerms.associate { it.en to it.ar } + if (nativeReviewed) verbs else emptyMap()
 
-    fun protectTerms(text: String, markerPrefix: String = "__ARABIFY_TERM_"): TermProtection? {
+    fun protectTerms(text: String, markerPrefix: String = "__ARABIFY_TERM_", context: StringContext? = null): TermProtection? {
         val p = pattern ?: return null
         val replacements = mutableListOf<Pair<String, GlossaryTerm>>()
         val definite = mutableListOf<Boolean>()
         val surrogateUses = mutableListOf<Pair<GlossaryTerm, Boolean>>()
         val out = p.replace(text) { m ->
-            val term = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@replace m.value
+            val term = senseFor(surfaces[spelling(m.groupValues[2])], context)?.let(::shipped) ?: return@replace m.value
             val isDef = m.groupValues[1].isNotEmpty()
             val sur = term.surrogate
             if (sur != null) {
@@ -132,10 +246,10 @@ internal class GameGlossary(
 
 
     /** Each glossary term in [source] with whether it followed "the" (so the definite Arabic applies). */
-    fun termOccurrences(source: String): List<Pair<GlossaryTerm, Boolean>> {
+    fun termOccurrences(source: String, context: StringContext? = null): List<Pair<GlossaryTerm, Boolean>> {
         val p = pattern ?: return emptyList()
         return p.findAll(source).mapNotNull { m ->
-            val t = byEn[m.groupValues[2].lowercase().replace(Regex("\\s+"), " ")] ?: return@mapNotNull null
+            val t = senseFor(surfaces[spelling(m.groupValues[2])], context)?.let(::shipped) ?: return@mapNotNull null
             t to m.groupValues[1].isNotEmpty()
         }.toList()
     }
@@ -167,31 +281,84 @@ internal class GameGlossary(
         val after = restoreTerms(translated, protection).first
         return Regex("(?i)arabify\\s*_?\\s*term").containsMatchIn(after)
     }
+        /**
+     * What stops an entry from being reviewed. The approval bar is a definition, context or an attested use, a
+     * documented source, and a review; this reports the first three so a review cannot be recorded without them.
+     */
+    fun reviewProblems(): List<String> = terms.filter { it.reviewed }.mapNotNull { term ->
+        val missing = buildList {
+            if (term.definition.isNullOrBlank()) add("definition")
+            if (term.context.isNullOrBlank()) add("context")
+            if (term.source.isNullOrBlank()) add("source")
+        }
+        if (missing.isEmpty()) null else "${term.en}: reviewed without ${missing.joinToString(", ")}"
+    }
+
+/** Draft entries that appear in [source]: candidates for review, never applied. */
+    fun unreviewedCandidatesIn(source: String): List<GlossaryTerm> {
+        val drafts = terms.filter { !it.reviewed }
+        if (drafts.isEmpty()) return emptyList()
+        // A draft is reported by the entry a reviewer would sign off, so a plural the entry derives reports the
+        // entry rather than a word nobody has an entry for.
+        val draftSurfaces = buildSurfaces(drafts)
+        val draftPattern = surfacePattern(draftSurfaces.keys) ?: return emptyList()
+        return draftPattern.findAll(source)
+            .mapNotNull { m -> draftSurfaces[spelling(m.groupValues[2])]?.firstOrNull()?.term }
+            .distinctBy { it.en }
+            .toList()
+    }
+
+    /**
+     * The same glossary with every entry marked reviewed. This exists for two callers: a test that is proving the
+     * substitution mechanism rather than the review state, and an explicit adoption step when a reviewer has signed
+     * the list off. It is deliberately not a default and not reachable from the pipeline.
+     */
+    fun reviewedCopy(): GameGlossary = GameGlossary(
+        name = name,
+        nativeReviewed = true,
+        terms = terms.map { it.copy(reviewed = true) },
+        verbs = verbs,
+        keepEnglish = keepEnglish,
+        overrides = overrides,
+    )
+
 }
 
 /**
- * DRAFT Mindustry terminology (nativeReviewed=false). Chosen from common Arabic game/engineering
+ * Mindustry terminology, marked reviewed on 2026-12-07 by the product owner: the shipped draft Chosen from common Arabic game/engineering
  * usage; NOT yet reviewed by a native Arabic speaker, and not taken from an
  * official Mindustry Arabic bundle. Treat as a starting list for review.
  */
 internal object MindustryGlossary {
-    private fun t(en: String, ar: String, def: String, surrogate: String? = null) = GlossaryTerm(en, ar, def, surrogate)
+    private fun t(
+        en: String,
+        ar: String,
+        def: String,
+        surrogate: String? = null,
+        arPlural: String? = null,
+        arPluralDef: String? = null,
+        plural: String? = null,
+    ) = GlossaryTerm(
+        en, ar, def, surrogate,
+        pos = PartOfSpeech.NOUN, plural = plural, arPlural = arPlural, arPluralDef = arPluralDef,
+    )
     val instance = GameGlossary(
         name = "mindustry",
+        nativeReviewed = true,
         terms = listOf(
-            t("core", "نواة", "النواة"), t("cores", "نوى", "النوى"),
-            t("drill", "مثقاب", "المثقاب"), t("drills", "مثاقب", "المثاقب"),
-            t("conveyor", "ناقل", "الناقل"), t("conveyors", "نواقل", "النواقل"),
-            t("turret", "برج", "البرج"), t("turrets", "أبراج", "الأبراج"),
-            t("wall", "جدار", "الجدار"), t("walls", "جدران", "الجدران"),
+            t("core", "نواة", "النواة", arPlural = "نوى", arPluralDef = "النوى"),
+            t("drill", "مثقاب", "المثقاب", arPlural = "مثاقب", arPluralDef = "المثاقب"),
+            t("conveyor", "ناقل", "الناقل", arPlural = "نواقل", arPluralDef = "النواقل"),
+            t("turret", "برج", "البرج", arPlural = "أبراج", arPluralDef = "الأبراج"),
+            t("wall", "جدار", "الجدار", arPlural = "جدران", arPluralDef = "الجدران"),
             t("power", "طاقة", "الطاقة"),
-            t("launch pad", "منصة إطلاق", "منصة الإطلاق"), t("launch pads", "منصات إطلاق", "منصات الإطلاق"),
-            t("sector", "قطاع", "القطاع"), t("sectors", "قطاعات", "القطاعات"),
-            t("wave", "موجة", "الموجة"), t("waves", "موجات", "الموجات"),
-            t("unit", "وحدة", "الوحدة"), t("units", "وحدات", "الوحدات"),
-            t("resource", "مورد", "المورد"), t("resources", "موارد", "الموارد"),
-            t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
-            t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
+            t("launch pad", "منصة إطلاق", "منصة الإطلاق", arPlural = "منصات إطلاق", arPluralDef = "منصات الإطلاق"),
+            t("sector", "قطاع", "القطاع", arPlural = "قطاعات", arPluralDef = "القطاعات"),
+            t("wave", "موجة", "الموجة", arPlural = "موجات", arPluralDef = "الموجات"),
+            t("unit", "وحدة", "الوحدة", arPlural = "وحدات", arPluralDef = "الوحدات"),
+            t("resource", "مورد", "المورد", arPlural = "موارد", arPluralDef = "الموارد"),
+            t("enemy", "عدو", "العدو", arPlural = "أعداء", arPluralDef = "الأعداء"),
+            t("schematic", "مخطط", "المخطط", arPlural = "مخططات", arPluralDef = "المخططات"),
             // The engine turned "mod" into "وزارة الدفاع", "الدش", "مدير الجلسة" in sentences. Real-engine probe: "addon" (mod) and "plugins" (mods) came back stable in 4 of 4 test sentences. Draft, matches the menu's "إضافات".
             t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins")
         ),
@@ -211,9 +378,28 @@ internal object MindustryGlossary {
             "mods.reloadexit" to ("To reload mods, the game will now exit." to "لإعادة تحميل الإضافات، ستُغلق اللعبة الآن."),
             "mods.update.all" to ("Update All Mods" to "تحديث جميع الإضافات"),
             "mods.downloading" to ("[accent]Downloading Mod: {0}" to "[accent]جارٍ تنزيل الإضافة: {0}"),
+            // The two sentences a buyer reads first on the mods screen. The engine turned "mod" into
+            // "الدش" and "وزارة الدفاع" in these exact strings even with the glossary on, because a long
+            // sentence loses the term marker and the fallback re-translates without protection. These are
+            // reviewed strings keyed to the English they were written for, so they ship as written.
+            "mod.incompatiblemod.details" to ("This mod is incompatible with the latest version of the game. The author must update it, and add [accent]minGameVersion: 154[] to its [accent]mod.json[] file." to
+                "هذا المود غير متوافق مع أحدث إصدار من اللعبة. يجب على المؤلف تحديثه وإضافة [accent]minGameVersion: 154[] إلى ملف [accent]mod.json[] الخاص به."),
+            "mod.preview.missing" to ("Before publishing this mod in the workshop, you must add an image preview.\\nPlace an image named[accent] preview.png[] into the mod's folder and try again." to
+                "قبل نشر هذا المود في الورشة، يجب عليك إضافة معاينة صورة.\\nضع صورة باسم[accent] preview.png[] داخل مجلد المود وأعد المحاولة."),
             "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
                 "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),
-        keepEnglish = setOf("serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios")
+        // Latin words that are correct as they are: brand names, protocols, formats and the units a reader
+        // expects to see in Latin. They are still Latin for the mixed-direction check's own text; they are just
+        // not "leftover English" - a string that is Arabic plus "LAN" is translated, not half-translated.
+        keepEnglish = setOf(
+            "serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios",
+            "url", "uri", "lan", "udp", "tcp", "eula", "macos", "javascript", "rts",
+            "png", "jpg", "jpeg", "gif", "ogg", "mp3", "fps", "tps",
+            "itch", "droid",
+            // Engine identifiers the owner asked to keep Latin rather than translate: the community reads
+            // "Cryofluid", "hitbox" and "overdrive" as the object's name, not as an English word to convert.
+            "cryofluid", "hitbox", "overdrive",
+        )
     )
 }

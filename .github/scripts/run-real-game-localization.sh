@@ -97,6 +97,35 @@ mkdir -p "$OUTPUT_DIR"
 adb pull /sdcard/Download/ARABIFY/minesweeper-arabic.apk "$OUTPUT_DIR/minesweeper-arabic.apk" || true
 adb pull /sdcard/Download/ARABIFY/report.txt "$OUTPUT_DIR/report.txt" || true
 
+# The numbers must be readable without a token, and readable on a run that failed. The counts go to the step
+# summary and the whole report file is copied next to the frames, where the publisher picks it up.
+REPORT_FILE="$OUTPUT_DIR/report.txt"
+if [[ -s "$REPORT_FILE" ]]; then
+  {
+    echo "### Minesweeper localization report"
+    echo '```'
+    grep -E '^(translatedStrings|skippedStrings|skipReasons|repairedStrings|repairReasons|qualitySummary)=' "$REPORT_FILE" || true
+    echo '```'
+  } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  echo "::notice::LOCALIZATION-COUNTS $(grep -E '^(translatedStrings|skippedStrings|skipReasons)=' "$REPORT_FILE" | tr '\n' ' ')"
+  # A zero has to be readable as "nothing to check" or as "checked and clean", and the report is the only place that
+  # can tell them apart: if no token class ever appears in skipReasons, the token gate was not exercised.
+  if grep -q 'token:' "$REPORT_FILE"; then
+    echo "TOKEN-GATE: the report carries token-class rejections."
+  else
+    echo "::warning::TOKEN-GATE-VACUOUS: no token class appeared in the report's skipReasons, so the token gate was not exercised on this run; a zero here is not evidence of clean output."
+    echo "TOKEN-GATE-VACUOUS: no token class in skipReasons; a zero is not evidence of clean output." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  fi
+  # The report is the evidence a reader checks the numbers against, and it publishes to the ci-screenshots branch.
+  # A silent `|| true` here is how a published report path ends up 404ing, so a missing report fails the run.
+  if [[ -s "$REPORT_FILE" ]]; then
+    cp "$REPORT_FILE" build/test-game/localized/arabify-report.txt
+  else
+    echo "::error::the localization report is missing at $REPORT_FILE; nothing would publish and the numbers would have no evidence"
+    exit 1
+  fi
+fi
+
 GENERATED_APK="$OUTPUT_DIR/minesweeper-arabic.apk"
 launch_status=0
 if [[ -s "$GENERATED_APK" ]]; then
@@ -133,9 +162,29 @@ if [[ -s "$GENERATED_APK" ]]; then
         fi
       fi
       if [[ "$launch_status" -eq 0 ]]; then
-        adb shell monkey -p com.joeld.minesweeper 1 || launch_status=$?
-        sleep 8
-        adb shell pidof com.joeld.minesweeper > build/test-game/localized/game-process.txt || launch_status=$?
+        # Judge the launch on its own, before any label is looked for. A game that has not started yet shows no
+        # labels, so a failed launch used to fail four label assertions and read like a translation problem in the
+        # log. Two attempts, each waiting for the game window to take focus.
+        launch_status=1
+        for launch_attempt in 1 2; do
+          adb shell am force-stop com.joeld.minesweeper >/dev/null 2>&1 || true
+          adb shell monkey -p com.joeld.minesweeper 1 >/dev/null 2>&1 || true
+          for wait_tick in $(seq 1 15); do
+            sleep 2
+            if adb shell pidof com.joeld.minesweeper > build/test-game/localized/game-process.txt 2>/dev/null &&
+               adb shell dumpsys window 2>/dev/null | grep -qE 'mCurrentFocus.*com\.joeld\.minesweeper'; then
+              launch_status=0
+              break
+            fi
+          done
+          [[ "$launch_status" -eq 0 ]] && break
+          echo "LAUNCH RETRY: the game did not take focus within 30s; relaunching once."
+        done
+        if [[ "$launch_status" -ne 0 ]]; then
+          echo_fail "Minesweeper did not launch and take focus after two attempts. This is a launch failure, not a missing translation: the label checks were skipped."
+        fi
+      fi
+      if [[ "$launch_status" -eq 0 ]]; then
         # Some Android 15 emulator/game combinations cannot produce a UIAutomator
         # hierarchy for a continuously animated game window. Prefer a private shell
         # path and retry; if the hierarchy service still returns no file, retain the
@@ -160,7 +209,13 @@ if [[ -s "$GENERATED_APK" ]]; then
           # Arabic resource value is asserted separately by RealGameLocalizationInstrumentedTest.
           for required_arabic in "لعبة جديدة" "سهل" "متوسط" "دون تخمين"; do
             if ! grep -q "$required_arabic" "$HIERARCHY_HOST_PATH"; then
-              echo_fail "Required Arabic UI label '$required_arabic' was not visible in the available accessibility hierarchy."
+              # One bounded re-dump: the board can still be animating when the first dump lands, and a dump taken
+              # too early is not evidence that a label is missing.
+              adb shell uiautomator dump --compressed "$HIERARCHY_DEVICE_PATH" >/dev/null 2>&1 || true
+              adb pull "$HIERARCHY_DEVICE_PATH" "$HIERARCHY_HOST_PATH" >/dev/null 2>&1 || true
+            fi
+            if ! grep -q "$required_arabic" "$HIERARCHY_HOST_PATH"; then
+              echo_fail "Required Arabic UI label '$required_arabic' was not visible in the accessibility hierarchy after a re-dump."
               launch_status=1
             fi
           done

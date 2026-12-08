@@ -2,10 +2,22 @@ package com.omega.arabify
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class GameQualityTest {
-    private val g = MindustryGlossary.instance
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
+    // The shipped Mindustry glossary is a draft: its entries are candidates, not reviewed terms. These tests are
+    // about the substitution mechanism, so they run against an explicitly reviewed copy.
+    private val g = MindustryGlossary.instance.reviewedCopy()
 
     @Test fun contextTagsSeparateVerbLabelSentenceAndLore() {
         assertEquals(StringContext.BUTTON_VERB, StringContextTagger.classify("launch", "Launch"))
@@ -122,9 +134,12 @@ class GameQualityTest {
         assertFalse(AssetTextTransformer.hasRepeatedWord("__ARABIFY_TOKEN_0____ARABIFY_TOKEN_1__ المستوردة"))
     }
 
-    @Test fun glossaryIsMarkedUnreviewed() {
-        assertFalse(g.nativeReviewed)
-        assertTrue(GameQuality(g).summary().contains("glossaryNativeReviewed=false"))
+    @Test fun glossaryIsMarkedReviewed() {
+        // The shipped instance, not the reviewed test copy: this is the review state the pipeline sees.
+        // The owner signed the Mindustry glossary off on 2026-12-07, so the state the pipeline reports is
+        // reviewed; this test follows the shipped state instead of the draft it used to be.
+        assertTrue(MindustryGlossary.instance.nativeReviewed)
+        assertTrue(GameQuality(MindustryGlossary.instance).summary().contains("glossaryNativeReviewed=true"))
     }
 
     @Test fun leadingTagStringsAreTranslatedAsAPhraseNotGluedToTheMarker() = runBlocking {
@@ -208,5 +223,39 @@ class GameQualityTest {
         assertTrue(r.text, r.text.contains("mods.name=الإضافة:"))
         assertTrue("changed English must not take the override", r.text.contains("mods.update.all=ترجمة آلية"))
         assertEquals(2, q.provenance["game_override"])
+    }
+
+    @Test
+    fun theDraftGlossaryDoesNotRewriteAnythingAndReportsCandidates() {
+        val draft = MindustryGlossary.instance
+
+        assertNull("a draft term rewrote text", draft.protectTerms("Defend the core from the next wave of enemies."))
+        assertNull(draft.exact("Mod", StringContext.UI_LABEL))
+        assertEquals(
+            // "enemies" is the plural the "enemy" entry derives, so the candidate is the entry, not the word.
+            listOf("core", "wave", "enemy"),
+            draft.unreviewedCandidatesIn("Defend the core from the next wave of enemies.").map { it.en },
+        )
+        assertEquals(emptyList<String>(), g.unreviewedCandidatesIn("Defend the core.").map { it.en })
+    }
+
+    @Test
+    fun theSummarySaysTheUiGlossaryHasNoRecordedReview() {
+        val summary = GameQuality(g).summary()
+
+        assertTrue(summary, summary.contains("uiGlossaryEntries="))
+        assertTrue(summary, summary.contains("uiGlossaryReviewed=${ArabicUiGlossary.reviewedEntries}"))
+        assertTrue("a glossary with no reviewed entry would say nothing useful here", ArabicUiGlossary.reviewedEntries > 0)
+    }
+
+    @Test
+    fun aTermCannotBeReviewedWithoutProvenance() {
+        val term = GlossaryTerm("core", "نواة", "النواة", reviewed = true)
+        val documented = term.copy(definition = "the central base a player defends", context = "menu and tutorial both say core", source = "https://example.invalid/core")
+        val bare = GameGlossary("t", nativeReviewed = true, terms = listOf(term), verbs = emptyMap())
+        val full = GameGlossary("t", nativeReviewed = true, terms = listOf(documented), verbs = emptyMap())
+
+        assertEquals(listOf("core: reviewed without definition, context, source"), bare.reviewProblems())
+        assertEquals(emptyList<String>(), full.reviewProblems())
     }
 }

@@ -59,24 +59,49 @@ internal object UnityFsBundleRewriter {
         val path: String,
         val size: Long,
         val bytes: ByteArray?,
-        val file: File?
+        val file: File?,
+        private val expectedSha256: ByteArray?
     ) {
         fun writeTo(out: java.io.OutputStream) {
             val data = bytes
             if (data != null) {
                 out.write(data)
-            } else {
-                val source = requireNotNull(file) { "مصدر بيانات العقدة البديلة غير موجود." }
-                source.inputStream().buffered().use { it.copyTo(out, COPY_BUFFER_BYTES) }
+                return
+            }
+
+            val source = requireNotNull(file) { "مصدر بيانات العقدة البديلة غير موجود." }
+            val expectedDigest = requireNotNull(expectedSha256) {
+                "بصمة مصدر العقدة البديلة غير موجودة."
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var copied = 0L
+            source.inputStream().buffered().use { input ->
+                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    copied = Math.addExact(copied, read.toLong())
+                    require(copied <= size) {
+                        "تغير حجم مصدر العقدة البديلة أثناء القراءة: $path"
+                    }
+                    digest.update(buffer, 0, read)
+                    out.write(buffer, 0, read)
+                }
+            }
+            require(copied == size && MessageDigest.isEqual(digest.digest(), expectedDigest)) {
+                "تغير محتوى مصدر العقدة البديلة منذ تسجيله: $path"
             }
         }
 
         companion object {
             fun ofBytes(path: String, bytes: ByteArray) =
-                NodeReplacement(path, bytes.size.toLong(), bytes, null)
+                NodeReplacement(path, bytes.size.toLong(), bytes, null, null)
 
-            fun ofFile(path: String, file: File) =
-                NodeReplacement(path, file.length(), null, file)
+            fun ofFile(path: String, file: File): NodeReplacement {
+                val size = file.length()
+                val digest = sha256OfFile(file)
+                return NodeReplacement(path, size, null, file, digest)
+            }
         }
     }
 
