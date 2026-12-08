@@ -105,16 +105,13 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 # 1) main menu, then the preferences screen
 shot 01_main_menu
 tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
-# 2) the Android back key inside the preferences dialog: does it close it?
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "tap back-key in preferences"; sleep 6; shot 03_after_back_key
-# 3) Extras holds Achievements: menu-button-achievements lives under menu-button-extras
+# the Android back key did NOT close the dialog in build e588de19, so leave the
+# dialog the way a user does: the "إنهاء" button across the bottom
+tap 540 2192 "done button (50%,94%)" && shot 03_after_done
 tap 540 1446 "extras (50%,62%)" && shot 04_extras
 tap 540 880 "first extras button (50%,38%)" && shot 05_achievements_grid
-# 4) the achievement detail dialog: "Progress: {0} / {1}" and the description
 tap 540 491 "first achievement card (50%,21%)" && shot 06_achievement_dialog
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "tap back-key in achievements"; sleep 5
-# 5) the play menu, which needs the tutorial prompt answered first
-tap 540 847 "play (50%,36%)" && shot 07_play_prompt
-tap 583 1240 "yes (54%,53%)" && shot 08_play_menu
+echo "tap back-key in achievements"; sleep 5; shot 07_after_dialog_back
+tap 540 847 "play (50%,36%)" && shot 08_play_prompt
+tap 583 1240 "yes (54%,53%)" && shot 09_play_menu
