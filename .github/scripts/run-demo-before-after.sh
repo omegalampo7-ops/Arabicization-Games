@@ -201,6 +201,20 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   sleep 6
   capture_frames "$DEMO_DIR/mindustry-after-settings-detail.png" 1 || true
   retain_shot "$DEMO_DIR/mindustry-after-settings-detail.png" "hand-settings-detail"
+  # Game data: the fifth row of the settings list, measured from the captured
+  # settings frame (row centre 940/1578 of the image, device 1080x2340). The
+  # main menu labels are drawn in the game's own font and tesseract cannot read
+  # them, so the row coordinate is measured, not OCR'd.
+  adb shell input tap 500 1394 >/dev/null 2>&1 || true
+  sleep 6
+  capture_frames "$DEMO_DIR/mindustry-after-gamedata.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-gamedata.png" "hand-gamedata"
+  adb shell input tap 400 1200 >/dev/null 2>&1 || true
+  sleep 5
+  capture_frames "$DEMO_DIR/mindustry-after-gamedata-2.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-gamedata-2.png" "hand-gamedata-2"
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 3
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
