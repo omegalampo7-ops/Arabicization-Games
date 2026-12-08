@@ -104,16 +104,20 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-# the back key on a plain LIST screen (item 1), not a dialog
+# every test is followed by the bottom "إنهاء" bar, which does work, so the walk
+# always returns to a known screen instead of drifting
 tap 540 1446 "extras (50%,62%)" && shot 02_extras
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "KEYCODE_BACK on extras"; sleep 6; shot 03_extras_back
-tap 540 1446 "extras again (50%,62%)" && shot 04_extras_again
-tap 540 880 "first extras button (50%,38%)" && shot 05_achievements_grid
+echo "CASE1 KEYCODE_BACK on the extras list"; sleep 6; shot 03_extras_back
+tap 540 2192 "done (50%,94%)" && shot 04_after_done
+tap 540 1446 "extras (50%,62%)" && shot 05_extras2
+tap 540 880 "first extras button (50%,38%)" && shot 06_grid
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "KEYCODE_BACK on the achievements grid"; sleep 6; shot 06_grid_back
-# the dialog: hardware back first, then the on-screen button (item 2)
-tap 540 491 "first achievement card (50%,21%)" && shot 07_dialog
+echo "CASE2 KEYCODE_BACK on the achievements grid"; sleep 6; shot 07_grid_back
+tap 540 2192 "done (50%,94%)" && shot 08_after_done2
+tap 540 1446 "extras (50%,62%)" && shot 09_extras3
+tap 540 880 "first extras button (50%,38%)" && shot 10_grid2
+tap 540 491 "first achievement card (50%,21%)" && shot 11_dialog
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "KEYCODE_BACK on the achievement dialog"; sleep 6; shot 08_dialog_back
-tap 540 1395 "OK in the dialog (50%,60%)" && shot 09_dialog_ok
+echo "CASE3 KEYCODE_BACK on the achievement dialog"; sleep 6; shot 12_dialog_back
+tap 540 1395 "OK button (50%,60%)" && shot 13_dialog_ok
