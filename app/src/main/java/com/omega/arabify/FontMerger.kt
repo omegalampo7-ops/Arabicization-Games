@@ -138,6 +138,9 @@ internal object FontMerger {
         tables["head"] = patchHead(game, newBbox)
         tables["cmap"] = buildCmap(game.cmap + cpToNewGid)
         tables["post"] = buildPost(game)
+        // Arabic descenders can reach below a Latin game font's advertised vertical metrics, and a glyph drawn
+        // outside usWinDescent/ascender is where clipping starts. Grow them, never shrink.
+        patchOs2(game, newBbox)?.let { tables["OS/2"] = it }
 
         val sfnt = assembleSfnt(tables)
         val bytes = if (game.format == "WOFF1") {
@@ -337,6 +340,22 @@ internal object FontMerger {
         grow(10, maxCompPoints); grow(12, maxCompContours)
         grow(26, maxCompElements); grow(28, maxCompDepth)
         return maxp
+    }
+
+    /**
+     * Grows the vertical metrics to cover the appended glyphs. Only ever raised: a game font's metrics are its
+     * designers' choice and this merge is not the place to tighten them.
+     */
+    private fun patchOs2(game: GlyfFont, newBbox: IntArray): ByteArray? {
+        val os2 = game.tables["OS/2"]?.copyOf() ?: return null
+        if (os2.size < 78 || newBbox[0] == Int.MAX_VALUE) return os2
+        val yMax = newBbox[3]
+        val yMin = newBbox[1]
+        if (yMax > u16(os2, 74)) put16(os2, 74, yMax)
+        if (-yMin > u16(os2, 76)) put16(os2, 76, -yMin)
+        if (yMax > i16(os2, 68)) put16(os2, 68, yMax)
+        if (yMin < i16(os2, 70)) put16(os2, 70, yMin)
+        return os2
     }
 
     private fun patchHead(game: GlyfFont, newBbox: IntArray): ByteArray {

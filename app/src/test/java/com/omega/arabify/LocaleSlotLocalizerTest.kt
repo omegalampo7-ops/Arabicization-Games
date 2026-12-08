@@ -109,7 +109,7 @@ class LocaleSlotLocalizerTest {
             ))
             val output = File(dir, "colon-game-ar.apk")
             val assets = File("src/main/assets")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(apk, output, fonts, fakeArabic)
             val slot = readEntry(output, report.addedEntry)!!.toString(Charsets.UTF_8)
             fun keysOf(text: String): Set<String> = text.split('\n')
@@ -259,14 +259,19 @@ class LocaleSlotLocalizerTest {
         return dir + body
     }
 
-    private fun buildLibGdxFontApk(dir: File, gameFont: ByteArray): File {
+    private fun buildLibGdxFontApk(dir: File, gameFont: ByteArray, withLicence: Boolean = true): File {
         val apk = File(dir, "gdx-font.apk")
-        writeApk(apk, linkedMapOf(
+        val entries = linkedMapOf(
             "classes.dex" to byteArrayOf(100, 101, 120, 10),
             "assets/bundles/bundle.properties" to "menu.new = New Game\nmenu.load = Load Game\nmenu.quit = Quit\n".toByteArray(),
             "assets/fonts/font.ttf" to gameFont,
             "assets/fonts/icon.ttf" to byteArrayOf(1, 2, 3)
-        ))
+        )
+        if (withLicence) {
+            // Labelled fixture licence: the fixture font is a synthetic test double, not a real typeface.
+            entries["assets/fonts/OFL.txt"] = FIXTURE_FONT_LICENCE.toByteArray()
+        }
+        writeApk(apk, entries)
         return apk
     }
 
@@ -278,7 +283,7 @@ class LocaleSlotLocalizerTest {
             val input = buildLibGdxFontApk(dir, gameFont)
             val output = File(dir, "out.apk")
             val assets = File("src/main/assets")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
 
             assertEquals("assets/fonts/font.ttf", report.fontReplaced)
@@ -303,7 +308,7 @@ class LocaleSlotLocalizerTest {
             val input = buildLibGdxFontApk(dir, gameFont)
             val output = File(dir, "icon-font-merged-out.apk")
             val assets = File("src/main/assets")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
             val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
 
@@ -322,6 +327,62 @@ class LocaleSlotLocalizerTest {
     }
 
     @Test
+    fun refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand() {
+        runBlocking {
+            val dir = createTempDir()
+            val gameFont = TinyFont.build("fontello")
+            val input = buildLibGdxFontApk(dir, gameFont, withLicence = false)
+            val output = File(dir, "icon-font-blocked-out.apk")
+            val assets = File("src/main/assets")
+            // No catalogue licence either: both fonts entering the merge are unlicensed.
+            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+
+            val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
+
+            assertNull(report.fontReplaced)
+            val reason = report.fontReason!!
+            println("SLOT-BLOCKED-LINE $reason")
+            File("build/licence-lines.txt").appendText("SLOT-BLOCKED-LINE $reason\n", Charsets.UTF_8)
+            assertTrue("the reason does not say the merge was blocked: $reason", reason.contains("تم منع دمج"))
+            assertTrue("the reason does not name the game font: $reason", reason.contains("fontello"))
+            assertTrue("the reason does not name the glyph source: $reason", reason.contains("Noto Naskh Arabic"))
+            assertTrue("the icon font was modified", readEntry(output, "assets/fonts/font.ttf")!!.contentEquals(gameFont))
+            val unreadable = report.unreadableArabic
+            println("SLOT-UNREADABLE-LINE $unreadable")
+            File("build/licence-lines.txt").appendText("SLOT-UNREADABLE-LINE $unreadable\n", Charsets.UTF_8)
+            assertTrue("a kept font that draws no Arabic must flag the package", unreadable != null)
+            assertTrue("the flag does not name the font: $unreadable", unreadable!!.contains("fontello"))
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun keepsTheIconFontWithoutFlaggingWhenItDrawsTheArabicThePackageNeeds() {
+        runBlocking {
+            val dir = createTempDir()
+            // An icon font that maps the presentation forms the pre-shaper emits but no base Arabic letters, so the
+            // merge is still attempted and still refused for lack of a licence, while the kept font can draw the text.
+            val presentationForms =
+                (0xFB50..0xFDFF).associateWith { 1 } + (0xFE70..0xFEFF).associateWith { 1 }
+            val gameFont = TinyFont.build("fontello", presentationForms)
+            val input = buildLibGdxFontApk(dir, gameFont, withLicence = false)
+            val output = File(dir, "icon-font-covered-out.apk")
+            val assets = File("src/main/assets")
+            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+
+            val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
+
+            assertNull(report.fontReplaced)
+            assertTrue("the merge should still be refused: ${report.fontReason}", report.fontReason!!.contains("تم منع دمج"))
+            assertNull(
+                "a kept font that draws the Arabic must not be flagged: ${report.unreadableArabic}",
+                report.unreadableArabic,
+            )
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun preservesRecognizedIconFontWhenMergeIsImpossible() {
         runBlocking {
             val dir = createTempDir()
@@ -329,7 +390,7 @@ class LocaleSlotLocalizerTest {
             val input = buildLibGdxFontApk(dir, gameFont)
             val output = File(dir, "icon-font-out.apk")
             val assets = File("src/main/assets")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
             val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
 
@@ -352,7 +413,7 @@ class LocaleSlotLocalizerTest {
             val gameFont = File(assets, "fonts/catalog/amiri-regular.ttf").readBytes()
             val input = buildLibGdxFontApk(dir, gameFont)
             val output = File(dir, "native-arabic-font-out.apk")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
             val report = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(input, output, fonts) { fakeArabic(it) }
 

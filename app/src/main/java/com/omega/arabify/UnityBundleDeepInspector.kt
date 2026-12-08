@@ -153,6 +153,9 @@ internal object UnityBundleDeepInspector {
         inventory: UnityAssetInventory,
         scratchDirectory: File,
         limits: UnityBundleDeepInspectionLimits = UnityBundleDeepInspectionLimits(),
+        // The Android caller passes the platform's own figure (StoragePreflight). Null keeps the
+        // raw directory reading, which is what pure JVM callers and tests get.
+        availableScratchBytes: Long? = null,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         cancellationCheck: () -> Unit = {}
     ): UnityBundleDeepInspectionReport {
@@ -273,14 +276,14 @@ internal object UnityBundleDeepInspector {
                 if (maxPlannedBundleCopyBytes > 0L) limits.maxTotalExtractedBytes else 0L,
                 limits.scratchReserveBytes
             )
-            val availableScratchBytes = scratchDirectory.usableSpace
-            if (requiredScratchBytes == null || availableScratchBytes < requiredScratchBytes) {
+            val availableBytes = availableScratchBytes ?: scratchDirectory.usableSpace
+            if (requiredScratchBytes == null || availableBytes < requiredScratchBytes) {
                 notes += if (requiredScratchBytes == null) {
                     "تعذر حساب مساحة الفحص المؤقت بأمان بسبب تجاوز عددي؛ لم تُنشأ ملفات مؤقتة."
                 } else {
                     "المساحة الحرة غير كافية لفحص UnityFS بأمان؛ المطلوب تقريبًا " +
                         ((requiredScratchBytes + 1_048_575L) / 1_048_576L) + " MB والمتاح " +
-                        (availableScratchBytes / 1_048_576L) + " MB. لم تُنشأ ملفات مؤقتة."
+                        (availableBytes / 1_048_576L) + " MB. لم تُنشأ ملفات مؤقتة."
                 }
                 candidates.forEach {
                     results += UnityBundleDeepInspectionItem(
