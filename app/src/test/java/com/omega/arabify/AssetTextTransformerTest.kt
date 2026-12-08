@@ -5,9 +5,19 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class AssetTextTransformerTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
  @Test fun textFileTranslatesLinesAndKeepsCommentsAndPlaceholders()=runBlocking {
   val source="# dialogue\nThe door is open, {player}.\n"
   val result=AssetTextTransformer.transform("assets/dialogue.txt",source){ "الباب مفتوح، __ARABIFY_TOKEN_0__." }
@@ -64,8 +74,11 @@ class AssetTextTransformerTest {
  }
  @Test fun duplicatedPlaceholderRejectsTranslation()=runBlocking {
   val source = "Hello {player}"
-  val token = "__ARABIFY_TOKEN_0__"
-  val result = AssetTextTransformer.transform("assets/dialogue.txt",source) { "مرحبا $token $token" }
+  val result = AssetTextTransformer.transform("assets/dialogue.txt",source) { protected ->
+   // Echo the marker this string actually carries, twice: a translation that repeats a placeholder must be refused.
+   val token = MarkerPattern.find(protected)!!.value
+   "مرحبا $token $token"
+  }
   assertEquals(source,result.text)
   assertEquals(0,result.translated)
   assertEquals(1,result.skipped)
@@ -74,8 +87,11 @@ class AssetTextTransformerTest {
 
  @Test fun reorderedPrintfPlaceholdersLeaveOriginalTextUnchanged()=runBlocking {
   val source = "You have %s keys and %d lives"
-  val result = AssetTextTransformer.transform("assets/dialogue.txt", source) {
-   "لديك __ARABIFY_TOKEN_1__ حياة و __ARABIFY_TOKEN_0__ مفاتيح"
+  val result = AssetTextTransformer.transform("assets/dialogue.txt", source) { protected ->
+   // A translator that reorders the two placeholders: each one moves to the other's slot, so the marker set no longer
+   // matches the source order and the string has to stay English.
+   val markers = MarkerPattern.findAll(protected).associateBy { it.groupValues[1].toInt() }
+   "لديك ${markers.getValue(1).value} حياة و ${markers.getValue(0).value} مفاتيح"
   }
   assertEquals(source, result.text)
   assertEquals(0, result.translated)
@@ -210,5 +226,17 @@ class AssetTextTransformerTest {
   val result=AssetTextTransformer.transformValue("Options"){ "خيارات" }
   assertTrue(result.translated)
   assertEquals("خيارات",result.text)
+ }
+
+ @Test fun reportCountsTheGatesThatOnlyFlag()=runBlocking {
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","You have 3 lives"){ "لديك أرواح" }
+  assertEquals(1,result.flagReasons["A17_number_missing"])
+ }
+
+ @Test fun aCleanTranslationCarriesNoFlags()=runBlocking {
+  // Not a second-person line and no count: "You have 3 lives" now carries gender_unresolved on purpose, because
+  // Arabic has to pick an addressee gender the English source never gave.
+  val result=AssetTextTransformer.transform("assets/dialogue.txt","The gate is open"){ "البوابة مفتوحة" }
+  assertTrue(result.flagReasons.isEmpty())
  }
 }

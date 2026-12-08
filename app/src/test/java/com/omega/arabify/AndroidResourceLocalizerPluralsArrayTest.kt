@@ -9,6 +9,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -18,6 +20,14 @@ import org.junit.Test
  * ARSCLib so the assertions read the binary the way Android would.
  */
 class AndroidResourceLocalizerPluralsArrayTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
 
     // The translator receives the PROTECTED text (placeholders swapped for
     // markers), so plural matches keep the marker prefix for restore.
@@ -34,6 +44,25 @@ class AndroidResourceLocalizerPluralsArrayTest {
     private fun arabicEntry(pkg: PackageBlock, type: String, name: String): Entry? {
         val entry = pkg.getEntry(ResConfig.parse("-ar"), type, name) ?: return null
         return if (entry.isNull()) null else entry
+    }
+
+    @Test
+    fun thePluralBagIsCheckedBeforeItIsWritten() {
+        // A7 on this lane: the six forms are assembled, gated, then written, so a blank category cannot reach the
+        // bag. The gate itself is covered by ArabicPluralGateTest; what this pins is that the lane calls it and that
+        // the copies it flags are named in the report rather than silently shipped.
+        val forms = ArabicPluralRules.Category.values().associateWith { ArabicPluralRules.pickText(it, "عملة", "عملات") }
+        assertEquals(ArabicPluralGate.REQUIRED_QUANTITIES.size, forms.size)
+        val findings = ArabicPluralGate.findings(forms)
+        // Zero no longer copies the plural (it takes the singular), so the copy the gate sees is the dual's.
+        assertTrue("the gate must see the dual copy", findings.any { it.check == "plural_two_copies_few" })
+        assertTrue(findings.none { it.severity == ArabicIntegrityGate.Severity.REJECT })
+        val broken = forms.toMutableMap()
+        broken.remove(ArabicPluralRules.Category.MANY)
+        assertTrue(
+            "a missing category must be a rejection",
+            ArabicPluralGate.findings(broken).any { it.severity == ArabicIntegrityGate.Severity.REJECT },
+        )
     }
 
     @Test
@@ -67,14 +96,20 @@ class AndroidResourceLocalizerPluralsArrayTest {
                 val byKey = (0 until plurals.size()).associate { i ->
                     plurals.get(i).getNameId() to plurals.get(i).getValueAsString()
                 }
-                assertEquals("%d عملة", byKey[ArabicPluralBagKeys.ONE])
+                // A1 wrapping, per the standard: a value substituted into Arabic carries FSI..PDI so the
+                // neighbouring punctuation cannot attach to the wrong side of it.
+                assertEquals("\u2068%d\u2069 عملة", byKey[ArabicPluralBagKeys.ONE])
                 // Every non-one category reuses the plural translation: the
                 // documented no-fake-inflection policy.
                 for (key in listOf(
                     ArabicPluralBagKeys.ZERO, ArabicPluralBagKeys.TWO,
                     ArabicPluralBagKeys.FEW, ArabicPluralBagKeys.MANY, ArabicPluralBagKeys.OTHER
                 )) {
-                    assertEquals("%d عملات", byKey[key])
+                    // Zero takes the singular now: «٠ عملة» instead of «٠ عملات». The rest still take the plural.
+                    assertEquals(
+                        if (key == ArabicPluralBagKeys.ZERO) "\u2068%d\u2069 عملة" else "\u2068%d\u2069 عملات",
+                        byKey[key],
+                    )
                 }
 
                 val menu = arabicEntry(pkg, "array", "menu")

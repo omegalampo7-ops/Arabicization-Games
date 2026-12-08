@@ -10,9 +10,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class GettextPoLocalizerTest {
+
+    // These tests assert the exact text a pipeline produces, so the default FSI/PDI isolation is off for
+    // them; PlaceholderIsolationTest covers the default itself.
+    @Before
+    fun isolationOffForExactTextAssertions() { PlaceholderIsolation.enabled = false }
+
+    @After
+    fun isolationBackOn() { PlaceholderIsolation.enabled = true }
 
     private fun writeApk(file: File, entries: Map<String, ByteArray>) {
         ZipOutputStream(file.outputStream().buffered()).use { out ->
@@ -90,6 +100,8 @@ msgstr ""
             "assets/po/messages.pot" to potText.toByteArray(),
             "assets/po/de.po" to "msgid \"\"\nmsgstr \"\"\n".toByteArray(),
             "assets/ui/languages.xml" to languageXmlText.toByteArray(),
+            // Labelled fixture licence: these fonts are synthetic test doubles, not real typefaces.
+            "assets/fonts/OFL.txt" to FIXTURE_FONT_LICENCE.toByteArray(),
             "assets/fonts/Xolonium-Regular.ttf" to TinyFont.build("Xolonium"),
             "assets/fonts/Xolonium-Bold.ttf" to TinyFont.build("Xolonium Bold"),
             "assets/fonts/Xolonium-Title.ttf" to TinyFont.build("Xolonium Title"),
@@ -107,7 +119,7 @@ msgstr ""
             val input = buildGameApk(dir)
             val output = File(dir, "out.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { fakeArabic(it) }
 
@@ -152,7 +164,7 @@ msgstr ""
             val input = buildGameApk(dir, languageXmlText = roleXml)
             val output = File(dir, "role-specific-out.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { font -> File(assets, font.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { font -> File(assets, font.assetPath).readBytes() }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { fakeArabic(it) }
             val patchedXml = String(readEntry(output, "assets/ui/languages.xml")!!, Charsets.UTF_8)
@@ -173,7 +185,7 @@ msgstr ""
             val apk = File(dir, "no-pot.apk")
             writeApk(apk, mapOf("classes.dex" to byteArrayOf(1)))
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             try {
                 GettextPoLocalizer.addArabicGettextSlot(apk, File(dir, "o.apk"), fonts) { fakeArabic(it) }
                 throw AssertionError("expected refusal")
@@ -200,7 +212,7 @@ msgstr ""
             val input = buildGameApk(dir, untranslatablePot)
             val output = File(dir, "out2.apk")
             val assets = File("src/main/assets")
-            val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { "" } // nothing translatable
             val arPo = String(readEntry(output, "assets/po/ar.po")!!, Charsets.UTF_8)
             assertTrue(arPo.contains("msgstr \"Zzq Blorf\"")) // falls back to source text
@@ -216,7 +228,7 @@ msgstr ""
         val input = buildGameApk(dir)
         val output = File(dir, "cancelled-out.apk")
         val assets = File("src/main/assets")
-        val fonts = GettextPoLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+        val fonts = GettextPoLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
 
         val error = assertThrows(CancellationException::class.java) {
             runBlocking {
@@ -282,7 +294,7 @@ msgstr[1] ""
             }
 
             val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { value ->
-                val marker = Regex("__ARABIFY_TOKEN_\\d+__").find(value)?.value
+                val marker = Regex("__ARABIFY_TOKEN_[A-Za-z0-9]+_\\d+__").find(value)?.value
                 when {
                     // Deliberately drops the placeholder: the repair tier must
                     // recover it by translating the bare segment instead of
@@ -296,7 +308,9 @@ msgstr[1] ""
             val arPo = String(readEntry(output, "assets/po/ar.po")!!, Charsets.UTF_8)
             assertTrue(arPo.contains("msgid \"Quit\"\nmsgstr \"${ArabicShaper.toVisual("خروج")}\""))
             assertTrue(arPo.contains("msgid \"Collect %s\"\nmsgstr \"${ArabicShaper.toVisual("اجمع %s")}\""))
-            assertTrue(arPo.contains("msgid_plural \"Hit %# vehicles\"\nmsgstr[0] \"${ArabicShaper.toVisual("اضرب %# مركبات")}\""))
+            // msgstr[0] is the zero slot, and zero governs the singular: «اضرب مركبة واحدة». The plural wording sits
+            // in the 3..10 and 11..99 slots.
+            assertTrue(arPo.contains("msgid_plural \"Hit %# vehicles\"\nmsgstr[0] \"${ArabicShaper.toVisual("اضرب مركبة واحدة")}\""))
             assertFalse(arPo.contains("__ARABIFY_TOKEN_"))
             assertTrue("existing Arabic fonts still require pre-shaped output", arPo.any { it.code in 0xFE70..0xFEFF })
             assertTrue("no font merge is needed for the Amiri fixture", report.fontsMerged.isEmpty())
@@ -346,4 +360,93 @@ msgstr ""
         }
     }
 
+
+    @Test
+    fun reportsStringsTheChosenFontCannotDraw() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false, coveredGlyphs = setOf(0x0644))
+
+        assertEquals(1, result.stringsWithMissingGlyphs)
+        assertTrue(result.missingGlyphs.isNotEmpty())
+        assertFalse(result.missingGlyphs.contains(0x0644))
+    }
+
+    @Test
+    fun aFontThatCoversTheStringReportsNothing() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+        val covered = ArabicFontAnalyzer.coveredCodePoints(
+            File("src/main/assets/fonts/Amiri-Regular.ttf").readBytes(),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false, coveredGlyphs = covered)
+
+        assertEquals(0, result.stringsWithMissingGlyphs)
+        assertTrue(result.missingGlyphs.isEmpty())
+    }
+
+    @Test
+    fun withoutAFontNothingIsClaimedAboutGlyphs() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "New Game", null) to ("لعبة جديدة" to null),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false)
+
+        assertEquals(0, result.stringsWithMissingGlyphs)
+        assertTrue(result.text.contains("msgstr \"لعبة جديدة\""))
+    }
+
+    @Test
+    fun countsPluralEntriesThatStillNeedMorphology() {
+        val entries = listOf(
+            GettextPoLocalizer.PotEntry(emptyList(), null, "Hit one vehicle", "Hit %# vehicles") to
+                ("اصطدم بمركبة" to "اصطدم بـ %# مركبات"),
+        )
+
+        val result = GettextPoLocalizer.buildArPo(entries, shaped = false)
+
+        assertEquals(1, result.pluralsNeedingMorphology)
+        assertTrue(result.text.contains("msgstr[0]"))
+        assertTrue(result.text.contains("msgstr[5]"))
+    }
+
+    @Test
+    fun flagsAPlainNumericLineAndLeavesAPluralEntrysFormsAlone() = runBlocking {
+        val dir = createTempDir()
+        val potWithCounts = """msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "You have {n} coins"
+msgstr ""
+
+msgid "You hit {n} cars"
+msgid_plural "You hit {n} cars"
+msgstr[0] ""
+msgstr[1] ""
+"""
+        val input = buildGameApk(dir, potWithCounts)
+        val output = File(dir, "counts-out.apk")
+        val assets = File("src/main/assets")
+        val fonts = GettextPoLocalizer.FontInjection(
+            licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() },
+        ) { f -> File(assets, f.assetPath).readBytes() }
+
+        val report = GettextPoLocalizer.addArabicGettextSlot(input, output, fonts) { "لديك عربات" }
+
+        println("PO-FLAGS ${report.flagReasons}")
+        File("build/licence-lines.txt").appendText("PO-FLAGS ${report.flagReasons}\n", Charsets.UTF_8)
+        // One plain msgid with a count: one Arabic form cannot cover the six categories.
+        assertEquals(1, report.flagReasons["plural_categories_uncovered"])
+        // Every string translated here addresses the player, and msgid_plural carries no gendered form: the plain
+        // entry is one string, the plural entry is two (its msgid and its msgid_plural), so three in total.
+        assertEquals(3, report.flagReasons["gender_unresolved"])
+        dir.deleteRecursively()
+        Unit
+    }
 }
