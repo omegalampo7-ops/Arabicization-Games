@@ -105,13 +105,14 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 # 1) main menu, then the preferences screen
 shot 01_main_menu
 tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
-# the Android back key did NOT close the dialog in build e588de19, so leave the
-# dialog the way a user does: the "إنهاء" button across the bottom
-tap 540 2192 "done button (50%,94%)" && shot 03_after_done
-tap 540 1446 "extras (50%,62%)" && shot 04_extras
-tap 540 880 "first extras button (50%,38%)" && shot 05_achievements_grid
-tap 540 491 "first achievement card (50%,21%)" && shot 06_achievement_dialog
+# 1) the Android back key inside preferences: 5f14c8cd claims to fix it
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "tap back-key in achievements"; sleep 5; shot 07_after_dialog_back
-tap 540 847 "play (50%,36%)" && shot 08_play_prompt
-tap 583 1240 "yes (54%,53%)" && shot 09_play_menu
+echo "tap back-key in preferences"; sleep 6; shot 03_after_back_key
+# reopen and leave the way a user does, so the rest of the walk can continue
+tap 540 1146 "preferences again (50%,49%)" && shot 04_preferences_again
+tap 540 2192 "done button (50%,94%)" && shot 05_after_done
+tap 540 1446 "extras (50%,62%)" && shot 06_extras
+tap 540 880 "first extras button (50%,38%)" && shot 07_achievements_grid
+tap 540 491 "first achievement card (50%,21%)" && shot 08_achievement_dialog
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "tap back-key in achievements"; sleep 5; shot 09_after_dialog_back
