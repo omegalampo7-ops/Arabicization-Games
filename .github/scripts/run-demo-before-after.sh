@@ -203,6 +203,18 @@ fi
 # never fails this workflow.
 bash .github/scripts/run-khatma-screens.sh || true
 
+# Feudal Tactics smoke run: an external Arabic build, installed and captured the
+# same way. A crash is a result, so the script exits 0 either way.
+FEUDAL_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/feudal.apk"
+if curl --fail --location --retry 3 --retry-all-errors -o build/test-game/feudal.apk "$FEUDAL_URL"; then
+  echo "::notice::FEUDAL apk downloaded"
+  APK="$PWD/build/test-game/feudal.apk" OUT="$PWD/build/demo/feudal" bash .github/scripts/run-feudal-smoke.sh || true
+  adb shell pidof de.sesu8642.feudaltactics > build/demo/feudal-pid.txt 2>/dev/null || true
+  if [[ -s build/demo/feudal-pid.txt ]]; then echo "::notice::FEUDAL PROCESS ALIVE: $(cat build/demo/feudal-pid.txt)"; else echo "::notice::FEUDAL PROCESS NOT RUNNING"; fi
+else
+  echo "::notice::FEUDAL apk not published; skipping"
+fi
+
 missing=0
 for pair in "$DEMO_DIR/mindustry-before-main-menu.png" "$DEMO_DIR/mindustry-before-settings.png" "$DEMO_DIR/mindustry-after-main-menu.png" "$DEMO_DIR/mindustry-after-settings.png"; do
   [[ -s "$pair" ]] || { note_failure "before/after set incomplete: missing $pair"; missing=1; }
