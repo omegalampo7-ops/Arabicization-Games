@@ -81,7 +81,6 @@ internal data class ApkScanResult(
 )
 internal object ApkInspector {
  private const val MAX_APK_BYTES=1_500L*1024L*1024L
- private const val MIN_FREE_SPACE_RESERVE_BYTES=32L*1024L*1024L
  private const val MAX_SINGLE_TEXT_BYTES=512L*1024L
  private const val MAX_TOTAL_TEXT_BYTES=3L*1024L*1024L
  private const val MAX_FONT_BYTES=20L*1024L*1024L
@@ -110,10 +109,10 @@ internal object ApkInspector {
    "حجم ملف APK يتجاوز حد الفحص الآمن (1.5 GiB)."
   }
   require(BoundedArchiveInput.hasSufficientSpace(
-   context.cacheDir.usableSpace,
+   StoragePreflight.availableBytes(context, context.cacheDir),
    declaredSize,
    MAX_APK_BYTES,
-   MIN_FREE_SPACE_RESERVE_BYTES
+   StoragePreflight.MIN_RESERVE_BYTES
   )) {
    "المساحة المتاحة في التخزين المؤقت غير كافية لفحص APK بأمان. وفّر مساحة إضافية ثم أعد المحاولة."
   }

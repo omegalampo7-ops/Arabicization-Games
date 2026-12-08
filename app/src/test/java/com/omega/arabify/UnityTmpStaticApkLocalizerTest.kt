@@ -12,7 +12,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -131,6 +133,37 @@ class UnityTmpStaticApkLocalizerTest {
                 assertArrayEquals(byteArrayOf(1, 2, 3),
                     zip.getInputStream(zip.getEntry("classes.dex")).use { it.readBytes() })
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rebuildRefusesBeforeCreatingOutputWhenTheProbeReportsNoRoom() {
+        val dir = createTempDir("tmpstaticnospace")
+        try {
+            val input = File(dir, "input.apk")
+            val output = File(dir, "output.apk")
+            val replacement = File(dir, "bundle-ar")
+            writeZip(input, listOf("assets/bin/Data/data.unity3d" to "old-bundle".toByteArray()))
+            replacement.writeBytes("new-arabic-bundle".toByteArray())
+
+            val asked = mutableListOf<File>()
+            try {
+                ZipFile(input).use { zip ->
+                    UnityTmpStaticApkLocalizer.rebuildApk(
+                        zip, input, output,
+                        mapOf("assets/bin/Data/data.unity3d" to replacement),
+                        limits(),
+                        spaceProbe = { where -> asked += where; 1L },
+                    )
+                }
+                fail("Expected a refusal when the platform reports no free space")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("المساحة"))
+            }
+            assertTrue("the supplied probe must be the one asked", asked.isNotEmpty())
+            assertFalse("a refused rebuild must not create its output", output.exists())
         } finally {
             dir.deleteRecursively()
         }

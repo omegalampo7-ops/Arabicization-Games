@@ -39,6 +39,12 @@ class ArabicShaperTest {
         assertTrue(v.contains("{0}") && v.contains("%s"))
     }
 
+    @Test fun generatedPlaceholderProtectorMarkersRemainAtomic() {
+        val marker = "__ARABIFY_TOKEN_0123456789abcdef_0__"
+        val v = ArabicShaper.toVisual("مرحبا " + marker + " بالعالم")
+        assertTrue("generated marker must survive visual reordering byte-for-byte", v.contains(marker))
+    }
+
     @Test fun newlinesPreserved() {
         assertEquals(2, ArabicShaper.toVisual("با\nبا").split("\n").size)
     }
