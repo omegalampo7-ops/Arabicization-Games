@@ -51,11 +51,26 @@ for attempt in $(seq 1 24); do
 done
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] || { echo "::error::emulator never became adb-ready"; exit 1; }
 
-# The bundle only loads when the device locale is Arabic.
+# The bundle only loads when the device locale is Arabic. Run 48043336018
+# stayed English the whole way because the locale never took, and the frames
+# looked like translation failures. Set it, reboot, then PROVE it: am
+# get-config prints the live locale, and a device that is not ar-EG is refused
+# instead of captured.
+locale_ok() { adb shell am get-config 2>/dev/null | tr -d '\r' | grep -q 'ar-rEG'; }
+adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
 adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
 adb reboot >/dev/null 2>&1 || true
 timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the locale reboot"; exit 1; }
 sleep 40
+if ! locale_ok; then
+  adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
+  adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+  adb reboot >/dev/null 2>&1 || true
+  timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the second locale reboot"; exit 1; }
+  sleep 40
+fi
+echo "::notice::PARAGRAPH device config $(adb shell am get-config 2>/dev/null | tr -d '\r' | head -c 140)"
+locale_ok || { echo "::error::device locale is not ar-EG (am get-config carries no ar-rEG); refusing to capture an English-locale run"; exit 1; }
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
