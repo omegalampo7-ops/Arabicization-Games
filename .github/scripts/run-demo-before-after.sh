@@ -79,6 +79,31 @@ if ! capture_frames "$DEMO_DIR/mindustry-before-main-menu.png" 10; then
 fi
 retain_shot "$DEMO_DIR/mindustry-before-main-menu.png" "before-main-menu"
 
+# A real paragraph, not a label: the database entry detail. Mindustry draws on a
+# libGDX surface, so the tile is located by OCR on the frame just captured
+# rather than by a coordinate measured for another label set - the Arabic menu
+# puts the same tile somewhere else.
+if read -r dbx dby < <(bash .github/scripts/find-menu-tile.sh "$DEMO_DIR/mindustry-before-main-menu.png" '^(database|databases)$' eng); then
+  echo "::notice::DATABASE tile at ${dbx} ${dby}"
+  adb shell input tap "$dbx" "$dby" >/dev/null 2>&1 || true
+  sleep 8
+  capture_frames "$DEMO_DIR/before-database.png" 1 || true
+  retain_shot "$DEMO_DIR/before-database.png" "before-database"
+  for slot in "190 420" "190 620" "190 820"; do
+    set -- $slot
+    adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+    sleep 4
+    capture_frames "$DEMO_DIR/before-database-item-$1-$2.png" 1 || true
+    retain_shot "$DEMO_DIR/before-database-item-$1-$2.png" "before-database-item"
+  done
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+else
+  echo "::notice::DATABASE tile not found by OCR on the before main menu frame"
+fi
+
 # Mods tile: measured on the same pixel_5 menu grid as the settings tile (left
 # column, fourth tile row). This menu's left-hand labels OCR badly, so the tap
 # comes from the measured grid, and the capture is then verified rather than
@@ -141,6 +166,31 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   launch_game
   capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { launch_game; capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { note_failure "the hand-translated build did not stay in the foreground"; exit 1; }; }
   retain_shot "$DEMO_DIR/mindustry-after-main-menu.png" "hand-main-menu"
+
+  # A real paragraph, not a label: the database entry detail. Mindustry draws on a
+  # libGDX surface, so the tile is located by OCR on the frame just captured
+  # rather than by a coordinate measured for another label set - the Arabic menu
+  # puts the same tile somewhere else.
+  if read -r dbx dby < <(bash .github/scripts/find-menu-tile.sh "$DEMO_DIR/mindustry-after-main-menu.png" 'قاعدة|البيانات|بيانات' ara+eng); then
+    echo "::notice::DATABASE tile at ${dbx} ${dby}"
+    adb shell input tap "$dbx" "$dby" >/dev/null 2>&1 || true
+    sleep 8
+    capture_frames "$DEMO_DIR/hand-database.png" 1 || true
+    retain_shot "$DEMO_DIR/hand-database.png" "hand-database"
+    for slot in "190 420" "190 620" "190 820"; do
+      set -- $slot
+      adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+      sleep 4
+      capture_frames "$DEMO_DIR/hand-database-item-$1-$2.png" 1 || true
+      retain_shot "$DEMO_DIR/hand-database-item-$1-$2.png" "hand-database-item"
+    done
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 3
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 3
+  else
+    echo "::notice::DATABASE tile not found by OCR on the hand main menu frame"
+  fi
   adb shell input tap 670 1364 >/dev/null 2>&1 || true
   sleep 6
   capture_frames "$DEMO_DIR/mindustry-after-settings.png" 1 || true
