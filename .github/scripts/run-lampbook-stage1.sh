@@ -5,7 +5,7 @@
 set -uo pipefail
 PKG=${PKG:-com.omegasong.lampbook}
 OUT=${OUT:-build/demo}
-APK=${APK:-hand/lampbook-stage1.apk}
+APK=${APK:-hand/lampbook-release.apk}
 mkdir -p "$OUT"
 
 adb wait-for-device
@@ -36,6 +36,12 @@ sleep 10
 adb exec-out screencap -p > "$OUT/lamp-02.png" 2>/dev/null; echo "captured lamp-02"
 sleep 15
 adb exec-out screencap -p > "$OUT/lamp-03.png" 2>/dev/null; echo "captured lamp-03"
+adb shell input swipe 800 1400 250 1400 500 >/dev/null 2>&1 || true
+echo "drag across the scene"; sleep 3
+adb exec-out screencap -p > "$OUT/lamp-04-after-drag.png" 2>/dev/null; echo "captured lamp-04"
+sleep 5
+adb exec-out screencap -p > "$OUT/lamp-05-later.png" 2>/dev/null; echo "captured lamp-05"
+echo "== gfxinfo"; adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'Total frames|Janky|50th|90th|99th|HISTOGRAM' | head -8
 echo "== crash buffer"; adb shell logcat -b crash -d 2>&1 | tr -d '\r' | tail -30
 echo "== webgl / console / egl"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -iE 'webgl|chromium|console|three|EGL|GLSurface|fallback|nasa' | tail -40
 echo "== app lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i lampbook | tail -20
