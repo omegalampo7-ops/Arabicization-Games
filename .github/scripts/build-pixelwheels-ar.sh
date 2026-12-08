@@ -12,7 +12,7 @@
 set -uo pipefail
 
 PW_REPO="${PW_REPO:-https://github.com/agateau/pixelwheels.git}"
-PW_REF="${PW_REF:-0ed0376}"   # upstream master, 2026-12-08
+PW_REF="${PW_REF:-master}"   # a branch or tag: GitHub refuses a depth-1 fetch by SHA
 OUT="${OUT:-build/test-game/pixelwheels-ar}"
 APK_OUT="$OUT/android-itchio-debug.apk"
 
@@ -20,15 +20,9 @@ mkdir -p "$OUT"
 rm -rf "$OUT/src"
 
 echo "::notice::PIXELWHEELS-SOURCE clone $PW_REPO @ $PW_REF"
-if ! git clone --quiet --depth 1 "$PW_REPO" "$OUT/src"; then
-  echo "::error::could not clone Pixel Wheels"
+if ! git clone --quiet --depth 1 --branch "$PW_REF" "$PW_REPO" "$OUT/src"; then
+  echo "::error::could not clone Pixel Wheels at $PW_REF"
   exit 1
-fi
-if [[ "$PW_REF" != "master" ]]; then
-  if ! git -C "$OUT/src" fetch --quiet --depth 1 origin "$PW_REF" || ! git -C "$OUT/src" checkout --quiet FETCH_HEAD; then
-    echo "::error::could not check out $PW_REF"
-    exit 1
-  fi
 fi
 echo "::notice::PIXELWHEELS-SOURCE at $(git -C "$OUT/src" rev-parse --short HEAD)"
 
