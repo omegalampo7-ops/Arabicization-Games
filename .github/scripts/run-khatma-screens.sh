@@ -68,6 +68,20 @@ if [[ "$fg" == *"$PKG"* ]]; then
   adb exec-out screencap -p > "$OUT/khatma-3-days100.png" 2>/dev/null || true
   [[ -s "$OUT/khatma-3-days100.png" ]] && echo "::notice::SCREENSHOT khatma-days100 captured"
 
+  # State 4: a per-day figure in the 3..10 range, where Arabic takes the few
+  # plural («4 صفحات»), to prove the form is selected and not just the noun.
+  adb shell input tap 540 855 >/dev/null 2>&1 || true
+  sleep 2
+  for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DEL >/dev/null 2>&1 || true; done
+  adb shell input text 200 >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 2
+  adb exec-out screencap -p > "$OUT/khatma-4-days200.png" 2>/dev/null || true
+  [[ -s "$OUT/khatma-4-days200.png" ]] && echo "::notice::SCREENSHOT khatma-days200 captured"
+  adb shell uiautomator dump /sdcard/khatma-ui3.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/khatma-ui3.xml "$OUT/khatma-ui3.xml" >/dev/null 2>&1 || true
+
   adb shell uiautomator dump /sdcard/khatma-ui2.xml >/dev/null 2>&1 || true
   adb pull /sdcard/khatma-ui2.xml "$OUT/khatma-ui2.xml" >/dev/null 2>&1 || true
 fi
