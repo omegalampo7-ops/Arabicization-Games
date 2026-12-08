@@ -22,7 +22,12 @@ for _ in $(seq 1 20); do
   case "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" in package:*) break;; esac
   sleep 2
 done
-echo "::notice::LAMP package $(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')"
+PKGPATH="$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')"
+echo "::notice::LAMP package $PKGPATH"
+case "$PKGPATH" in
+  package:*) ;;
+  *) echo "::error::LAMP install failed - the APK never registered, no screenshots taken"; exit 1;;
+esac
 
 act=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
 echo "::notice::LAMP launcher activity: $act"
