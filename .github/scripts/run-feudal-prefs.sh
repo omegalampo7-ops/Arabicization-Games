@@ -111,13 +111,14 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-# the two cases the previous run never reached: BACK on preferences, and the
-# dialog's own OK button (the earlier tap missed it because the dialog had
-# already been closed by BACK)
+# build 85bf8a02 swallows keyUp and adds a 250 ms guard, so one press is one event
 tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "TEST2 BACK on preferences"; sleep 6; shot 03_prefs_back
+echo "TEST1 BACK on preferences"; sleep 6; shot 03_prefs_back
 tap 540 1446 "extras (50%,62%)" && shot 04_extras
 tap 540 915 "achievements (50%,39%)" && shot 05_grid
 tap 540 491 "first achievement card (50%,21%)" && shot 06_dialog
-tap 540 1395 "OK button (50%,60%)" && shot 07_dialog_ok
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "TEST2 BACK on the achievement dialog"; sleep 6; shot 07_dialog_back
+tap 540 491 "first achievement card again (50%,21%)" && shot 08_dialog2
+tap 540 1395 "OK button (50%,60%)" && shot 09_dialog_ok
