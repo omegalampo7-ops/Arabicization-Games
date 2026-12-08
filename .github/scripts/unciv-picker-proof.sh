@@ -86,12 +86,15 @@ ROW_X=830
 ROW_Y=232
 PICK_X=1187
 PICK_Y=671
-echo "::notice::UNCIV-PICKER tapping the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
-adb shell input tap "$ROW_X" "$ROW_Y" || fail "tap on the second language row failed"
-sleep 4
+echo "::notice::UNCIV-PICKER pressing the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
+# libGDX ignores a plain `input tap` here: the 2026-12-08 run tapped the row and the frame did not change by a
+# single pixel. A short press (swipe to the same point) is what the Mindustry menu needed too.
+adb shell input swipe "$ROW_X" "$ROW_Y" "$ROW_X" "$ROW_Y" 120 || fail "press on the second language row failed"
+sleep 5
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-selected-row.png" || true
-adb shell input tap "$PICK_X" "$PICK_Y" || fail "tap on the Pick language button failed"
-sleep 14
+cmp -s "$OUT_DIR/unciv-picker-01-first-run.png" "$OUT_DIR/unciv-picker-02-selected-row.png" && fail "the row press changed nothing on screen (see unciv-picker-02-selected-row.png)"
+adb shell input swipe "$PICK_X" "$PICK_Y" "$PICK_X" "$PICK_Y" 120 || fail "press on the Pick language button failed"
+sleep 15
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-after-selecting.png" || true
 adb shell uiautomator dump --compressed /sdcard/ui-picker2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui-picker2.xml "$OUT_DIR/ui-picker-02.xml" >/dev/null 2>&1 || true
@@ -100,5 +103,8 @@ adb exec-out screencap -p > "$OUT_DIR/unciv-picker-03-menu.png" || true
 adb shell uiautomator dump --compressed /sdcard/ui-picker3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui-picker3.xml "$OUT_DIR/ui-picker-03.xml" >/dev/null 2>&1 || true
 
-echo "::notice::UNCIV-PICKER Arabic row was in the picker and was selected; frames retained in the artifact"
+# A frame that is identical to the picker means the selection never happened: that is a failed proof, not a pass.
+cmp -s "$OUT_DIR/unciv-picker-01-first-run.png" "$OUT_DIR/unciv-picker-03-menu.png" && fail "the screen never left the picker after selecting Arabic (see unciv-picker-03-menu.png)"
+
+echo "::notice::UNCIV-PICKER Arabic row was in the picker and the game left it after selection; frames retained in the artifact"
 exit 0
