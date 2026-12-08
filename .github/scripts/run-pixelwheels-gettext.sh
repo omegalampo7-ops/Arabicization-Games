@@ -378,6 +378,33 @@ PYNG
     echo "::notice::ARABIC-ACTIVATION Arabized Pixel Wheels booted under an ar-MA system locale (Latin digits; ar-EG crashes this game, see handoff) (the game maps Locale.getDefault to the registered ar language via Languages.findBestLanguageId); process alive, valid frames (${shots_ok:-none}) retained in the private workflow artifact per the privacy rule. SCOPE: build/sign/dispatch/merge + locale-driven in-game activation covered; public evidence is these annotations"
   fi
 fi
+# Source-build leg. Injecting an ar.po into the upstream APK cannot render
+# Arabic: the game's po parser whitelists plural expressions, the six-form
+# Arabic rule is not one of them, and the load fails ("Unknown plural
+# expression") so the menu stays English (proved by run 48180982841). Build the
+# game from source with the rule registered and look at it on the emulator.
+source_status=0
+if bash .github/scripts/build-pixelwheels-ar.sh; then
+  SRC_APK=build/test-game/pixelwheels-ar/android-itchio-debug.apk
+  adb_with_reconnect uninstall com.agateau.tinywheels.android >/dev/null 2>&1 || true
+  adb_with_reconnect install -r "$SRC_APK" >/dev/null 2>&1 || { source_status=1; note_failure "install of the source-built Pixel Wheels failed"; }
+  if [[ "$source_status" -eq 0 ]]; then
+    adb shell monkey -p com.agateau.tinywheels.android 1 >/dev/null 2>&1 || true
+    for attempt in $(seq 1 12); do
+      sleep 5
+      if adb shell pidof com.agateau.tinywheels.android >/dev/null 2>&1; then break; fi
+    done
+    sleep 15
+    adb exec-out screencap -p > build/test-game/localized/pixelwheels-ar-source.png || source_status=1
+    adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
+    src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
+    echo "::notice::PIXELWHEELS-AR-SOURCE-LANG ${src_lang:-<no translation lines in logcat>}"
+  fi
+else
+  source_status=1
+fi
+if [[ "$source_status" -ne 0 ]]; then test_status=1; fi
+
 # The game stores its chosen language in its own preferences; on a fresh
 # install the value is derived from the system locale. Read the stored value so
 # a screenshot is interpreted from evidence instead of guessed at. Best-effort:

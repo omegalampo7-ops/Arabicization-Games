@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Build Pixel Wheels from source with Arabic enabled.
+#
+# Injecting an ar.po into the upstream APK cannot work: the game's po parser
+# keeps a whitelist of plural expressions, Arabic's six-form rule is not in it,
+# and the load fails ("Unknown plural expression") so the game stays English.
+# Run 48180982841 proved that from the game's own logcat. So the game is built
+# here, with the rule registered and a font set that can draw Arabic.
+#
+# The checkout is pinned; the patch lives in .github/scripts/pixelwheels-ar-patch.py
+# and the catalogue in fixtures/pixelwheels/ar.po when it exists.
+set -uo pipefail
+
+PW_REPO="${PW_REPO:-https://github.com/agateau/pixelwheels.git}"
+PW_REF="${PW_REF:-0ed0376}"   # upstream master, 2026-12-08
+OUT="${OUT:-build/test-game/pixelwheels-ar}"
+APK_OUT="$OUT/android-itchio-debug.apk"
+
+mkdir -p "$OUT"
+rm -rf "$OUT/src"
+
+echo "::notice::PIXELWHEELS-SOURCE clone $PW_REPO @ $PW_REF"
+if ! git clone --quiet --depth 1 "$PW_REPO" "$OUT/src"; then
+  echo "::error::could not clone Pixel Wheels"
+  exit 1
+fi
+if [[ "$PW_REF" != "master" ]]; then
+  if ! git -C "$OUT/src" fetch --quiet --depth 1 origin "$PW_REF" || ! git -C "$OUT/src" checkout --quiet FETCH_HEAD; then
+    echo "::error::could not check out $PW_REF"
+    exit 1
+  fi
+fi
+echo "::notice::PIXELWHEELS-SOURCE at $(git -C "$OUT/src" rev-parse --short HEAD)"
+
+if ! python3 .github/scripts/pixelwheels-ar-patch.py "$OUT/src"; then
+  echo "::error::the Arabic patch did not apply"
+  exit 1
+fi
+
+# The runner already provides JDK 17 and the Android SDK; Gradle comes from the
+# wrapper in the checkout.
+( cd "$OUT/src" && ./gradlew :android:assembleDebug --console=plain ) || {
+  echo "::error::the Pixel Wheels source build failed"
+  exit 1
+}
+
+BUILT="$OUT/src/android/build/outputs/apk/itchio/debug/android-itchio-debug.apk"
+[[ -s "$BUILT" ]] || BUILT="$(find "$OUT/src/android/build/outputs/apk" -name '*.apk' -print -quit)"
+if [[ ! -s "$BUILT" ]]; then
+  echo "::error::no APK came out of the build"
+  exit 1
+fi
+cp "$BUILT" "$APK_OUT"
+
+# Verify the three things the patch is supposed to do, inside the built APK.
+WORK="$(mktemp -d)"
+unzip -q -o "$APK_OUT" "assets/po/ar.po" "assets/ui/languages.xml" "assets/fonts/*" -d "$WORK" || {
+  echo "::error::the built APK is missing the Arabic assets"
+  exit 1
+}
+grep -q 'id="ar"' "$WORK/assets/ui/languages.xml" || { echo "::error::languages.xml has no Arabic entry"; exit 1; }
+grep -q 'nplurals=6' "$WORK/assets/po/ar.po" || { echo "::error::ar.po does not carry the six Arabic plural forms"; exit 1; }
+grep -q 'n==0?0:n==1?1:n==2?2' "$WORK/assets/po/ar.po" || { echo "::error::ar.po does not use the registered Arabic plural rule"; exit 1; }
+ls "$WORK/assets/fonts/" | grep -qi 'amiri' || { echo "::error::the Arabic font is not in the APK"; exit 1; }
+
+echo "::notice::PIXELWHEELS-AR-APK $(stat -c%s "$APK_OUT") bytes sha256 $(sha256sum "$APK_OUT" | cut -c1-16) entries=$(grep -c '^msgid ' "$WORK/assets/po/ar.po")"
