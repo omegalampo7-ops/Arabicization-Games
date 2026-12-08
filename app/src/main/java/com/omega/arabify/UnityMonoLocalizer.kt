@@ -282,6 +282,25 @@ private suspend fun localizeIl2cppScenesOnly(
     signedApk: File,
     translator: OfflineArabicTranslator,
 ): AssetLocalizationReport {
+    // Stage 0: string literals inside global-metadata.dat (metadata v39).
+    // Tolerant: any refusal leaves the original APK for the later stages.
+    val literalStageApk = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-literals.apk"
+    )
+    val literalWorkDir = File(
+        unsignedApk.parentFile,
+        unsignedApk.nameWithoutExtension + "-literalwork"
+    )
+    val literalReport = try {
+        Il2CppMetadataLiteralApkLocalizer.tryLocalizeInApk(
+            inputApk, literalStageApk, literalWorkDir,
+            translator::translateEnglishToArabic,
+        )
+    } finally {
+        literalWorkDir.deleteRecursively()
+    }
+    val literalInput = if (literalReport != null) literalStageApk else inputApk
     val sceneStageApk = File(
         unsignedApk.parentFile,
         unsignedApk.nameWithoutExtension + "-scenes.apk"
@@ -292,7 +311,7 @@ private suspend fun localizeIl2cppScenesOnly(
     )
     val sceneReport = try {
         UnitySceneTextApkLocalizer.tryLocalizeScenesInApk(
-            inputApk, sceneStageApk, sceneWorkDir,
+            literalInput, sceneStageApk, sceneWorkDir,
             translator::translateEnglishToArabic
         )
     } finally {
@@ -300,7 +319,7 @@ private suspend fun localizeIl2cppScenesOnly(
     }
     // Same font machinery as the Mono lane: without it, translated scene
     // text renders as empty boxes in games whose fonts lack Arabic glyphs.
-    val fontInput = if (sceneReport != null) sceneStageApk else inputApk
+    val fontInput = if (sceneReport != null) sceneStageApk else literalInput
     val fontStageApk = File(
         unsignedApk.parentFile,
         unsignedApk.nameWithoutExtension + "-fonts.apk"
@@ -321,7 +340,9 @@ private suspend fun localizeIl2cppScenesOnly(
     } finally {
         fontWorkDir.deleteRecursively()
     }
-    if (sceneReport == null && fontReport == null) error(il2cppRefusalMessage(inputApk, context.cacheDir))
+    if (sceneReport == null && fontReport == null && literalReport == null) {
+        error(il2cppRefusalMessage(inputApk, context.cacheDir))
+    }
     // Static TMP SDF atlases: tolerant stage, any refusal keeps the output
     // above. Patched-file evidence only; on-device rendering is unverified.
     val tmpStaticInput = if (fontReport != null) fontStageApk else fontInput
@@ -348,11 +369,13 @@ private suspend fun localizeIl2cppScenesOnly(
     val finalInput = when {
         tmpStaticReport != null -> tmpStaticStageApk
         fontReport != null -> fontStageApk
-        else -> fontInput
+        sceneReport != null -> sceneStageApk
+        else -> literalInput
     }
     try {
         ApkSigningService.signAndVerify(context, finalInput, signedApk)
     } finally {
+        if (literalReport != null) literalStageApk.delete()
         if (sceneReport != null) sceneStageApk.delete()
         if (fontReport != null) fontStageApk.delete()
         if (tmpStaticReport != null) tmpStaticStageApk.delete()
@@ -373,11 +396,12 @@ private suspend fun localizeIl2cppScenesOnly(
             fontReport?.licenceUnknown?.let { "unity_embedded_font_licence_unknown: $it" },
         ),
         tmpStaticAssetsPatched = tmpStaticReport?.assetsPatched,
+        il2cppMetadataLiteralsReplaced = literalReport?.literalsReplaced ?: 0,
     )
 }
 
 internal fun il2cppRefusalMessage(inputApk: File, privateCacheDir: File): String {
-    val base = "هذه اللعبة تستخدم Unity IL2CPP. ندعم منها حاليًا ترجمة نصوص الواجهة داخل المشاهد وتغطية الحروف العربية في الخطوط المدمجة، ولم نجد في هذه اللعبة ما يمكن تحسينه بأمان. لم نعدّل أي ملف."
+    val base = "هذه اللعبة تستخدم Unity IL2CPP. ندعم منها حاليًا ترجمة نصوص الواجهة داخل المشاهد، وترجمة نصوص global-metadata.dat (إصدار 39) عندما تتحقق بنية الملف، وتغطية الحروف العربية في الخطوط المدمجة، ولم نجد في هذه اللعبة ما يمكن تحسينه بأمان. لم نعدّل أي ملف."
     val inventory = try {
         ZipFile(inputApk).use { zip ->
             val entry = zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")
@@ -423,7 +447,7 @@ internal fun il2cppRefusalMessage(inputApk: File, privateCacheDir: File): String
  */
 internal object UnityMonoLocalizer {
     const val supportedScope =
-        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (UnityEngine.UI.Text ومكوّنات TextMeshProUGUI/TextMeshPro؛ نصوص TextMeshPro التي تحمل وسوم Rich Text تُتخطّى بأمان)، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources والخطوط المصدر لأصول خطوط TextMeshPro الديناميكية) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). أطالس TextMeshPro الثابتة غير مدعومة بعد. لا يغيّر Assembly-CSharp.dll. ولألعاب Unity IL2CPP يدعم نصوص واجهة MonoBehaviour داخل المشاهد وتغطية الحروف العربية في الخطوط المدمجة (المفكوكة أو المضغوطة داخل data.unity3d) فقط: لا يعدّل global-metadata.dat ولا الملفات التنفيذية."
+        "يدعم حاليًا ملفات JSON/CSV/TXT/Properties/Strings النصية الواضحة داخل APK لألعاب Unity Mono، نصوص TextAsset داخل حزم UnityFS، نصوص واجهة MonoBehaviour داخل ملفات المشاهد levelN (UnityEngine.UI.Text ومكوّنات TextMeshProUGUI/TextMeshPro؛ نصوص TextMeshPro التي تحمل وسوم Rich Text تُتخطّى بأمان)، وتغطية الحروف العربية داخل كائنات Font المدمجة (بما فيها خط Unity الافتراضي في unity default resources والخطوط المصدر لأصول خطوط TextMeshPro الديناميكية) بدمج حروف من خط عربي مرفق بالتطبيق (مع التحقق الكامل من سلامة باقي الكائنات). أطالس TextMeshPro الثابتة غير مدعومة بعد. لا يغيّر Assembly-CSharp.dll. ولألعاب Unity IL2CPP يدعم نصوص واجهة MonoBehaviour داخل المشاهد وتغطية الحروف العربية في الخطوط المدمجة (المفكوكة أو المضغوطة داخل data.unity3d) فقط: ويترجم نصوص global-metadata.dat (إصدار 39) عندما تتحقق بنية جدول أقسامه، ولا يعدّل الملفات التنفيذية."
 
     suspend fun localize(
         context: Context,

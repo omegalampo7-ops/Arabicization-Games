@@ -36,7 +36,9 @@ internal data class AssetLocalizationReport(
  val skipReasons: Map<String, Int> = emptyMap(),
  val repairReasons: Map<String, Int> = emptyMap(),
  /** Package-level verdicts that are neither a skip nor a repair, such as a licensing unknown. */
- val packageFlags: List<String> = emptyList()
+ val packageFlags: List<String> = emptyList(),
+ /** IL2CPP string literals replaced inside global-metadata.dat on this run. */
+ val il2cppMetadataLiteralsReplaced: Int = 0
 )
 
 internal object AssetTextTransformer {
