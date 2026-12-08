@@ -23,6 +23,27 @@ shot() {
 
 tap() { adb shell input tap "$1" "$2" >/dev/null 2>&1 || true; echo "::notice::PARAGRAPH tap $1 $2 ($3)"; }
 
+sum_of() { md5sum "$1" 2>/dev/null | cut -d" " -f1; }
+
+# Tap, then prove the screen moved. A tap that leaves the frame byte-identical
+# is a miss, and the last run showed four misses in a row without one line of
+# output saying so; here a miss is retried once at a small offset and reported.
+tap_expect() {
+  local x="$1" y="$2" label="$3" shotname="$4" before after
+  before="$(sum_of "$OUT/last-frame.png")"
+  adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+  sleep 8
+  shot "$shotname"
+  cp "$OUT/$shotname" "$OUT/last-frame.png" 2>/dev/null || true
+  after="$(sum_of "$OUT/$shotname")"
+  if [[ "$after" == "$before" ]]; then
+    echo "::warning::PARAGRAPH tap $label at $x,$y did not change the screen; retrying once at +40,+40"
+    adb shell input tap "$((x+40))" "$((y+40))" >/dev/null 2>&1 || true
+    sleep 8
+    shot "${shotname%.png}-retry.png"
+  fi
+}
+
 for attempt in $(seq 1 24); do
   [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] && break
   adb reconnect >/dev/null 2>&1 || true
@@ -36,6 +57,9 @@ adb reboot >/dev/null 2>&1 || true
 timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the locale reboot"; exit 1; }
 sleep 40
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
 
 curl --fail --location --retry 3 --retry-all-errors -o build/test-game/mind-ar-hand.apk "$HAND_APK_URL" || {
   echo "::error::the hand-translated APK is not published"; exit 1; }
@@ -52,27 +76,14 @@ shot paragraph-02-after-campaign.png
 sleep 8
 shot paragraph-03-after-campaign-late.png
 
+cp "$OUT/paragraph-03-after-campaign-late.png" "$OUT/last-frame.png" 2>/dev/null || true
 # The planet screen is Arabic and already carries a two-line hint. Walk on from
-# what it shows: the Serpulo card, then the confirm button at the bottom.
-tap 312 1083 "planet Serpulo"
-sleep 8
-shot paragraph-04-after-planet.png
-tap 539 2243 "confirm"
-sleep 10
-shot paragraph-05-after-confirm.png
-sleep 6
-shot paragraph-06-sector-map-late.png
-# A sector in the middle of the map, then the confirm button again.
-tap 540 1150 "sector"
-sleep 8
-shot paragraph-07-after-sector.png
-tap 539 2243 "confirm/launch"
-sleep 14
-shot paragraph-08-ingame.png
-# The pause menu carries the database entry.
-tap 70 90 "pause"
-sleep 5
-shot paragraph-09-pause-menu.png
+# what it shows, and prove each tap moved the screen.
+tap_expect 324 1128 "planet Serpulo" "paragraph-04-after-planet.png"
+tap_expect 539 2243 "confirm" "paragraph-05-after-confirm.png"
+tap_expect 540 1150 "sector" "paragraph-07-after-sector.png"
+tap_expect 539 2243 "confirm/launch" "paragraph-08-ingame.png"
+tap_expect 70 90 "pause" "paragraph-09-pause-menu.png"
 
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | tail -n 1 | tr -d '\r' | sed 's/^/::notice::PARAGRAPH foreground /'
 adb logcat -d -v brief 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -120 > "$OUT/paragraph-logcat.txt" || true
