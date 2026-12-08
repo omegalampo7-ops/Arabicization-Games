@@ -493,4 +493,12 @@ if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
   test_status="$launch_status"
 fi
 
+
+phase "picker-registration-proof"
+if [[ "$test_status" -eq 0 ]]; then
+  bash .github/scripts/unciv-picker-proof.sh "$OUTPUT_DIR/picker" build/test-game/unciv.apk "$OUTPUT_DIR/unciv-arabic.apk" || test_status=1
+else
+  echo "::notice::UNCIV-PICKER skipped because the slot test did not pass"
+fi
+
 exit "$test_status"
