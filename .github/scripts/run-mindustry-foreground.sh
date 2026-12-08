@@ -24,6 +24,15 @@ has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
 
 tap_shot() { # tap_shot X Y LABEL SHOT
   local x="$1" y="$2" label="$3" name="$4" before after
+  if ! fg_is_pkg; then
+    echo "::warning::SHOTS lost the foreground before tapping $label ($(fg)); relaunching once"
+    adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" >/dev/null 2>&1 || true
+    sleep 25
+    if ! fg_is_pkg; then
+      echo "::error::SHOTS still not foreground before $label: $(fg) — stopping instead of tapping the launcher"
+      exit 0
+    fi
+  fi
   before="$(md5sum "$OUT/.last.png" 2>/dev/null | cut -d' ' -f1)"
   adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
   sleep 6
@@ -40,6 +49,25 @@ fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1
 focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus|mFocusedApp' || echo "focus=<none>"; }
 pkg_ready() { has "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" 'package:'; }
 wait_pkg() { local n=0; while [ "$n" -lt "$1" ]; do pkg_ready && return 0; sleep 2; n=$((n + 2)); done; return 1; }
+fg_is_pkg() { has "$(fg)" "$PKG"; }
+# A boot-completed flag alone is not readiness: run 48121359003 passed it while
+# the device still showed the boot screen, so every tap went to the launcher.
+# Wait for the boot animation to stop, the package manager to answer, and the
+# screen to stop changing between two captures 8s apart.
+wait_settled() {
+  local n a b
+  for n in $(seq 1 40); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { sleep 3; continue; }
+    [ "$(adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')" = "stopped" ] || { sleep 3; continue; }
+    adb shell pm path android >/dev/null 2>&1 || { sleep 3; continue; }
+    a=$(adb exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+    sleep 8
+    b=$(adb exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+    if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "::notice::SHOTS device settled"; return 0; fi
+  done
+  echo "::warning::SHOTS the screen never stopped changing; continuing anyway"
+  return 1
+}
 
 for attempt in $(seq 1 24); do
   [ "$(adb get-state 2>/dev/null | tr -d '\r')" = "device" ] && break
@@ -50,7 +78,7 @@ adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
 adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
 adb reboot >/dev/null 2>&1 || true
 timeout 300 adb wait-for-device || { echo "::error::emulator did not return after the locale reboot"; exit 1; }
-sleep 40
+wait_settled
 if ! locale_ok; then
   adb shell setprop persist.sys.locale ar-EG >/dev/null 2>&1 || true
   adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
