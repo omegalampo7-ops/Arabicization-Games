@@ -147,7 +147,7 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   retain_shot "$DEMO_DIR/mindustry-after-settings.png" "hand-settings"
   # A third width for the wrapping check: the gameplay settings page carries
   # long descriptions inside the same dialog.
-  adb shell input tap 400 622 >/dev/null 2>&1 || true
+  adb shell input tap 400 940 >/dev/null 2>&1 || true
   sleep 6
   capture_frames "$DEMO_DIR/mindustry-after-settings-detail.png" 1 || true
   retain_shot "$DEMO_DIR/mindustry-after-settings-detail.png" "hand-settings-detail"
@@ -198,6 +198,10 @@ if [[ -s "$DEMO_DIR/mindustry-report-real.txt" ]]; then
     echo "::notice::DEMO-REPORT ${line:0:400}"
   done < <(grep -E '^(translatedStrings|skippedStrings|skipReasons|repairedStrings|qualitySummary)=' "$DEMO_DIR/mindustry-report-real.txt" | head -6)
 fi
+
+# Khatma smoke run: it only observes (first frame, view hierarchy, logcat) and
+# never fails this workflow.
+bash .github/scripts/run-khatma-screens.sh || true
 
 missing=0
 for pair in "$DEMO_DIR/mindustry-before-main-menu.png" "$DEMO_DIR/mindustry-before-settings.png" "$DEMO_DIR/mindustry-after-main-menu.png" "$DEMO_DIR/mindustry-after-settings.png"; do
