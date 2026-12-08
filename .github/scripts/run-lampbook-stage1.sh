@@ -112,3 +112,13 @@ echo "== gfxinfo"; adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | g
 echo "== crash buffer"; adb shell logcat -b crash -d 2>&1 | tr -d '\r' | tail -30
 echo "== webgl / console / egl"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -iE 'webgl|chromium|console|three|EGL|GLSurface|fallback|nasa' | tail -40
 echo "== app lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i lampbook | tail -20
+echo "== webgl probe (separate page, same device)"
+python3 -m http.server 8000 --directory .github/scripts >/dev/null 2>&1 &
+HTTP_PID=$!
+sleep 2
+adb reverse tcp:8000 tcp:8000 >/dev/null 2>&1 || true
+adb shell am start -a android.intent.action.VIEW -d http://localhost:8000/webgl-probe.html >/dev/null 2>&1 || true
+sleep 10
+adb exec-out screencap -p > "$OUT/lamp-06-webgl-probe.png" 2>/dev/null; echo "captured lamp-06"
+kill $HTTP_PID >/dev/null 2>&1 || true
+adb reverse --remove tcp:8000 >/dev/null 2>&1 || true

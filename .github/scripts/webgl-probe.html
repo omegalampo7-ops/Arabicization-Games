@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#111;color:#eee;font:16px/1.5 monospace;margin:12px}
+#big{font-size:26px;font-weight:700;padding:10px;border:3px solid #888;margin:10px 0}
+.ok{background:#0a3d12;border-color:#3fbf5f}.bad{background:#3d0a0a;border-color:#bf3f3f}
+canvas{background:#222;width:200px;height:200px;image-rendering:pixelated}</style></head>
+<body>
+<div id="big">running...</div>
+<div id="out"></div>
+<canvas id="cv" width="64" height="64"></canvas>
+<script>
+var out = [], big = document.getElementById('big');
+function log(s){ out.push(s); document.getElementById('out').textContent = out.join('\n'); }
+function done(pass, why){ big.textContent = (pass ? 'PROBE PASS: ' : 'PROBE FAIL: ') + why; big.className = pass ? 'ok' : 'bad'; }
+try {
+  var cv = document.getElementById('cv');
+  var gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+  if (!gl) { done(false, 'no WebGL context at all'); throw new Error('no ctx'); }
+  log('GL_VERSION ' + gl.getParameter(gl.VERSION));
+  log('GL_RENDERER ' + gl.getParameter(gl.RENDERER));
+  log('GL_VENDOR ' + gl.getParameter(gl.VENDOR));
+  var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  if (dbg) log('UNMASKED_RENDERER ' + gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
+
+  // a 2x2 white texture built from a canvas, exactly the path three.js uses for images
+  var src = document.createElement('canvas'); src.width = 2; src.height = 2;
+  var sc = src.getContext('2d'); sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, 2, 2);
+  var tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+  var vs = 'attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}';
+  var fs = 'precision mediump float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}';
+  function sh(type, src){ var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) log('shader error ' + gl.getShaderInfoLog(s)); return s; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, 64, 64);
+  gl.clearColor(0, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  var px = new Uint8Array(4);
+  gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  log('center pixel readback ' + px[0] + ',' + px[1] + ',' + px[2] + ',' + px[3] + ' (255,255,255 = the white texture sampled correctly; 0,0,255 = it drew the blue clear only)');
+  var glErr = gl.getError(); log('glGetError ' + glErr);
+  var pass = px[0] === 255 && px[1] === 255 && px[2] === 255;
+  done(pass, pass ? 'texture upload and sampling work' : 'a white texture sampled as ' + px[0] + ',' + px[1] + ',' + px[2]);
+} catch (e) { done(false, String(e)); }
+</script></body></html>
