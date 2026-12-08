@@ -110,8 +110,14 @@ echo "::notice::LAMP fps_window frames=$TF seconds=20 fps=$(python3 -c "print(ro
 echo "::notice::LAMP fps_note this counts frames the app's view hierarchy submitted in that window; 0 while the screen visibly changes means the WebView draws outside this counter and the number must not be quoted as the app's fps"
 echo "== gfxinfo"; adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'Total frames|Janky|50th|90th|99th|HISTOGRAM' | head -8
 echo "== crash buffer"; adb shell logcat -b crash -d 2>&1 | tr -d '\r' | tail -30
-echo "== webgl / console / egl"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -iE 'webgl|chromium|console|three|EGL|GLSurface|fallback|nasa' | tail -40
-echo "== app lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i lampbook | tail -20
+echo "== LampBookWeb (console + the app's own texture test)"
+adb shell logcat -d -v time -s LampBookWeb 2>/dev/null | tr -d '\r' > "$OUT/lampbookweb.txt"
+echo "LampBookWeb lines: $(wc -l < "$OUT/lampbookweb.txt")"
+cat "$OUT/lampbookweb.txt"
+echo "== LAMPBOOK_TEXTEST_RESULT"
+grep -a 'LAMPBOOK_TEXTEST_RESULT' "$OUT/lampbookweb.txt" || echo "NO LAMPBOOK_TEXTEST_RESULT LINE"
+echo "== webgl / console / egl / errors"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -aiE 'SecurityError|three|webgl|chromium|console|EGL|GLSurface|fallback|nasa|textest' | tail -60
+echo "== app lines"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -i lampbook | tail -30
 echo "== webgl probe (separate page, same device)"
 python3 -m http.server 8000 --directory .github/scripts >/dev/null 2>&1 &
 HTTP_PID=$!
