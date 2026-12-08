@@ -69,7 +69,7 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 START_OUT=$(adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" 2>&1 | tr -d '\r')
 echo "$START_OUT"
-sleep 12
+sleep ${WAIT:-90}
 
 FG=$(fg)
 echo "::notice::SHOTS topResumedActivity $FG"
@@ -91,4 +91,6 @@ else
 fi
 
 shot shots-01-menu
+sleep 45
+shot shots-01-menu-late
 echo "::notice::SHOTS done $(fg)"
