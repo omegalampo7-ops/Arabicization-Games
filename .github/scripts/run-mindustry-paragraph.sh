@@ -94,26 +94,20 @@ sleep 4
 tap_expect 324 1128 "planet Serpulo again" "paragraph-05b-planet-again.png"
 tap_expect 539 2243 "confirm again" "paragraph-05c-sector-again.png"
 
-# On the second visit the sector map is Arabic, and its own button opens the
-# tech tree - the screen the owner asked for by name.
-tap_expect 780 2262 "tech tree" "paragraph-06-tech-tree.png"
+# PROBE: last run drew the sector map in English twice while the campaign list
+# that leads to it drew Arabic in the same process. Go back to the campaign list
+# from the English sector map and look again: if the list is still Arabic, the
+# bundle is Arabic and the map is holding stale text; if the list went English
+# too, the bundle itself flipped.
+adb logcat -d -v time > "$OUT/paragraph-logcat-05b-before-back.txt" 2>/dev/null || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 5
-# Select the sector in the middle of the planet, then launch it.
-tap_expect 539 1172 "sector hex" "paragraph-07-sector-selected.png"
-tap_expect 537 2144 "launch" "paragraph-08-launching.png"
-sleep 30
-shot paragraph-09-ingame.png
-sleep 20
-shot paragraph-10-ingame-late.png
-# The pause button sits in the top-left corner; the database entry is inside it.
-tap_expect 70 90 "pause" "paragraph-11-pause.png"
-tap_expect 540 1120 "database entry" "paragraph-12-database.png"
-tap_expect 190 420 "first database item" "paragraph-13-item.png"
-tap_expect 190 620 "second database item" "paragraph-14-item2.png"
-tap_expect 540 1150 "sector" "paragraph-07-after-sector.png"
-tap_expect 539 2243 "confirm/launch" "paragraph-08-ingame.png"
-tap_expect 70 90 "pause" "paragraph-09-pause-menu.png"
+sleep 6
+shot paragraph-15-campaign-back.png
+adb logcat -d -v time > "$OUT/paragraph-logcat-15-campaign-back.txt" 2>/dev/null || true
+tap_expect 411 850 "campaign again" "paragraph-16-campaign-again.png"
+tap_expect 324 1128 "planet Serpulo third" "paragraph-17-planet-third.png"
+tap_expect 539 2243 "confirm third" "paragraph-18-sector-third.png"
+adb logcat -d -v time > "$OUT/paragraph-logcat-18-sector-third.txt" 2>/dev/null || true
 
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | tail -n 1 | tr -d '\r' | sed 's/^/::notice::PARAGRAPH foreground /'
 adb logcat -d -v brief 2>/dev/null | grep -E "$PKG|AndroidRuntime|FATAL" | tail -120 > "$OUT/paragraph-logcat.txt" || true
