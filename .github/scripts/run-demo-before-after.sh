@@ -145,6 +145,14 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   sleep 6
   capture_frames "$DEMO_DIR/mindustry-after-settings.png" 1 || true
   retain_shot "$DEMO_DIR/mindustry-after-settings.png" "hand-settings"
+  # A third width for the wrapping check: the gameplay settings page carries
+  # long descriptions inside the same dialog.
+  adb shell input tap 400 622 >/dev/null 2>&1 || true
+  sleep 6
+  capture_frames "$DEMO_DIR/mindustry-after-settings-detail.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-settings-detail.png" "hand-settings-detail"
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 3
   adb shell input tap 405 1565 >/dev/null 2>&1 || true
