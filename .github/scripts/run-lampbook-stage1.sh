@@ -99,6 +99,15 @@ echo "drag across the scene"; sleep 3
 adb exec-out screencap -p > "$OUT/lamp-04-after-drag.png" 2>/dev/null; echo "captured lamp-04"
 sleep 5
 adb exec-out screencap -p > "$OUT/lamp-05-later.png" 2>/dev/null; echo "captured lamp-05"
+echo "== fps window (gfxinfo reset, then a fixed 20s window)"
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
+sleep 20
+FPSRAW="$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r')"
+echo "$FPSRAW" | grep -E 'Total frames|Janky frames' | head -3
+TF="$(echo "$FPSRAW" | grep -m1 'Total frames' | grep -oE '[0-9]+' | head -1)"
+TF="${TF:-0}"
+echo "::notice::LAMP fps_window frames=$TF seconds=20 fps=$(python3 -c "print(round($TF/20.0,1))" 2>/dev/null || echo unknown)"
+echo "::notice::LAMP fps_note this counts frames the app's view hierarchy submitted in that window; 0 while the screen visibly changes means the WebView draws outside this counter and the number must not be quoted as the app's fps"
 echo "== gfxinfo"; adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'Total frames|Janky|50th|90th|99th|HISTOGRAM' | head -8
 echo "== crash buffer"; adb shell logcat -b crash -d 2>&1 | tr -d '\r' | tail -30
 echo "== webgl / console / egl"; adb shell logcat -d 2>&1 | tr -d '\r' | grep -iE 'webgl|chromium|console|three|EGL|GLSurface|fallback|nasa' | tail -40
