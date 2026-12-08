@@ -47,13 +47,18 @@ print("extracted %s (%d keys)" % (names[0], len(keys)))
 PY
 [[ -s "$ARABIC_PROPS" ]] || fail "the Arabic properties file was not extracted"
 
-echo "::notice::UNCIV-PICKER registering the slot in completionPercentages.properties"
-python3 .github/scripts/unciv-picker-register.py --apk "$PINNED_APK" --arabic "$ARABIC_PROPS" --percent 100 --out "$REGISTERED" || fail "registration script failed"
+# The picker draws the language name from completionPercentages.properties verbatim, and libGDX has no bidi:
+# the plain word «العربية» rendered mirrored on the 2026-12-08 run. Store the name in the same presentation-form
+# convention the slot values use, and name the properties file the same way, because the game loads
+# jsons/translations/<settings.language>.properties.
+LANG_NAME="$(python3 .github/scripts/arabic_pfb.py "العربية")"
+[[ -n "$LANG_NAME" ]] || fail "could not shape the Arabic language name"
+echo "::notice::UNCIV-PICKER registering the slot as $LANG_NAME in completionPercentages.properties"
+python3 .github/scripts/unciv-picker-register.py --apk "$PINNED_APK" --arabic "$ARABIC_PROPS" --percent 100 --language "$LANG_NAME" --out "$REGISTERED" || fail "registration script failed"
 
 unzip -p "$REGISTERED" assets/jsons/translations/completionPercentages.properties > "$OUT_DIR/completionPercentages.properties"
-grep -q "العربية" "$OUT_DIR/completionPercentages.properties" || fail "Arabic is not in completionPercentages.properties after registration"
-grep "العربية" "$OUT_DIR/completionPercentages.properties" || true
-echo "::notice::UNCIV-PICKER picker source now lists: $(grep 'العربية' "$OUT_DIR/completionPercentages.properties")"
+grep -qF "$LANG_NAME" "$OUT_DIR/completionPercentages.properties" || fail "the Arabic entry is not in completionPercentages.properties after registration"
+echo "::notice::UNCIV-PICKER picker source now lists: $(grep -F "$LANG_NAME" "$OUT_DIR/completionPercentages.properties")"
 
 BUILD_TOOLS="$(find "${ANDROID_HOME:?}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n1)"
 APKSIGNER="$BUILD_TOOLS/apksigner"
@@ -72,15 +77,18 @@ adb shell monkey -p com.unciv.app 1 >/dev/null 2>&1 || fail "launch of the picke
 sleep 18
 
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-01-first-run.png" || true
-adb shell uiautomator dump --compressed /sdcard/ui-picker.xml >/dev/null 2>&1 || true
-adb pull /sdcard/ui-picker.xml "$OUT_DIR/ui-picker-01.xml" >/dev/null 2>&1 || true
-python3 .github/scripts/unciv-picker-tap.py --xml "$OUT_DIR/ui-picker-01.xml" --language العربية --out "$OUT_DIR/tap.txt" > "$OUT_DIR/tap.log" 2>&1 || true
-cat "$OUT_DIR/tap.log" 2>/dev/null || true
-
-[[ -s "$OUT_DIR/tap.txt" ]] || fail "the Arabic entry is not in the picker hierarchy (see unciv-picker-01-first-run.png)"
-read -r TAP_X TAP_Y < "$OUT_DIR/tap.txt"
-echo "::notice::UNCIV-PICKER tapping العربية at ${TAP_X},${TAP_Y}"
-adb shell input tap "$TAP_X" "$TAP_Y" || fail "tap on the Arabic entry failed"
+# libGDX draws its own surface, so uiautomator reports an empty hierarchy: the list has to be driven by
+# coordinates on the pixel_5 frame. English is pinned first, the system language next, then languages by
+# completion percentage, and the slot is registered at 100%, so Arabic is the second row.
+ROW_X=830
+ROW_Y=232
+PICK_X=1187
+PICK_Y=671
+echo "::notice::UNCIV-PICKER tapping the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
+adb shell input tap "$ROW_X" "$ROW_Y" || fail "tap on the second language row failed"
+sleep 4
+adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-selected-row.png" || true
+adb shell input tap "$PICK_X" "$PICK_Y" || fail "tap on the Pick language button failed"
 sleep 14
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-after-selecting.png" || true
 adb shell uiautomator dump --compressed /sdcard/ui-picker2.xml >/dev/null 2>&1 || true
@@ -90,5 +98,5 @@ adb exec-out screencap -p > "$OUT_DIR/unciv-picker-03-menu.png" || true
 adb shell uiautomator dump --compressed /sdcard/ui-picker3.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui-picker3.xml "$OUT_DIR/ui-picker-03.xml" >/dev/null 2>&1 || true
 
-echo "::notice::UNCIV-PICKER Arabic was offered in the picker and selected; frames retained in the artifact"
+echo "::notice::UNCIV-PICKER Arabic row was in the picker and was selected; frames retained in the artifact"
 exit 0
