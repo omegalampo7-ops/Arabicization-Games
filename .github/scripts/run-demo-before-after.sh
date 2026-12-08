@@ -205,6 +205,11 @@ if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK
   sleep 3
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 3
+  # The BACK presses above land on the settings list, not the main menu, once the
+  # gameplay detail page has been opened. Relaunching puts the mods tap on a
+  # screen we know instead of guessing how many dialogs deep the stack is.
+  launch_game
+  sleep 14
   adb shell input tap 405 1565 >/dev/null 2>&1 || true
   sleep 10
   HAND_MODS_CAND="build/demo-candidates/hand-mods.png"
@@ -261,6 +266,13 @@ if curl --fail --location --retry 3 --retry-all-errors -o build/test-game/feudal
   APK="$PWD/build/test-game/feudal.apk" OUT="$PWD/build/demo/feudal" bash .github/scripts/run-feudal-smoke.sh || true
   adb shell pidof de.sesu8642.feudaltactics > build/demo/feudal-pid.txt 2>/dev/null || true
   if [[ -s build/demo/feudal-pid.txt ]]; then echo "::notice::FEUDAL PROCESS ALIVE: $(cat build/demo/feudal-pid.txt)"; else echo "::notice::FEUDAL PROCESS NOT RUNNING"; fi
+  # The smoke script writes into build/demo/feudal/, and the artifact upload only
+  # takes build/demo/*.png, so the frames never reached the artifact. Copy them up
+  # with a prefix instead of changing the workflow path.
+  for f in build/demo/feudal/*.png; do
+    [[ -s "$f" ]] && cp "$f" "build/demo/feudal-$(basename "$f")"
+  done
+  echo "::notice::FEUDAL frames copied: $(ls build/demo/feudal-*.png 2>/dev/null | wc -l)"
 else
   echo "::notice::FEUDAL apk not published; skipping"
 fi
