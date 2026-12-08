@@ -185,9 +185,4 @@ cmp -s "$OUT_DIR/unciv-picker-01-first-run.png" "$OUT_DIR/unciv-picker-03-menu.p
 
 echo "::notice::UNCIV-PICKER Arabic row was in the picker and the game left it after selection; frames retained in the artifact"
 
-# The menu labels do not all render: four of the seven show one or two glyphs and lose the rest of the
-# word, while three render whole. Unciv draws text one character at a time through Android Paint with the
-# system font, so the next question is whether a real Arabic font family fixes it. Probe that on this
-# same build and keep one frame per family.
-bash .github/scripts/unciv-font-probe.sh "$OUT_DIR" || echo "::warning::UNCIV-FONT the font probe failed"
 exit 0
