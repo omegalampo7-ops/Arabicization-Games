@@ -111,18 +111,13 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-# build 882be19d claims the stage was the input processor instead of the
-# multiplexer, so BACK never reached the CombinedInputProcessor
-tap 540 1446 "extras (50%,62%)" && shot 02_extras
+# the two cases the previous run never reached: BACK on preferences, and the
+# dialog's own OK button (the earlier tap missed it because the dialog had
+# already been closed by BACK)
+tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
 adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "TEST1 BACK on the extras list"; sleep 6; shot 03_extras_back
-tap 540 1446 "extras again (50%,62%)" && shot 04_extras2
+echo "TEST2 BACK on preferences"; sleep 6; shot 03_prefs_back
+tap 540 1446 "extras (50%,62%)" && shot 04_extras
 tap 540 915 "achievements (50%,39%)" && shot 05_grid
 tap 540 491 "first achievement card (50%,21%)" && shot 06_dialog
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "TEST3 BACK on the achievement dialog"; sleep 6; shot 07_dialog_back
-tap 540 1395 "OK button (50%,60%)" && shot 08_dialog_ok
-tap 540 2192 "done (50%,94%)" && shot 09_after_done
-tap 540 1146 "preferences (50%,49%)" && shot 10_preferences
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "TEST2 BACK on preferences"; sleep 6; shot 11_prefs_back
+tap 540 1395 "OK button (50%,60%)" && shot 07_dialog_ok
