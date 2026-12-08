@@ -122,8 +122,10 @@ adb shell input tap 151 679 >/dev/null 2>&1 || true
 sleep 4
 shot shots-01-menu
 tap_shot 691 1320 "settings tile" "shots-02-settings"
-adb shell input keyevent 4 >/dev/null 2>&1 || true
-echo "back from settings"; sleep 6; shot shots-03-menu-back
+# KEYCODE_BACK leaves the game entirely (run 48089200635: frames 03-09 were the
+# launcher). The settings dialog has its own «رجوع» button at the bottom; tap it.
+tap_shot 540 2195 "settings back button" "shots-03-menu-back"
+echo "back from settings"; sleep 4; shot shots-03b-menu-back-late
 # the tech tree and the HUD only exist inside a game: start a campaign
 tap_shot 408 869 "campaign tile" "shots-04-campaign"
 sleep 15
