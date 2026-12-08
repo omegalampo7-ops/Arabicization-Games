@@ -17,11 +17,15 @@ OUT=${OUT:-build/demo}
 APK=${APK:-hand/feudal-1.5.5-20.apk}
 mkdir -p "$OUT"
 
+# grep -q closes the pipe early, and pipefail turns that SIGPIPE into a
+# failed check, so every "is it there" test must read the text first.
+has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
+
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
-locale_ok() { adb shell am get-config 2>/dev/null | tr -d '\r' | grep -q 'ar-rEG'; }
+locale_ok() { has "$(adb shell am get-config 2>/dev/null | tr -d '\r')" 'ar-rEG'; }
 fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity || echo "topResumedActivity=unknown"; }
-fg_is_pkg() { fg | grep -q "$PKG"; }
-pkg_ready() { adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | grep -q '^package:'; }
+fg_is_pkg() { has "$(fg)" "$PKG"; }
+pkg_ready() { has "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" 'package:'; }
 wait_pkg() { local n=0; while [ "$n" -lt "$1" ]; do pkg_ready && return 0; sleep 2; n=$((n + 2)); done; return 1; }
 
 launch() {

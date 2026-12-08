@@ -11,11 +11,15 @@ URL=${URL:-https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games
 APK=${APK:-build/test-game/mind-ar-hand.apk}
 mkdir -p "$OUT" "$(dirname "$APK")"
 
+# grep -q closes the pipe early, and pipefail turns that SIGPIPE into a failed
+# check, so every "is it there" test reads the text first and matches in the shell.
+has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
+
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
-locale_ok() { adb shell am get-config 2>/dev/null | tr -d '\r' | grep -q 'ar-rEG'; }
+locale_ok() { has "$(adb shell am get-config 2>/dev/null | tr -d '\r')" 'ar-rEG'; }
 fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity || echo "topResumedActivity=<none>"; }
 focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 -E 'mCurrentFocus|mFocusedApp' || echo "focus=<none>"; }
-pkg_ready() { adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | grep -q '^package:'; }
+pkg_ready() { has "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" 'package:'; }
 wait_pkg() { local n=0; while [ "$n" -lt "$1" ]; do pkg_ready && return 0; sleep 2; n=$((n + 2)); done; return 1; }
 
 for attempt in $(seq 1 24); do
@@ -69,7 +73,7 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 START_OUT=$(adb shell am start -W -n "${ACT:-$PKG/.android.AndroidLauncher}" 2>&1 | tr -d '\r')
 echo "$START_OUT"
-sleep 12
+sleep ${WAIT:-90}
 
 FG=$(fg)
 echo "::notice::SHOTS topResumedActivity $FG"
@@ -91,4 +95,6 @@ else
 fi
 
 shot shots-01-menu
+sleep 45
+shot shots-01-menu-late
 echo "::notice::SHOTS done $(fg)"
