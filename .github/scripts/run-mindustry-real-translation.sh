@@ -51,6 +51,36 @@ if [[ "$LOCALE_NOW" != "ar-EG" ]]; then
   done
 fi
 
+# Environment preflight: the model has to be on the device AND able to infer
+# before anything is measured against a translation threshold. A model that is
+# present but falls back to the bundled engine used to read as "too few strings
+# translated", which looks like a translation regression; this states it first.
+if ! gradle connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.MlKitModelReadinessInstrumentedTest \
+  --stacktrace; then
+  readiness_details=$(python3 - <<'PYX'
+import glob
+import xml.etree.ElementTree as ET
+
+messages = []
+for path in sorted(glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True)):
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:
+        continue
+    for testcase in root.iter('testcase'):
+        for failure in list(testcase.iter('failure')) + list(testcase.iter('error')):
+            text = ((failure.get('message') or '') + ' ' + (failure.text or '')).strip()
+            messages.append(f"{testcase.get('classname')}.{testcase.get('name')}: {text[:900]}")
+print(' || '.join(messages)[:1500] or 'no failure details found in connected test result XML')
+PYX
+)
+  readiness_details="${readiness_details//'%'/'%25'}"
+  readiness_details="${readiness_details//$'\n'/' '}"
+  note_failure "ML_KIT_ENVIRONMENT preflight failed before the real-translation test: ${readiness_details}"
+  exit 1
+fi
+
 # Real-translation pass of the same instrumented test.
 gradle connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.MindustryLocaleSlotInstrumentedTest \
@@ -77,7 +107,19 @@ output = ' || '.join(messages)[:1800] or 'no failure details found in connected 
 print(output.replace('%', '%25').replace('\n', ' ').replace('\r', ' '))
 PYX
 )
-  note_failure "real-translation Mindustry test failed (exit $test_status): ML Kit model download or translation unavailable on this emulator :: ${details}"
+  # The label is derived from the failure itself. It used to say "ML Kit model download or translation unavailable"
+  # for every non-zero exit, which sent four investigations after the model when the real error was an assertion
+  # about the font. A failure label that guesses is worse than no label.
+  if [[ "$details" == *"AssertionError"* ]]; then
+    reason="assertion failed in the instrumented test"
+  elif [[ "$details" == *"ML Kit"* || "$details" == *"model"* || "$details" == *"MlKit"* ]]; then
+    reason="ML Kit model unavailable on this emulator"
+  elif [[ "$details" == *"0 tests"* || "$details" == *"No tests found"* ]]; then
+    reason="the test did not run"
+  else
+    reason="instrumented test failed"
+  fi
+  note_failure "real-translation Mindustry test failed (exit $test_status): ${reason} :: ${details}"
   exit "$test_status"
 fi
 
@@ -114,6 +156,42 @@ except ValueError:
 labels = [l for l in lines[start:] if l.strip()][:20]
 encoded = "%0A".join(l.replace("%", "%25") for l in counts + ["---"] + labels)
 print(f"::notice::TRANSLATIONS%0A{encoded}")
+# Per-class token-gate rejections, five rejected strings verbatim, and the segmented-placeholder count on its own
+# line: a placeholder split across a segment is either a real translation break or a false reject, and the count
+# alone cannot say which, so the samples go out with it.
+def kv(prefix):
+    out = []
+    for l in lines:
+        if l.startswith(prefix):
+            for part in l[len(prefix):].split(","):
+                part = part.strip()
+                if part:
+                    out.append(part)
+    return out
+token = [c for c in kv("skipReasons=") if c.startswith("token:")]
+seg = [c for c in kv("repairReasons=") if c.startswith("segmented_placeholders:")]
+samples = []
+try:
+    start = lines.index("tokenRejectSamples:") + 1
+except ValueError:
+    start = len(lines)
+for l in lines[start:start + 5]:
+    if l.strip():
+        samples.append(l.strip()[:250].replace("%", "%25"))
+wraps = [l for l in lines if l.startswith(("bracketSyntax=", "bracketSyntaxUndeclared=", "wrapModes="))]
+zero_samples = []
+try:
+    zs = lines.index("zeroRouteSamples:") + 1
+except ValueError:
+    zs = len(lines)
+for l in lines[zs:]:
+    if not l.strip() or l.endswith(":") or "=" in l.split(" ")[0]:
+        break
+    zero_samples.append(l.strip()[:250].replace("%", "%25"))
+body = ["zeroRoutes=" + (", ".join([c for c in kv("repairReasons=") if c.startswith("zero_")]) or "none (this bundle has no plural entries)"),
+        "tokenRejectByClass=" + (", ".join(token) if token else "none"),
+        "segmentedPlaceholders=" + (seg[0].split(":")[-1] if seg else "0")] + wraps + ["---"] + zero_samples + ["---"] + samples
+print("::notice::TOKEN-GATE%0A" + "%0A".join(body))
 # Quality review samples and the repeated-word diagnostic, one warning each (annotation cap is 10).
 def section(name):
     if name not in lines:
@@ -284,6 +362,14 @@ tour_step() {
 
 # Settings screen: right column, third tile row on the pixel_5 menu grid.
 tour_step settings 6 670 1364
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+# Mods screen: left column, fourth tile row of the same pixel_5 menu grid as the
+# settings tile. Visited straight after settings, while the main menu is known
+# to be the current screen: later in the tour a BACK can leave the game one
+# level deeper than expected and the tap then lands on another screen (run
+# 47774406164 captured the campaign planets and called them Mods).
+tour_step mods 8 405 1565
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 # Campaign planet/sector screen: left column, first tile row. The 3D planet

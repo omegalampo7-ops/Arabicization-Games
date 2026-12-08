@@ -133,6 +133,15 @@ class RealGameLocalizationInstrumentedTest {
                         }
                     }
                 }
+                // Print what the engine actually produced before asserting, so a failure here can be read
+                // instead of guessed at. The assertions below are unchanged.
+                Log.i(
+                    "RealGameLocalization",
+                    "difficulty Arabic values: " + listOf("difficulty_easy", "difficulty_medium", "difficulty_hard")
+                        .joinToString(", ") { key ->
+                            "$key=${packageBlock.getEntry(arabicConfig, "string", key)?.getValueAsString()}"
+                        }
+                )
                 assertTrue("Easy difficulty was not localized", arabicValues.contains("سهل"))
                 assertTrue("Medium difficulty was not localized", arabicValues.contains("متوسط"))
                 assertTrue("Hard difficulty was not localized", arabicValues.contains("صعب"))

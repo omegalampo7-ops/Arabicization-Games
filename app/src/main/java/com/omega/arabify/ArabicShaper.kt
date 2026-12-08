@@ -35,10 +35,43 @@ internal object ArabicShaper {
     val emittedCodepoints: Set<Int> =
         forms.values.flatMap { it.asIterable() }.toSet() +
             lamAlef.values.flatMap { listOf(it, it + 1) }.toSet() + 0xFE80
-    private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
+    private val placeholder = Regex("""__ARABIFY_TOKEN_[A-Za-z0-9_]+__|\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
     private val mirror = mapOf('(' to ')', ')' to '(', '[' to ']', ']' to '[', '<' to '>', '>' to '<', '«' to '»', '»' to '«')
 
-    private fun isMark(c: Int) = c in 0x064B..0x065F || c == 0x0670
+    /**
+     * Arabic combining marks, as ranges rather than one block. The first version of this covered only
+     * U+064B..U+065F and U+0670, which is the harakat most text uses and nothing else: the Quranic signs
+     * (U+0610..U+061A), the Arabic Extended-A marks (U+08D3..U+08FF) and the U+06D6..U+06ED group were all
+     * treated as ordinary characters, so they broke joining and were reordered away from their base letter.
+     * The list is Unicode data, not a guess, and it has to be regenerated when Unicode adds marks.
+     */
+    private val markRanges = intArrayOf(
+        0x0610, 0x061A,
+        0x064B, 0x065F,
+        0x0670, 0x0670,
+        0x06D6, 0x06DC,
+        0x06DF, 0x06E4,
+        0x06E7, 0x06E8,
+        0x06EA, 0x06ED,
+        0x08D3, 0x08E1,
+        0x08E3, 0x08FF,
+        0x10EF4, 0x10EF4,
+        0x10EF6, 0x10EF6,
+        0x10EF9, 0x10EF9,
+    )
+
+    internal fun isArabicMark(c: Int): Boolean {
+        var i = 0
+        while (i < markRanges.size) {
+            if (c in markRanges[i]..markRanges[i + 1]) return true
+            i += 2
+        }
+        return false
+    }
+
+    /** ZWJ asks the two letters around it to join; ZWNJ asks them not to. Only ZWNJ may break joining. */
+    private fun isJoiner(c: Int) = c == 0x200D
+    private fun isNonJoiner(c: Int) = c == 0x200C
     private fun isArabicLetter(c: Int) = forms.containsKey(c) || c == 0x0640
     private fun joinsNext(c: Int) = (forms[c]?.size ?: 0) == 4 || c == 0x0640   // can connect to following letter
     private fun joinsPrev(c: Int) = (forms[c]?.size ?: 0) >= 2 || c == 0x0640   // can connect to preceding letter
@@ -75,7 +108,7 @@ internal object ArabicShaper {
         var i = 0
         fun prevJoins(): Boolean {  // previous base letter in `cps` before i connects forward
             var k = i - 1
-            while (k >= 0 && isMark(cps[k])) k--
+            while (k >= 0 && (isArabicMark(cps[k]) || isJoiner(cps[k]))) k--
             return k >= 0 && joinsNext(cps[k])
         }
         while (i < cps.size) {
@@ -91,7 +124,7 @@ internal object ArabicShaper {
             val f = forms.getValue(c)
             val before = prevJoins() && joinsPrev(c)
             var k = i + 1
-            while (k < cps.size && isMark(cps[k])) k++
+            while (k < cps.size && (isArabicMark(cps[k]) || isJoiner(cps[k]))) k++
             val after = k < cps.size && joinsPrev(cps[k]) && joinsNext(c)
             val idx = when {
                 f.size == 1 -> 0
@@ -106,28 +139,43 @@ internal object ArabicShaper {
         return sb.toString()
     }
 
-    private fun isRtl(ch: Char) = ch.code in 0x0600..0x06FF || ch.code in 0xFB50..0xFDFF || ch.code in 0xFE70..0xFEFF
+    private fun isRtl(c: Int) = c in 0x0600..0x06FF || c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF
 
-    /** RTL base: reverse whole text, then restore LTR (Latin/digit) runs. Marks stay after base glyphs. */
+    /**
+     * RTL base: reverse whole text, then restore LTR (Latin/digit) runs. Marks stay after base glyphs.
+     *
+     * This walks code points, not UTF-16 code units. Reversing units split every supplementary-plane
+     * character in half - an emoji, or the Arabic Extended-C marks (U+10EF4, U+10EF6, U+10EF9) - and produced
+     * a string with unpaired surrogates, which renders as nothing or as replacement characters.
+     */
     private fun reorder(t: String): String {
-        val rev = t.reversed()
-        val sb = StringBuilder()
+        val cps = t.codePoints().toArray()
+        cps.reverse()
+        val out = IntArray(cps.size)
+        var written = 0
         var i = 0
-        while (i < rev.length) {
-            val ch = rev[i]
-            if (ch.isLetterOrDigit() && !isRtl(ch)) {
+        while (i < cps.size) {
+            val cp = cps[i]
+            if (Character.isLetterOrDigit(cp) && !isRtl(cp) && cp < 0x10000) {
                 var j = i
-                while (j < rev.length && rev[j].isLetterOrDigit() && !isRtl(rev[j])) j++
-                sb.append(rev.substring(i, j).reversed())
+                while (j < cps.size && Character.isLetterOrDigit(cps[j]) && !isRtl(cps[j]) && cps[j] < 0x10000) j++
+                var k = j - 1
+                while (k >= i) { out[written++] = cps[k]; k-- }
                 i = j
-            } else { sb.append(mirror[ch] ?: ch); i++ }
+            } else {
+                out[written++] = mirror[cp.toChar()]?.code ?: cp
+                i++
+            }
         }
-        // combining marks (U+064B..) come before their base after reversal; move each after its base
-        val s = sb.toString().toCharArray()
+        // A mark comes before its base after the reversal; move each one after its base.
         var k = 0
-        while (k < s.size - 1) {
-            if (isMark(s[k].code) && !isMark(s[k + 1].code)) { val m = s[k]; s[k] = s[k + 1]; s[k + 1] = m; k += 2 } else k++
+        while (k < written - 1) {
+            if (isArabicMark(out[k]) && !isArabicMark(out[k + 1])) {
+                val m = out[k]; out[k] = out[k + 1]; out[k + 1] = m; k += 2
+            } else k++
         }
-        return String(s)
+        val sb = StringBuilder()
+        for (idx in 0 until written) sb.appendCodePoint(out[idx])
+        return sb.toString()
     }
 }

@@ -79,6 +79,28 @@ if ! capture_frames "$DEMO_DIR/mindustry-before-main-menu.png" 10; then
 fi
 retain_shot "$DEMO_DIR/mindustry-before-main-menu.png" "before-main-menu"
 
+# Mods tile: measured on the same pixel_5 menu grid as the settings tile (left
+# column, fourth tile row). This menu's left-hand labels OCR badly, so the tap
+# comes from the measured grid, and the capture is then verified rather than
+# assumed: the frame has to read as the mods screen before it is published
+# under that name.
+MODS_STATUS=0
+MODS_CAND="build/demo-candidates"
+mkdir -p "$MODS_CAND"
+adb shell input tap 405 1565 >/dev/null 2>&1 || true
+sleep 10
+capture_frames "$MODS_CAND/mindustry-before-mods.png" 1 || true
+# The candidate frame lives outside the publish folder, so an unverified capture
+# cannot be published by the glob that copies build/demo/*.png.
+if bash .github/scripts/publish-verified-frame.sh "$MODS_CAND/mindustry-before-mods.png" "$DEMO_DIR/mindustry-before-mods.png" '^(mods|import|browser|folder)$'; then
+  retain_shot "$DEMO_DIR/mindustry-before-mods.png" "before-mods"
+else
+  note_failure "the English frame at the Mods tile coordinate does not read as the mods screen"
+  MODS_STATUS=1
+fi
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+
 # Settings tile: the same measured pixel_5 coordinates the Arabic tour taps, so
 # both settings frames are the same screen in the same place.
 adb shell input tap 670 1364 >/dev/null 2>&1 || true
@@ -92,12 +114,80 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 # already exists, so drop the English copy first.
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 
-# The engine's own pass: offline translation, APK rebuild, Arabic captures.
-bash .github/scripts/run-mindustry-real-translation.sh
-after_status=$?
+# Hand-translated build path: when the hand bundle is published on the
+# ci-screenshots branch, that APK is the Arabic build under test. The engine's
+# own pass still runs when the hand APK is absent, so the demo never silently
+# drops its original evidence.
+HAND_APK_URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/mind-ar-hand.apk"
+HAND_APK=build/test-game/hand.apk
+HAND_STATUS=0
+mkdir -p build/test-game
+if curl --fail --location --retry 3 --retry-all-errors -o "$HAND_APK" "$HAND_APK_URL"; then
+  echo "::notice::HAND-APK hand-translated build downloaded for the Arabic captures"
+  # The hand bundle is the bundle_ar slot; the game only loads it when the
+  # device locale is Arabic, so the same switch the engine pass relies on runs here.
+  LOCALE_NOW="$(adb shell settings get system system_locales | tr -d '\r')"
+  if [[ "$LOCALE_NOW" != "ar-EG" ]]; then
+    adb shell settings put system system_locales ar-EG || { note_failure "failed to switch emulator system locale to ar-EG"; exit 1; }
+    timeout 30 adb reboot || true
+    timeout 300 adb wait-for-device || { note_failure "emulator did not return after the Arabic locale reboot"; exit 1; }
+    for attempt in $(seq 1 24); do [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] && break; sleep 5; done
+    sleep 25
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  fi
+  adb install -r "$HAND_APK" >/dev/null 2>&1 || { note_failure "could not install the hand-translated APK"; exit 1; }
+  adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+  sleep 5
+  launch_game
+  capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { launch_game; capture_frames "$DEMO_DIR/mindustry-after-main-menu.png" 12 || { note_failure "the hand-translated build did not stay in the foreground"; exit 1; }; }
+  retain_shot "$DEMO_DIR/mindustry-after-main-menu.png" "hand-main-menu"
+  adb shell input tap 670 1364 >/dev/null 2>&1 || true
+  sleep 6
+  capture_frames "$DEMO_DIR/mindustry-after-settings.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-settings.png" "hand-settings"
+  # A third width for the wrapping check: the gameplay settings page carries
+  # long descriptions inside the same dialog.
+  adb shell input tap 400 622 >/dev/null 2>&1 || true
+  sleep 6
+  capture_frames "$DEMO_DIR/mindustry-after-settings-detail.png" 1 || true
+  retain_shot "$DEMO_DIR/mindustry-after-settings-detail.png" "hand-settings-detail"
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 3
+  adb shell input tap 405 1565 >/dev/null 2>&1 || true
+  sleep 10
+  HAND_MODS_CAND="build/demo-candidates/hand-mods.png"
+  mkdir -p build/demo-candidates
+  capture_frames "$HAND_MODS_CAND" 1 || true
+  if bash .github/scripts/publish-verified-frame.sh "$HAND_MODS_CAND" "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng; then
+    retain_shot "$DEMO_DIR/mindustry-after-mods.png" "hand-mods"
+  else
+    note_failure "the hand-translated frame at the Mods tile coordinate does not read as the mods screen"
+    HAND_STATUS=1
+  fi
+  after_status=$HAND_STATUS
+  cp "$HAND_APK" "$DEMO_DIR/mindustry-arabic-hand.apk" 2>/dev/null || true
+else
+  echo "::notice::HAND-APK not published; falling back to the engine's own translation pass"
+  # The engine's own pass: offline translation, APK rebuild, Arabic captures.
+  bash .github/scripts/run-mindustry-real-translation.sh
+  after_status=$?
+fi
 
 [[ -s build/test-game/localized/real/mindustry-real-translation-screen.png ]] && cp build/test-game/localized/real/mindustry-real-translation-screen.png "$DEMO_DIR/mindustry-after-main-menu.png"
 [[ -s build/test-game/localized/real/mindustry-tour-settings.png ]] && cp build/test-game/localized/real/mindustry-tour-settings.png "$DEMO_DIR/mindustry-after-settings.png"
+# The Arabic frame goes through the same gate: the tour labels a frame captured
+# after a relaunch differently, so the candidate is whichever one it wrote, and
+# a frame that does not read as the mods screen fails the whole run.
+AFTER_MODS_CAND="build/test-game/localized/real/mindustry-tour-mods.png"
+[[ -s "$AFTER_MODS_CAND" ]] || AFTER_MODS_CAND="build/test-game/localized/real/mindustry-tour-mods-after-relaunch.png"
+if bash .github/scripts/publish-verified-frame.sh "$AFTER_MODS_CAND" "$DEMO_DIR/mindustry-after-mods.png" '(إضافات|mods|import|browser)' ara+eng; then
+  retain_shot "$DEMO_DIR/mindustry-after-mods.png" "after-mods"
+else
+  note_failure "the Arabic frame for the mods screen is missing or does not read as the mods screen"
+  MODS_STATUS=1
+fi
 [[ -s build/test-game/localized/real/mindustry-arabic-real.apk ]] && cp build/test-game/localized/real/mindustry-arabic-real.apk "$DEMO_DIR/"
 [[ -s build/test-game/localized/real/mindustry-report-real.txt ]] && cp build/test-game/localized/real/mindustry-report-real.txt "$DEMO_DIR/"
 retain_shot "$DEMO_DIR/mindustry-after-main-menu.png" "after-main-menu"
@@ -113,6 +203,9 @@ missing=0
 for pair in "$DEMO_DIR/mindustry-before-main-menu.png" "$DEMO_DIR/mindustry-before-settings.png" "$DEMO_DIR/mindustry-after-main-menu.png" "$DEMO_DIR/mindustry-after-settings.png"; do
   [[ -s "$pair" ]] || { note_failure "before/after set incomplete: missing $pair"; missing=1; }
 done
+# The mods pair fails the run on its own evidence: a missing or unverified frame
+# in either language is a failure whether or not the other language passed.
+[[ "$MODS_STATUS" -eq 0 ]] || missing=1
 [[ "$missing" -eq 0 ]] || exit 1
 [[ "$after_status" -eq 0 ]] || exit "$after_status"
 echo "::notice::DEMO-OK before/after main menu and settings captured; the Arabic APK and the app's own report are in build/demo"
