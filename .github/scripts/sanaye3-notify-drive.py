@@ -17,6 +17,8 @@ PKG = "com.omegalampo.sanaye3"
 EMAIL = "qa-plumber@sanaye3.test"
 PASSWORD = "Sanaye3!2026"
 OUT = "build/demo"
+# A view-only run signs in, looks at the list and sends nothing.
+VIEW_ONLY = os.path.exists(".github/sanaye3-view.txt")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -145,12 +147,18 @@ def main():
             break
     print("NOTIFY connected=" + str(connected) + " polls=" + str(i))
     dump("notify-08-connected")
-    if connected:
+    if connected and VIEW_ONLY:
+        print("NOTIFY view-only run: no request sent")
+    elif connected:
         fire_request()
     else:
         print("NOTIFY not connected; no request sent, the app never showed «متصل»")
 
     got = 0
+    if VIEW_ONLY:
+        dump("notify-10-screen")
+        print("NOTIFY view-only: list captured, nothing sent")
+        return
     for i in range(90):
         r = sh("adb", "shell", "dumpsys", "notification", "--noredact")
         lines = [l for l in r.stdout.splitlines() if PKG in l or "طلب جديد" in l]
