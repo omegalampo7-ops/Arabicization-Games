@@ -104,24 +104,17 @@ launch || { echo "::error::FEUDAL never reached the foreground"; adb logcat -d >
 
 # 1) main menu, then the preferences screen
 shot 01_main_menu
-tap 540 1123 "preferences (50%,48%)" && shot 02_preferences
-# 2) the close button of the preferences dialog: does it close the dialog?
-tap 1004 2176 "close (93%,93%)" && shot 03_after_close
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 5
-shot 04_after_back_key
-# 3) play menu -> achievements grid -> achievement details
-tap 540 842 "play (50%,36%)" && shot 05_play_prompt
-# run 48069758743 showed that Play opens "هل تعرف كيف تلعب؟ نعم/لا" before the
-# play menu, and the tap meant for the achievements landed on that prompt
-tap 583 1240 "yes (54%,53%)" && shot 06_play_menu
-tap 540 936 "achievements (50%,40%)" && shot 07_achievements_grid
-tap 540 491 "first achievement card (50%,21%)" && shot 08_achievement_details
-echo "::notice::FEUDAL foreground at the end $(fg)"
-
-adb logcat -d > "$OUT/logcat.txt"
-grep -aiE 'FATAL EXCEPTION|AndroidRuntime.*feudal|ANR in' "$OUT/logcat.txt" | head -20 || true
-if adb shell pidof "$PKG" > "$OUT/pid.txt" 2>/dev/null && [ -s "$OUT/pid.txt" ]; then
-  echo "::notice::FEUDAL process alive $(cat "$OUT/pid.txt")"
-else
-  echo "::error::FEUDAL process not running at the end"
-fi
+tap 540 1146 "preferences (50%,49%)" && shot 02_preferences
+# 2) the Android back key inside the preferences dialog: does it close it?
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "tap back-key in preferences"; sleep 6; shot 03_after_back_key
+# 3) Extras holds Achievements: menu-button-achievements lives under menu-button-extras
+tap 540 1446 "extras (50%,62%)" && shot 04_extras
+tap 540 880 "first extras button (50%,38%)" && shot 05_achievements_grid
+# 4) the achievement detail dialog: "Progress: {0} / {1}" and the description
+tap 540 491 "first achievement card (50%,21%)" && shot 06_achievement_dialog
+adb shell input keyevent 4 >/dev/null 2>&1 || true
+echo "tap back-key in achievements"; sleep 5
+# 5) the play menu, which needs the tutorial prompt answered first
+tap 540 847 "play (50%,36%)" && shot 07_play_prompt
+tap 583 1240 "yes (54%,53%)" && shot 08_play_menu
