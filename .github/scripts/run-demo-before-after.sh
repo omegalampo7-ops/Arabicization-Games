@@ -43,7 +43,9 @@ done
 # its language list and its tutorial.
 if [[ -f .github/feudal-only.txt ]]; then
   echo "::notice::feudal-only run"
-  bash .github/scripts/run-feudal-check.sh || true
+  # the workflow uploads build/demo, and run 48051587455 wrote to artifacts/,
+  # so its six frames were captured and then thrown away
+  OUT=build/demo bash .github/scripts/run-feudal-check.sh || true
   exit 0
 fi
 if [[ -f .github/paragraph-only.txt ]]; then
