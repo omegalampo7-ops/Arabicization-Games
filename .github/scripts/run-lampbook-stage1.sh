@@ -7,6 +7,59 @@ PKG=${PKG:-com.omegasong.lampbook}
 OUT=${OUT:-build/demo}
 APK=${APK:-hand/lampbook-release.apk}
 mkdir -p "$OUT"
+# The release APK stores its dex as `../dex/classes.dex` instead of `classes.dex`
+# at the archive root, so Android rejects it with INSTALL_FAILED_INVALID_APK
+# "code is missing" (run 48094197078). This builds a clearly-labelled DIAGNOSTIC
+# copy: it only moves the dex to the root and re-signs with a throwaway debug
+# key. It is not the release artifact and its signature is not the owner's.
+needs_repack() {
+  python3 - "$1" <<'PY'
+import sys, zipfile
+names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+sys.exit(0 if ('classes.dex' not in names and any(n.endswith('classes.dex') for n in names)) else 1)
+PY
+}
+if [ -f "$APK" ] && needs_repack "$APK"; then
+  echo "::warning::LAMP DIAGNOSTIC COPY - this APK stores its dex outside the archive root; moving it to classes.dex and re-signing with a throwaway debug key. NOT the release artifact."
+  SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+  BT="$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
+  DIAG=build/lampbook-diagnostic
+  rm -rf "$DIAG"; mkdir -p "$DIAG"
+  python3 - "$APK" "$DIAG/base.apk" <<'PY'
+import sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+zin = zipfile.ZipFile(src)
+zout = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED)
+moved = 0
+for info in zin.infolist():
+    n = info.filename
+    if n.startswith('META-INF/'):
+        continue
+    data = zin.read(n)
+    if n.endswith('classes.dex'):
+        zout.writestr('classes.dex', data); moved += 1
+    else:
+        zout.writestr(n, data)
+zout.close()
+print("repack: moved %d dex to the root, %d entries" % (moved, len(zipfile.ZipFile(dst).namelist())))
+PY
+  if [ -n "$BT" ] && [ -x "${BT}zipalign" ] && [ -x "${BT}apksigner" ]; then
+    "${BT}zipalign" -p -f 4 "$DIAG/base.apk" "$DIAG/aligned.apk"
+    keytool -genkeypair -keystore "$DIAG/debug.keystore" -storepass android -keypass android \
+      -alias diag -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=LampBook Diagnostic" >/dev/null 2>&1
+    "${BT}apksigner" sign --ks "$DIAG/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+      --out "$DIAG/lampbook-diagnostic.apk" "$DIAG/aligned.apk"
+    "${BT}apksigner" verify --print-certs "$DIAG/lampbook-diagnostic.apk" | head -3 || true
+  else
+    echo "::error::LAMP no apksigner in the SDK at $SDK; cannot build the diagnostic copy"
+  fi
+  if [ -s "$DIAG/lampbook-diagnostic.apk" ]; then
+    echo "::notice::LAMP DIAGNOSTIC apk sha256 $(sha256sum "$DIAG/lampbook-diagnostic.apk" | cut -c1-16) bytes $(stat -c%s "$DIAG/lampbook-diagnostic.apk")"
+    APK="$DIAG/lampbook-diagnostic.apk"
+  else
+    echo "::error::LAMP diagnostic copy was not produced; the run below uses the original APK and will fail"
+  fi
+fi
 
 adb wait-for-device
 for _ in $(seq 1 60); do
