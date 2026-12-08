@@ -192,4 +192,14 @@ if [[ "$ok" -ne 1 ]]; then
   fail "the game launched but the expected Arabic labels were not on screen"
   exit 1
 fi
+# The game's own name has to survive inside a sentence, not only as a whole value. On 2026-12-06 this screen read
+# «دعم كسات الألغام» - the engine had mangled it - which a player reads as a typo in the game's own name.
+if [[ "$texts" == *"كسات"* ]]; then
+  fail "the game's own name is mangled on screen (كسات instead of كانسة الألغام)"
+  exit 1
+fi
+if [[ "$texts" != *"كانسة الألغام"* ]]; then
+  fail "the game's own name is not on screen at all, so this run proves nothing about it"
+  exit 1
+fi
 note "RESULT: thumb path produced an Arabic copy installed next to the untouched original, with Arabic on screen (hierarchy text checked: لعبة جديدة, سهل)."

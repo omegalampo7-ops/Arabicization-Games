@@ -79,11 +79,24 @@ class MindustryLocaleSlotInstrumentedTest {
                     )
                     translator.prepareReverseForOfflineUse(requireWifi = false)
                 }
-                val fonts = LocaleSlotLocalizer.FontInjection { f ->
+                // Both licences are required to merge a catalogue font into a game's own font, and this
+                // harness used to hand over only the bytes. The merge was then refused as unlicensed, which
+                // is what the Fontello assertion caught: fontReplaced was null with the licence as the reason.
+                val fonts = LocaleSlotLocalizer.FontInjection(
+                    licenseText = { f ->
+                        runCatching {
+                            context.assets.open(f.licenseAssetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+                        }.getOrNull()
+                    },
+                ) { f ->
                     context.assets.open(f.assetPath).use { it.readBytes() }
                 }
                 val quality = GameQuality(MindustryGlossary.instance)
                 val contentDiagnostic = mutableListOf<String>()
+                // Mindustry's brackets are its own colour and formatting markup, not input bindings. Declaring the
+                // engine keeps the token gate from judging its markup by the binding rule, and the report records
+                // which meaning was used.
+                AssetTextTransformer.declareBracketSyntax("mindustry")
                 val report = LocaleSlotLocalizer.addArabicLocaleSlotWithQuality(installedGameApk, unsigned, fonts, quality) { text ->
                     if (translator != null) {
                         if (text.isBlank()) {
@@ -121,12 +134,23 @@ class MindustryLocaleSlotInstrumentedTest {
                     }
                 }
                 Log.i("MindustrySlot", "font=${report.fontReplaced} reason=${report.fontReason}")
-                assertEquals("Fontello icon font must be merged in place, never replaced",
-                    "assets/fonts/font.woff", report.fontReplaced)
+                // The reason travels in the failure message: logcat is not part of the CI log, so a bare
+                // "was:<null>" left the last four investigations guessing at the cause.
+                assertEquals(
+                    "Fontello icon font must be merged in place, never replaced " +
+                        "(fontReason=${report.fontReason})",
+                    "assets/fonts/font.woff", report.fontReplaced,
+                )
                 assertTrue("Icon-font merge reason missing", report.fontReason?.contains("دمج") == true)
                 Log.i("MindustrySlot", "slot=${report.addedEntry} translated=${report.stringsTranslated} skipped=${report.stringsSkipped}")
                 assertEquals("assets/bundles/bundle_ar.properties", report.addedEntry)
-                assertTrue("Too few Mindustry strings translated: ${report.stringsTranslated}", report.stringsTranslated > 1000)
+                // The threshold stays where it is. What changes is that a short count now says why it was short,
+                // in the failure message the CI annotation already carries.
+                assertTrue(
+                    "Too few Mindustry strings translated: ${report.stringsTranslated} " +
+                        "(skipped=${report.stringsSkipped} reasons=${report.skipReasons})",
+                    report.stringsTranslated > 1000,
+                )
                 assertTrue("Unsigned localized APK missing", unsigned.isFile && unsigned.length() > 0L)
 
                 ZipFile(installedGameApk).use { original ->
@@ -253,6 +277,12 @@ class MindustryLocaleSlotInstrumentedTest {
                         "repairedStrings=${report.stringsRepaired}\n" +
                         "repairReasons=" + report.repairReasons.entries.sortedByDescending { it.value }
                             .joinToString(", ") { (reason, count) -> "$reason:$count" } + "\n" +
+                        "bracketSyntax=${report.bracketSyntax}\n" +
+                        "bracketSyntaxUndeclared=${AssetTextTransformer.bracketSyntaxUndeclared}\n" +
+                        "bracketSyntaxWarning=${report.bracketSyntaxWarning}\n" +
+                        "wrapModes=" + report.wrapModes.entries.sortedByDescending { it.value }
+                            .joinToString(", ") { (mode, count) -> "$mode:$count" } + "\n" +
+                        "tokenRejectSamples:\n" + report.tokenRejectSamples.joinToString("\n") + "\n" +
                         "fontReplaced=${report.fontReplaced}\n" +
                         "fontReason=${report.fontReason}\n" +
                         "qualitySummary=${quality.summary()}\n" +

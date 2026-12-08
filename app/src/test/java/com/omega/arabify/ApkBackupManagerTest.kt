@@ -331,14 +331,60 @@ class ApkBackupManagerTest {
     }
     @Test fun freeSpacePreflightRequiresPayloadPlusSafetyReserve() {
         val required = 20L * 1024L * 1024L
-        val reserve = maxOf(8L * 1024L * 1024L, required / 100L)
+        val reserve = StoragePreflight.reserveFor(required)
 
-        assertTrue(ApkBackupManager.hasSufficientSpace(required, required + reserve))
-        assertFalse(ApkBackupManager.hasSufficientSpace(required, required + reserve - 1L))
-        assertFalse(ApkBackupManager.hasSufficientSpace(required, required))
-        assertFalse(ApkBackupManager.hasSufficientSpace(required, 0L))
-        assertFalse(ApkBackupManager.hasSufficientSpace(-1L, Long.MAX_VALUE))
-        assertFalse(ApkBackupManager.hasSufficientSpace(required, -1L))
+        assertTrue(StoragePreflight.hasRoom(required, required + reserve))
+        assertFalse(StoragePreflight.hasRoom(required, required + reserve - 1L))
+        assertFalse(StoragePreflight.hasRoom(required, required))
+        assertFalse(StoragePreflight.hasRoom(required, 0L))
+        assertFalse(StoragePreflight.hasRoom(-1L, Long.MAX_VALUE))
+        assertFalse(StoragePreflight.hasRoom(required, -1L))
+    }
+
+    @Test fun createBackupAsksTheSpaceProbeAndLeavesNothingBehindOnRefusal() {
+        val root = createTempDir(prefix = "arabify-backup-space-test")
+        try {
+            val base = File(root, "base.apk").apply { writeText("base-apk-content") }
+            val archive = File(root, "game.backup")
+            val asked = mutableListOf<File>()
+            try {
+                ApkBackupManager.createBackup(
+                    "com.example.game",
+                    "Game",
+                    null,
+                    listOf(base),
+                    archive,
+                    spaceProbe = { directory -> asked += directory; 1L * 1024L * 1024L },
+                )
+                fail("Expected a refusal when the probe reports a full disk")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("المساحة"))
+            }
+            assertTrue("the supplied probe must be the one asked", asked.isNotEmpty())
+            assertFalse("a refused backup must not leave an archive behind", archive.exists())
+            assertEquals("base-apk-content", base.readText())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun restoreAsksTheSpaceProbeAndRemovesItsDirectoryOnRefusal() {
+        val root = createTempDir(prefix = "arabify-restore-space-test")
+        try {
+            val base = File(root, "base.apk").apply { writeText("base-apk-content") }
+            val archive = File(root, "game.backup")
+            ApkBackupManager.createBackup("com.example.game", "Game", null, listOf(base), archive)
+            val destination = File(root, "restore")
+            try {
+                ApkBackupManager.extractAndVerify(
+                    archive,
+                    destination,
+                    spaceProbe = { 1L * 1024L * 1024L },
+                )
+                fail("Expected a refusal when the probe reports a full disk")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("المساحة"))
+            }
+            assertFalse("a refused restore must not leave its directory behind", destination.exists())
+        } finally { root.deleteRecursively() }
     }
 
 

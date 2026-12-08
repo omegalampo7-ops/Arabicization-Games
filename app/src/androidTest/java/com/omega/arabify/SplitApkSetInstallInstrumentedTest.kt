@@ -227,7 +227,18 @@ class SplitApkSetInstallInstrumentedTest {
                 )
                 assertEquals(2, setReport.members.size)
                 assertTrue(setReport.anyTransformed)
-                assertEquals(3, setReport.stringsTranslated)
+                // The set total alone said "expected 3 but was 2" and left no way to tell which
+                // member lost its string. Name each member's counts in the assertion message.
+                val perMember = setReport.members.joinToString(" | ") {
+                    "${it.sourceName}: translated=${it.report.stringsTranslated} " +
+                        "skipped=${it.report.stringsSkipped} reasons=${it.report.skipReasons}"
+                }
+                Log.i("SplitSetInstall", "stage=members $perMember")
+                assertEquals(
+                    "translated strings across the set: $perMember",
+                    3L,
+                    setReport.stringsTranslated.toLong(),
+                )
                 Log.i(
                     "SplitSetInstall",
                     "stage=localized members=${setReport.members.size} translated=${setReport.stringsTranslated}"

@@ -61,6 +61,14 @@ class ArabicFontAnalyzerTest {
         assertEquals("matching.ttf", ranked.first().path)
     }
 
+    @Test fun exposesTheCmapForPerStringCoverageChecks() {
+        val covered = ArabicFontAnalyzer.coveredCodePoints(fontWithArabicBasicCmap())
+
+        assertTrue(covered.contains(0x0627))
+        assertTrue(!covered.contains(0x0645))
+        assertTrue(ArabicFontAnalyzer.coveredCodePoints(ByteArray(4)).isEmpty())
+    }
+
     @Test fun recognizesSupportedFontExtensions() {
         assertTrue(ArabicFontAnalyzer.isFontPath("assets/fonts/ui.TTF"))
         assertTrue(ArabicFontAnalyzer.isFontPath("assets/fonts/dialog.otf"))

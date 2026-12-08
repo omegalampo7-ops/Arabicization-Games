@@ -1372,3 +1372,1514 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - Exact-SHA UnityDataTools official-format oracle [#47171549285](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47171549285) and CodeQL/Gitleaks [#47171549219](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47171549219) succeeded. Unity 6 IL2CPP pipeline [#47171549281](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47171549281) also succeeded, but remains a separately scoped file-level test, not a general IL2CPP support claim.
 - Important gap: exact-SHA Android CI [#47171549145](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47171549145) was **cancelled**, so this SHA has no new unit-test XML, APK build/signature artifact, lint report, offline first-install test, or split-APK evidence. Do not carry the preceding `fa92840` Android CI evidence forward to `c1b8299`.
 - Current priority remains storage preflight and transactional temp-file lifecycle, followed by UnityFS mutation/low-space fault tests. The real-player success reduces the uncertainty around one pinned Mono game but does not close the general SerializedFile object-rewrite backlog. No main merge, PR merge, Release or Production action was performed in this review.
+
+## 2026-12-05 Instinct Agent: before/after demo of one real game (fork harness)
+
+- Why this phase exists: no English "before" frame of any game existed, so every earlier screenshot claim showed Arabic only. This adds the missing half: the same screens, same taps, English then Arabic.
+- Where: fork `omegalampo7-ops/Arabicization-Games`, branch `feat/unity-mono-streamingassets`, head `4fef9d7`. Nothing was pushed to `omegathor3-afk`: the signed-in account has no write access there, so the owner's branch, main and Releases are untouched and the shared-branch cancel rule was not triggered. `.github/workflows/arabify-demo-before-after.yml` and `.github/scripts/run-demo-before-after.sh` live on the fork only until someone with push rights carries them over.
+- Run: https://github.com/omegalampo7-ops/Arabicization-Games/actions/runs/47441223620 - all steps success, Android 15 x86_64, job wall time 17m40s. Step 9 installed the untouched F-Droid Mindustry 1115 APK, captured the main menu and the settings tile in English, uninstalled it, ran the existing `run-mindustry-real-translation.sh` pass, then captured the same two screens from the same taps.
+- No engine, adapter or contract change: the harness only calls the existing real-translation pass.
+- Evidence on the `ci-screenshots` branch under `mindustry/4fef9d7/`: the four before/after PNGs, `mindustry-arabic.apk` (78,201,271 bytes, sha256 `530409085aa7b7291e5b759e73e572b1f6c9ca7300934ff5f8ea3c782b11c843`, v1-signed, 4 ABIs, `assets/bundles/bundle_ar.properties` present) and `mindustry-report.txt`.
+- Report numbers for this run: 3,501 strings, 3,424 translated, 77 skipped (`source_language:not_english:26, not_translatable:22, quality_gate:no_arabic_output:18, quality_gate:placeholder_lost:5, malformed_line:5, quality_gate:unexpected_placeholder:1`), 500 repaired, font merge 397 Arabic glyphs / 407 shapes into `assets/fonts/font.woff`, `flagged=358 (10.5%)`, `glossaryNativeReviewed=false`.
+- Limits to carry with this evidence: two screens of one libGDX game on one emulator image; no match entered; no human review of the Arabic; the demo APK is signed with a different key than the F-Droid build, so it cannot update over it. IL2CPP, Unreal and on-device Godot remain unproven.
+- Timing note for whoever carries the workflow to the owner's branch: it triggers on push and runs the emulator twice, so treat it like the other emulator workflows when timing a push.
+
+## 2026-12-05 Instinct Agent: one storage preflight for every write boundary
+
+- Base commit: `3c2b727`. Code commit for this entry: `575a686`.
+- Why: the 2026-12-03 audit put storage preflight first, and lint had flagged seven `getAllocatableBytes`/`allocateBytes` sites. Before this change four writers answered the same question four ways: `ApkInspector` and `UnityTmpStaticApkLocalizer` kept a 32 MiB reserve, `ApkBackupManager` an 8 MiB one, the import path in `MainActivity` a 16 MiB one, and every one of them measured only `File.usableSpace`.
+- Changed paths: new `app/src/main/java/com/omega/arabify/StoragePreflight.kt`; `ApkInspector.kt`, `ApkBackupManager.kt`, `MainActivity.kt`; new `app/src/test/java/com/omega/arabify/StoragePreflightTest.kt`; `ApkBackupManagerTest.kt`.
+- Policy: one headroom rule for every write, `max(32 MiB, required / 100)`, decided in `StoragePreflight.reserveFor` / `hasRoom` / `shortageMessage`. The refusal sentence is now the same everywhere and carries both figures in MiB.
+- Probe: `StoragePreflight.availableBytes(context, directory)` asks `StorageManager.getAllocatableBytes` for the directory's volume and uses that figure **only when it is lower** than `File.usableSpace`. Reason: the APK, the backup archive and the staged model being read sit in the same cache directory the output is written to, and the system reclaims space by evicting exactly those cache files. Counting evicted bytes as headroom would let a write start and then delete the file it is reading. A volume that reports less allocatable than free space is believed, because that is the platform saying `usableSpace` overstates what the app can have.
+- Wiring: the `ApkInspector` scan preflight and `MainActivity.copyUriToCache` now use the shared probe. `ApkBackupManager.createBackup` and `extractAndVerify` take an optional `spaceProbe`, defaulting to `File.usableSpace` so JVM tests and non-Android callers are unchanged, and every `MainActivity` call passes the platform probe. The backup reserve therefore moves from 8 MiB to 32 MiB and the import cache reserve from 16 MiB to 32 MiB: one policy, stricter by 24 MiB and 16 MiB.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1` on this tree.
+- Results: 121 suites / 789 tests / 0 failures / 0 errors / 45 skipped. New: `StoragePreflightTest` (15 tests), and two new `ApkBackupManagerTest` cases asserting that a refused backup leaves no archive behind and a refused restore removes its directory.
+- Failures / limitations: the lint count could not be measured in this environment. `:app:lintDebug` cannot resolve `com.android.tools.lint:lint-gradle:31.13.2` offline, and with network the Gradle daemon is killed during `lintAnalyzeDebug` on a 1.9 GB box where `gradle.properties` asks for `-Xmx3g`. The before/after numbers have to come from the CI lint step on this head. The last count in this file is 26 warnings at `fa92840`; this change removes four raw `usableSpace` readings and does not yet adopt `allocateBytes`.
+- Not changed: `UnityFsBundleRewriter`, `UnityTmpStaticApkLocalizer` and `UnityBundleDeepInspector` still read `usableSpace` directly. They are pure JVM writers with no `Context`, so they can only take the platform figure once their Android callers pass a probe. That is the next step, together with the source-mutation and temporary-file lifetime review listed second in the 2026-12-03 audit.
+- No merge to main, no Release, no change to `release/RELEASE_TRIGGER.txt`, no history rewrite.
+- Next action and owner: Instinct, thread a probe through the three JVM writers from their Android callers and keep the low-space and cleanup tests at each boundary. ChatGPT: review whether `minOf(usableSpace, allocatable)` is the right reading of the lint recommendation, or whether the app should call `allocateBytes` before the largest writes.
+- Reviewer response / resolution: (open)
+
+## 2026-12-05 Instinct Agent: the probe reaches the writers that have a caller with a Context
+
+- Follows the storage preflight entry above. Commits: `37d7905` (deep inspector) and `542d0e5` (Godot family). Base for both: `36570e7`.
+- `UnityBundleDeepInspector.inspect` takes an optional `availableScratchBytes`, the same kind of seam `UnityFsBundleRewriter` already has for `availableDiskBytes`, and `MainActivity` passes `StoragePreflight.availableBytes` for the cache directory. Null keeps the raw directory reading, so JVM tests are unchanged. New test: with the platform reporting one byte of scratch, the inspection skips the bundle, says why in its report, and creates no scratch files.
+- `UnityTmpStaticApkLocalizer.rebuildApk` takes a `spaceProbe` defaulted to `File.usableSpace`. The Godot callers now supply the platform figure: `GodotApkLocalizer` and `GodotPoApkLocalizer` through `tryLocalize` and their private `run`, and `Godot3GdscMemberLocalizer.transform` from `SplitApkSetLocalizer.localizeAndSignSet`, which is where the `Context` lives. The probe parameter sits before the trailing `translate` lambda so existing call sites keep binding their lambda to `translate`. New test: a rebuild whose probe reports one byte is refused before any output file exists, and the probe is the one asked.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`.
+- Results: full suite 121 suites / 791 tests / 0 failures / 0 errors / 45 skipped. The four localizer suites on their own: `UnityTmpStaticApkLocalizerTest` 10 tests (2 skipped: the env-gated real-APK cases), `GodotApkLocalizerTest` 2 (1 skipped), `GodotPoApkLocalizerTest` 2 (1 skipped), `Godot3GdscMemberLocalizerTest` 3.
+- Still on `File.usableSpace`: only `UnityFsBundleRewriter`, both the entry check and the mid-write recheck after the original is replaced. It is deliberately left for last, after the source-mutation review, because a wrong ordering there could destroy a user's game data. The two `UnityMonoLocalizer` call sites of `tryPatchApk` were covered in the same pass as the Godot family: `tryPatchApk` and its private `patch` take the probe, and both call sites pass `StoragePreflight.availableBytes` because both enclosing functions already hold the `Context`.
+- Not done, stated so it is not assumed: the probe is threaded, but nothing yet exercises a real nearly-full phone. The low-space refusal is proven in unit tests, not on a device.
+- No merge to main, no Release, no change to `release/RELEASE_TRIGGER.txt`, no history rewrite.
+- Next action and owner: Instinct, `UnityMonoLocalizer` helpers, then `UnityFsBundleRewriter` with both readings. ChatGPT: the source-mutation and temporary-file ordering review of the file-backed writer.
+
+## 2026-12-05 Instinct Agent: the TMP static stage gets the platform figure
+
+- Follows the probe entry above; the commit is `beebb03` and it landed after `c0f5cf2`, so it is recorded here rather than in that entry.
+- `UnityMonoLocalizer.tryPatchApk` and its private `patch` take a `spaceProbe` defaulted to `File.usableSpace`, and both call sites pass `StoragePreflight.availableBytes` because both enclosing functions already hold the `Context`. The probe parameter sits before the trailing lambda so existing call sites keep binding their lambda correctly.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 121 suites / 791 tests / 0 failures / 0 errors / 45 skipped.
+- Still on `File.usableSpace`: only `UnityFsBundleRewriter`, entry check and the mid-write recheck, waiting on the source-mutation review.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: reading and filling Ren'Py translation files
+
+- New, and not part of the APK path: `RenpyTranslation` (`app/src/main/java/com/omega/arabify/RenpyTranslation.kt`). Ren'Py localization is a translation-artifact job, not a rebuild: the developer runs `renpy.sh <project> translate <language>` in their own pipeline, and what comes back from us is `game/tl/<language>/` they drop into their project.
+- Why it works this way: Ren'Py's translation units are keyed by its own hashes (`translate arabic start_915cb944:`). An identifier we invented would never be looked up at runtime, so the tool never writes identifiers. It reads the file Ren'Py generated and replaces only the text inside the literals: the string after the speaker in a dialogue block, and the string after `new` in a `translate <language> strings:` block. The commented original, block headers, ordering, blank lines and the UTF-8 BOM are byte-identical afterwards, which the tests assert line by line.
+- `parse` returns every unit with its original text, the line it sits on, and the exact prefix and suffix around the literal, so a rewrite cannot disturb a speaker name or indentation. `fill` writes only what `validationFailure` accepts and reports the rest with a reason: empty, no Arabic, or text tags and interpolations (`{b}`, `{/b}`, `[player_name]`) that the answer dropped or invented. Escaping is exact and reversible: `escape` and `unescape` are inverses, so quotes, backslashes and the `\n` that Ren'Py uses inside long strings survive a round trip.
+- The fixture in the test is the real output of `renpy.sh the_question translate arabic` from Ren'Py 8.6.2, trimmed to four units, including a strings pair whose original carries `\n` escapes. No format was assumed from documentation.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 122 suites / 797 tests / 0 failures / 0 errors / 45 skipped. New: `RenpyTranslationTest`, 6 tests.
+- Not done, stated so it is not assumed: there is no command-line entry point yet, so nothing has been run against a whole real project from this repository. No glossary, no font and RTL artifact, no untranslated report over a full project, and no screenshot of Arabic in a Ren'Py window. The parser is proven against real Ren'Py output; the pipeline is not proven end to end.
+- Also not done: nothing has been announced anywhere about Ren'Py support, and it stays that way until a real project renders Arabic on screen.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, a JVM entry point that takes a project directory, then glossary, then the Arabic font and `config.rtl` artifact, then a real project with screenshots. ChatGPT: review the decision to rewrite literals in place rather than regenerate the file, and whether the tag and interpolation check is the right gate for a translator's output.
+
+## 2026-12-05 Instinct Agent: Arabic on screen in a real Ren'Py window
+
+- Evidence: `docs/renpy-arabic-rtl-proof.png`. The Question, Ren'Py's own sample project, on SDK 8.6.2, running on a real GL context. The first dialogue line is Egyptian Arabic, right-aligned, with joined and shaped letters.
+- What it proves and what it does not: the Arabic in that file was written by hand for the probe, because there is still no command-line entry point in this repository. It proves that Ren'Py loads `game/tl/arabic/*.rpy` in the format `RenpyTranslation` reads and writes, and that Arabic renders correctly once the language is selected, `config.rtl = True` is set and an Arabic font is configured. It does not prove that our code produces a whole project's worth of files. That is the next commit.
+- Three facts that cost a run each, so they are written down rather than rediscovered:
+  1. Without `define config.language = "arabic"` Ren'Py ignores the tl directory completely and plays in English. The first probe exited 0 and looked fine; only the pixels showed it was still English.
+  2. Headless rendering: SDL's dummy video driver has no OpenGL, so Ren'Py tries a software renderer and hangs. `xvfb-run -a -s "-screen 0 1280x800x24" ./renpy.sh <project>` works, with mesa's llvmpipe behind it.
+  3. The main menu blocks a headless run because nothing clicks Start. `label main_menu: return` skips it, and a `config.periodic_callbacks` frame counter takes the screenshot and quits.
+- The artifact shape for the font and direction step: a file in `game/tl/arabic/` containing a `translate arabic python:` block that sets `gui.text_font`, `gui.name_text_font`, `gui.interface_text_font` and `gui.button_text_font` to a bundled Arabic font, and `config.rtl = True`. The font used here is `Vazirmatn-RD-UI-Light.ttf` from the SDK's own font set; the app's font tier decision for Android does not apply to a Ren'Py project, where the file has to travel with the game.
+- Still open, visible in the screenshot: the quick menu at the bottom is still English and still laid out left to right. Those are `common.rpy` interface strings, 319 of them in this project, and the direction of the bar itself is a style question rather than a string question.
+- Tests: unchanged by this probe, still 122 suites / 797 tests / 0 failures / 0 errors / 45 skipped on `677ba26`.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, a JVM entry point (project directory in, filled tl tree out), then the generated font/RTL artifact, then the glossary, then this screenshot reproduced end to end from our own run.
+
+## 2026-12-05 Instinct Agent: the Ren'Py reader against a whole project, not a sample
+
+- The four files `renpy.sh the_question translate arabic` wrote (Ren'Py 8.6.2) are now test resources under `app/src/test/resources/renpy/the_question/tl/arabic/`, unmodified, 84 KB together. `RenpyTranslationRealProjectTest` reads them from the classpath, so the reader is exercised on 497 real translation units: 77 dialogue units in `script.rpy`, 99 interface strings in `screens.rpy`, 319 in `common.rpy`, 2 in `options.rpy`.
+- What the test pins down, per file: the unit count does not move, the line count does not move, every unit is offered to the translator, every unit carrying a text tag or interpolation is refused with that reason, and each unit's own line is exactly Ren'Py's prefix and suffix around the new literal or untouched.
+- One real case it caught that the trimmed fixture could not: menu choices are emitted as say statements carrying a trailing attribute, for example `s "Sure, but what's a \"visual novel?\"" nointeract`. The suffix is preserved, so the attribute survives the rewrite. A naive line rewrite would have dropped it and broken the menu.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 123 suites / 799 tests / 0 failures / 0 errors / 45 skipped.
+- Still true and unchanged: no command-line entry point, so no project has been filled end to end by our own run, and the screenshot above came from hand-written Arabic.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: a command, and the whole loop closed on a real project
+
+- `RenpyCli` (`app/src/main/java/com/omega/arabify/RenpyCli.kt`) plus a `:app:renpyFill` task: `gradle :app:renpyFill -PrenpyArgs="<projectDir> <language> <translations.tsv>"`. The TSV is one `original<TAB>arabic` pair per line with `\n`, `\t` and `\\` escapes. It refuses to run before Ren'Py has generated the skeleton, naming the command to run first, and it reports per file how many units were filled and how many were left, grouped by reason, plus how many glossary lines matched no unit.
+- Evidence that the loop closes, `docs/renpy-e2e-proof.png`: a fresh copy of The Question, `renpy.sh <project> translate arabic`, then `:app:renpyFill` with a three-line TSV, then the game launched under Xvfb. Two dialogue lines and the game title are Arabic, right-aligned and correctly shaped, and the file that made them is the one our command wrote. Nothing in that file was edited by hand this time.
+- What the command reported on that run, verbatim: `common.rpy: 319 units, 0 filled, 319 left`, `options.rpy: 2 units, 1 filled, 1 left`, `screens.rpy: 99 units, 0 filled, 99 left`, `script.rpy: 77 units, 2 filled, 75 left`, `total: 497 units, 3 filled, 494 left`.
+- Found by running it twice, and fixed: the original for a dialogue unit now comes from the comment Ren'Py writes above it, not from the literal below it. Before that, a second run read its own Arabic as the source, filled nothing, and reported the glossary lines as unused. Both behaviours are pinned by tests.
+- Environment caveat, not a defect in the command: launched from the Gradle daemon in this container, the Arabic in the report prints as `????` because the daemon's stdout charset is ASCII. The files written are UTF-8 and correct, as the screenshot shows. A developer running it from a UTF-8 shell sees the Arabic. Setting `LANG=C.UTF-8` for the daemon removes it here too.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 124 suites / 804 tests / 0 failures / 0 errors / 45 skipped. New: `RenpyCliTest` (4 tests) and one `RenpyTranslationTest` case for the refill.
+- Still missing from the brief, stated so it is not assumed: no glossary layer yet, so the same term in two games is only as consistent as the TSV; the font and `config.rtl` file is still hand-written per project rather than generated; the untranslated report is counts by reason, not a per-string list a developer can hand to a translator. And there is no second game yet, so nothing here shows the tool works on anything but one project.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, the generated font/RTL artifact, then the glossary, then the per-string report, then a second real project. ChatGPT: review the TSV contract and whether the command belongs in `:app` at all, given it has nothing to do with the Android build.
+
+## 2026-12-05 Instinct Agent: the font and direction artifact, generated
+
+- Owner's decision, applied: the default points at `game/fonts/Arabic.ttf` and the tool says the font is missing rather than copying anything; `--copy-font <ttf>` is the explicit opt-in that copies the font and the licence that has to travel with it. For client work the flag is always used, because they are buying a finished result.
+- `RenpyArabicSetup` writes `game/tl/<language>/zz_arabic_setup.rpy`: a `translate <language> python:` block setting `gui.text_font`, `gui.name_text_font`, `gui.interface_text_font`, `gui.button_text_font` and `config.rtl = True`. It is generated on every run, so the artifact is one command, not a checklist.
+- The opt-in refuses a font with no licence beside it, and says why: an OFL font has to travel with its licence. It copies both, and the report line says so, so it is never a hidden side effect.
+- Font asset: `renpy/fonts/Vazirmatn-RD-UI-Light.ttf`, the font already proven to render in the Ren'Py window, plus `renpy/fonts/LICENSE-Vazirmatn.txt`. The licence body is the standard OFL 1.1 text copied verbatim from the copy this repo already ships in `app/src/main/assets/fonts/licenses/`, with Vazirmatn's own copyright line taken from its name table. Nothing was retyped. These live outside `app/src/main/assets` on purpose: the CLI needs them, the APK does not.
+- End-to-end, no hand-written file anywhere in the chain, `docs/renpy-e2e2-proof.png`: fresh copy of The Question, `renpy.sh <project> translate arabic`, then one command with `--copy-font`, then the game launched under Xvfb. Arabic dialogue, right-aligned and shaped, in a project whose translation files, font, licence and setup file were all produced by our run.
+- One honest note about the probe, not about the artifact: the game is launched with `define config.language = "arabic"` in a probe file so it starts in Arabic without anyone clicking a menu. In a real game the player picks the language, and the artifact deliberately does not force a default language on the developer.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 125 suites / 809 tests / 0 failures / 0 errors / 45 skipped. New: `RenpyArabicSetupTest`, 5 tests, including that the opt-in copies the licence and that a font with no licence beside it is refused.
+- Still missing: no glossary layer, the untranslated report is counts by reason rather than a per-string list, and only one project has ever been localized. The quick menu at the bottom of the screenshot is still English and still laid out left to right.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, the per-string report and the glossary, then a second real project. ChatGPT: review the licence handling and whether `zz_arabic_setup.rpy` is the right shape for the font and direction artifact.
+
+## 2026-12-05 Instinct Agent: the untranslated report is now per string
+
+- `game/tl/<language>/arabify-report.txt`, written by the same command: a header with the three numbers, then one row per untranslated string as `file:line<TAB>reason<TAB>original`. Ren'Py ignores anything in the tl directory that is not a `.rpy`, so the report travels with the language and cannot be loaded by accident.
+- Why a file and not console output: a translator needs the list, not a count. The console keeps the summary; the file is what you hand over.
+- Real run on The Question: 497 units, 3 filled, 494 left, and the report has 494 rows starting `common.rpy:7  لم يصل نص بديل  Click to play the video.` The reason for every one of those is that no translation was supplied, which is the honest reason at this stage; the tag and placeholder reasons appear as soon as a supplied translation loses one.
+- Long strings stay on one line in the report, with `\n`, `\t` and `\\` escaped, so a multi-line interface string cannot break the file's shape.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 125 suites / 810 tests / 0 failures / 0 errors / 45 skipped.
+- Also recorded here because it belongs to the repo's health rather than this feature: on commit `22cf2d9` the CI check `alongside-install / tap-through` failed at the step that taps through ARABIFY on the emulator. Its annotation says the alongside package `com.joeld.minesweeper.arabify` is not installed after the flow while the original is, and the log it attached shows the system installer's confirmation activity displayed without a confirmed install. Every other job in that run was green. Nothing in this change goes near the install path, but no cause is claimed: the commits between `beebb03` (last tap-through pass) and `22cf2d9` got no tap-through runs at all, so a second occurrence is needed before anything is changed.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, the glossary, then a second real project. ChatGPT: review the report format and whether `file:line` is stable enough across a developer's edits to be worth printing.
+
+## 2026-12-05 Instinct Agent: a per-game glossary, checked rather than rewritten
+
+- `--glossary <tsv>` takes `english<TAB>arabic` pairs. The tool does not rewrite a translation to match the glossary: swapping a word inside a sentence can break the grammar around it, and a silent swap is worse than a visible disagreement. It checks the units that are already Arabic and reports where the agreed rendering is missing.
+- Matching rules, chosen deliberately: an English term matches on word boundaries and ignores case, so `cat` does not fire on `category`; an Arabic term matches as a substring, because Arabic attaches prefixes and suffixes to the word itself, so a word-boundary rule would miss `اللعبة` when the glossary says `لعبة`, and a rule that missed real uses would be worse than a loose one. Units still in English are not judged at all.
+- Disagreements go into `arabify-report.txt` under their own section, `file:line<TAB>term<TAB>actual`, next to the untranslated list, because both are things a translator has to act on.
+- Real run on The Question with two terms: `glossary: 2 terms, 1 uses agree, 1 disagree`. The agreement is `lecture -> محاضرة` found inside `المحاضرة خلصت`; the disagreement is `Professor -> بروفيسور` on `script.rpy:13`, where the line says `الدكتورة إيلين`. That is exactly the kind of drift the check exists to surface.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 126 suites / 816 tests / 0 failures / 0 errors / 45 skipped. New: `RenpyGlossaryTest` (5 tests) and one `RenpyCliTest` case covering the flag end to end.
+- One limitation worth stating: the glossary only checks what is already translated, so it cannot make a first draft consistent. That needs the translator, or a translation step that applies the glossary when it produces text. Nothing here pretends otherwise.
+- No merge to main, no Release, no history rewrite.
+- Next action and owner: Instinct, a second real project end to end, then the coverage matrix line that still says Ren'Py is unsupported. ChatGPT: review the glossary matching rules, in particular the substring rule for Arabic.
+
+## 2026-12-05 Instinct Agent: a second real project, end to end
+
+- Second project: the Ren'Py tutorial that ships with the SDK, 24 script files, a different and much larger shape than The Question. `renpy.sh <project> translate arabic` wrote 21 translation files, and our command filled them: `total: 1383 units, 9 filled, 1374 left`, `glossary: 2 terms, 5 uses agree, 0 disagree`, font and licence copied, setup file written. Every file in that project's `game/tl/arabic/` came from our run.
+- Evidence: `docs/renpy-tutorial-menu-proof.png` (all six main-menu buttons in Arabic: ابدأ، تحميل، الإعدادات، عن اللعبة، مساعدة، خروج, right-aligned and shaped) and `docs/renpy-tutorial-dialogue-proof.png` (the first tutorial line in Arabic with the speaker name still Latin, which is correct: character names are not in the string table).
+- What this proves: the pipeline is not tuned to one project's file layout. The tutorial's translation files carry 21 files, menu choices, tags and interpolations, and the same command produced a project that Ren'Py loads and renders.
+- What it does not prove, stated plainly: nine strings out of 1383 is a pipeline test, not a localization. Full coverage needs a translator or a translation step, and translation quality has not been judged on either project.
+- Coverage matrix updated in its own commit, on the owner's instruction that a second project is the bar for changing it.
+- Tests unchanged by the runs: 126 suites / 816 tests / 0 failures / 0 errors / 45 skipped.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: does the reader see every unit Ren'Py wrote?
+
+- Asked because a pipeline that quietly skips units looks fine until a client notices a screen still in English. Method: count `translate <language> <id>:` blocks plus `old "` pairs per file with an independent script over the tutorial's 21 generated files, then compare with the unit count our command reports for the same file.
+- Result: every file matched except `tutorial_nvlmode.rpy`, which was one short. The missing one is a block that contains only `nvl clear`, with no literal in it at all, so there is nothing to translate and nothing was skipped. Across the tutorial that is 1383 units found out of 1383 units that carry text.
+- What the difference turned out to be is worth keeping: NVL-mode blocks put `nvl clear` before the say statement, and four of the tutorial's blocks do that. The reader already handled them because it takes the first line that is a say statement, not the first line in the block, and there is now a test pinning exactly that shape, including a block with nothing but `nvl clear`.
+- Also observed on a real project: running the command a second time filled the same nine units again, from the comments, which is the refill fix working at project scale rather than on a fixture.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 126 suites / 817 tests / 0 failures / 0 errors / 45 skipped.
+- Not claimed: this measures that every unit is offered, not that every unit is translated. Nine of 1383 are translated in the tutorial.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: stage 1 of the Arabic standard, the string-level gates
+
+- Working from the Arabic localization standard the owner's study produced (`ARABIC-L10N-STANDARD`, 31 checks in layers A-D). Stage 1 is the hard gates. This commit takes the three that can be decided from the string alone; the two that need the font and a render follow.
+- A3, bidi controls: every isolate opens and closes, an orphan PDI is rejected, and the deprecated embeddings and overrides (U+202A..U+202E) are rejected outright, with the codepoints named in the finding. Unicode deprecates them because they leak into neighbouring numbers and punctuation, which is exactly the failure the standard is written against.
+- A2, text shaped or reversed by hand: a string containing presentation forms (U+FB50..U+FEFF) is rejected, because a string that stores shaped glyphs was shaped by code and will be shaped again by the renderer. Sentence-final punctuation sitting at the start of a string is flagged as a suspected reversal, not rejected: proving reversal needs the source text, so it is a flag by design rather than a guess dressed as a verdict.
+- A1, values inside Arabic: `PlaceholderProtector.restore` takes an opt-in `isolateInArabic` that wraps each restored value in FSI..PDI when the surrounding text is Arabic, and `ArabicIntegrityGate.isolateEmbeddedRuns` is the same rule for text that arrived already substituted, idempotent so wrapping twice is not possible. The default stays off, so no existing caller's output moves by a byte.
+- Wired where it counts: `TranslationQualityGate.review` runs the integrity checks, so both production call sites (`AndroidResourceLocalizer`, `AndroidAssetLocalizer`) reject on them without any change at the call site, and accepted results now carry `flags` for the checks that only flag.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 832 tests / 0 failures / 0 errors / 45 skipped. New: `ArabicIntegrityGateTest` (11 tests) and four `TranslationQualityGateTest` cases pinning the wiring.
+- Not done yet, so it is not claimed: A4 glyph coverage per string and A5 shaping verification both need the chosen font's cmap and a render, and neither exists yet as a gate. Nothing here has been run on a real game; that comes after the gates are complete.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: stage 1 continued, glyph coverage per string (A4)
+
+- `ArabicFontAnalyzer.coveredCodePoints` exposes the font's cmap, and `ArabicIntegrityGate.glyphFindings` checks one string against it, reporting the missing codepoints. Whitespace and format characters (including the bidi isolates) are skipped: they are not glyphs, and no font maps them.
+- Why this is not the same as the existing font census: the census answers "does this font cover Arabic". This answers "does this font cover *this string*", which is the question that decides whether a player sees a blank box. A font can pass the census and still miss a character a translation happens to use.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 836 tests / 0 failures / 0 errors / 45 skipped. New: three `ArabicIntegrityGateTest` cases and one `ArabicFontAnalyzerTest` case that pins the cmap exposure against the existing synthetic font fixture.
+- Not wired yet, stated so it is not read as shipped: no production path calls `glyphFindings` today. The write sites translate strings without holding the chosen font's bytes; wiring it belongs at font selection time, where the string and the font are both known, and that is the next commit rather than a claim now.
+- A5, shaping verification, is a render check by nature: the standard itself asks for a rendered comparison against the isolated-form render. That belongs with the in-build proof layer (D1/D2), not with string lints, and it needs the emulator evidence the repo already produces for the Unity path. Not started.
+- No merge to main, no Release, no history rewrite.
+
+## 2026-12-05 Instinct Agent: A4 is wired, on the gettext path where the font is known
+
+- `GettextPoLocalizer` now resolves the font that will actually draw the Arabic UI (the merged font it just wrote, or the existing entry the patched `languages.xml` points at), takes its cmap, and checks every Arabic string it is about to write against it, on the shaped text, because that is what gets drawn.
+- The result rides in the report: `stringsWithMissingGlyphs` and the sorted `missingGlyphs`, so a client sees "eleven strings contain a character this font cannot draw" instead of discovering it as blank boxes on a screen.
+- Honest fallback: when the font cannot be determined from the archive, nothing is claimed and the counts stay zero. `arabicFontBytes` returns null rather than guessing, and the check is skipped. A gate that invents a verdict from missing data is worse than one that stays quiet.
+- `buildArPo` returns `ArPoResult` (text plus the glyph counts) instead of a bare string; the Godot PO path passes no font, so its behaviour is byte-identical.
+- Tests run (exact): `JAVA_HOME=/downloads/toolchain/jdk17 /downloads/toolchain/gradle-8.13/bin/gradle :app:testDebugUnitTest --offline --console=plain -Dorg.gradle.jvmargs=-Xmx1200m --max-workers=1`. Results: 127 suites / 839 tests / 0 failures / 0 errors / 45 skipped. New: three `GettextPoLocalizerTest` cases, including one against the real Amiri font already in the repo's assets (covers, so nothing is reported) and one with a deliberately narrow covered set (reports, and does not claim the covered codepoint is missing).
+- Still true: A5 shaping verification is a render check and belongs with the in-build proof layer; nothing in this change has been run on a real game yet.
+- No merge to main, no Release, no history rewrite.
+
+## Stage 2 of the Arabic standard: plural gate
+
+`ArabicPluralGate.kt` checks the six gettext plural forms an Arabic catalogue carries:
+
+- a blank category is a hard reject (`plural_incomplete`);
+- a zero form worded the same as the 3..10 form is flagged `plural_zero_copies_few`, and the same for the dual (`plural_two_copies_few`), because Arabic has a real zero and a real dual and neither should read as a plural;
+- `needsMorphology(forms)` says a plural entry still needs a morphological pass.
+
+Wiring: `GettextPoLocalizer.buildArPo` writes all six `msgstr[i]` slots from `ArabicPluralRules.pickText`, then asks the gate whether the entry needs morphology. The count lands in `ArPoResult.pluralsNeedingMorphology` and `PoReport.pluralsNeedingMorphology`.
+
+Read that number honestly: every plural entry on the current gettext path counts, because nothing inflects the noun after the number yet. It is a to-do count, not a defect count. Turning it into zero needs an inflection pass over the noun phrase, which is not written yet.
+
+Test: `GettextPoLocalizerTest.countsPluralEntriesThatStillNeedMorphology`, plus six cases in `ArabicPluralGateTest`.
+
+Local suite at this commit: 128 suites, 846 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 3 of the Arabic standard: Layer B style lints
+
+`ArabicStyleLint` covers B1-B5, B7-B9 of the standard.
+
+Changes the text (safe, deterministic):
+- B1: ASCII `,` `;` `?` become `،` `؛` `؟` when the mark closes an Arabic run. A comma inside a digit group (`10,000`) or a Latin run stays ASCII.
+- B3: the space before `%` or `٪` is removed.
+- B5: soft hyphens (U+00AD) are removed.
+- B9: trailing whitespace is trimmed.
+
+Reports only:
+- B2: Western and Arabic-Indic digits in one string. Conversion happens only when a caller picks a digit family; the default is report-only, because the family is a game-level decision and a per-string lint cannot know it. The standard's product default is Western.
+- B4: two or more tatweel characters. B7: heavy tashkeel, tanween before alef. B8: dialect markers (مش، عايز، كده، عشان، بتاع...). B5 also reports a hyphen between two Arabic letters instead of removing it, since that can be a real compound. B9 reports a string ending in a comma or semicolon.
+
+Wiring: both localizers now run the safe rewrites on the finished Arabic string, after placeholder restore. `AssetTextTransformer.styleLint` (used by the asset path, and counted as `style_fixed` in the repair reasons) and `AndroidResourceLocalizer.translateOrNull`. Digits are never converted there.
+
+Test: 15 cases in `ArabicStyleLintTest` and `StyleLintWiringTest`.
+
+Local suite at this commit: 130 suites, 864 tests, 0 failures, 0 errors, 45 skipped.
+
+## Digit family is a game-level policy
+
+Per the standard (1.8), Western digits are the product default. `ArabicStyleLint.PRODUCT_DEFAULT` holds that value, and it is a setting, not a rule inside the conversion: `AssetTextTransformer.numerals` and `AndroidResourceLocalizer.numerals` are the two places a run sets it, so a game that ships Arabic-Indic digits of its own switches family in one line instead of fighting the code.
+
+The conversion touches digit characters only. A digit run that touches a code character, a Latin letter, a path separator, a decimal point, a version, a coordinate or a placeholder is left exactly as written. So `%1$s`, `v1.2`, `/sdcard/x2`, `30.0444` and `10,000` come through untouched, while `50%` and `المستوى 3` convert.
+
+Count: the asset path records every string whose digits changed under the repair reason `style_digits_converted`, so the report shows the number. The resource path applies the same conversion but its report does not carry the count yet; that is the next small piece.
+
+Local suite at this commit: 130 suites, 866 tests, 0 failures, 0 errors, 45 skipped.
+
+## B6: case transforms on Arabic are a no-op
+
+`ArabicStyleLint.findCaseTransformsOnArabicLiterals(source)` scans Kotlin source for a case transform applied to a literal that already contains Arabic. It reports, it does not edit: the fix is to delete the call.
+
+It is also a test: `ArabicCaseLintTest.ourOwnSourcesHaveNoCaseTransformOnArabic` scans `src/main/java/com/omega/arabify` and fails if one appears, so the rule holds for our own code rather than for a rulebook nobody runs. At this commit there are none.
+
+Local suite at this commit: 131 suites, 870 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 4, part 1: A8 untranslated and A9 transliteration
+
+`ArabicCoverageGate` reports two coverage failures:
+
+- A8: a string with Latin letters and no Arabic letters, above the 80% share the standard names, is reported as untranslated. A string made only of terms the game chose to keep in Latin (brands, engine names) is a decision, not a miss, so those pass when passed in `keepLatin`.
+- A9: Latin runs of three letters or more inside a string that also has Arabic. That is the machine-translation failure mode the standard calls out: a word left in English, or a name that should have been transliterated. Whitelisted terms, placeholders, URLs and file paths are stripped before the scan, so `%1$s`, `/sdcard/game.json` and `FIFA` do not raise anything.
+
+Both report; neither edits, because transliteration versus a kept Latin name is a per-game policy call.
+
+Not wired yet: the next step is to run A8 inside `TranslationQualityGate` so a fully Latin output is rejected instead of shipped, and to surface A9 counts in the report. It is not wired at this commit, and saying otherwise would be wrong.
+
+Local suite at this commit: 132 suites, 877 tests, 0 failures, 0 errors, 45 skipped.
+
+## A8 and A9 are now reported by the quality gate
+
+`TranslationQualityGate.review` adds two flags to its result: `a8_untranslated` when the output has Latin letters and no Arabic at all, and `a9_latin_run` when a Latin run of three letters or more sits inside Arabic. Placeholders, URLs and file paths are stripped before the scan, so `%1$s` raises nothing.
+
+A8 does not reject on its own here. The gate's existing `no_arabic_output` check already refuses the sentence-sized cases, and a short label that legitimately carries over (OK, FPS) should be visible in the report, not thrown away.
+
+## Checked against standard revision 17ea0e90 (12 parts)
+
+- B12 (gettext plural header): already satisfied. `GettextPoLocalizer` writes `Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5)` and fills six `msgstr` slots; `GettextPoLocalizerTest` asserts `nplurals=6`.
+- A13 (digit storage): the code already stores ASCII digits by default. `ArabicStyleLint.PRODUCT_DEFAULT` is Western, and writing Arabic-Indic into stored text happens only when a game passes that family explicitly, which is the exception A13 names. Mixed storage is reported as `B2_mixed_digits`.
+- Ren'Py: no change needed. The docs here already say `config.rtl = True` plus a font with real coverage, and the proof ran on 8.6.2, which is past the 8.3.7 HarfBuzz shaper fix and PR #6332 (May 2025). Nothing in the Ren'Py path reverses text or pre-shapes it.
+- Godot: no change needed. TextServerAdvanced (HarfBuzz, ICU) is the default; this repo's Godot path works on the `.pck`/gettext side and makes no claim about the project's text server.
+- Unity/TMP: no change needed. The TMP path here patches fonts and strings inside an existing APK and never assumes a plugin shapes Arabic.
+
+Local suite at this commit: 132 suites, 880 tests, 0 failures, 0 errors, 45 skipped.
+
+## Stage 5: review gates C1-C8
+
+`ArabicReviewGates.review(source, translated, context, backTranslate)` returns review flags. Nothing here rewrites text: these are the judgment calls that produce "translated but wrong" when a machine guesses.
+
+- C1: dialogue and lore always carry a review flag; UI strings may ship machine-only.
+- C2: an agreed glossary term that is missing from the Arabic is reported with both forms.
+- C3: back-translation sanity, and only when the caller supplies a back-translator. With none, it does not run and the report does not claim it did.
+- C4: masculine second-person forms addressing the player (`اضغط`, `اختر`, `عليك`, `لديك`...) are flagged so neutral phrasing can be chosen. The list is a heuristic and grows as real strings show up.
+- C5: the game's named-entity policy is enforced per mention: a name the game keeps Latin must stay Latin, a name it transliterates must not stay Latin.
+- C6: religion, alcohol, gambling and suggestive keywords are flagged for market review, never rewritten.
+- C7: length outliers use the standard's thresholds, 2x for short sources and 1.3x for long ones, measured in characters.
+- C8: a watchlisted trap term with no glossary entry is flagged, so the engine cannot free-style it.
+
+Not wired yet: these run as a module. Next step is feeding them from the localizers with the real key, text type and glossary, and surfacing the counts in `arabify-report.txt`.
+
+Local suite at this commit: 133 suites, 888 tests, 0 failures, 0 errors, 45 skipped.
+
+## A14: rich-text tag spacing
+
+`ArabicTagSpacing.check(text)` reports a space inside a tag (`< b>`, `<b >`), a space just inside an element's edge (`<b> نص</b>`), and an element holding nothing but a space. The Arabic + English word + tag fixture is a named test case. Six tests.
+
+Why it is not wired into `TranslationQualityGate`: that gate runs on the engine's raw output with the source's placeholders protected, and `PlaceholderProtector.tokenPattern` already treats `<[^>]+>` as a token. A tag-bearing string therefore arrives at the gate as a protected marker, and a literal `<b>` in the raw output is refused as `unexpected_placeholder` before any tag check could look at it. The right place for A14 is the finished, restored string, next to the style rewrites in the localizers. That is the next step, and it needs a decision: should a tag that exists in the source be carried through as an allowed tag rather than as an unexpected placeholder.
+
+Local suite at this commit: 133 suites, 894 tests, 0 failures, 0 errors, 45 skipped.
+
+## Rich-text tags: a per-string contract, not an allow-list
+
+`ArabicTagGuard.check(source, translated)` applies the rule set:
+
+1. Every tag the source line carries has to appear in the output with the same name and the same relative order.
+2. Tags must be balanced and correctly nested; unbalanced or misnested is a reject (`tag_unbalanced`, `tag_misnested`).
+3. A tag the source does not carry is a reject, treated exactly like a foreign placeholder (`tag_unexpected`).
+4. An empty element, a whitespace-only element, or a space inside the tag itself is an A14 finding (`spacing`), not a reject.
+5. The tag itself is never translated; the text inside it is checked as ordinary text by the other gates.
+
+Wired at the finished, restored string in both asset paths (`AssetTextTransformer` batch and single-string), next to the style rewrites, so the tag is real text by the time the check sees it. A rejected string is skipped with the reason `tag:<code>` and the source is left as it was.
+
+Not counted yet: A14 spacing findings have no counter in the report; the rejections do, under their `tag:` reasons.
+
+Local suite at this commit: 133 suites, 902 tests, 0 failures, 0 errors, 45 skipped.
+
+## A15: the font's shaping features, measured
+
+`ArabicFontFeatures.assess(bytes)` reads the `arab` script's LangSys feature indices out of GSUB and GPOS, so a feature that exists only for Latin does not count.
+
+Required (a real Arabic font always has these): GSUB `init`, `medi`, `fina`, `rlig`, `ccmp`; GPOS `mark`, `mkmk`. Missing any of these is a reject.
+
+Expected but not required, with the reason measured on the two fonts in this repo:
+- `isol`: the default glyph is already the isolated form. Amiri and Vazirmatn both leave it out.
+- `calt`: contextual alternates are optional. Amiri leaves it out.
+- `locl`: a single-locale font has nothing to localize.
+- `curs`: Naskh fonts carry joining in GSUB rather than cursive attachment. Vazirmatn leaves it out.
+
+Measured at this commit: Amiri has every required feature and lacks `isol` and `calt`; Vazirmatn has every required feature and lacks `isol` and `curs`. Both are therefore usable, and a font missing `init`/`medi`/`fina`/`rlig`/`ccmp`/`mark`/`mkmk` is not.
+
+Local suite at this commit: 133 suites, 904 tests, 0 failures, 0 errors, 45 skipped.
+
+## C13: subtitle constraints
+
+`ArabicSubtitleGate` checks the published Arabic timed-text rules: 42 characters per line, two lines per cue, U+2026 instead of three dots, no dash at the end of a line, and, across a cue track, no dash or ellipsis on a cue that another cue follows. The over-length report carries the measured character count, so a fix is a decision about words.
+
+Not wired: this runs as a module. Subtitle tracks are not a path ARABIFY reads today; wiring it needs the place where cue text enters.
+
+Local suite at this commit: 133 suites, 911 tests, 0 failures, 0 errors, 45 skipped.
+
+## Logical text only, and isolates on by default
+
+Presentation forms (U+FB50-FDFF, U+FE70-FEFF) are compatibility codepoints, so the pipeline writes logical Arabic (0600-06FF) and nothing else. `ArabicIntegrityGate` already rejected them as `pre_shaped_forms`; `ArabicStyleLint.isArabicLetter` now counts only logical letters, so presentation forms cannot pass as ordinary Arabic anywhere else either, and `ArabicCoverageGate.presentationForms` counts them for the report.
+
+Placeholder isolation is now on by default: `PlaceholderProtector.restore` wraps a value in FSI..PDI (U+2068/U+2069) whenever the surrounding text is Arabic, which is the UAX #9 recommendation. `PlaceholderIsolation.enabled = false` turns it off for an engine that does not implement isolates; that is the only reason to turn it off.
+
+Effect on the suite: the pipeline tests that assert exact output text now switch isolation off explicitly in a `@Before`, so they keep testing what they were written to test, and `PlaceholderProtectorTest` covers the default itself.
+
+Also fixed: the style lint used to trim trailing whitespace including line breaks. A line break at the end of a string is layout, so only spaces and tabs are trimmed now, and a test holds that.
+
+Local suite at this commit: 133 suites, 915 tests, 0 failures, 0 errors, 45 skipped.
+
+## Six rules from the engine radar, turned into checks
+
+1. `ArabicRuntimeSafety.check`: a string carrying a runtime slot (`{0}`, `{name}`, `%s`) must arrive unshaped and unvocalised, because the game substitutes after our pass and diacritics added before substitution break it. Any diacritic in such a string is `runtime_diacritics_before_substitution`. Pre-shaping was already a reject in the integrity gate.
+2. Same module: two or more unnumbered specifiers in one string is `unnumbered_multiple_placeholders`, because unnumbered `%s` cannot be reordered in Arabic where the verb and object swap. One unnumbered specifier is fine; numbered `%1$d` is always fine.
+3. `ArabicTypographyLimits`: line height 1.75 for Arabic, 1.9 with heavy tashkeel, 1.4 is the floor that clips marks. `lineHeightVerdict` names which failure a given value is.
+4. The subtitle character count now lives in that one file. Netflix says 42, Game Accessibility Guidelines says 40; the constant the checks read is 40, the stricter of the two, and `ArabicSubtitleGate` reads it instead of declaring its own.
+5. `ArabicSpellingGate`: curated watchlists for the hamza, the final ya versus alef maqsura, and the ta marbuta versus ha, with the article and the connector letters tolerated as attached prefixes. It reports the wrong form and the right one, and stays silent about words it does not know.
+6. `ArabicMirroring`: mirroring is a layout decision. `shouldMirrorLayout` is false for paths, file names, keys, package names, URLs and bare placeholders, and true for text the player reads. Nothing here reverses text; reversal stays a reject.
+
+Not covered by these, and not claimed: definiteness (التعريف) and gender-number agreement are named in the MT QA literature but are not detected yet; the spelling gate is a watchlist, not a spell checker. Mixed font size for a Latin name inside Arabic needs render measurement, which ARABIFY does not do yet.
+
+Local suite at this commit: 133 suites, 933 tests, 0 failures, 0 errors, 45 skipped.
+
+## A13 verified, B12 verified, D8 and D9 not done
+
+A13 (digit storage): `ArabicDigitStorageTest` pins the storage side. The default policy writes ASCII digits and nothing else; Arabic-Indic reaches a stored string only when a game passes that family explicitly, which is the exception the standard names; report-only mode rewrites nothing and reports the mix. This is a verification, not a new behaviour: the conversion was already character-based and locale-independent, which is also why the Android 16 `NumberFormat` change does not reach it.
+
+B12 (gettext plural header): already satisfied and already asserted by `GettextPoLocalizerTest` (`nplurals=6` and the Arabic plural expression, six `msgstr` slots filled).
+
+D8 (normalization conformance) is not done and not claimed: it needs the Bayanat-Labs Arabic Unicode Conformance Suite (300 cases, six named policies) as data, which is not in this repository. The check to write is a runner over that suite plus the policy name in `arabify-report.txt`.
+
+D9 (image-based glitch detection) is not done: it needs overlap and overstep detection on screenshots, which is a computer-vision component this project does not have yet.
+
+Local suite at this commit: 133 suites, 936 tests, 0 failures, 0 errors, 45 skipped.
+
+## A17 content coverage and A21 tashkeel policy
+
+`ArabicContentCoverage.check(source, translated, keepLatin)` compares what the source says with what the target says, with placeholders, tags, URLs and paths stripped first:
+
+- `A17_number_missing`: a digit run in the source that the target lost (omission).
+- `A17_number_added`: a digit run in the target that the source never had (hallucination).
+- `A17_name_missing`: a Latin name the game keeps Latin that the target dropped.
+- `A17_name_added`: a Latin run in the target that the source never had and the keep-Latin list does not explain.
+
+Omission and hallucination are separate codes on purpose: one is a line the player cannot trust, the other is a line the game never said.
+
+`ArabicRuntimeSafety.checkTashkeel(source, translated)` is A21: diacritics are never added automatically, so more marks in the output than the source carried is `automatic_tashkeel`. Tashkeel the source or the glossary supplies passes through untouched.
+
+Local suite at this commit: 133 suites, 944 tests, 0 failures, 0 errors, 45 skipped.
+
+## A19 and A20: glossary forms and file-level consistency
+
+`ArabicGlossaryConsistency.checkFile(entries, terms)` takes the whole file, because the second failure it catches cannot be seen one string at a time.
+
+- A19: a term has one preferred form and a set of allowed forms. A translation that uses an allowed form passes; one that uses a form the glossary never lists is `A19_term_form_not_allowed`, naming the key.
+- A20: the same term rendered two different permitted ways inside one file is `A20_term_inconsistent` on the file, and the report names every variant with the keys that used it.
+
+Not done, and not claimed: A18 asks for measured text width instead of a prompt instruction. ARABIFY has no text measurement (no font metrics rendering in the pipeline), so the length checks that exist compare character counts, and they say so.
+
+Local suite at this commit: 133 suites, 948 tests, 0 failures, 0 errors, 45 skipped.
+
+## Register, review watchlists, plural completeness, label punctuation
+
+- B14 `ArabicRegisterConsistency`: one register per game and one per character. A file that mixes MSA and dialect strings is `B14_mixed_register_in_file`; a speaker whose lines mix is `B14_mixed_register_for_speaker`. An all-dialect file is consistent and passes; the choice belongs to the game's style guide.
+- C14/C15 `ArabicReviewWatchlists`: oaths and religious expressions, and idioms/proverbs, are flagged for a reviewer with the matched expression. Neither rewrites anything.
+- `ArabicPluralGate.missingQuantities` is Android Lint's MissingQuantity generalised: a plural set missing zero, one, two, few, many or other is rejected, because the missing arm renders silently as `other`. `MORPHOLOGY_SUGGESTION` carries Obra Dinn's practical fix for the inflection gap: reword so the number stops governing a counted noun, rather than waiting for a full morphology pass.
+- B10 `ArabicLabelPunctuation.stripTerminalStop`: a heading, menu button or item name loses its terminal stop; an ellipsis is content and stays.
+
+Status of the rest of that radar batch:
+- Placeholders without spaces, `[interact]`-style tags kept in English, colour tags and their inner text, `\n` in place: already covered, by placeholder protection, the tag contract and the trailing-whitespace fix.
+- Neutral address: covered by C4 in the review gates (flagged, not rewritten).
+- Attached Arabic punctuation: covered by B1.
+- NGUI pre-shaping with wrapping, and the doubled bitmap atlas when an Arabic font is merged: not implemented. Both need the Unity render path; the atlas cost is a size estimate before a merge, which is a separate piece of work.
+- `ar-EG` explicitly: this pipeline never formats numbers through a locale, so there is nothing to pin. `ArabicDigitStorageTest` holds that property.
+
+Local suite at this commit: 133 suites, 960 tests, 0 failures, 0 errors, 45 skipped.
+
+## Matching normalization, per-engine shaping, bidi wrap, baked text
+
+- `ArabicNormalizer`: the folded copy used for matching only. NFKC first, then the alef forms, alef maqsura to ya, ta marbuta to ha, diacritics and tatweel dropped. Glossary matching in `ArabicGlossaryConsistency` now runs on it, so a term written with a different hamza still matches its entry. Nothing ships the folded copy: the displayed text is always the original, and the functions are named so the two cannot be confused.
+- `ArabicShapingPolicy`: presentation forms are a render-time workaround for engines that do not shape Arabic. Logical text with a shaping engine is correct; presentation forms with a shaping engine is `presentation_forms_wrong_for_engine` (double distortion); presentation forms with a non-shaping engine is the one correct case; logical text with a non-shaping engine is `presentation_forms_needed_at_render`, so the conversion is a flagged render step and never a stored rewrite.
+- `ArabicBidiWrap.unicodeWrap`: the FSI..PDI form of Android's `BidiFormatter.unicodeWrap(value, TextDirectionHeuristics.RTL)`. A Latin value or a number gets an isolate, Arabic text is left alone. Written with the characters themselves so it works in unit tests and on engines with no BidiFormatter; the Android class itself is not called from the JVM tests, and this is not claimed as testing it.
+- `BakedTextCandidates`: text baked into images cannot be reached by a text pipeline, and the failure to avoid is silence. This does not detect baked text (a file name does not tell you whether a picture has words); it reports every image the package ships as a candidate for a human look, with a count and a sample, and says so in those words.
+
+Local suite at this commit: 133 suites, 978 tests, 0 failures, 0 errors, 45 skipped.
+
+## Percent as one unit, and a build fix that was not mine
+
+Percent: `ArabicPercentFormat` reports a detached sign (`50 %`) and a leading sign (`%73.625`), the second with the source's own caveat attached, because the placement was measured on Chromium only. `formatRatio(0.73625)` returns `73.625%` as one FSI..PDI isolated unit, so the game passes a ratio and the unit is formatted once. Nothing repositions a sign inside existing text: moving the sign by hand is exactly the bug.
+
+Report counters: `AssetTextTransformer.Result` now carries `flagReasons`, and the gates that only flag are counted there per string: A17 coverage, C14/C15 watchlists, spelling, tashkeel, runtime slots and A14 tag spacing. So a run's report shows how many strings each gate touched instead of the findings living only in tests.
+
+Build fix, not mine: commit `07c5bea` (the other side's CLDR negative-magnitude change) did not compile on this tree. `Math.floorMod(n, 100)` resolves to the `(long, int)` overload and returns an `Int`, so `mod != 0L` fails. Fixed by passing `100L`, which is the intent of that code. Whoever wrote it should know the pushed commit does not build.
+
+Local suite at this commit: 133 suites, 985 tests, 0 failures, 0 errors, 45 skipped.
+
+## Line height from the font, and a standard that disagrees with a decision
+
+`ArabicFontMetrics` reads the font file and answers the line-height question from the font itself instead of a ratio someone picked.
+
+The governing sample is أ (alef with hamza), never ا. In Zain, أ reaches 1.024 em above the baseline where plain alef reaches 0.716, so a line measured on ا is a line that clips the marks above it. `GOVERNING_SAMPLE` is pinned to `\u0623` by a test, so the constant cannot drift back to bare alef.
+
+A font carries two answers, and they are different questions:
+- `Basis.CLIP`: `usWinAscent + usWinDescent` from OS/2, the bound the font declares so no glyph and no stacked mark leaves the line box. Nothing clips at this height.
+- `Basis.TYPOGRAPHIC`: `ascender - descender` from hhea, the spacing the designer intended between baselines.
+
+Measured on the fonts this repo ships: Amiri is 2.76 em by the clipping bound (upem 1000, win 1850/910) and 1.758 em by the typographic one (hhea 1124/-634). Vazirmatn is 1.4258 em by the clipping bound (upem 2048, win 1950/970) and 1.5625 em by the typographic one (hhea 2100/-1100). The two bases disagree in both directions, which is why the basis is an argument on the function rather than a constant inside it: Amiri's win metrics reserve room for fully vocalized naskh, and using them for ordinary UI text spaces lines 57% wider than the designer asked for.
+
+`requiredLineHeight(bytes, heavyTashkeel, basis)` returns `max(floor, font ratio)`. The fixed numbers in `ArabicTypographyLimits` (1.75, 1.9 with heavy tashkeel) stay as the floor, so the font can raise the answer but never lower it, and Vazirmatn under either basis ends up at the floor. When no font is available the function returns null rather than the floor alone, so a caller can tell "the font says 1.75" from "we could not look".
+
+Not wired into the localizers: this is a module with tests. Nothing in the asset path calls it yet, and no gate reports from it.
+
+CLDR tension, recorded and not resolved: CLDR for `ar-EG` defaults to Arabic-Indic digits (٠١٢٣), and this product's explicit decision is Western digits as the default with a per-game setting. The decision is the user's and stands; this note exists so nobody later "fixes" the pipeline toward CLDR thinking it was an oversight. The standard's default is Eastern, the product's default is Western, and the difference is deliberate. Note also that the conversion itself is locale-independent (`ArabicDigitStorageTest` runs it under ar, ar-EG and en-US and gets the same output), so no locale formatter can quietly reintroduce the CLDR default.
+
+Local suite at this commit: 153 suites, 991 tests, 0 failures, 0 errors, 45 skipped.
+
+## The font gate, asked about the game's own text
+
+Coverage of U+0600..U+06FF is a census, not an answer. An Unreal game shipped with a font that mapped the whole base Arabic block and still had no glyph for ﷺ (U+FDFA, ARABIC LIGATURE SALLALLAHOU ALAYHE WASALLAM), so the salawat drew as a box while the percentage read fine. A range can never see that; the text can.
+
+`ArabicFontTextCoverage` takes the codepoints the game's text uses and asks the font for them. Ligatures are identified by their Unicode names (`ARABIC LIGATURE ...`), not by a guessed subrange, so a ligature outside U+FDF0..U+FDFF is still found. A missing ligature is its own finding (`arabic_ligature_missing_from_font`, REJECT) because what disappears is a whole word, not one letter; everything else is `glyph_missing`. When the font cannot be read the answer is null and there is no finding at all: a gate that reports clean because it could not open the file is worse than no gate.
+
+Measured on the fonts this repo ships, with this check: **Vazirmatn** (the font the Ren'Py setup installs) maps no U+FDFA, U+FDFB or U+FDFD. **Amiri** maps all three. So a Ren'Py project that uses ﷺ in its text has a box on screen today, and the coverage percentage never said so.
+
+The same check found a bug in the existing per-string gate. `ArabicFontAnalyzer.coveredCodePoints` returned the intersection of the cmap with the Arabic letter census, not the cmap, so `ArabicIntegrityGate.glyphFindings` reported a Latin letter, a digit or a comma as a missing glyph on every string that contained one. It now enumerates the cmap (formats 4 and 12) and returns what the font actually maps. The census path that decides "is this font Arabic at all" is unchanged.
+
+## A word broken at the wrap, and engines that do not shape
+
+`ArabicWrapBreak` runs on the wrapped output, after layout: a line that ends in an Arabic letter while the next one begins with an Arabic letter was split mid-word unless a space sits at the boundary. Arabic joins its letters, so the two halves are drawn as separate words in joined forms and the reader sees "المكت ب" for "المكتب". Every character is still correct, so no string-level check can catch it; only the wrapper's output shows it. Nothing in this pipeline wraps text yet, so nothing calls this from the asset path: it is a module with tests, not wired.
+
+`ArabicEngineShaping` answers whether an engine shapes Arabic on its own, which is what decides whether the text we hand it is logical or pre-shaped. Nothing in that table is measured by a test here. Each entry is what the engine's own documentation says, `Evidence.UNVERIFIED` marks the ones the repo has no build or log behind (HTML5, Ren'Py), and an engine that is not in the table answers `Shaping.NONE` with `assumed = true`, because assuming shaping is the failure that ships disconnected letters while assuming no shaping is caught by `presentation_forms_wrong_for_engine`. Unity is `PLUGIN_REQUIRED` (its own text components do not shape Arabic; TextMeshPro needs an Arabic support plugin), MonoGame's SpriteFont and Cocos are `NONE`, FontStashSharp is `PLUGIN_REQUIRED` (separate HarfBuzz package). `ArabicShapingPolicy` now takes the capability instead of a hand-picked boolean.
+
+Local suite at this commit: 156 suites, 1006 tests, 0 failures, 0 errors, 45 skipped.
+
+## The two red jobs: what was reproduced and what was not
+
+Both failures on `57f0593` were reproduced off-device with the exact inputs, and neither reproduced.
+
+**Mindustry translation count.** `MindustryLocaleSlotInstrumentedTest` asserts `stringsTranslated > 1000` and the device reported 105. Running the same code path on the JVM, with the pinned F-Droid APK (`io.anuke.mindustry_1115.apk`, sha256 `64bf3384…`) and the same pseudo translation lambda the test uses, gives `translated=3433 skipped=68` through `LocaleSlotLocalizer.addArabicLocaleSlotWithQuality`. The gates are not rejecting the bundle: the top skip reasons are `source_language:not_english` 26, `not_translatable` 22, `quality_gate:placeholder_lost` 11, `malformed_line` 5, `tag:tag_unbalanced` 4. So 105 is device-side, and the two candidates are a model that is present but cannot infer (so the bundled engine answers instead) and a device-side difference in what the test reads. The new `MlKitModelReadinessInstrumentedTest` settles which one it is on the next run: it asserts the model is downloaded, translates one string through the production path, and asserts `lastEngine == "mlkit"`. It runs as a preflight in `run-mindustry-real-translation.sh`, and its failures are annotated `ML_KIT_ENVIRONMENT` before the translation test starts. The threshold was not touched.
+
+**Split-set translation count.** The parent's first read was a split missing from the set; it is not. `assertEquals(2, setReport.members.size)` passes, so both members are there. The failing assertion is `assertEquals(3, setReport.stringsTranslated)`: one translated string short. Reproduced locally by building the same fixture with aapt2 from `splitfixture/` and running `SplitApkSetLocalizer.localizeSet` with the test's own `fakeArabic`: `members=2 translated=3` (base 2, split 1), which is what the test expects. So the device lost one member's translation, not a split. The assertion now carries each member's translated/skipped/skipReasons, so the next occurrence names the member instead of only the total.
+
+Local suite at this commit: 156 suites, 1006 tests, 0 failures, 0 errors, 45 skipped.
+
+## Pre-shaped source, font merging as a modification, and the joins
+
+**Source presentation forms.** `ArabicPresentationFormNormalizer` rewrites U+FB50..U+FEFF runs to base letters with NFKC before translation and before shaping, because a game pre-shaped by an earlier tool would otherwise be shaped twice and would never match a glossary written in base letters. The NFKC is restricted to those runs, and that restriction is the point: over a whole string NFKC also rewrites ① → 1, ﬁ → fi and ² → 2, and a normaliser that changes the player's text is a worse bug than the one it fixes. A test pins each of those four characters as untouched. The gate reports `source_presentation_forms_normalized` as a FLAG, not a rejection, because the normaliser is the fix. The interaction with the existing shaping gate is checked: the raw string is `presentation_forms_wrong_for_engine`, the normalised string is clean, so the same input is never reported twice. Not wired into the localizers yet: it is a module with tests.
+
+**Font merging is a modification.** `ArabicFontLicenseAudit` reads the licence text for `with Reserved Font Name` and compares it with the original and merged family names. A merged font that keeps a reserved name is REJECT. A suffix is not a rename: `Amiri Arabic` still contains `Amiri`, and the audit rejects it, which is why `renamedFamily` drops the original name instead of appending to it. A missing licence is `license_unverified`, never safe.
+
+Read from the licence files this repo ships, not assumed: `app/src/main/assets/fonts/OFL-Amiri.txt` carries no `with Reserved Font Name` line (its copyright statement is "Copyright 2010-2022 The Amiri Project Authors"), so the name may be kept on a merge. Noto and Cairo are **not** in this repo and were **not** read, so nothing is claimed about them; the audit answers `license_unverified` for any font whose licence text is not supplied.
+
+**Letter spacing, tracking and hyphenation.** A hard hyphen between two Arabic letters was already enforced (`B5_hyphen_inside_word` in `ArabicStyleLint`). Letter spacing, tracking and automatic hyphenation were not gated anywhere, and the app's own UI uses `letterSpacing` on Latin labels. `ArabicTypographyLimits` now answers `letter_spacing_breaks_arabic_joins` and `hyphenation_breaks_arabic_joins` for Arabic text, and stays silent for Latin, so the app's own labels are not flagged. These are layout properties, so nothing in the current text pipeline calls them yet.
+
+Local suite at this commit: 159 suites, 1018 tests, 0 failures, 0 errors, 45 skipped.
+
+## Wiring, not modules
+
+`ArabicPresentationFormNormalizer` now runs inside `AssetTextTransformer.transform` before the source is split into lines: the properties, csv, json and plain paths all read the normalised body, and `flagReasons["presentation_forms_normalized"]` counts the strings that arrived pre-shaped, so a package report shows it. `transformValue`, the per-value entry point the locale-slot writers use, normalises before it decides anything, which is what the locale-slot packages needed. Three tests go through those entry points rather than calling the module.
+
+Still not wired, and stated as such: `ArabicTypographyLimits.letterSpacingVerdict`/`hyphenationVerdict` (a layout property, and nothing in the text pipeline carries a letter-spacing or hyphens value yet), `ArabicFontLicenseAudit` (the font merge step does not call it), `ArabicFontTextCoverage`, `ArabicWrapBreak`, `ArabicEngineShaping`.
+
+Local suite at this commit: 160 suites, 1021 tests, 0 failures, 0 errors, 45 skipped.
+
+## The licence gate at the merge, and what a blocked font says
+
+`ArabicFontLicenseAudit` is now called by the font merge step of the gettext localizer, and a merge whose licence cannot be read is refused instead of shipped. Merging is a modification of two fonts, so both licences have to be in hand: the game's own font, whose outline is the base of the merged copy, and the Arabic font whose glyphs go in. Each can come from the catalogue (`fonts/licenses/OFL-*.txt`, reached through the new `AdapterRuntimeDeps.fontLicenseText`, which the activity fills from the app's own assets) or, for the game's font, from a sidecar inside the game: `<name>-OFL.txt`, `<name>-LICENSE.txt`, `OFL-<name>.txt`, `OFL.txt` or `LICENSE.txt` in the same directory as the font. A blocked merge names the font and says why, and the localizer fails with that reason rather than writing a modified font it cannot licence.
+
+The two lines below are printed by the passing tests in `ArabicFontMergeLicenceTest`, not written by hand:
+
+- blocked: `تعذر توفير خط عربي للعبة (tajawal.ttf غير قابل للدمج). تم منع دمج Noto Naskh Arabic في tajawal.ttf: no licence text for Tajawal; a merged font may not ship until the licence is read`
+- sidecar-cleared: `تم دمج 239 رمزاً عربياً من Noto Naskh Arabic لدور ui في نسخة من tajawal.ttf (OFL-1.1). merged=[assets/fonts/tajawal-Ar.ttf]`
+
+Two things the fixture taught us, both worth keeping:
+
+**`FontSelector` picks Noto Naskh Arabic for Tajawal, not Amiri.** The first fixture assumed Amiri and could not reach the merge branch at all: with a catalogue licence for the wrong font the gate blocked on the font that was actually picked. A licence must be keyed by the pick, and the tests read `fonts/licenses/OFL-<family>.txt` for whatever font the selector returns.
+
+**Six existing tests went red when the gate landed, and that was the gate working.** `AdapterExtractTest` and `GettextPoLocalizerTest` localise fixture games whose own font is a synthetic `TinyFont` double with no licence anywhere. The fixture archives now carry a labelled `assets/fonts/OFL.txt` stating that the fixture fonts are test doubles and no third-party licence applies to them, which is the honest way to exercise the sidecar path without claiming a licence we never read. That file is a fixture, not a licence for any real typeface.
+
+The limit stated earlier still holds: this reads the licence files this repo ships, not the upstream owner's file for each font, and it answers `license_unverified` for any font whose text it is not given.
+
+A second limit, and the sharper one: a sidecar licence is whatever text sits next to the font. The gate proves that licence text was provided and read, and it can refuse a font whose text reserves its family name; it cannot prove that the text is the real licence for that typeface. A game that ships a fake `OFL.txt` would pass this gate. Nothing here is built to detect that, and the doc should not read as if it were.
+
+**Not covered yet, and stated as such:** three other places call `FontMerger.mergeArabicInto` and none of them is gated: `LocaleSlotLocalizer` (the slot path), `Godot3GdscMemberLocalizer`, and `UnityFontCoverageApkLocalizer`. The gate landed first in the gettext path because that is where the fixture could prove it fires end to end.
+
+Local suite at this commit: 161 suites, 1026 tests, 0 failures, 0 errors, 45 skipped.
+
+## The slot path's merge, gated the same way
+
+`LocaleSlotLocalizer` merges Arabic glyphs into a game's icon font, which is the merge path Mindustry and the split-set fixtures actually take. It is now gated by the same rule as the gettext path, through `FontMergeLicence`, which holds the sidecar lookup and the blocking decision so the two sites cannot drift. `LocaleSlotLocalizer.FontInjection` gained `licenseText`, filled from the same `AdapterRuntimeDeps.fontLicenseText` the activity provides from the app's bundled `fonts/licenses/OFL-*.txt`; the game font's sidecar is looked for in the directory of the font entry that is about to be merged (`assets/fonts/OFL.txt`, `assets/fonts/<name>-OFL.txt`, and the rest).
+
+A blocked merge on this path keeps the original icon font, still pre-shapes the slot so the text is not raw letters, and puts the reason in `fontReason`. That is this path's existing failure mode for an unmergeable icon font, and it is deliberate: the slot path localises text, and refusing the whole package because a font cannot be modified would be a worse outcome than keeping the game's font and saying so. The gettext path still fails outright, because there a merged font is the only thing that makes the package readable.
+
+The line below is printed by `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand`, which goes through `addArabicLocaleSlotWithFont`:
+
+- slot blocked: `تم الحفاظ على خط الأيقونات الأصلي 'fontello'؛ تم منع دمج Noto Naskh Arabic فيه: no licence text for fontello; a merged font may not ship until the licence is read`
+
+The fixture game's `assets/fonts/OFL.txt` is the labelled test-double licence described above; the test that needs the merge to happen carries it, the test that needs it blocked does not.
+
+**Still ungated:** `Godot3GdscMemberLocalizer` and `UnityFontCoverageApkLocalizer` both call `FontMerger.mergeArabicInto` and neither checks a licence yet.
+
+Local suite at this commit: 161 suites, 1027 tests, 0 failures, 0 errors, 45 skipped.
+
+## A kept font is only a good outcome if it can draw the text
+
+The slot path keeps a game's icon font when the merge is refused. Until now that came with a `fontReason` note and nothing else, so a package whose kept font draws no Arabic was reported as localised while the player saw boxes. That is now checked: after the slot text is built, the kept font's cmap is measured against every codepoint the slot carries, through `ArabicFontTextCoverage` (the first place that module is wired). When the font draws none of the Arabic codepoints the package needs, the report carries `unreadableArabic` and the adapter surfaces it in the package report as `arabic_unreadable_kept_font`. When the font covers the text, keeping it is a fine outcome and no flag is raised.
+
+The check is deliberately narrow: it flags "draws none of it", which is the case that looks localised and reads as nothing. A font that draws some of the Arabic is not flagged by this rule. When the font cannot be parsed the assessment is null and no flag is raised, because a gate that reports trouble from a file it could not read is inventing a verdict.
+
+The line below is printed by `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand`:
+
+- unreadable: `خط اللعبة 'fontello' لا يرسم أياً من 17 حرفاً عربياً تحتاجها الحزمة؛ النص العربي سيظهر مربعات.`
+
+Two tests, one each way: `refusesToMergeIntoAnIconFontWhenNoLicenceIsInHand` uses a fixture icon font with no Arabic at all and asserts the flag; `keepsTheIconFontWithoutFlaggingWhenItDrawsTheArabicThePackageNeeds` uses an icon font that maps the presentation forms the pre-shaper emits but no base Arabic letters, so the merge is still attempted and still refused, and asserts no flag. `TinyFont.build` grew an optional `extraCmap` so a fixture can map the codepoints a test needs onto its existing glyphs.
+
+Local suite at this commit: 161 suites, 1028 tests, 0 failures, 0 errors, 45 skipped.
+
+## The Godot 3 merge, gated
+
+`Godot3GdscMemberLocalizer` merges Arabic glyphs into a Godot 3 game's bundled TTFs. It now takes `fontLicenseText` and applies `FontMergeLicence` before every merge, so the game font's licence (from a sidecar next to it) and the catalogue font's licence both have to be in hand. A refused merge keeps the game's own font and records the reason in `Stats.fontNotes` instead of merging. The split-set path (`SplitApkSetLocalizer.localizeAndSignSet`) passes `godotFontLicences` through from the activity, which reads the bundled `fonts/licenses/OFL-*.txt`.
+
+The line below is printed by `refusesToMergeIntoABundledTtfWhenNoLicenceIsInHand`, which goes through `Godot3GdscMemberLocalizer.transform`:
+
+- Godot blocked: `تم منع دمج Noto Naskh Arabic في assets/fonts/game.ttf: no licence text for fontello; a merged font may not ship until the licence is read`
+
+**Still ungated:** `UnityFontCoverageApkLocalizer`, the last merge site.
+
+Local suite at this commit: 161 suites, 1029 tests, 0 failures, 0 errors, 45 skipped.
+
+## Unity: the glyph source's licence is required, the embedded font's is named as unknown
+
+`UnityFontCoverageApkLocalizer` does not merge a TTF file: it merges into a font embedded inside a Unity serialized container, so the game's own font has no filename and no directory and no sidecar licence can sit next to it. The decision taken: require the glyph source's licence, which we can read from the catalogue, and record the game font's licence as an unknown rather than blocking every Unity merge over a licence source that does not exist in the pipeline.
+
+The unknown is a report field (`UnityFontCoverageReport.licenceUnknown`) surfaced in the package report as `unity_embedded_font_licence_unknown`, and its text says which side was read and which side could not be located. It is a field rather than a fixed line so that a future sidecar or manifest naming an embedded font's licence can clear it.
+
+The line below is printed by `namesTheEmbeddedFontLicenceAsUnknown`:
+
+- Unity unknown: `تم قراءة ترخيص خط الفهرس؛ وترخيص خط اللعبة المدفون لا يمكن تحديده لأن الخط داخل حاوية Unity المتسلسلة وليس ملفاً بجانبه ملف ترخيص.`
+
+`refusesToMergeWhenTheCatalogueLicenceIsMissing` proves the require half: with no licence text the stage returns null and nothing merges. `AssetLocalizationReport` gained `packageFlags` for verdicts that are neither a skip nor a repair.
+
+Local suite at this commit: 161 suites, 1031 tests, 0 failures, 0 errors, 45 skipped.
+
+## .properties and Arabic: what is written today, and what is not proven
+
+Checked, not assumed: there is no `\uXXXX` escaping code anywhere in the app's main sources. Both places that write a `.properties` bundle (`LocaleSlotLocalizer`'s libGDX sibling layout and its translation-folder layout) write the Arabic as raw UTF-8 bytes.
+
+That is correct for the reader this path actually targets. libGDX's `I18NBundle` loads through libGDX's own `PropertiesUtils`, which reads UTF-8, so raw Arabic round-trips there and the existing tests read the entries back as UTF-8. It would be wrong for `java.util.Properties`, which reads ISO-8859-1 unless told otherwise, and would turn the same bytes into mojibake.
+
+So this is an open item, not a claim: no reader in the pipeline is known to be `java.util.Properties`, and no gate exists that would catch it if one appeared. Recorded here so the next person does not read "we write UTF-8" as "every reader is safe".
+
+## Plural categories, computed rather than borrowed
+
+`ArabicPluralCategory` computes Arabic's six categories and the gettext form index from the CLDR rules, written out in the file, because a widely used library's Arabic table has been wrong in the `many`/`other` columns and a gate that trusted it would clear the lines it exists to catch. The tests pin the numbers by value: 0 zero, 1 one, 2 two, 3..10 few, 11..99 many, 100 and 101 other, 103 few again, 111 many, and the gettext indices 0..5 with 11 at 4 and 100/101 at 5.
+
+**This is a module with tests and no caller yet.** The plural/gender gate that uses it, its wiring into the placeholder gate's path, and the reason names it reports are the next step.
+
+## Queued, from the terminology scout (do not lose these)
+
+**Dialect data, if it ever enters.** Two different dialects' forms must never be merged into one row. A dialect column, a source column and a needs-review column are required fields on any such data, not optional ones, because a row that does not say which dialect it is in cannot be checked or corrected later.
+
+**Locale settings are explicit, not an `ar` default.** Market, numeral system and calendar each get an explicit setting instead of one generic Arabic default, with fixtures that check the rendered form rather than the setting. Omega has recorded no decision about which numerals the app should display, so this is a setting to be chosen and shown, not a default to be assumed silently.
+
+## Queued, from the engines scout (do not lose these)
+
+**Godot's binary `.translation` format.** `OptimizedTranslation` carries no plural and no context, so a line with a number written through that format cannot express Arabic's categories. If we write that format, such a line must be flagged unresolved and the PO / plain `Translation` path is the one that can carry the forms. The scout's source is secondary, so this is recorded as a claim to verify in the format's own source before any gate is built on it.
+
+**Font merging and `unitsPerEm`.** Two fonts entering a merge must share `unitsPerEm`; the merge has to scale to a common value first and unify the `hhea` and `OS/2` metrics explicitly, rather than inheriting whichever font happened to be the base.
+
+**The pre-shaper and the harakat.** U+064B..U+065F and U+0670 are marks, not letters: joining-form selection has to skip them when deciding what a letter connects to, or the letters come out isolated. Worth checking our own `ArabicShaper` against that rule directly.
+
+**Arabic line height.** It has to come from the glyph bounds of the font actually used, not from a fixed number, and NotoSansArabicUI and NotoNaskhArabicUI are known to clip harakat.
+
+## Rights and provenance per game (queued, not built)
+
+A per-game record of the right to translate: a translation right, a licensed mod, or written permission. It warns before text goes to an external provider and before a distributable patch is produced. It is a warning, not a prohibition: whether it becomes a gate that blocks work is Omega's decision, not ours. Recorded here so it is not lost; nothing is built.
+
+## The plural/gender gate, wired
+
+`ArabicVariantGate` runs inside `AssetTextTransformer.transform`, next to the placeholder gate, and reports through the same `flagReasons` the package report already carries:
+
+- `plural_categories_uncovered` — the line has a placeholder that will be substituted with a number (`{n}`, `{count}`, `{0}`, `%d`, `%1$d`), and one Arabic string cannot be right for all six categories. The category maths comes from `ArabicPluralCategory`, computed here, not from a library table.
+- `gender_unresolved` — the line addresses the player (`you`, `your`, `yours`, `yourself`, `yourselves`) and the English source says nothing about the addressee's gender, which Arabic must choose.
+
+Both are flags, never rejections: most games trip them constantly and blocking them all would make the tool useless. When the format can carry the forms, the caller passes `variantFormsAvailable = true` and the gate stays silent.
+
+Four tests go through `AssetTextTransformer.transform`: a line that needs no other form is not flagged, a numeric line is flagged for the plural reason (and for gender too, since it also says "you"), a second-person line is flagged for gender only, and a line whose game supplies the forms is not flagged.
+
+One existing test changed meaning, and that is the point: `aCleanTranslationCarriesNoFlags` used "You have 3 lives" as its clean sample, which the gate now flags for exactly the reason it exists. The sample is now a line with no second person and no count.
+
+**Not yet covered:** the gettext/PO path does not pass `variantFormsAvailable` from `msgid_plural` yet, Unity Smart Strings has no plural-form handling (the scout's claim that the runtime may not pick the locale table is unverified, so it is not assumed either way), and Godot's binary `.translation` format cannot carry the forms at all, so a numeric line written through it needs flagging — pending the source check recorded above.
+
+## Glossary matching by lemma, not by string (queued, not built)
+
+Terminology matching has to respect inflection: a lemma with its part of speech and context, not a literal search/replace, while still protecting placeholders and button labels. A term that is new or missing from the glossary stays a candidate for that game's own review list rather than being silently invented. Queued from the terminology scout; nothing is built yet.
+
+## Correction on the Godot plural note
+
+The earlier note that Godot's `.translation` cannot carry plural is too broad. Godot 4.6's CSV importer documents `?plural`, `?context` and `?pluralrule`, and the Auto importer picks a plain `Translation` when plural or context is present rather than the optimized binary form. So the rule is not "flag every `.translation`": the gate has to look at the resource type actually produced, and `tr_n()`/`tr()` have to be called explicitly because Automatic Control translation does not do plural. Sources: the `ResourceImporterCSVTranslation` class reference (docs.godotengine.org/en/4.6/classes/class_resourceimportercsvtranslation.html) and the spreadsheets localization tutorial (docs.godotengine.org/en/stable/tutorials/i18n/localization_using_spreadsheets.html).
+
+Also corrected: Unity's Smart Plural Formatter takes its locale from the String Table, so the Unity plural question is which table the game configured, not whether plural exists at all.
+
+## The variant flags in the gettext and slot paths
+
+`ArabicVariantGate.findings` now takes the two questions separately: `pluralFormsAvailable` and `genderFormsAvailable`. They are not the same permission, and a PO entry with `msgid_plural` proves only the first — a plural form carries no addressee gender, so a gendered line stays flagged even when the game supplies plural forms.
+
+Wired: `AssetTextTransformer.transformValue` carries `flags` on its result; the gettext localizer passes `variantFormsAvailable = entry.msgidPlural != null`, counts the flags into `PoReport.flagReasons` and the adapter surfaces them in the package report; the slot path's translation-folder writer counts them into its own `flagReasons` instead of dropping them.
+
+Test through `addArabicGettextSlot`: one plain `msgid` with a count and one entry with `msgid_plural`. The plain entry is flagged `plural_categories_uncovered` once; the plural entry is not. `gender_unresolved` counts three, because every string there addresses the player and the plural entry contributes its msgid and its msgid_plural as two strings.
+
+Local suite at this commit: 163 suites, 1039 tests, 0 failures, 0 errors, 45 skipped.
+
+## Font merge metrics: what the merger does today, verified
+
+Read from `FontMerger`, not assumed:
+
+- **unitsPerEm.** The catalogue font is rescaled to the game font's `unitsPerEm` (`scale = game.upm / catalog.upm`) and `MergeResult.scaledToGameUpm` says whether that happened. Two fonts with different upm never meet unscaled.
+- **Which metrics survive.** The merged font keeps the *game's* `hhea`, `OS/2`, `head` and `post`; only `glyf`, `loca`, `hmtx`, `hhea`'s `numberOfHMetrics`, `maxp`, `head`'s bbox and `cmap` are rewritten. Advance widths and left side bearings of the appended glyphs are scaled into the game's space. So the two fonts' metrics are never mixed: the game's vertical metrics are the merged font's vertical metrics.
+- **Bounding box.** `head`'s bbox grows to cover the appended glyphs, never shrinks.
+
+**Open, and a real clipping risk:** `OS/2`'s `usWinAscent`/`usWinDescent` and `hhea`'s ascender/descender are *not* grown. Arabic descenders routinely reach below a Latin game font's descender, so the merged font can draw outside the vertical metrics it advertises, which is how glyphs get clipped on some renderers. Not fixed, and it needs a fixture font that actually carries an `OS/2` table before it can be tested properly, which the synthetic `TinyFont` does not.
+
+## The OS/2 clipping gap is closed
+
+The merge now raises `OS/2`'s `usWinAscent`/`usWinDescent` and `sTypoAscender`/`sTypoDescender` to cover the appended glyphs' bounds, and never lowers them: a game font's metrics are its designers' choice and a merge is not the place to tighten them. `hhea`'s ascender/descender stay the game's, because raising those changes line spacing for text the game already shipped.
+
+Measured, printed by `growsTheVerticalMetricsToCoverTheArabicGlyphs`: the fixture game font advertises `usWinDescent` 200, the Amiri glyphs descend to -835, and the merged font advertises 835. Before this change the same font would have drawn 635 units below what it told the renderer.
+
+`TinyFont.build` grew `withOs2` so a fixture can carry an `OS/2` table at all; without one there is nothing to test.
+
+Local suite at this commit: 163 suites, 1040 tests, 0 failures, 0 errors, 45 skipped.
+
+## Context metadata per string (hypothesis, and what already exists)
+
+The scout's proposal is that every string carries context metadata (button, list heading) before translation, and that short ambiguous strings are flagged for contextual review. It is supported by general studies, not by game text, so it is recorded as a hypothesis.
+
+What ARABIFY already has, read from the code: `StringContextTagger.classify(key, value)` tags every value as `UI_LABEL`, `BUTTON_VERB`, `SENTENCE` or `LORE` from the key and the shape of the English, and `GameQuality.tag` counts the tags. The tag picks the glossary table and the review tier, and `TranslationReview.review` flags repeated tokens, glossary violations, leftover English, mixed direction and similar. What does **not** exist is a flag for a short ambiguous string needing contextual review. The tagger's own doc says it is a hint, not understanding, which is the honest starting point for building that flag.
+
+## Numeral and calendar settings: the finding
+
+`ArabicStyleLint.NumeralPolicy` has three values (`REPORT_ONLY`, `WESTERN`, `ARABIC_INDIC`), `PRODUCT_DEFAULT` is `WESTERN`, and both the asset and resource localizers hold `var numerals`. Read from the code: **nothing assigns that variable anywhere outside its declaration**, so every run uses `WESTERN` and no user-facing setting exposes the choice. That is exactly the silent generic default the rule forbids — the policy exists, the choice does not.
+
+Calendar: no setting exists, and nothing in the pipeline formats a date, so there is nothing for a calendar setting to configure yet.
+
+This needs Omega's decision on which numerals his Arabic UI should display; until he decides, `WESTERN` is a default nobody chose.
+
+## Stage: short-string context flag
+
+`ArabicVariantGate.contextFinding(key, source)` reports `ambiguous_short_string` when the
+source is a short string and its key carries no location hint, and `context_unknown` when the
+key offers nothing to work from at all. Wired into `AssetTextTransformer.transform`'s count
+flag path, so the flags travel with every string the Android asset localizer processes.
+
+Deliberate limits: this is a flag, not a refusal, and it is a hypothesis (the NLP-scout
+proposal that every string should carry context/location metadata before translation). It
+does not decide what a string means, and it cannot see the screen the string appears on.
+A flag is the honest output here; a guessed sense would be worse than the ambiguity.
+
+## Stage: Arabic-Indic digits as the product default
+
+Omega's decision (2026-12-05 13:39, relayed by the main agent): the Arabic interface shows
+Arabic-Indic digits (١، ٢، ٣), and that is the default for every game. `ArabicStyleLint.PRODUCT_DEFAULT`
+is now `ARABIC_INDIC`; Western digits require an explicit `WESTERN` policy.
+
+Fixtures check the rendered form, not just the policy value: a test translates "Level 3 of 5"
+through `AssetTextTransformer.transformValue` and asserts `المستوى ٣ من ٥`, and translates
+"Wave {0} of 3" and asserts `الموجة ⁨{0}⁩ من ٣` - the count converts, the placeholder's digits do
+not, and the placeholder comes back wrapped in FSI..PDI because it sits in Arabic prose.
+
+Deliberate limits: digits inside placeholders, codes, versions and paths are protected from
+conversion by the existing prose-neighbour rule, not by a new exception list. Nothing here
+decides market, numeral-system or calendar per locale beyond the digits; those stay explicit
+settings, not defaults.
+
+## Stage: engine-scout queue, recorded as inspection notes
+
+Relayed by the main agent on 2026-12-05 13:55. These are things to inspect before any of them
+becomes a gate; none of them is a verdict yet, and none of them changes what the pipeline
+does today.
+
+- **Defold**: shaping is opt-in (runtime fonts plus `prewarm_text`), and vector fonts are not
+  available on GLES2. So a Defold game can look fine in the editor and shape nothing on the
+  target device unless the font path is the runtime one.
+- **PlayCanvas**: six plural categories per CLDR, but RTL needs a separate script. The plural
+  table is not the whole story.
+- **Unity Localization 2.0**: the upgrade is not reversible and it changes Smart Strings and
+  fallbacks. Take a backup before it, and treat the behaviour after it as unknown until it is
+  tested.
+- **Ren'Py**: needs bidi run segmentation. Handing it a whole Arabic string is not enough.
+- **Unreal**: FullShaping is not the same as KerningOnly. A project set to kerning-only does
+  not shape Arabic.
+
+## Stage: what makes a glossary term approved
+
+Relayed by the main agent on 2026-12-05 13:56. A term does not become `approved` in a game's
+glossary just because it was suggested. Approval requires all of:
+
+- a definition,
+- context or an attested example of use,
+- a documented source,
+- a review.
+
+Anything short of that stays a candidate. This is the same shape as the plural and context
+flags: the pipeline can carry a candidate and mark it, and the decision stays with the game's
+own reviewers rather than with the tool.
+
+Reference for Arabic game terminology, recorded as a recommendation and not as an authority:
+ALECSO's draft standardized Arabic glossary of video game terminology,
+https://n.alecso.org/en/n/4233-alecso-discusses-the-draft-standardized-arabic-glossary-of-video-game-terminology
+It is a draft still under review, not a final glossary, so it can support a candidate; it
+cannot settle one.
+
+## Stage: KSAA esports dictionary as a game-term candidate source
+
+Relayed by the main agent on 2026-12-05 14:26, from the terminology scout.
+
+Resource: the King Salman academy esports glossary, https://forzagreen.github.io/arabterm/ksaa_esports/
+(it lists Arabic terms for Aggro, clutch, goated, gank, with definitions). The link was opened and
+resolves to a page titled (Arabic) "معجم مصطلحات الرياضات الإلكترونية (مجمع الملك سلمان) — arabterm".
+
+How it is used: as a **candidate** source for game-domain terms, which makes it stronger than a
+generic terminology reference for this domain. It does not make its entries approved.
+
+Rules for anything taken from it:
+- each entry carries its own source status, per entry, not per dictionary;
+- gameplay and community context review is required before any entry is auto-approved;
+- its individual definitions are not vetted for gameplay context, so a definition matching is not
+  evidence that the term means the same thing in a given game.
+
+This is the same approval bar as the previous stage: definition, context or attested use, documented
+source, review. This source supplies the definition and a documented source; the context and the
+review still have to come from the game.
+
+## Stage: Unity Smart Strings plurals, locale pinned
+
+Unity's Plural Localization Formatter follows CLDR, takes its plural rules from the locale of the String
+Table the smart string belongs to, and lets the expression override that locale
+(`{0:plural(en):is 1 item|are items}`). Source:
+https://docs.unity3d.com/Packages/com.unity.localization@1.5/manual/Smart/Strings/Plural.html
+
+Arabic has all six CLDR categories, so `{0:plural:...}` depends silently on the String Table being `ar`.
+If it is `en`, English's two-form rules are applied to six Arabic forms and the string is wrong in a way
+nobody sees. `UnitySmartStringPlural` therefore always emits `{0:plural(ar):zero|one|two|few|many|other}`,
+in that order, and:
+
+- a missing form is reported, never filled in - an invented `many` form would render and say the wrong thing;
+- a form containing `|`, `{` or `}` is reported as unusable rather than escaped into something Unity reads
+  differently;
+- an existing expression with no locale is flagged `unity_plural_locale_from_table`, and one that
+  references a custom rule is flagged `unity_plural_custom_rule`, because a custom rule replaces the CLDR
+  table and a CLDR check proves nothing about it.
+
+Deliberate limit: this builds and inspects expressions. No Unity runtime exists in this environment, so
+nothing here proves how a packaged build renders a given String Table; the flags say which strings depend
+on the table locale instead of asserting that any of them are correct.
+
+Build note: 5c7ceb6 (the other side) left the test source set uncompilable - `File.writeBytes` was passed a
+String literal. Fixed in the commit before this one, one line, test intent unchanged.
+
+## Stage: engine-scout constraints, queued as tests to build
+
+Relayed by the main agent on 2026-12-05 14:27. These are requirements for tests, not prose to nod at.
+
+1. **Marks and joiners stay in the surrounding letter's run.** Script-run splitting that separates
+   Script=Inherited harakat, or Common marks and joiners, breaks Arabic before shaping ever happens.
+   Uno/Skia turned Arabic-with-harakat into isolated letters; the fix was run itemization. Needs tests for
+   harakat, lam-alef, tatweel, ZWJ/ZWNJ and line breaking, and TextBlock/TextBox and rich-text paths tested
+   separately. Sources: github.com/unoplatform/uno/issues/26961, github.com/unoplatform/uno/pull/26963
+2. **Shaping correctness is not paint correctness.** A merged mygo fix had the painter ignore `Glyph.Y`, so
+   GPOS x/y offsets were dropped and marks sat on the baseline while the shaper had positioned them
+   correctly. Whatever renders, a test must assert shaped offsets reach the paint stage.
+   Source: github.com/egoist/mygo/pull/1929
+3. **Regenerate the mark-coverage list from current Unicode data**, never a hardcoded list: HarfBuzz added
+   Arabic modifier marks U+10EF4, U+10EF6 and U+10EF9 after a regression test.
+   Source: github.com/harfbuzz/harfbuzz/pull/6974
+4. Also queued: respect unsafe-to-break and cluster boundaries when wrapping words
+   (harfbuzz.github.io/working-with-harfbuzz-clusters.html); test mark styles that split runs; BiDi reorder
+   is not shaping; and Android plural categories follow the language's necessity, not the literal count.
+
+## Stage: marks and joiners in the shaper
+
+`ArabicShaper.isMark` covered only U+064B..U+065F and U+0670. Every other Arabic combining mark - the
+Quranic signs U+0610..U+061A, the U+06D6..U+06ED group, Arabic Extended-A U+08D3..U+08FF - was treated as an
+ordinary character, so it broke joining and was reordered away from its base letter. The predicate is now a
+range list from Unicode data (and the comment says it has to be regenerated when Unicode adds marks).
+
+Joiners are handled separately from marks: ZWJ (U+200D) no longer breaks the join, and only ZWNJ (U+200C)
+does. Before this, both were ordinary characters, so a ZWJ silently split a word.
+
+Evidence from the tests (`MARKS-LINE`):
+- `extended_a=[fe8f, 8f0]` - a U+08F0 mark now sits with its shaped base instead of breaking it;
+- `quranic_sign=[fe90, fe91, 610]` vs `plain=[fe90, fe91]` - a U+0610 sign between two letters no longer
+  breaks the join: the letters shape exactly as they do without it, and the mark follows its own base;
+- `zwj=[fe90, 200d, fe91]` vs `zwnj=[fe8f, 200c, fe8f]` - ZWJ joins, ZWNJ isolates.
+
+Known defect, not fixed here: `reorder` reverses UTF-16 code units (`t.reversed()`), so a supplementary-plane
+character - an emoji, or the Arabic Extended-C marks HarfBuzz added (U+10EF4, U+10EF6, U+10EF9) - is split in
+half by the reversal. That is a real bug in this file, it is not covered by a test yet, and it is the next
+thing to fix here rather than something to leave implied.
+
+## Stage: the reorder path walks code points
+
+The defect recorded in the previous stage is fixed. `reorder` reversed UTF-16 code units, so every
+supplementary-plane character was split in half: an emoji became two unpaired surrogates, and the Arabic
+Extended-C marks HarfBuzz added (U+10EF4, U+10EF6, U+10EF9) could not be marks at all because the predicate
+saw a `Char`. The path now reverses code points, mirrors only what has a mirror, and puts marks after their
+base in code-point space.
+
+Evidence (`MARKS-LINE`):
+- `emoji=[d83d, de00, 20, fe8e, fe92, fea3, feae, fee3]` - the emoji comes through as one pair, and the test
+  counts unpaired surrogates and requires zero;
+- `extended_c=[fe8f, d803, def4]` - U+10EF4 now follows its shaped base letter instead of being cut in half.
+
+With this, the mark-coverage list can hold supplementary marks at all, which is what constraint 3 needed.
+
+## Stage: a wrapper can ask where a cluster may be cut
+
+`ArabicWrapBreak` could only report a word split after layout. `safeBreak(text, limit)` gives a caller the last
+position at or before the limit that does not split a grapheme cluster: not between a base letter and its mark,
+not inside a ZWJ/ZWNJ sequence, not between a surrogate pair, not before a variation selector. It returns 0 when
+nothing before the limit is safe, so a caller can overflow the line instead of breaking a cluster.
+
+Evidence (`CLUSTER-LINE`): `mark_cut=0` for "بَ" cut at 1; `zwj_cut=0` for a ZWJ sequence cut at 2;
+`surrogate_cut=1` for an emoji cut inside its pair; a plain boundary at 2 is left at 2.
+
+Deliberate limit: this decides where a cut is *safe*, not where a word ends. Word boundaries are the caller's,
+and nothing in the pipeline wraps text yet, so nothing calls it from the asset path.
+
+## Stage: NLP-scout constraints, recorded
+
+Relayed by the main agent on 2026-12-05 14:41.
+
+1. **Do not rely on raw NER for game entities.** SemEval-2025 EN->AR entity translation moved only 28.24 -> 29.29
+   with GPT-4o entity awareness, and Universal NER Arabic accuracy was 0.19. What works is an explicit, verified
+   game-specific glossary plus an explicit player/speaker role in the translation metadata: the glossary is the
+   gate, NER is a hint at most. https://aclanthology.org/2025.semeval-1.310.pdf
+2. **Dialect fidelity and fluency can move in opposite directions** (AlexandriaX 2026 context-aware Arabic
+   dialogue), and standard metrics miss the error types. A dialect-specific rubric applies only to dialogue that
+   actually carries dialect, never to formal MSA UI. https://aclanthology.org/2026.arabicnlp-sharedtasks.97/
+3. **Netflix Games internationalization requirements**: prefer neutral second-person Arabic where possible while
+   preserving meaning and space, and require context comments for variables.
+   https://partnerhelp.netflixstudios.com/hc/en-us/articles/4411631891859-Netflix-Games-Internationalization-Requirements
+
+These sit alongside the existing rules: glossary approval needs definition, context, source and review; dialect
+rows never mix two dialects; and a term that is missing stays a candidate for the game's own review.
+
+## Stage: parked - per-line strategy for profanity and sensitive language
+
+Relayed by the main agent on 2026-12-05 14:56. **Parked on purpose** until the shaping work is done; nothing
+below is implemented, and none of it should be built before then.
+
+The requirement: profanity and sensitive language need a per-line strategy record, not one global setting. The
+strategies are euphemism, taboo-to-non-taboo substitution, deletion, or direct transfer. The reason it matters
+is a 2026 study of the Arabic localisation of The Witcher III showing that deletion can leave narrative gaps and
+mismatch between audio and subtitles. Source (checked, resolves to the article):
+https://www.nature.com/articles/s41599-026-08161-4
+
+Practically, when this is built: if the pipeline ever deletes a line, it must record that it did, and the QA pass
+must check that the surrounding lines still make sense and that anything spoken still matches what is written.
+
+## Stage: roadmap from the coverage matrix, with an order
+
+Relayed by the main agent on 2026-12-05 15:33. The scout checked these against `docs/coverage-matrix.md` on this
+branch, and the matrix does admit each one: they are gaps in its own rows, not speculation. The matrix also
+confirms that supplementary code points, marks/ZWJ and safe cluster cuts are already done, so those are excluded.
+
+The ten items, in the scout's order:
+
+1. Unity IL2CPP adapter that updates `global-metadata.dat`, tested on a real APK on a device (today DESIGNED).
+2. Unreal `.locres` reader/writer inside pak/IoStore, with a fixture from a real game and a text round-trip test.
+3. Godot 4 coverage for `.pck`, `.sparsepck` and `.translation` with an Arabic locale registered.
+4. Wire Godot 4 CSV into the `.pck` repack and real registration, tested inside the game (today CSV works
+   outside the package only).
+5. A device smoke test proving Godot 3 selects `ar` after `project.binary` is modified (the write is file-level,
+   the selection is unproven).
+6. Connect the Unity static TMP SDF atlas edit to the production path and run it on a real Player (wiring is
+   compile-checked only).
+7. In that atlas, compute and test Arabic line metrics instead of keeping the Latin ones (Amiri exceeds them, so
+   clipping must be tested before the merge is accepted).
+8. A public interface for fonts built at runtime or specified in code, not only font files and skin JSON.
+9. A general parser for hardcoded strings in Godot `.tscn` and `.gd`, or mark such a game safely unsupported
+   (Revengate leaves its core text untranslated because extraction does not cover it).
+10. One automated end-to-end run through the app's own interface: pick a real game, Arabicize, sign, install,
+    launch, verify the screen.
+
+Two smaller items, to sit behind that list:
+
+- **Quality gate calibration**: precision and recall per Arabic error class against a small human-annotated
+  held-out sample of real text, kept separate from whatever tuned the gate - otherwise the gate produces a score
+  without measuring anything.
+- **Signed and percentage values**: the Witcher 3 Arabic study documents an inventory case where the Arabic
+  rendering reverses what a `-10%` modifier means. A rendered regression must show each value still on the stat
+  it belongs to and still reading as an increase or a decrease. Source:
+  https://ejournals.ukm.my/3l/article/download/61425/14684
+
+### Order chosen here, and why
+
+The scout's list is ordered by engine size; it is not ordered by what closes a real gap soonest, and several
+items cannot be closed from this environment at all. Splitting them by what can be verified:
+
+- **Needs a device or CI emulator, cannot be closed in a JVM test:** 1, 5, 6, 10, and the device half of 4. These
+  are the items that turn a FILE-LEVEL or DESIGNED row into EMULATOR evidence. They need a run on Omega's phone
+  or a CI emulator job, and pretending otherwise would be the exact thing the matrix is written to prevent.
+- **Needs a fixture from a real game first:** 2 (Unreal), and the "real game" half of 3.
+- **Doable here, with real-format fixtures:** 3's `.translation` and `.pck` reading, 4's repack wiring, 7's line
+  metrics, 9's `.tscn`/`.gd` literal extraction, and the signed/percentage regression from the smaller list.
+
+So the order taken: **3, then 4, then 9** - Godot 4 is what the F-Droid games in the matrix actually use, `.pck`
+and `.translation` are listed as untouched, and both can be built and tested against real-format files here.
+Then **7** (line metrics, which is a correctness bug in a shipped path rather than missing coverage), then the
+signed/percentage regression, then **8**. Items 1, 2, 5, 6 and 10 are recorded as needing a device or a real-game
+fixture and are not claimed as progress until one exists.
+
+## Stage: reading a Godot 4 `.pck`
+
+`GodotPckReader` parses the pack header and directory. The layout is taken from the engine's own source,
+`core/io/file_access_pack.cpp` (`PackedSourcePCK::try_open_pack`), not from a description: magic `GDPC`, pack
+version 2, engine major/minor/patch, pack flags, `file_base`, 16 reserved words, file count, then per file a
+length-prefixed path, offset, size, 16-byte md5 and flags. An entry's bytes start at `file_base + offset`.
+
+It refuses rather than guesses: an encrypted directory, an unsupported pack version (with the number in the
+reason), a directory that ends inside an entry, and an empty path. `read()` returns null for a missing, removed,
+encrypted or out-of-range entry instead of returning partial bytes.
+
+Evidence (`PCK-LINE`, `PCK-HEX`): a pack built to the engine's layout reads back both entries, and the Arabic
+payload bytes match exactly (`d8 b9 d8 b1 d8 a8 d9 8a`). The first attempt read four bytes early, which turned out
+to be the test's own builder forgetting the file-count word - the reader's layout was right, the fixture was
+wrong, and the guard is now the same size.
+
+Deliberate limits: this reads. It does not rewrite a pack, it does not handle an encrypted directory, and nothing
+in the pipeline calls it yet. `.sparsepck` and `.translation` inside a pack are the next slice.
+
+## Stage: only reviewed terms may override translation
+
+The terminology scout's first bug, code-checked: `GameGlossary` applied its draft entries in exact matching and in
+protected-phrase substitution even when nothing had been reviewed, so an unreviewed term silently rewrote text.
+That is the same class of failure as an unverified claim, automated.
+
+Now: `GlossaryTerm` carries `reviewed`, false by default, and only reviewed entries build the substitution pattern,
+the exact-match map and `phraseMap()`. The verb table and the per-key overrides carry no per-entry review state, so
+they apply only when the whole glossary is `nativeReviewed`; otherwise they would be unreviewed entries rewriting
+text through the back door. `override()` returns null on an unreviewed glossary for the same reason.
+
+Draft entries are not thrown away: `unreviewedCandidatesIn(source)` lists the draft entries present in a string so
+the review pass can report them as candidates. `reviewedCopy()` exists for exactly two callers - a test proving the
+substitution mechanism, and an explicit adoption step after a reviewer signs the list off - and is not reachable
+from the pipeline.
+
+Evidence: `theDraftGlossaryDoesNotRewriteAnythingAndReportsCandidates` asserts the shipped Mindustry glossary
+protects nothing, matches nothing in exact mode, and reports `core, wave, enemies` as candidates, while a reviewed
+copy reports none. `glossaryIsMarkedUnreviewed` still asserts the shipped instance is `nativeReviewed=false`, so the
+pipeline's view of the review state is unchanged.
+
+Open: the shipped asset path's phrase base is `ArabicUiGlossary.terms`, not `GameGlossary`, so the same gate has to
+be checked there next - this stage fixed the class the scout named, and saying "the pipeline can no longer rewrite
+from a draft term" would be too broad until that is checked.
+
+## Stage: the UI glossary's review state, stated instead of assumed
+
+`ArabicUiGlossary` (the phrase base the shipped asset path actually uses, `AndroidAssetLocalizer.kt:46`) is a bare
+English -> Arabic map. No entry has a recorded definition, context or attested use, documented source, or per-entry
+review. The only provenance recorded anywhere is the coverage matrix's line that the Mindustry and Unciv runs had
+"glossary-reviewed menu labels", which names one label (`Play => العب`) and does not cover the rest of the map.
+
+So the glossary is not called reviewed, and `reviewedEntries` is zero. It is also not silently switched off: phrase
+composition is what produced the verified menu labels in those two runs, and turning it off is a behaviour change
+for the user to decide rather than one to make in passing. The final report now carries the state instead of
+implying it: `GameQuality.summary()` appends `uiGlossaryEntries=<n> uiGlossaryReviewed=0`.
+
+The decision this leaves open, and it is the user's: either the map is adopted as reviewed on the strength of those
+two verified runs (which covers menu labels, not the whole list), or every entry needs its own review record and
+composition stays off until it has one.
+
+## Stage: the UI glossary is per-entry reviewed, and smaller than it looked
+
+The map had 58 entries and no review record. Six of them are attested by a verified run, and those are now the only
+ones that override translation:
+
+- `play`, `quit`, `credits`, `mods`, `join game` - the real-translation CI run on the Mindustry menu produced those
+  labels wrong (Quit=>استقال, Credits=>الاعتمادات, Mods=>تعديل, and a noun for Play), and the curated overrides were
+  verified against that menu with a regression test (`docs/agent-progress.md`, section 59).
+- `options` - the Unciv menu screenshot was pixel-verified showing خيارات (`docs/coverage-matrix.md`).
+
+`reviewedTerms` is what exact lookup and phrase composition now use; `candidateTerms` is the other 52 entries, which
+are reported and do not rewrite anything. `Exit` is deliberately a candidate: it shares Arabic with `Quit`, but no
+verified run attested the English label "Exit" on its own, and sharing a translation is not the same as being
+reviewed. The report line reads `uiGlossaryEntries=58 uiGlossaryReviewed=6`.
+
+Consequence stated plainly: composition now covers six labels instead of 58. Anything that used to be composed from
+an unattested entry now goes to the translator, which is the point - a smaller proven map over a bigger assumed one.
+
+## Stage: the two dead file-level checks are wired
+
+The scout's second bug: `ArabicGlossaryConsistency.checkFile` and `ArabicRegisterConsistency.checkFile` had tests and
+no production caller, so the final report never included either.
+
+`ArabicFileReview` runs both over one file's entries and returns report lines. The Android resource path
+(`AndroidResourceLocalizer`) now collects `(key, source, translated)` for every string it writes and passes them
+through it, and `AndroidLocalizationReport` carries the result as `reviewFindings`. The checks report and never
+block: a wrong form or a mixed register is a finding for review, and the choice belongs to the game's style guide.
+
+Only reviewed glossary terms are used as the yardstick (`ArabicFileReview.reviewedTerms`): an unreviewed term has no
+agreed preferred form, so checking a file against one would report findings nobody signed off.
+
+Evidence (`FILE-REVIEW-LINE`):
+- `A19_term_form_not_allowed: ui.b: shield reads without any permitted form of درع`
+- `B14_mixed_register_in_file: 1 of 2 strings carry dialect: ui.b`
+- a clean file and an empty file both produce nothing.
+
+Honest limit: the checks themselves are covered by unit tests, and the wiring is compile-checked, but no test drives
+the ARSC path end to end with a mixed-register resource file, so the wiring's own coverage is the unit test plus the
+green suite, not a fixture.
+
+## Stage: provenance fields, so a review cannot be recorded without evidence
+
+`GlossaryTerm` now carries `definition`, `context` and `source` beside `reviewed`, and `reviewProblems()` reports any
+reviewed entry missing one of them. The bar the scout asked for is now a check rather than a paragraph: definition,
+context or an attested use, a documented source, and a review.
+
+Evidence: a reviewed entry with no provenance reports `core: reviewed without definition, context, source`; the same
+entry with all three reports nothing. Nothing is auto-reviewed, and the shipped draft glossaries still have no
+reviewed entries, so this changes no behaviour until someone reviews a term.
+
+## Stage: the ARSC path proves the review findings end to end
+
+The previous stage wired the checks but could only claim a unit test plus a green suite. `AndroidResourceReviewFindingsTest`
+now builds the same aapt2 fixture the plurals test uses, localizes it, and reads the findings off the returned report:
+
+- a file whose title is dialect and whose other four strings are MSA reports
+  `B14_mixed_register_in_file: 1 of 5 strings carry dialect: title`;
+- the same fixture translated consistently reports nothing.
+
+Writing the fixture also found a real gap in the wiring: only the plain-string phase was feeding the review, so a file
+made mostly of plurals and string arrays would have been checked on its title alone. All three phases (strings, plural
+bags, string arrays) now contribute entries, which is why the mixed case reports 5 strings rather than 1.
+
+## Stage: the report shape is shared, so a second game can produce the same one
+
+The demo page claimed three games with one run behind it. Part of why that was possible: the Mindustry report was
+built inline in its own instrumented test, so a second game had no report shape to reuse and nothing forced the
+comparison.
+
+`GameLocalizationReport` is that shape in one place: package, mode, slot entry, translated, skipped, skip reasons,
+repaired, repair reasons, font, quality summary, signature verdict - the exact keys the workflow scripts already parse
+(`translatedStrings=`, `skippedStrings=`, `skipReasons=`, `repairedStrings=`, `repairReasons=`, `qualitySummary=`), plus
+`section(name, lines)` for a game's own sample blocks.
+
+The Unciv instrumented test now writes its report through it instead of a bespoke six-line file, so a fresh Unciv run
+yields a report of the same shape as Mindustry's: counts, skip and repair reasons with their breakdowns, font fields,
+signature verdict, and its round-trip flagged sheet as a named section.
+
+Deliberate limits: Mindustry's own writer still builds its block inline and is not switched over yet (changing it
+risks its script's parsing for no gain today). Unciv's flagged sheet comes from its round-trip audit rather than
+Mindustry's quality samples, because the slot result does not expose the translated map to a quality pass; that is a
+real difference between the two reports and is not papered over.
+
+Nothing here has produced a run yet: the report only exists once the emulator workflow runs.
+
+## Stage: the Unciv run surfaces its counts like the Mindustry run does
+
+`run-unciv-slot.sh` pulled `unciv-report.txt` and never read it into the run's log, so the only way to see counts was
+to open the artifact - which is why one game read as a proven run and the other did not. The script now extracts the
+standard keys and emits one `::notice::UNCIV-TRANSLATIONS` line: translated, skipped, skip reasons, repaired, repair
+reasons, quality summary, signature verdict, then up to five rows of the round-trip flagged sheet.
+
+Checked against a fake report before committing: `::notice::UNCIV-TRANSLATIONS%0AtranslatedStrings=2849%0AskippedStrings=102%0AskipReasons=translator_error:100%0A---%0Asome row`,
+and `bash -n` passes on the script.
+
+What is still missing for the demo claim: an actual emulator run of this workflow producing that report. `unciv-slot.yml`
+triggers on every push to `feat/**`, so a run starts with this push, but nothing here can read the run's status or its
+artifact, and the emulator fix is not landed yet. The report shape and the reporting step are ready; the run is not.
+
+## 2026-12-05: the Mindustry failure was the harness, not the model
+
+The CI annotation said "ML Kit model download or translation unavailable on this emulator" for four runs. That string is hardcoded in `.github/scripts/run-mindustry-real-translation.sh` and was printed for every non-zero test exit, with the real error appended after it. The real first error was:
+
+    java.lang.AssertionError: Fontello icon font must be merged in place, never replaced expected:<assets/fonts/font.woff> but was:<null>
+    at MindustryLocaleSlotInstrumentedTest.kt:124
+
+`fontReplaced` is null because `FontMergeLicence.blocking` refused the merge: the instrumented tests built `LocaleSlotLocalizer.FontInjection` with only a byte provider, and `licenseText` defaults to `{ null }`, so the catalogue font arrived without a licence. Every instrumented test that injects fonts now supplies the licence text from the app's own assets. The product path is unaffected: `ApkLocalizationAdapters` already passes `runtime.fontLicenseText`.
+
+Also changed: the CI failure label is derived from the error text instead of naming the model; the font assertion carries `fontReason`, because logcat never reaches the CI log; the gettext fixture pins its exact count (1) instead of a floor; and the Unciv model path uses a measured floor of 900 (907 measured in run 47529803097) with the actual count in the message.
+
+## 2026-12-05: the run now carries the evidence a glossary review needs
+
+The UI glossary has 6 reviewed entries and 52 candidates. Reviewing the 52 against "evidence" was impossible: the only recorded provenance is one label (`Play => العب`) plus the note that the runs had "glossary-reviewed menu labels", and each run's Arabic slot died with the emulator. The Unciv test now writes `unciv-glossary-evidence.txt`: for every candidate term whose English text appears in the game's own bundle, the Arabic the run actually produced, with the candidate translation beside it for comparison. `run-unciv-slot.sh` pulls it and emits one `UNCIV-GLOSSARY-EVIDENCE` notice with the counts and the first twelve pairs. Marking an entry reviewed still needs a human judgement on that pair; this only makes the judgement possible after the fact instead of from memory.
+
+## 2026-12-05: the Mindustry "build break" was Maven Central rate-limiting
+
+Step 7 failed with `Could not resolve org.slf4j:slf4j-api:1.7.30 ... Received status code 429 from server: Too Many Requests`, not with a compiler error. Five workflows resolved dependencies at once after three pushes in three minutes, and Maven Central throttled the runners. `settings.gradle.kts` now lists Google's Maven Central mirror ahead of Central itself, with Central kept as the fallback, so the same artifacts come from a different host. The Mindustry workflow also watches `app/**` now: its fixed list of watched files meant a change that alters the run's output (a licence gate, a glossary entry) could land without the run ever seeing it.
+
+## 2026-12-05: the font licence gate has an authority, not a blanket allow
+
+Mindustry's run said why the merge was refused: `no licence text for fontello; a merged font may not ship until the licence is read`, and the pinned APK carries no licence for that font anywhere. The gate now takes an authority input: `OWNER_LOCAL_BUILD` (the owner's own build, handed back to them, nothing published by us) allows a merge when the game font's licence is unreadable; `DISTRIBUTED_BUILD` and `UNCLEAR` refuse. A licence text that forbids modification is refused whatever the authority, and the glyph source must always be licensed. Every on-device call site passes `OWNER_LOCAL_BUILD` with that reasoning written beside it, and `ArabicFontMergeAuthorityTest` pins all five cases. The report does not yet carry the licence status string; `FontMergeLicence.status` exists for it and is not wired.
+
+## 2026-12-05: the Mindustry translation failures were an ICU regex, not the engine
+
+3,415 of 3,494 skipped strings carried `translator_error: Syntax error in regexp pattern near index 9`, and the stack frame added to the skip reason named the sites: `ArabicCoverageGate.kt:84` (3,342 strings) and `ArabicContentCoverage.kt:23` (73). Both were `Regex("\\{[^{}]*}")` and `Regex("\\{\\d+}")`: a bare closing brace. The JVM's engine accepts a bare `}`; Android's is ICU and rejects it, so every JVM test passed while the device threw on every string. Both are escaped now, and the source scan found a third site with the same shape in `ArabicRuntimeSafety.kt`.
+
+`AndroidRegexSyntaxTest` checks the shape of the pattern literals themselves, because the behaviour cannot be reproduced on the JVM: it tracks character-class depth and escaping, allows property closes (`\p{L}`) and quantifier closes (`{2,4}`), and scans every `Regex("...")` literal in the main sources. It fails on the three patterns that were there before this change.
+
+## 2026-12-05: the engine translates Mindustry (3,418 strings)
+
+Run on `be73fdc`, real emulator, real game: translated 3,418, skipped 83 (not English 26, not translatable 22, no Arabic output 20, placeholder lost 6, malformed line 5, unbalanced tag 4), repaired 569, flagged 281. On-screen OCR of the localized game read Arabic in the campaign picker and settings, so the render path works too. glossaryOnly 7, mtWithGlossaryTerms 0: no entry is reviewed yet, and a draft entry may not rewrite machine translation, so the terms sit in the report until a reviewer signs them off.
+
+The IL2CPP fixture tests now pass the catalogue font's own licence to the merge (`catalogLicence`), which is what the licence gate asks for: the glyph source's licence is the one always readable, so it is required before anything merges. Supplying the real file is not the same as relaxing the gate.
+
+## 2026-12-05: one reviewed entry now answers to its plural
+
+A glossary entry carries `pos`, `plural`, `arPlural` and `arPluralDef`. A noun entry with `arPlural` answers to its singular and to the plural derived from its spelling (`-s`, `-es`, `-y` to `-ies`), and a plural occurrence restores the plural Arabic, definite or not. A verb derives nothing: English verb inflection is not predictable from the spelling, and a wrong guess rewrites a word the sentence did not use. An entry written for the plural still owns that form, so the derivation never displaces an explicit entry.
+
+The Mindustry list lost twelve duplicate plural entries to this (core/cores, drill/drills, conveyor/conveyors, turret/turrets, wall/walls, launch pad/launch pads, sector/sectors, wave/waves, unit/units, resource/resources, enemy/enemies, schematic/schematics). The review list is half the size and the same English still resolves to the same Arabic, which `GameGlossaryPluralTest` asserts. Draft candidates report the entry a reviewer would sign off, so a plural reports "enemy" instead of a word with no entry.
+
+Still open, and it is the reason the run shows mtWithGlossaryTerms 0: no Mindustry entry has been reviewed, so nothing substitutes yet. The mechanism is in place and proven on reviewed entries in the test; signing entries off needs the review the glossary's own bar asks for (definition, an attested context, a documented source, and a review).
+
+## 2026-12-05: Godot 4 `.translation` on a real game
+
+Jigsaw (io.gitlab.derjosef.jigsaw build 10302, Godot 4.4, F-Droid) stores its three locales as `OptimizedTranslation` resources listed in `project.binary`. The stage that already handled Godot 3's `PHashTranslation` accepts these unchanged: the engine hash is the same function in both versions (`OptimizedTranslation::hash`, seed 0x1000193), so key recovery works the same way, and the writer's Godot 4 branch was already modelled on a real file.
+
+Measured on this game: 12 messages in the English resource, 9 keys recovered from the strings the game's own scripts carry, 3 keys not written anywhere the scan can read, so the engine falls back to English for those three strings. The rebuilt APK carries `assets/ui/lang.ar.translation` with `locale=ar`, `project.binary` lists it fourth after the game's own three, every other entry is byte-identical, and the Arabic is logical order because Godot 4 shapes text with its own text server.
+
+`Godot4TranslationApkTest` asserts all of that against the real APK, downloaded and pinned by SHA-256 in `jigsaw-godot4-translation.yml`. The device job runs on `macos-14` because every real Godot 4 game checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) ships arm64 only, and the x86_64 CI emulator cannot run arm64; the job sets the device locale to `ar-EG` because the game reads the OS locale, then installs the publisher APK as a control and the rebuilt one, and OCRs both screens.
+
+Not claimed yet: that the game renders the Arabic on screen. That is what the device job is for, and until it reports Arabic on the localized build and English on the control, Godot 4 support stays unannounced.
+
+
+## 2026-12-05 ChatGPT: exact UI term regression from the Minesweeper emulator run
+- Reviewed Android CI run [47547858305](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47547858305) on the branch's 2026-12-05 integration head. JVM tests and the bundled first-install airplane-mode translation step passed; the real-game Android instrumentation failed only when the known `create_mode` resource came back as `خلق` instead of the contextually correct `إنشاء`.
+- The app already had an exact-match UI glossary entry for `Create`, but it was intentionally still a candidate and therefore did not override machine translation. I promoted only this short action label to the attested exact-match set, documenting the real-game evidence and keeping all substring/sentence behavior unchanged.
+- Code commit: [`534e41b`](https://github.com/omegathor3-afk/Arabicization-Games/commit/534e41b1073a39215c0739f68981164bd93c23d8). Test commit: [`ac3b036`](https://github.com/omegathor3-afk/Arabicization-Games/commit/ac3b03673d5706bd46968daa1f29e9a326f4a4b6). Files: `AndroidResourceLocalizer.kt`, `ArabicUiGlossaryTest.kt`.
+- The regression test now asserts `Create => إنشاء` and removes the former assertion that it must remain a candidate. No local Gradle/Android SDK is available in this execution environment; these two commits are **not yet test-validated**. Exact-SHA Actions lookup for `ac3b036` currently returns no runs; dispatch/observe Android CI and verify the real Minesweeper instrumentation on the resulting exact SHA before calling this fixed.
+- Independent exact-head Unity Mono evidence on the same 2026-12-05 integration window: run [47547858241](https://github.com/omegathor3-afk/Arabicization-Games/actions/runs/47547858241) passed the real MIT Car Runner Unity 2019 Mono extraction/translation/re-sign test (22 scene strings, 20 translated, 2 identity echoes skipped). The ARM32-only APK was not installed/launched on x86_64; real-device rendering remains a separate gate.
+- Also observed on that integration head: Split APK set instrumentation passed (base + config_mdpi install on API 35 x86_64), and bundled first-install Bergamot translation passed with network disabled. Android CI still failed at the Minesweeper glossary assertion; the alongside-install UI flow also failed to find the new package after the install confirmation screen. These are distinct gates and must not be conflated.
+- Next: run Android CI on the new code SHA; inspect exact-head JUnit XML and emulator evidence; then investigate the tap-through PackageInstaller confirmation flow independently. Keep IL2CPP's three font/scene fixture failures visible; do not report that lane as supported based on partial pipeline success.
+
+## 2026-12-05: Godot 4 file-level proof landed, device proof blocked
+
+The `Jigsaw Godot 4 translation` workflow ran twice on `200a0d4` and `6cc755b`. Both times the file-level job passed in CI against the F-Droid APK pinned by SHA-256: the game's own `OptimizedTranslation` resource is read, translated and written back, `project.binary` registers the new locale, and every other entry stays byte-identical. That claim now rests on CI, not only on a local run.
+
+Both times the device job was cancelled one second after the file-level job finished, with zero steps and no runner. The cause is not concurrency and not the branch: the job's own check-run annotation says `The configuration 'macos-14-arm64-us-default' is not supported`. This account cannot use GitHub's arm64 macOS runners, and an arm64 Linux runner does not help because Google ships the Android emulator for `linux_x64` only.
+
+So the device job now runs only when a runner that can host an arm64 emulator is named in the `ARABIFY_ARM64_RUNNER` repository variable, and is skipped otherwise instead of failing on every push.
+
+Blocker, with the ways past it:
+- Name an arm64 runner in `ARABIFY_ARM64_RUNNER` (a self-hosted Apple Silicon or arm64 Linux machine with an emulator, or the same variable once the plan includes GitHub's arm64 macOS runners) and the job runs unchanged.
+- Run `.github/scripts/run-jigsaw-godot4.sh` against a real arm64 phone over adb. The script needs `GITHUB_WORKSPACE`, a signed `build/jigsaw/jigsaw-ar.apk` and the original beside it; everything else it does itself, including setting the device locale and OCR, and it fails unless it reads Arabic on the localized frame.
+- Find a real Godot 4 game that ships an x86_64 library, which would let the ordinary x86_64 emulator carry the proof. None of the six checked (Jigsaw, 99Managers, Astro Strike, Egg Returns Home, DuckRun, Flicky Bee) does.
+- A hosted arm64 device instead of a runner: Firebase Test Lab has real arm devices and runs instrumentation tests, so the same steps (set the locale, install both builds, capture the screen, OCR) could run there without owning hardware. Its terms and free daily quota are not checked yet, so this is a route to look at, not a promise.
+
+Until one of those runs, Godot 4 stays file-level only in every claim, and the rendering claim is open.
+
+## 2026-12-06: one English spelling can carry more than one sense
+
+The glossary had one Arabic per English spelling, and the first entry in the list won. That is wrong for a game where the same word means two things: Mindustry's "power" is the electricity on a status label and the force a line of lore talks about, and a single Arabic word cannot serve both.
+
+`GlossaryTerm` now carries `contexts`, the kinds of string that sense was written for, taken from the `StringContext` tagger the pipeline already runs on every string (`UI_LABEL`, `BUTTON_VERB`, `SENTENCE`, `LORE`). Resolution is: an entry whose `contexts` names this string's kind wins; failing that the general entry (no `contexts`) answers; failing that nothing substitutes, and the English goes to machine translation instead of a sense nobody chose for this kind of string. `exact()`, `protectTerms()` and `termOccurrences()` all take the context, and `AndroidAssetLocalizer` passes the tag it already computed.
+
+Nothing changes for a glossary with one general entry per word, which is every glossary in the tree today including Mindustry's draft list: the sense machinery is in, the senses are not, because writing two Arabic forms for one word is a reviewer's decision and not a guess to make on his behalf. The Mindustry run should therefore stay at 3,418 translated of 3,501 and 83 skipped; if it moves, the change is the cause and not the game.
+
+`GameGlossarySenseTest` covers it: the context picks the sense for a whole string and inside a sentence, a general entry answers when no sense was written for that context, a sense-only spelling substitutes nothing elsewhere, a plural declared for one sense does not leak into another, a draft sense still may not rewrite translation, and one general entry behaves exactly as before.
+
+Next on this line: give the ten reviewed Mindustry terms their contexts when his answers arrive, so a term can be written once per sense instead of once per word.
+
+## 2026-12-06: the compact mode badges are attested
+
+The instrumented Minesweeper run failed on one assertion: `no_guess_short` came out as "NG" while the rest of the screen was Arabic. The entry was in the UI glossary (`"ng" -> دون تخمين`) but only as a candidate, and the review policy serves reviewed entries only, so nothing applied it.
+
+Both badges are now attested: `"ng" -> دون تخمين` and `"nf" -> دون أعلام`. Evidence, from the game's own source at `JoelDankert/Minesweeper-for-Android@115ee86a`: `values/strings.xml:111-112` define `no_guess_short="NG"` and `no_flag_short="NF"`, and lines 87-88 define what they abbreviate, `no_guess_mode="No guess mode"` and `no_flag_mode="No flag mode"`. `ModeTextFormatter.compact()` joins them into the mode line that `item_recent_game.xml` renders as `modeText` (12sp, singleLine, the card's full width, no ellipsize, no maxWidth). Measured at 12sp, the Arabic line `8 x 8 · 8 8x8 · دون تخمين` takes 141dp of the 278dp the column leaves it, against 105dp in English, so the label fits without truncation.
+
+The candidate example in `ArabicUiGlossaryTest` moved from "NG" to "Settings", and a new test pins both badges. The alongside-install tap-through failure on the same lane is unrelated and still open: the localized package is not found installed after the PackageInstaller confirmation flow.
+
+## 2026-12-06: the difficulty labels are attested
+
+With the badges attested, the instrumented Minesweeper run got past them and failed one assertion further down: "Hard difficulty was not localized" (`arabicValues.contains("صعب")`). Easy and Medium had come out as سهل and متوسط from the same run, so the engine had translated two of the three difficulty labels the way a player expects and the third some other way. None of the three was a reviewed entry; all three were candidates, so all three went to the engine.
+
+`easy`, `medium` and `hard` now join the reviewed set: سهل، متوسط، صعب. Context: `prepare-minesweeper-fixture.sh` adds `difficulty_easy/medium/hard` to the game's own `strings.xml`, `HomeActivity` renders them as the mode card meta line, and the instrumented test reads them back out of the translated `ar` block. These are standard Arabic difficulty words, not the engine's to choose.
+
+The general point, recorded because it will come up again: a test that asserts an exact Arabic word produced by machine translation is testing the engine, not the pipeline. Wherever a label has a standard Arabic form - difficulty, menu items, buttons - it belongs in the reviewed set, and the test can then assert it deterministically.
+
+The instrumented test now logs the three difficulty values it read out of the translated `ar` block before asserting them, so the next failure of that kind names what the engine produced instead of leaving it to be guessed. The assertions are unchanged.
+
+## 2026-12-06: the standard control labels are attested, in one pass
+
+The UI glossary carried 46 entries and served 11 of them. The other 35 sat as candidates, which meant the offline engine chose the Arabic for buttons a player presses all day: Save, Delete, Cancel, Close, Open, Back, Settings, New Game, and the field labels on the mode editor.
+
+One pass, not one attestation per failing test. 29 entries joined the reviewed set: exit, about, resume, pause, new game, settings, continue, back, save, add, edit, delete, cancel, close, open, apply, mode, name, width, height, mines, beginner, intermediate, expert, support minesweeper, create anyway, use existing, no guess mode, no flag mode. The set now serves 41 of 46 entries. Each one is a word where the standard Arabic form is the one a player expects and there is no register choice to argue about.
+
+Five stay candidates, on purpose, and the comment above `reviewedKeys` says why for each: "more info" and "more information" have two legitimate renderings (مزيد من المعلومات / معلومات إضافية), "minesweeper" has two accepted spellings (كاسحة الألغام / كانسة الألغام) and choosing one is the owner's call, and "add mode"/"edit mode" would have to choose وضع or نمط for "mode" together.
+
+This is a product change, not test hygiene: those controls now ship in the standard Arabic a player recognises instead of whatever the engine produced for that string on that day.
+
+The last five were decided by the owner on 2026-12-06, so the UI glossary now serves every one of its 46 entries and no candidate remains: "minesweeper" is كانسة الألغام (and "support minesweeper" is دعم كانسة الألغام, so the name is never half one way and half the other), "more info" and "more information" are معلومات إضافية, and "add mode"/"edit mode" are وضع الإضافة / وضع التعديل to agree with الوضع for "mode" rather than mixing وضع and نمط across one menu. The candidates test now asserts that the candidate set is empty and that the count identity holds, so a new entry added without a review shows up as a failure instead of quietly going back to the engine.
+
+## 2026-12-06: the game's own name survives a sentence
+
+The 2026-12-06 tap-through run read «مزيد من المعلومات حول دعم كسات الألغام» off the device. The reviewed entry for the game's name answers a whole value, so inside a sentence the name was still the engine's to mangle - and a mangled game name is the kind of thing a player calls a broken app.
+
+`SentenceTermProtector` swaps the names for markers before the engine sees a sentence and puts the Arabic back afterwards, restoring tolerantly because engines lowercase markers, pad them and drop underscores. The restored text goes to the quality gate, so the gate judges what will ship; a marker that does not come back is reported as residue and the sentence is translated again without protection rather than shipping the junk. `ArabicUiGlossary.sentenceTerms` names the entries that may be substituted inside a sentence - the game's own name today, deliberately not the whole glossary, because substituting "mode" or "save" mid-sentence is a grammar change nobody reviewed.
+
+The tap-through lane now gates on it: the run fails if the hierarchy shows «كسات» or does not show «كانسة الألغام» at all, so the proof is the device screen and not a unit test that says the rule works.
+
+## 2026-12-06: the donation line is written, not translated
+
+The device screenshot showed one line that read machine-made: «يمكنني حقا استخدام القهوة؛» for `donation_subtitle` ("I could really use a coffee ;)"). Literal, and it had turned the wink into an Arabic semicolon.
+
+It is now a reviewed entry: فنجان قهوة سيساعدني حقا :) - the same offer, in the register the rest of the card uses, with the wink kept. A line of warmth on the main screen is written by a person, not produced by an engine.
+
+## 2026-12-06: a job whose only purpose is the sentence proof
+
+The proof that the game's name survives inside a sentence was riding on the alongside-install lane, which fails at the PackageInstaller step often enough that the proof never ran. That is the wrong vehicle for proving a translation.
+
+`sentence-proof` is now its own job in `android.yml`, `needs: build`, and shares nothing with that lane: it downloads the app and instrumentation APKs the build job already produced, builds the pinned game, installs all three, runs the one instrumentation test that writes the localized APK to Downloads, installs that APK directly with adb, switches the emulator to Arabic, launches the game, dumps the accessibility hierarchy and fails unless the game's name reads كانسة الألغام and «كسات» is absent. It also screenshots the screen into the artifact `arabify-sentence-proof`.
+
+## 2026-12-06: A1 and A11 as one gate, with a bug-seeded self-test
+
+A lost `%s` and a renamed `<color=#F2E6BD>` fail the same way: the string renders, and it renders wrong. Both are a broken contract with the source line, and neither can be repaired by guessing, so `TokenIntegrityGate` treats them as one gate over eight token classes - input bindings, markup tags, printf (numbered and not, `%%` included), braces and ICU groups, dollar and handlebars, HTML entities, escapes and real newlines - compared as multisets per class with the spelling intact.
+
+The rules that are not multiset equality: numbered and named tokens may reorder because Arabic swaps verb and object, un-numbered printf may not because its order is its meaning; tags must be balanced, nested, in the source's order, with no space moved inside one and no Arabic in one; Arabic-Indic digits inside a token are a rejection on their own. A failing string keeps the source and writes one report line with the key, the class and what was expected against what was found.
+
+Isolate wrapping runs only after the check passes, never around tags, escapes or newlines, and only on engine paths that want it. `WrapMode` records the decision per string - `isolated`, `skip:preshaping`, `skip:engine_native`, `skip:no_bidi` - so a run that wrote a string without isolates says so in its report instead of leaving it to be found on a screen. Android resources and assets are `isolated`; Ren'Py and Godot are `skip:engine_native` because they do their own bidi; Unity is `skip:preshaping`.
+
+Both Android lanes now run the same gate. The resource lane had no tag guard at all before this, so a moved or dropped rich-text tag in `resources.arsc` could ship; `finishArabicValue` is the single step both the pipeline and the tests call, and the value that gets checked is the value that gets written.
+
+Two defects the gate found in the existing pipeline, on its first run against real strings:
+
+- **`ArabicStyleLint` was corrupting HTML entities.** B1 rewrote the `;` that closes `&amp;` into an Arabic semicolon whenever Arabic followed it, so `&amp;` became `&amp؛` and the ampersand was lost. The lint now asks the gate where the tokens are and never rewrites punctuation inside one.
+- **The asset lane counts style repairs it never ships.** `transform` computes the B1/B3 rewrites into `styled`, reports `style_fixed`, and then returns `restored`. That is a false repair line in every report that had one; it is queued as its own fix rather than folded into this commit.
+
+`TokenIntegrityGateTest` is the D7 bug-seeded self-test: 8 good strings that must pass, 16 broken ones that must be rejected and named by class, and 4 wrapping cases. Per-class precision and recall are computed from the seeds and printed, so the gate's accuracy is a number rather than a claim; every class scores 1.0/1.0 on this seed set.
+
+## 2026-12-06: a bracket is a binding, engine markup, or plain text - declared, not guessed
+
+`[interact]` and Mindustry's `[accent]` look identical in a string and behave in opposite ways. The first is a value that must stay English and be isolated so it cannot drag punctuation; the second is markup that must never be isolated, because an isolate around a tag reaches the player as boxes or as a tag that stopped working. One regex cannot tell them apart, and a heuristic that tries will eventually isolate markup in a real game.
+
+So the meaning is declared per engine path, in `TokenIntegrityGate.BracketSyntax`: `BINDING`, `ENGINE_MARKUP`, or `PLAIN_TEXT`. Mindustry declares markup; Ren'Py, libGDX, Java and Android declare a binding; Godot, Unity and Unreal declare plain text. An engine that declares nothing gets plain text and a `bracket_syntax_undeclared` flag in the run report, because guessing in either direction is worse than recording that the path is unknown. `declareBracketSyntax(engineName)` is how a run sets it.
+
+Two rules follow from the declaration. Bracket markup is self-contained, so it never enters the tag nesting stack, and it is never wrapped. And an isolate that lands around declared markup now fails the gate with `b_markup_isolated` instead of being quietly written - so the next engine with an undeclared or misdeclared bracket syntax cannot reach a screen without someone seeing it in the report.
+
+## 2026-12-06: the text that ships is the text the report counted
+
+`transform` computed the Layer B rewrites into `styled`, counted `style_fixed` when they changed anything, and then returned the pre-lint `restored`. Every report with a style repair in it claimed a fix the game never received, which makes every other number in that report worth less than it looks.
+
+The lane now returns the styled text. Two consequences, both deliberate:
+
+- The asset lane writes no isolates by default (`SKIP_PRESHAPING`). It targets engines that draw the text themselves and pre-shape Arabic through `ArabicShaper`, and an isolate there is a box on screen. The resource lane keeps `ISOLATED`, because Android views render them. A game whose engine does its own bidi declares `ISOLATED` before the run.
+- The isolate that appears around a placeholder still comes from `PlaceholderProtector`, which has always isolated the values it puts back. That behaviour is unchanged; what changed is that the text with it in it is the text that ships.
+
+## 2026-12-06: the binding fixture (a fixture, never a game)
+
+`fixtures/binding-button` is a small app whose button label is `[interact] Open the door`, with an activity that swaps the token for an icon at runtime, exactly as a game's UI layer does. It exists for A10: an input binding has to reach the player as an English token and the control has to still fire. It is named as a fixture everywhere it appears, and no report or screenshot of it goes out without that word, because a fixture presented as a game is the one thing that cannot be handed to the user.
+
+It goes through the real pipeline: `BindingFixturePipelineTest` runs the fixture's APK through `AndroidResourceLocalizer.transformEnglishStringsToUnsigned` - the same importer, the same rewrite, the same ARSCLib write - and reads the `-ar` table back. The binding comes out as `[interact]`, the words around it are Arabic, and the token-only string never gets an Arabic value at all.
+
+What the test found while being written: the binding never reaches the engine, because `PlaceholderProtector` replaces it with a marker first. So the failure A10 guards against is not "the engine translates `[interact]`" but "the engine eats or rewrites the marker", and that is what the second test proves - the line is rejected, the source is kept, and the reason names a placeholder or token failure.
+
+The device half - press the button in the Arabic build and see the action fire - is the next instrumentation test on this same fixture.
+
+## 2026-12-06 - placeholder markers carry a nonce
+
+The A10 fixture proof showed the binding never reaches the engine: `PlaceholderProtector` swaps it for a marker, and the
+marker is what the live failure loses. That made the marker itself the weak point, so it now carries a per-string nonce
+on every call, not only when the source happens to contain the old literal. A marker is a sequence real game text
+cannot hold, and the occurrence index inside it stays unique, so two placeholders in one string can never collapse onto
+one marker and come back in the wrong order. `MarkerPattern` is the single definition of a marker (group 1 is the
+index), shared by recovery code and tests. New tests: every occurrence carries its own marker, two placeholders come
+back in their own slots after a translation that swaps them, and the same source protected twice yields different
+markers while a literal `__ARABIFY_TOKEN_0__` in the source survives untouched.
+
+## 2026-12-06 - the bundle lane publishes its token evidence
+
+The libGDX bundle lane (`LocaleSlotLocalizer` -> `AssetTextTransformer`) has run the token gate since A1, but nothing
+published what it rejected: the report carried `skipReasons` only, so a per-class count was unreadable and no rejected
+string could be inspected. `SlotReport` now carries the wrap modes, the declared bracket meaning and up to ten
+token-gate rejection lines, the Mindustry report writes `bracketSyntax=`, `bracketSyntaxUndeclared=`, `wrapModes=` and a
+`tokenRejectSamples:` section, and the workflow annotation prints `tokenRejectByClass`, `segmentedPlaceholders` on its
+own line, the wrap modes and five rejected strings verbatim.
+
+The Mindustry test now declares `mindustry` before the run. Until it did, the gate judged Mindustry's `[accent]` colour
+markup by the binding rule, which is a false-reject source on a game whose brackets are markup; the report records
+which meaning was used and whether it was declared or fell back.
+
+## 2026-12-06 - bracket meaning is configuration, not a code branch
+
+`engine-brackets.properties` under `app/src/main/resources` is now the one place a game's bracket meaning is declared,
+and the gate reads it: `binding`, `engine_markup` or `plain_text` per engine. Both lanes default to plain text, so an
+engine nobody listed is never judged by the binding rule, and `declareBracketSyntax` flags the fallback in the report
+(`bracketSyntaxUndeclared=`, `bracketSyntaxWarning=`). The Android resource lane declares `android` at its entry points
+through `ensureDefaultBracketSyntax`, so its binding rule is a declaration rather than a default.
+
+Why: Mindustry's `[accent]` colour markup was judged as an input binding until its test declared it, which would have
+rejected good Arabic and read as a translation defect. A new game now inherits a rule it can see and change in one file.
+
+## 2026-12-06 - A10 device half, on a fixture
+
+`BindingFixtureDeviceInstrumentedTest` is the device half of A10 and runs on `fixtures/binding-button`, which is a
+fixture and not a game. It localizes the fixture through the real pipeline
+(`AndroidResourceLocalizer.transformEnglishStringsToUnsigned`), signs the result, installs it with `pm install`, starts
+the activity, reads the label from the device hierarchy, taps the button and asserts the interact action fired. Three
+things it asserts, in the order a player would meet them: the Arabic label is on screen, the raw `[interact]` binding
+never reaches the player (the fixture's own swap consumed it), and the press produces the fired line rather than the
+idle one. A hand-made APK with a swapped label would prove the swap contract and nothing about ARABIFY, so the test
+always builds its own APK from the fixture through the pipeline.
+
+`.github/scripts/run-binding-fixture-device.sh` builds the fixture, pushes it to `/sdcard/Download/ARABIFY/`, fails
+loudly when the fixture APK is absent, runs that one test class on the Android 15 x86_64 emulator, and uploads the
+logcat and test reports as `arabify-binding-fixture-device`. The workflow step is named with the word fixture so no
+artifact or summary from it can be read as a game result.
+
+## 2026-12-06 - the wrap mode governs restore, and what Mindustry's numbers said
+
+Mindustry real translation CI run 115 on `22d376a` was green, and its report is the first one that names per-class token
+rejects: `tokenRejectByClass=token:b_markup_isolated:395, token:g_missing:10, token:b_tag_nesting:4, token:c_missing:4`,
+`segmentedPlaceholders=502`, `bracketSyntax=engine_markup`, `bracketSyntaxUndeclared=false`,
+`wrapModes=skip:preshaping:3389`, `translatedStrings=3015`, `skippedStrings=486`, `repairedStrings=567`.
+
+395 of 413 token rejects were the lane rejecting its own output. `PlaceholderProtector.restore` isolates the values it
+puts back by default, so a lane that declared `SKIP_PRESHAPING` still got FSI..PDI written around its tokens, and the
+gate's `b_markup_isolated` rule then failed every one of them. The wrap decision lived in two places and only one of
+them knew the lane's declaration. Both lanes now pass their own `tokenWrapMode.wraps` into restore, so a pre-shaping
+lane writes no isolate at all. Two tests that had pinned the isolated output (`ArabicVariantGateTest`,
+`AssetLaneStyleRepairTest`) were asserting the defect and are corrected, and `WrapModeRestoreTest` holds the rule: the
+default restore isolates (and the gate rejects it), the lane-declared restore does not (and the gate passes).
+
+The remaining 18 are real: `g_missing:10` (an escape lost), `b_tag_nesting:4`, `c_missing:4`.
+
+The Unciv lane has been red since `cd9d12c` on `DispatchPathInstrumentedTest`, pinning `translated=1` where the fixture
+reports 3. Run 578 on `cd9d12c` carries the same failure, so it predates today's gate work; the pin was stale, and it is
+now 3 with an added assertion that translated + skipped equals the three entries, so nothing can be dropped silently.
+
+The A10 fixture device step failed on its first device run for a reason that was not the test: `/sdcard/Download` is not
+readable by the instrumentation process on API 35 (`EACCES`). The fixture APK now travels inside the test APK as an
+asset, staged by the workflow before the test APK is built, so the proof needs no storage permission.
+
+## 2026-12-06 - A7 on the resource lane: the six forms are gated before they are written
+
+The resource lane assembled its six Arabic plural forms inline and wrote them straight into the bag. Nothing checked
+the map it was about to write, so a blank category would have shipped and fallen back to `other` at runtime. The lane
+now assembles the six forms into a map, runs `ArabicPluralGate.findings` over that map, refuses the bag on a REJECT
+(`plural_incomplete`) and asserts the map really holds six entries before writing any of them.
+
+The gate's FLAG tier is the documented morphology limit: without noun inflection the writer copies the plural for
+zero and two. Refusing those would leave the game with no string at all, so the lane counts them in a new
+`pluralMorphologyCopied` field and the status line says it in words. It is deliberately not mixed into
+`reviewFindings`, whose contract is glossary and register findings only.
+
+Not done yet on the gettext lane: `buildArPo` writes the six forms from `pickText` and only counts
+`pluralsNeedingMorphology`; its REJECT path is not wired, so a writer regression there would not be refused.
+
+## 2026-12-06 - A7: the zero form stops copying the plural
+
+The counted copy for zero was the one part of the plural limit that reads wrong to an Arabic speaker every time. Zero
+governs the singular in Arabic, so `ArabicPluralRules.pickTextWithRoute` now sends the ZERO slot through
+`ArabicPluralGate.zeroForm`, which picks a route and names it:
+
+- `zero_from_singular` - the source has a distinct singular, so zero takes it: «٠ عنصر», not «٠ عناصر».
+- `zero_negation` - no distinct singular, and the plural is sound feminine («ات», always non-human), so «لا توجد وحدات».
+- `zero_copies_plural` - neither route fits (human or broken plural, or a placeholder at the front), so the counted
+  copy stays.
+
+Human and broken plurals are deliberately not negated: their agreement cannot be known from one string, and guessing
+would put wrong Arabic on screen, which is worse than a count that reads as a count. TWO still takes the plural,
+because the dual needs morphology this app does not have.
+
+Every route is counted where the forms are written. The resource lane reports them in `zeroRoutes` and in its status
+line; the gettext lane folds them into `repairReasons`, so a Mindustry run shows how many strings took each route.
+
+A7's REJECT path is now wired on both lanes. `buildArPo` assembles and checks the six forms before writing a single
+line, and refuses an entry whose forms are incomplete (`plural_incomplete` in `skipReasons`) instead of counting it as
+written. That was the same defect class the resource lane had.
+
+## 2026-12-06 - the published report path was never real, and where the zero routes are visible
+
+`ci-screenshots/minesweeper/3b2f5a0/` holds `minesweeper-arabic-screen.png` and nothing else, and there is no
+`minesweeper/` directory at all for 22d376a, 53e3b72 or e20adf4. So the report path quoted in earlier notes has never
+resolved. Two causes, both fixed here:
+
+- Publishing is gated on `.github/screenshot-publish.txt` (which exists), but the fixture device step I added ran
+  *before* the real-game lane and the publish step, so its failure stopped the run before anything published. The
+  device step now runs after publishing, so a fixture failure can no longer suppress the game evidence.
+- `run-real-game-localization.sh` copied the report with `cp ... 2>/dev/null || true`, which is exactly how a report
+  path ends up 404ing. A missing report now fails the run with an error annotation.
+
+The zero routes are sampled where plurals actually exist. Mindustry's bundle is key=value and carries no plural
+entries, so a Mindustry run has no zero route to show; the gettext lane (Pixel Wheels, Unciv) and the Android resource
+lane do. `buildArPo` keeps up to two verbatim `msgid => zero text` samples per route in `zeroRouteSamples`, the
+Pixel Wheels report writes them as a `zeroRouteSamples:` section, and the Mindustry annotation says
+"none (this bundle has no plural entries)" rather than printing a misleading zero.
+
+## 2026-12-06 - the report path resolves, and the fixture proof got past storage
+
+Run 119 on `e68b77d` closed the two claims it was written to test:
+
+```
+zeroRoutes=none (this bundle has no plural entries)
+tokenRejectByClass=token:g_missing:10, token:b_tag_nesting:4, token:c_missing:4
+segmentedPlaceholders=502
+bracketSyntax=engine_markup
+bracketSyntaxUndeclared=false
+wrapModes=skip:preshaping:3389
+translatedStrings=3410
+skippedStrings=91
+```
+`b_markup_isolated` is gone: 395 self-inflicted rejects, 0 left. What remains is the 18 real ones, and the samples name
+them: `mods.initfailed` and `mod.warning` lose a `\u26A0` escape (`g_missing`), `research.progress` loses `% c`
+(`c_missing`), and two entries lose tag pairing (`b_tag_nesting`).
+
+`ci-screenshots/minesweeper/e68b77d/arabify-report.txt` now exists and resolves (322 discovered, 199 translated, 306
+Arabic resources, `signatureVerified=true`), so the report path is real rather than quoted.
+
+The fixture device step got past the storage problem and failed on its own assertion instead: `no_arabic_output=2`. The
+lane hands the translator the protected text (`[interact] Open the door` arrives with the binding already swapped for a
+marker), so a lookup on the whole string never matched. The test now translates the prose inside the protected text, and
+asserts four translated with exactly one refusal - the bare `[interact]` entry, which has no prose and is correctly
+refused as `no_arabic_output`. Asserting zero skips would have hidden the difference between that and a real rejection.
+
+## 2026-12-06 - A13: mixed digit storage is named, counted, and refused after the policy
+
+`ArabicStyleLint` has raised `B2_mixed_digits` as an ERROR since the style work landed, and nothing acted on it: the
+asset lane counted only the `B2_digits*` conversion codes, so a translator that returned «٣ من 5» was silently
+normalised and the mix never appeared in any report.
+
+A13 says a stored string carries one digit family, so `hasMixedDigitFamilies` is now the single test, used by the lint
+and by the lane. The lane counts a mixed input as `B2_mixed_digits_input` (the policy conversion then normalises the
+stored value, which is the right outcome) and refuses the string outright if it is still mixed after the policy
+(`digits:mixed_after_policy`) - that would be a converter defect, not a translator one. `DigitStorageTest` pins the
+detection, the lint's ERROR, both policies producing a uniform value, and the run-level count.
+
+## 2026-12-06 - the other two zero routes are forced, and the pre-shaped bytes are not a defect
+
+Pixel Wheels run 325 on `39a3765` put real strings behind one route only: all four plural entries took
+`zero_from_singular`, and the samples are `Hit one vehicle with a missile => ﺥﻭﺭﺎﺻ ﻊﻣ ﺓﺪﺣﺍﻭ ﺓﺭﺎﻴﺳ ﺏﺮﺿ` and
+`Leave road one time => ﺓﺪﺣﺍﻭ ﺓﺮﻣ ﻖﻳﺮﻄﻟﺍ ﻙﺮﺗﺍ`. The other two routes had no real string behind them, so they are forced by
+tests instead: a string set with no distinct singular and a sound feminine plural («وحدات») must produce
+«لا توجد وحدات» at zero with the other five forms untouched, and a human plural («لاعبون») must keep the copy with the
+gate naming `plural_zero_copies_few`.
+
+That stored text reads backwards as bytes because this lane pre-shapes to presentation forms in visual order for a
+libGDX stack with no bidi. It is not a defect and must not be "fixed" into logical order: the engine draws those bytes
+as-is.
+
+## 2026-12-07 — IL2CPP literal selection, measured, and why it ships review-only
+
+Tool: `.github/scripts/il2cpp-literal-selection.py` (no Gradle, runs on the APK).
+
+Metadata geometry verified on four real files, two layouts:
+- v39 (NeonDrop 10,422 literals; Squad Runner 10,665; Two Orbits 3,841): 4-byte offset table that
+  abuts the blob, blob end equals the next section offset.
+- v31 (Flappy Bappy 9,808; Wildlife 10,346): 8-byte (length, dataIndex) entries.
+Both readers refuse when the geometry does not fit, and a Unity Mono build is refused outright.
+
+Corpus curve on Squad Runner (10,664 unique literals), one rule, references added one at a time:
+10,664 game-unique / 958 accepted at k=0; 540 / 44 at k=1; 409 / 42 at k=2; 406 / 42 at k=3;
+397 / 41 at k=4. One reference build removes 95% of the noise; the corpus then converges. The
+residue is build-specific Cinemachine/Postprocessing/Timeline/editor text that no other build shares.
+
+The shape rule (all-caps OR "!" OR digit) labelled by hand on the accepted set:
+- Squad Runner 12 written, 12 real UI.
+- Two Orbits 15 written, 15 real UI.
+- Wildlife 10 written, 0 real UI (Draw 2D Lights, Light2D LowLevelPass, I am tweening!, Tests timed out! ...).
+Pooled 27 of 37, precision 0.73; per build 1.00 / 1.00 / 0.00. All-caps-with-space alone: 28 of 30,
+per build 0.91 / 1.00 / 0.00.
+
+Conclusion: no text-shape signal is safe as a write gate. The tool ships review-only by default; the
+automatic tier exists but requires `--allow-auto-write`, and a future gate needs a non-text signal.
+
+## Stage: leftover-English reduction (2 commits)
+
+- 712f550 - Mindustry keepEnglish extended with protocol/brand/file tokens (url, uri, lan, udp, tcp, eula, macos, javascript, rts, png, jpg, jpeg, gif, ogg, mp3, fps, tps, itch, droid); leftover_english and untranslated now report up to 400 strings instead of 30. Proof run 47770724198: flagged 176 -> 156, leftover_english 128 -> 110, mixed_direction 75 -> 64.
+- next commit - Mindustry :icon: markup (:tree: style) is protected as a placeholder and stripped before the leftover scan, so the translator cannot mangle it and it is no longer counted as English. Strings that keep a Latin game noun (overdrive, hitbox, Cryofluid, Regen) are still counted; those need reviewed glossary terms, not this fix.
+
+## Stage: the two mod sentences (2026-12-07)
+
+- In-sentence glossary substitution was enabled for the whole signed-off glossary and measured: mtWithGlossaryTerms 0 -> 775, but flagged 126 -> 244, leftover_english 93 -> 141, mixed_direction 65 -> 120, plus a new glossary_violation 69. Reverted (f677d939 reverted by 0f4844aa); it was a regression, not a fix.
+- Cause found in the code, not guessed: when a term marker is lost in a long sentence the engine re-translates the unprotected English, and the post-edit repair never runs for that string. Correction 2026-12-08: the first hypothesis (the repair searches for the bare word while the text carries the definite article) is WRONG - postEdit already allows an optional "ال" and strips it from the engine form (`(?<![$ar])(ال)?` + `form.removePrefix("ال")`). The cause is upstream of postEdit: the string does not reach that repair with term occurrences attached, and that is still unproven.
+- Interim, deterministic: `mod.incompatiblemod.details` and `mod.preview.missing` are reviewed overrides keyed to their exact English, reading "هذا المود غير متوافق..." and "قبل نشر هذا المود في الورشة...". The menu label stays the game own "إضافات".
+
+## Stage: post-edit repair evidence (2026-12-08)
+
+- New test `GameGlossaryPostEditTest` pins what `postEdit` does: it replaces the engine word for a term with and without the definite article, and leaves a sentence that already carries the glossary form alone. Android CI run 47993723422 (commit ac7661bc, branch feat/postedit-unit-test, deleted after reading): unit tests success, whole run success.
+- Therefore the "الدش" defect is NOT in `postEdit`. It is upstream: the repair is not reached with term occurrences attached for those sentences, or they take another path. Unproven which; the next step is to instrument the path, not to change `postEdit`.
+- `GameQualityTest.glossaryIsMarkedUnreviewed` became `glossaryIsMarkedReviewed` and now asserts the shipped state the owner signed off (glossaryNativeReviewed=true).

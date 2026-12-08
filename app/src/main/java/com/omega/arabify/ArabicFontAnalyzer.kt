@@ -27,6 +27,9 @@ internal data class ArabicFontAssessment(
 )
 
 internal object ArabicFontAnalyzer {
+    /** A cap, not a limit anyone should reach: the largest real cmaps are far below this. */
+    private const val MAX_MAPPED_CODE_POINTS = 200_000
+
     private val arabicLetters: Set<Int> = buildSet {
         addAll(0x0621..0x063A)
         addAll(0x0641..0x064A)
@@ -81,6 +84,103 @@ internal object ArabicFontAnalyzer {
             weightClass = metadata.weightClass,
             italic = metadata.italic
         )
+    }
+
+    /**
+     * Every codepoint the font actually maps, for checking one string against the font that will
+     * draw it. A font can pass the Arabic letter census and still miss a specific character the
+     * translation uses, which is a blank box on the player's screen rather than a lint warning.
+     */
+    fun coveredCodePoints(bytes: ByteArray): Set<Int> = try {
+        allMappedCodePoints(bytes)
+    } catch (failure: Exception) {
+        emptySet()
+    }
+
+    /**
+     * Every codepoint the cmap maps, not only the Arabic census letters. The census answers "is this font
+     * Arabic at all", which is a different question: an intersection with [arabicLetters] reported a Latin
+     * letter, a digit or a comma as a missing glyph on every string that contained one.
+     */
+    private fun allMappedCodePoints(bytes: ByteArray): Set<Int> {
+        require(bytes.size >= 12) { "Invalid font header" }
+        val data = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        val tableCount = u16(data, 4)
+        require(tableCount in 1..256 && 12L + tableCount * 16L <= bytes.size) { "Invalid sfnt table directory" }
+        var cmapOffset = -1
+        var cmapLength = 0
+        for (i in 0 until tableCount) {
+            val record = 12 + i * 16
+            if (String(bytes, record, 4, Charsets.US_ASCII) != "cmap") continue
+            cmapOffset = data.getInt(record + 8)
+            cmapLength = data.getInt(record + 12)
+            break
+        }
+        require(cmapOffset >= 0 && cmapLength >= 4 && cmapOffset.toLong() + cmapLength <= bytes.size) { "No cmap table" }
+        val cmap = cmapOffset
+        val limit = cmap + cmapLength
+        val encCount = u16(data, cmap + 2)
+        val result = mutableSetOf<Int>()
+        for (i in 0 until encCount) {
+            val rec = cmap + 4 + i * 8
+            if (rec + 8 > limit) break
+            val sub = cmap + data.getInt(rec + 4)
+            if (sub < cmap || sub + 2 > limit) continue
+            when (u16(data, sub)) {
+                4 -> parseFormat4All(data, sub, limit, result)
+                12 -> parseFormat12All(data, sub, limit, result)
+            }
+            if (result.size > MAX_MAPPED_CODE_POINTS) break
+        }
+        return result
+    }
+
+    private fun parseFormat12All(data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>) {
+        if (base + 16 > limit) return
+        val groups = data.getInt(base + 12)
+        if (groups !in 0..100_000 || base.toLong() + 16L + groups * 12L > limit) return
+        for (i in 0 until groups) {
+            val p = base + 16 + i * 12
+            val start = data.getInt(p)
+            val end = data.getInt(p + 4)
+            val startGlyph = data.getInt(p + 8)
+            if (start < 0 || end < start || startGlyph < 0) continue
+            var codePoint = start
+            while (codePoint <= end && output.size <= MAX_MAPPED_CODE_POINTS) {
+                if (startGlyph + (codePoint - start) > 0) output += codePoint
+                codePoint++
+            }
+        }
+    }
+
+    private fun parseFormat4All(data: ByteBuffer, base: Int, limit: Int, output: MutableSet<Int>) {
+        if (base + 14 > limit) return
+        val length = u16(data, base + 2)
+        if (length < 16 || base.toLong() + length > limit) return
+        val segCount = u16(data, base + 6) / 2
+        if (segCount !in 1..8192) return
+        val endBase = base + 14
+        val startBase = endBase + segCount * 2 + 2
+        val deltaBase = startBase + segCount * 2
+        val rangeBase = deltaBase + segCount * 2
+        if (rangeBase + segCount * 2 > base + length) return
+        for (i in 0 until segCount) {
+            val start = u16(data, startBase + i * 2)
+            val end = u16(data, endBase + i * 2)
+            val delta = data.getShort(deltaBase + i * 2).toInt()
+            val rangeWord = rangeBase + i * 2
+            val range = u16(data, rangeWord)
+            if (end < start) continue
+            for (codePoint in start..minOf(end, 0xFFFE)) {
+                val glyph = if (range == 0) (codePoint + delta) and 0xFFFF else {
+                    val glyphPos = rangeWord + range + (codePoint - start) * 2
+                    if (glyphPos + 2 > base + length) 0
+                    else u16(data, glyphPos).let { if (it == 0) 0 else (it + delta) and 0xFFFF }
+                }
+                if (glyph != 0) output += codePoint
+                if (output.size > MAX_MAPPED_CODE_POINTS) return
+            }
+        }
     }
 
     fun rank(fonts: List<ArabicFontAssessment>): List<ArabicFontAssessment> =

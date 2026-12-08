@@ -80,7 +80,7 @@ class SkinFreeTypePatchTest {
             val dir = createTempDir()
             val out = File(dir, "out.apk")
             val assets = File("src/main/assets")
-            val fonts = LocaleSlotLocalizer.FontInjection { f -> File(assets, f.assetPath).readBytes() }
+            val fonts = LocaleSlotLocalizer.FontInjection(licenseText = { f -> File(assets, f.licenseAssetPath).takeIf { it.isFile }?.readText() }) { f -> File(assets, f.assetPath).readBytes() }
             val r = LocaleSlotLocalizer.addArabicLocaleSlotWithFont(File(path!!), out, fonts) { "\u0645\u0631\u062D\u0628\u0627" }
             ZipFile(out).use { z ->
                 fun read(n: String) = z.getInputStream(z.getEntry(n)).readBytes()
