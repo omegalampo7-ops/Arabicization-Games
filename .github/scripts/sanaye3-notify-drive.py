@@ -6,9 +6,9 @@ No credentials are injected into SharedPreferences: the login goes through the
 screen, as a person would do it. Every step leaves a dump and a screenshot in
 build/demo/, so a missed tap is evidence instead of a silent failure.
 
-Once the app says «متصل», this writes hand/notify-ready.txt to the
-ci-screenshots branch, which is the signal the outside trigger waits for, and
-then watches the system's own notification record for «طلب جديد».
+Once the app says «متصل», this sends the customer request itself from inside
+this same run (no marker file, no second workflow), then watches the system's
+own notification record for «طلب جديد».
 """
 import os, re, subprocess, time
 import xml.etree.ElementTree as ET
@@ -80,18 +80,21 @@ def fill(index, value, tag):
     return True
 
 
-def push_marker():
-    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    sh("git", "fetch", "-q", "origin", "ci-screenshots")
-    sh("git", "checkout", "-q", "-B", "notify-marker", "FETCH_HEAD")
-    os.makedirs("hand", exist_ok=True)
-    with open("hand/notify-ready.txt", "w") as f:
-        f.write(stamp + "\n")
-    sh("git", "add", "hand/notify-ready.txt")
-    sh("git", "-c", "user.name=instinct-ci", "-c", "user.email=ci@local", "commit", "-qm", "notify ready " + stamp)
-    r = sh("git", "push", "-q", "origin", "notify-marker:ci-screenshots")
-    print("NOTIFY marker " + stamp + " push rc=" + str(r.returncode) + " " + r.stderr[-200:])
-    sh("git", "checkout", "-q", "-")
+def fire_request():
+    """Send the customer request from inside this same run, in the same second.
+
+    No marker file and no second workflow: the login, the trigger and the
+    notification watch all happen here, so the log carries one timeline.
+    """
+    print("NOTIFY firing the customer request")
+    r = sh("python3", ".github/scripts/sanaye3-new-request.py")
+    out = (r.stdout or "") + (r.stderr or "")
+    with open(OUT + "/notify-trigger.txt", "w") as f:
+        f.write(out)
+    print("NOTIFY trigger rc=" + str(r.returncode))
+    for line in out.strip().splitlines():
+        print("NOTIFY trigger | " + line)
+    return r.returncode == 0
 
 
 def main():
@@ -103,26 +106,26 @@ def main():
     time.sleep(10)
 
     root = dump("notify-01-start")
-    print("NOTIFY screen 01: " + all_text(root)[:160])
+    print("NOTIFY screen 01: " + all_text(root)[:400])
     tap_text(root, "صنايعي", "role-provider")
     time.sleep(5)
 
     root = dump("notify-02-trade")
-    print("NOTIFY screen 02: " + all_text(root)[:160])
+    print("NOTIFY screen 02: " + all_text(root)[:400])
     tap_text(root, "سباك", "trade-plumber")
     time.sleep(5)
 
     root = dump("notify-03-login")
-    print("NOTIFY screen 03: " + all_text(root)[:200])
+    print("NOTIFY screen 03: " + all_text(root)[:400])
     fill(0, EMAIL, "notify-03-login")
     fill(1, PASSWORD, "notify-04-password")
     root = dump("notify-05-filled")
-    print("NOTIFY screen 05: " + all_text(root)[:200])
+    print("NOTIFY screen 05: " + all_text(root)[:400])
     tap_text(root, "دخول", "login-button")
     time.sleep(10)
 
     root = dump("notify-06-after-login")
-    print("NOTIFY screen 06: " + all_text(root)[:250])
+    print("NOTIFY screen 06: " + all_text(root)[:400])
 
     connected = 0
     i = 0
@@ -135,15 +138,19 @@ def main():
     print("NOTIFY connected=" + str(connected) + " polls=" + str(i))
     dump("notify-08-connected")
     if connected:
-        push_marker()
+        fire_request()
+    else:
+        print("NOTIFY not connected; no request sent, the app never showed «متصل»")
 
     got = 0
-    for i in range(150):
+    for i in range(90):
         r = sh("adb", "shell", "dumpsys", "notification", "--noredact")
         lines = [l for l in r.stdout.splitlines() if PKG in l or "طلب جديد" in l]
         rec = "\n".join(lines)
         with open(OUT + "/notify-record.txt", "w") as f:
             f.write(rec)
+        with open(OUT + "/notify-record-full.txt", "w") as f:
+            f.write(r.stdout[-20000:])
         if "طلب جديد" in rec:
             got = 1
             break

@@ -71,6 +71,14 @@ else
 fi
 # --- end sanaye3 notification test ---------------------------------------
 
+# A notify-only run exists to answer one question: does a request pushed while
+# the app is signed in reach the system notification record. It stops here so
+# the artifact lands in minutes instead of after the whole Mindustry tour.
+if [[ -f .github/notify-only.txt ]]; then
+  echo "::notice::notify-only run: stopping after the notification block"
+  exit 0
+fi
+
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
