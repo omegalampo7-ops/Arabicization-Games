@@ -157,15 +157,22 @@ if [[ "$PRESSED" -ne 1 ]]; then
   adb shell dumpsys input 2>/dev/null | grep -m3 -E "FocusedWindow|FocusedApplication" || true
   fail "no press on the Arabic row changed the screen (see unciv-picker-02-selected-row.png)"
 fi
-echo "::notice::UNCIV-PICKER pressing the second row at ${ROW_X},${ROW_Y} and then Pick language at ${PICK_X},${PICK_Y}"
 # libGDX ignores a plain `input tap` here: the 2026-12-08 run tapped the row and the frame did not change by a
 # single pixel. A short press (swipe to the same point) is what the Mindustry menu needed too.
-PICK_X="$(python3 -c "print(int(round(0.752*$DW)))")"
+# The 22:50 run proved the press lands: the row highlight moved and the button lit up. The button's centre is at
+# 0.938 of the frame width (measured on unciv-picker-02-selected-row.png), not the 0.752 a portrait frame suggested.
+PICK_X="$(python3 -c "print(int(round(0.938*$DW)))")"
 PICK_Y="$(python3 -c "print(int(round(0.922*$DH)))")"
 echo "::notice::UNCIV-PICKER pressing Pick language at ${PICK_X},${PICK_Y}"
 adb shell input swipe "$PICK_X" "$PICK_Y" "$PICK_X" "$PICK_Y" 120 || fail "press on the Pick language button failed"
 sleep 15
 adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-after-selecting.png" || true
+if cmp -s "$OUT_DIR/unciv-picker-02-selected-row.png" "$OUT_DIR/unciv-picker-02-after-selecting.png"; then
+  echo "::notice::UNCIV-PICKER the first press on Pick language did not change the frame; pressing again"
+  adb shell input swipe "$PICK_X" "$PICK_Y" "$PICK_X" "$PICK_Y" 120 || true
+  sleep 12
+  adb exec-out screencap -p > "$OUT_DIR/unciv-picker-02-after-selecting.png" || true
+fi
 adb shell uiautomator dump --compressed /sdcard/ui-picker2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/ui-picker2.xml "$OUT_DIR/ui-picker-02.xml" >/dev/null 2>&1 || true
 sleep 8
