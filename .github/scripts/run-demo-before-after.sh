@@ -43,6 +43,13 @@ done
 # its language list and its tutorial.
 # A mindustry-shots run captures the three screens the owner asked for by
 # name - settings, tech tree, in-game HUD - on a device proven Arabic.
+# A lampbook-only run answers one question: does the 3D scene draw on the
+# emulator at all, and what does it do when WebGL is missing.
+if [[ -f .github/lampbook-only.txt ]]; then
+  echo "::notice::lampbook-only run"
+  OUT=build/demo bash .github/scripts/run-lampbook-stage1.sh || true
+  exit 0
+fi
 if [[ -f .github/feudal-prefs.txt ]]; then
   echo "::notice::feudal-prefs run"
   APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh || true
