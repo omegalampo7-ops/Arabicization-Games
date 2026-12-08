@@ -34,6 +34,7 @@ def main() -> int:
     ap.add_argument("--percent", default="100")
     ap.add_argument("--language", default="العربية")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--flag", help="128x128 PNG to register as FlagIcons/<language> (square, same size as the shipped flags)")
     a = ap.parse_args()
 
     with open(a.arabic, "rb") as fh:
@@ -67,6 +68,32 @@ def main() -> int:
     if not placed:
         out_lines.append(entry)
 
+    atlas = None
+    flag_bytes = None
+    if a.flag:
+        with open(a.flag, "rb") as fh:
+            flag_bytes = fh.read()
+        if flag_bytes[:8] != b"\x89PNG\r\n\x1a\n":
+            print("error: --flag is not a PNG", file=sys.stderr)
+            return 2
+        atlas_name = "assets/Flags.atlas"
+        if atlas_name not in src.namelist():
+            print("error: %s missing from %s" % (atlas_name, a.apk), file=sys.stderr)
+            return 2
+        atlas = src.read(atlas_name).decode("utf-8")
+        pages = [ln for ln in atlas.splitlines() if ln.endswith(".png")]
+        page = "Flags2.png"
+        if page in pages:
+            page = "Flags3.png"
+        # A second page keeps the shipped page untouched: repacking Flags.png would move every
+        # other flag's coordinates. libGDX reads pages sequentially, one header block each.
+        atlas = atlas.rstrip("\n") + (
+            "\n\n%s\nsize: 128, 128\nformat: RGBA8888\n"
+            "filter: MipMapLinearLinear, MipMapLinearLinear\nrepeat: none\n"
+            "FlagIcons/%s\n  rotate: false\n  xy: 0, 0\n  size: 128, 128\n"
+            "  orig: 128, 128\n  offset: 0, 0\n  index: -1\n" % (page, a.language)
+        )
+
     target = DIR + a.language + ".properties"
     tmp = a.out + ".tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
@@ -76,13 +103,20 @@ def main() -> int:
                 data = ("\n".join(out_lines) + "\n").encode("utf-8")
             elif item.filename == target:
                 data = arabic
+            elif atlas is not None and item.filename == "assets/Flags.atlas":
+                data = atlas.encode("utf-8")
             dst.writestr(item, data)
         if target not in src.namelist():
             dst.writestr(target, arabic)
+        if flag_bytes is not None:
+            # the atlas header names the page bare; the file sits next to Flags.atlas
+            dst.writestr("assets/" + page, flag_bytes)
     src.close()
     shutil.move(tmp, a.out)
     print("registered %s = %s in %s" % (a.language, a.percent, PCT))
     print("wrote %s (%d keys) -> %s" % (target, len(pairs), a.out))
+    if flag_bytes is not None:
+        print("registered FlagIcons/%s on atlas page %s" % (a.language, page))
     return 0
 
 

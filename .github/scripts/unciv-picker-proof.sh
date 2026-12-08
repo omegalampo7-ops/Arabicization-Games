@@ -54,9 +54,11 @@ PY
 LANG_NAME="$(python3 .github/scripts/arabic_pfb.py "العربية")"
 [[ -n "$LANG_NAME" ]] || fail "could not shape the Arabic language name"
 echo "::notice::UNCIV-PICKER registering the slot as $LANG_NAME in completionPercentages.properties"
-python3 .github/scripts/unciv-picker-register.py --apk "$PINNED_APK" --arabic "$ARABIC_PROPS" --percent 100 --language "$LANG_NAME" --out "$REGISTERED" || fail "registration script failed"
+python3 .github/scripts/unciv-picker-register.py --apk "$PINNED_APK" --arabic "$ARABIC_PROPS" --percent 100 --language "$LANG_NAME" --flag fixtures/unciv/flag-eg-128.png --out "$REGISTERED" || fail "registration script failed"
 
 unzip -p "$REGISTERED" assets/jsons/translations/completionPercentages.properties > "$OUT_DIR/completionPercentages.properties"
+unzip -l "$REGISTERED" | grep -q "Flags2.png" || fail "the Egypt flag page is missing from the picker build"
+unzip -p "$REGISTERED" assets/Flags.atlas | grep -qF "$LANG_NAME" || fail "the flag is not registered in Flags.atlas"
 grep -qF "$LANG_NAME" "$OUT_DIR/completionPercentages.properties" || fail "the Arabic entry is not in completionPercentages.properties after registration"
 echo "::notice::UNCIV-PICKER picker source now lists: $(grep -F "$LANG_NAME" "$OUT_DIR/completionPercentages.properties")"
 
