@@ -37,6 +37,14 @@ for attempt in $(seq 1 24); do
 done
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] || { note_failure "emulator never became adb-ready before the demo"; exit 1; }
 
+# A khatma-only run answers one question - what the khatma screens read - and
+# stops there, so the artifact lands in minutes.
+if [[ -f .github/khatma-only.txt ]]; then
+  echo "::notice::khatma-only run"
+  bash .github/scripts/run-khatma-screens.sh || true
+  exit 0
+fi
+
 foreground() {
   adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r'
 }
