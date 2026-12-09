@@ -80,23 +80,25 @@ def install_font(root: Path):
 
     Amiri was the first choice, but at the UI's 24px its calligraphic naskh shapes
     read as slanted next to the game's upright pixel font, and the reviewer flagged
-    the track name as tilted. Almarai is a clean sans that still carries every
-    presentation form the catalogue uses (103 of 103 codepoints checked with
-    FreeType), so pre-shaped text keeps rendering the same way.
+    the track name as tilted. Almarai and Cairo look upright but their cmap lacks 26
+    of the 103 presentation forms the catalogue uses, which renders as empty boxes in
+    words such as "restart" and "settings". Rooyin Free carries all 103 in both
+    weights (checked against the cmap with fontTools, not by eye), so it is upright
+    and complete.
     """
     assets = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts"
     wanted = [
-        ("catalog/almarai-regular.ttf", "Almarai-Regular.ttf"),
-        ("catalog/almarai-bold.ttf", "Almarai-Bold.ttf"),
-        ("licenses/OFL-almarai.txt", "OFL-almarai.txt"),
+        ("catalog/rooyinfree-regular.ttf", "RooyinFree-Regular.ttf"),
+        ("catalog/rooyinfree-bold.ttf", "RooyinFree-Bold.ttf"),
+        ("licenses/OFL-rooyin.txt", "OFL-rooyin.txt"),
     ]
     for source, name in wanted:
         src = assets / source
         if not src.is_file():
             raise SystemExit("%s is missing from app/src/main/assets/fonts" % source)
         shutil.copyfile(src, root / "android/assets/fonts" / name)
-    print("copied Almarai regular and bold with their OFL licence into the game assets")
-    return "Almarai-Regular.ttf", "Almarai-Bold.ttf"
+    print("copied Rooyin Free regular and bold with their OFL licence into the game assets")
+    return "RooyinFree-Regular.ttf", "RooyinFree-Bold.ttf"
 
 
 def build_catalogue(root: Path) -> str:
