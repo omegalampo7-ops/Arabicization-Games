@@ -55,6 +55,7 @@ fi
 if [[ -f .github/lampbook-session.txt ]]; then
   echo "::notice::lampbook-session run"
   APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-session.sh || true
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh || true
   exit 0
 fi
 if [[ -f .github/lampbook-only.txt ]]; then
