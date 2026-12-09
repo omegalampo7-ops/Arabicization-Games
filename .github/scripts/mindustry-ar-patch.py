@@ -34,19 +34,15 @@ WORD = "\u0627\u0644\u0639\u0631\u0628\u064a\u0629"  # العربية
 
 ARABIC = re.compile(r"[\u0600-\u06FF]")
 EDGES = re.compile(r"^([^\u0600-\u06FF]*)(.*?)([^\u0600-\u06FF]*)$")
-# Mindustry colours run forward from the tag, so a leading tag has to stay at the
-# start of the drawn string; only the Arabic after it moves.
-LEAD_TAGS = re.compile(r"^(?:\[[a-zA-Z0-9_#]+\])+")
+# Mindustry colours run forward from the tag, and the tag itself is a separate
+# token that would drift to the wrong end once the words are reversed. Every tag
+# is pulled out first and the first real one is put back at the start of the
+# drawn line, so a line is one colour instead of a coloured fragment in the
+# wrong place. Keys that had more than one tag are reported for review.
+TAG = re.compile(r"\[[a-zA-Z0-9_#]*\]")
 
 
-def visual(text):
-    """Shape Arabic into presentation forms and lay the words out right to left."""
-    text = "".join(c for c in text if not ("\u064b" <= c <= "\u0652" or c == "\u0670"))
-    match = LEAD_TAGS.match(text)
-    if match:
-        return match.group(0) + visual(text[len(match.group(0)):])
-    if not ARABIC.search(text):
-        return text
+def _words(text):
     words = []
     for word in text.split(" "):
         if not ARABIC.search(word):
@@ -55,6 +51,16 @@ def visual(text):
         lead, core, trail = EDGES.match(word).groups()
         words.append(trail + arabic_pfb.shape(core) + lead)
     return " ".join(reversed(words))
+
+
+def visual(text):
+    """Shape Arabic into presentation forms and lay the words out right to left."""
+    text = "".join(c for c in text if not ("\u064b" <= c <= "\u0652" or c == "\u0670"))
+    tags = [t for t in TAG.findall(text) if t != "[]"]
+    body = TAG.sub("", text).strip()
+    if not ARABIC.search(body):
+        return body
+    return (tags[0] if tags else "") + _words(body)
 
 
 def read_properties(path):
