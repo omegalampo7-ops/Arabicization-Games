@@ -12,8 +12,12 @@ cd "${GITHUB_WORKSPACE:-$(pwd)}"
 
 OUT=${OUT:-build/demo}
 PKG=com.lampo.discoverdisease
-URL=https://github.com/omegalampo7-ops/discover-your-disease/releases/download/v1.1/discover-your-disease-1.1.apk
-SHA=ffb57695ca38c0d3245fa56ae467883846f5ea4513f0a8467e535a77e1edd31d
+# The version and its sha come from .github/dyd-version.txt so a rebuild is a one-line change and the
+# check below still fails loudly when the APK is not the one the owner named.
+VERSION=$(awk '{print $1}' .github/dyd-version.txt 2>/dev/null)
+SHA=$(awk '{print $2}' .github/dyd-version.txt 2>/dev/null)
+[[ -z "$VERSION" || -z "$SHA" ]] && { echo "::error::.github/dyd-version.txt is missing"; exit 1; }
+URL="https://github.com/omegalampo7-ops/discover-your-disease/releases/download/v${VERSION}/discover-your-disease-${VERSION}.apk"
 ROOT=$PWD
 mkdir -p "$OUT" "$OUT/dyd"
 LOG="$ROOT/$OUT/dyd-log.txt"
@@ -21,7 +25,7 @@ LOG="$ROOT/$OUT/dyd-log.txt"
 
 note() { echo "$*" | tee -a "$LOG"; }
 
-note "=== discover your disease 1.1 ==="
+note "=== discover your disease $VERSION ==="
 note "downloading $URL"
 mkdir -p build
 curl --fail --location --retry 3 --retry-all-errors -o build/dyd.apk "$URL" || {
@@ -66,6 +70,9 @@ RC=${PIPESTATUS[0]}
 note "driver exit code $RC"
 cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
 note "frames: $(ls "$ROOT/$OUT/dyd" 2>/dev/null | tr '\n' ' ')"
+note "--- does «افتح المصدر الرسمي» reach a browser"
+python3 .github/scripts/dyd-source-open.py 2>&1 | tee -a "$LOG"
+cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
 cd "$ROOT" || exit 1
 
 note "--- logcat"
