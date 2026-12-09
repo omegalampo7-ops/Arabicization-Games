@@ -107,6 +107,13 @@ python3 "$ROOT/.github/scripts/dyd-source-open.py" 2>&1 | tee -a "$LOG"
 cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
 cd "$ROOT" || exit 1
 
+note "--- the user's path: name search, mental-health card, empty search (observational)"
+# The app's driver never gets back to the picker after the results screen, so its later steps run
+# against the wrong screen. This probe proves the picker is on screen before every step. It does
+# not gate the lane; the driver's own checks above are the gate.
+python3 "$ROOT/.github/scripts/dyd-explore.py" 2>&1 | tee -a "$LOG"
+note "explore probe exit ${PIPESTATUS[0]} (observational, does not gate)"
+
 note "--- logcat"
 adb logcat -d -v brief > "$OUT/dyd-logcat.txt" 2>&1
 note "crash lines: $(grep -cE 'FATAL EXCEPTION' "$OUT/dyd-logcat.txt" 2>/dev/null || echo 0)"
