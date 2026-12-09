@@ -26,6 +26,23 @@ if ! git clone --quiet --depth 1 --branch "$PW_REF" "$PW_REPO" "$OUT/src"; then
 fi
 echo "::notice::PIXELWHEELS-SOURCE at $(git -C "$OUT/src" rev-parse --short HEAD)"
 
+# Pixel Wheels does not commit its generated assets: sprites.atlas, the maps and
+# the packed sounds are produced by core/assets-src, which needs Aseprite. Take
+# them from the pinned upstream APK instead (the assets are CC BY-SA 4.0 and we
+# redistribute them anyway), then let the patch add Arabic on top.
+PINNED_APK="${PINNED_APK:-build/test-game/pixelwheels.apk}"
+if [[ ! -s "$PINNED_APK" ]]; then
+  echo "::error::the pinned Pixel Wheels APK is missing at $PINNED_APK"
+  exit 1
+fi
+MERGE="$(mktemp -d)"
+if ! unzip -q -o "$PINNED_APK" 'assets/*' -d "$MERGE"; then
+  echo "::error::could not read the assets out of the pinned APK"
+  exit 1
+fi
+cp -r "$MERGE/assets/." "$OUT/src/android/assets/"
+echo "::notice::PIXELWHEELS-ASSETS merged from the pinned APK: $(find "$MERGE/assets" -type f | wc -l) files"
+
 if ! python3 .github/scripts/pixelwheels-ar-patch.py "$OUT/src"; then
   echo "::error::the Arabic patch did not apply"
   exit 1
