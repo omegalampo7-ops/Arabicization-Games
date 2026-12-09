@@ -410,6 +410,9 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     # The built APK travels with the evidence so its contents can be checked
     # without guessing from a screenshot.
     cp "$SRC_APK" build/test-game/localized/pixelwheels-ar-source.apk 2>/dev/null || true
+    # The catalogue that went into the APK travels with the evidence, so a
+    # screenshot can be tied to the exact strings that produced it.
+    unzip -p "$SRC_APK" assets/po/ar.po > build/test-game/localized/pixelwheels-ar-source-catalogue.po 2>/dev/null || true
     adb exec-out screencap -p > build/test-game/localized/pixelwheels-ar-source.png || source_status=1
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)

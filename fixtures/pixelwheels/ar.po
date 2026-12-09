@@ -1,0 +1,735 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=n==0?0:n==1?1:n==2?2:n%100>=3&&n%100<=10?3:n%100>=11&&n%100<=99?4:5;\n"
+
+msgctxt "championship"
+msgid "Country Life"
+msgstr "حياة الريف"
+
+msgctxt "track"
+msgid "Welcome!"
+msgstr "أهلاً!"
+
+msgctxt "track"
+msgid "River"
+msgstr "النهر"
+
+msgctxt "track"
+msgid "Flood"
+msgstr "الطوفان"
+
+msgctxt "championship"
+msgid "Square Mountains"
+msgstr "جبال المربعات"
+
+msgctxt "track"
+msgid "Let it snow"
+msgstr "خلّيها تثلج"
+
+msgctxt "track"
+msgid "Don't slip!"
+msgstr "ماتزحلقش!"
+
+msgctxt "track"
+msgid "Up, up, up... and down!"
+msgstr "فوق فوق فوق... ونازل!"
+
+msgctxt "championship"
+msgid "Pix Cities"
+msgstr "مدن البكسل"
+
+msgctxt "track"
+msgid "Blocky Town"
+msgstr "مدينة المكعبات"
+
+msgctxt "track"
+msgid "Tiny sur Mer"
+msgstr "تيني سير مير"
+
+msgctxt "track"
+msgid "The Island"
+msgstr "الجزيرة"
+
+msgid "Pixel Wheels"
+msgstr "Pixel Wheels"
+
+msgid "An open-source racing game"
+msgstr "لعبة سباقات مفتوحة المصدر"
+
+msgid "Code"
+msgstr "الكود"
+
+msgid "Aurélien Gâteau"
+msgstr "Aurélien Gâteau"
+
+msgid "Pixels"
+msgstr "الرسومات"
+
+msgid "Antonin Gâteau"
+msgstr "Antonin Gâteau"
+
+msgid "Music"
+msgstr "الموسيقى"
+
+msgid "Menu:"
+msgstr "القائمة:"
+
+msgid "\"Lightspeed\""
+msgstr "\"Lightspeed\""
+
+msgid "Thomas Tripon"
+msgstr "Thomas Tripon"
+
+msgid "Victory:"
+msgstr "الفوز:"
+
+msgid "\"Core Descent (16-bit) v0.9\""
+msgstr "\"Core Descent (16-bit) v0.9\""
+
+msgid "FoxSynergy"
+msgstr "FoxSynergy"
+
+msgid "Country Life championship:"
+msgstr "بطولة حياة الريف:"
+
+msgid "\"Cosmo Blast v1.0\""
+msgstr "\"Cosmo Blast v1.0\""
+
+msgid "Square Mountains championship:"
+msgstr "بطولة جبال المربعات:"
+
+msgid "\"Lunar Harvest v1.0\""
+msgstr "\"Lunar Harvest v1.0\""
+
+msgid "Pix Cities championship:"
+msgstr "بطولة مدن البكسل:"
+
+msgid "\"Bouncing Baal v0.95\""
+msgstr "\"Bouncing Baal v0.95\""
+
+msgid "Sound Effects"
+msgstr "المؤثرات الصوتية"
+
+msgid "\"Car tire squeal skid loop\""
+msgstr "\"Car tire squeal skid loop\""
+
+msgid "Tom Haigh"
+msgstr "Tom Haigh"
+
+msgid "\"Racing car engine sound loops\""
+msgstr "\"Racing car engine sound loops\""
+
+msgid "domasx2"
+msgstr "domasx2"
+
+msgid "Other sound effects"
+msgstr "مؤثرات صوتية أخرى"
+
+msgid "Fonts"
+msgstr "الخطوط"
+
+msgid "Xolonium"
+msgstr "Xolonium"
+
+msgid "Severin Meyer"
+msgstr "Severin Meyer"
+
+msgid "Kwajong"
+msgstr "Kwajong"
+
+msgid "Tup Wanders"
+msgstr "Tup Wanders"
+
+msgid "Noto"
+msgstr "Noto"
+
+msgid "Google"
+msgstr "Google"
+
+msgid "Translations"
+msgstr "الترجمات"
+
+msgid "German:"
+msgstr "الألمانية:"
+
+msgid "Christian Schrötter"
+msgstr "Christian Schrötter"
+
+msgid "Spanish:"
+msgstr "الإسبانية:"
+
+msgid "Victor Hck"
+msgstr "Victor Hck"
+
+msgid "Basque:"
+msgstr "الباسكية:"
+
+msgid "Josu Igoa"
+msgstr "Josu Igoa"
+
+msgid "Galician:"
+msgstr "الجاليكية:"
+
+msgid "Un Galego Mais"
+msgstr "Un Galego Mais"
+
+msgid "French:"
+msgstr "الفرنسية:"
+
+msgid "Polish:"
+msgstr "البولندية:"
+
+msgid "PandaCoderPL, Marek Szumny"
+msgstr "PandaCoderPL, Marek Szumny"
+
+msgid "Swedish:"
+msgstr "السويدية:"
+
+msgid "Sanchez"
+msgstr "Sanchez"
+
+msgid "Russian:"
+msgstr "الروسية:"
+
+msgid "Nickoriginal"
+msgstr "Nickoriginal"
+
+msgid "Bengali:"
+msgstr "البنغالية:"
+
+msgid "Oymate"
+msgstr "Oymate"
+
+msgid "Chinese:"
+msgstr "الصينية:"
+
+msgid "Lu Xu"
+msgstr "Lu Xu"
+
+msgid "Esperanto:"
+msgstr "الإسبرانتو:"
+
+msgid "Jorge Maldonado Ventura"
+msgstr "Jorge Maldonado Ventura"
+
+msgid "Hungarian:"
+msgstr "الهنغارية:"
+
+msgid "Balázs Úr"
+msgstr "Balázs Úr"
+
+msgid "Turkish:"
+msgstr "التركية:"
+
+msgid "nxjoseph"
+msgstr "nxjoseph"
+
+msgid "Italian:"
+msgstr "الإيطالية:"
+
+msgid "Dario Canossi"
+msgstr "Dario Canossi"
+
+msgid "Dutch:"
+msgstr "الهولندية:"
+
+msgid "Heimen Stoffels"
+msgstr "Heimen Stoffels"
+
+msgid "Indonesian:"
+msgstr "الإندونيسية:"
+
+msgid "Neko Nekowazarashi"
+msgstr "Neko Nekowazarashi"
+
+msgid "Video Editing"
+msgstr "مونتاج الفيديو"
+
+msgid "Clara Gâteau"
+msgstr "Clara Gâteau"
+
+msgid "Special Thanks"
+msgstr "شكر خاص"
+
+msgid "Guillaume Roche"
+msgstr "Guillaume Roche"
+
+msgid "Ethan Chapman"
+msgstr "Ethan Chapman"
+
+msgid "Marek Szumny"
+msgstr "Marek Szumny"
+
+msgid "All bug reporters"
+msgstr "كل من أبلغ عن مشكلة"
+
+msgid "All supporters on Patreon, Ko-fi and Paypal"
+msgstr "كل الداعمين على Patreon وKo-fi وPaypal"
+
+msgid "Made with"
+msgstr "اتعملت بـ"
+
+msgid "LibGDX"
+msgstr "LibGDX"
+
+msgid "Tiled"
+msgstr "Tiled"
+
+msgid "Aseprite"
+msgstr "Aseprite"
+
+msgid "SFXR Qt"
+msgstr "SFXR Qt"
+
+msgid "Android Studio"
+msgstr "Android Studio"
+
+msgid "Settings affecting game play have been modified, scores won't be saved"
+msgstr "الإعدادات اللي بتأثر على اللعب اتغيرت، فالنتائج مش هتتحفظ"
+
+msgid "RESTART"
+msgstr "إعادة"
+
+msgid "BACK TO MENU"
+msgstr "رجوع للقائمة"
+
+msgid "CONTINUE"
+msgstr "متابعة"
+
+msgid "Gamepad config"
+msgstr "إعداد يد التحكم"
+
+msgid "Game"
+msgstr "اللعبة"
+
+msgid "Menu"
+msgstr "القائمة"
+
+msgid "Activate"
+msgstr "تفعيل"
+
+msgid "Trigger"
+msgstr "الزناد"
+
+msgid "Back"
+msgstr "رجوع"
+
+msgid "Brake"
+msgstr "الفرامل"
+
+msgid "-"
+msgstr "-"
+
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+msgid "Keyboard config"
+msgstr "إعداد لوحة المفاتيح"
+
+msgid "ONE PLAYER"
+msgstr "لاعب واحد"
+
+msgid "MULTI PLAYER"
+msgstr "عدة لاعبين"
+
+msgid "QUICK RACE"
+msgstr "سباق سريع"
+
+msgid "CHAMPIONSHIP"
+msgstr "البطولة"
+
+msgid "SETTINGS"
+msgstr "الإعدادات"
+
+msgid "SUPPORT"
+msgstr "الدعم"
+
+msgid "Select Your Vehicles"
+msgstr "اختر مركباتك"
+
+msgid "Some controllers are missing"
+msgstr "فيه يد تحكم مش متوصلة"
+
+msgid "Paused"
+msgstr "إيقاف مؤقت"
+
+msgid "RESUME"
+msgstr "متابعة"
+
+msgid "QUIT TO MENU"
+msgstr "خروج للقائمة"
+
+msgid "Select Championship"
+msgstr "اختر البطولة"
+
+msgid "Select Game Mode"
+msgstr "اختر نمط اللعب"
+
+msgid "Select Language"
+msgstr "اختر اللغة"
+
+msgid "Select Players"
+msgstr "اختر اللاعبين"
+
+msgid "2 PLAYERS"
+msgstr "لاعبان"
+
+msgid "3 PLAYERS"
+msgstr "3 لاعبين"
+
+msgid "4 PLAYERS"
+msgstr "4 لاعبين"
+
+msgid "Select Track"
+msgstr "اختر الحلبة"
+
+msgid "Best Lap"
+msgstr "أفضل لفة"
+
+msgid "Best Total"
+msgstr "أفضل مجموع"
+
+msgid "Select Your Vehicle"
+msgstr "اختر مركبتك"
+
+msgid "Support"
+msgstr "الدعم"
+
+msgid "Buy nice Pixel Wheels themed goodies!"
+msgstr "اشتري حاجات حلوة بطابع Pixel Wheels!"
+
+msgid "SHOP"
+msgstr "المتجر"
+
+msgid "Support Pixel Wheels development."
+msgstr "ادعم تطوير Pixel Wheels."
+
+msgid "SUPPORT PAGE"
+msgstr "صفحة الدعم"
+
+msgctxt "vehicle"
+msgid "2-Deuch"
+msgstr "2-Deuch"
+
+msgctxt "vehicle"
+msgid "Ant On-1"
+msgstr "Ant On-1"
+
+msgctxt "vehicle"
+msgid "Broster Truck"
+msgstr "Broster Truck"
+
+msgctxt "vehicle"
+msgid "C15 Vindieu"
+msgstr "C15 Vindieu"
+
+msgctxt "vehicle"
+msgid "Dark M"
+msgstr "Dark M"
+
+msgctxt "vehicle"
+msgid "Harvester"
+msgstr "الحاصدة"
+
+msgctxt "vehicle"
+msgid "Jeep"
+msgstr "Jeep"
+
+msgctxt "vehicle"
+msgid "Miramar"
+msgstr "Miramar"
+
+msgctxt "vehicle"
+msgid "BRGP42"
+msgstr "BRGP42"
+
+msgctxt "vehicle"
+msgid "Pickup"
+msgstr "بيك أب"
+
+msgctxt "vehicle"
+msgid "Highway Patrol"
+msgstr "دورية الطريق"
+
+msgctxt "vehicle"
+msgid "Red Lightning"
+msgstr "البرق الأحمر"
+
+msgctxt "vehicle"
+msgid "Roadster"
+msgstr "رودستر"
+
+msgctxt "vehicle"
+msgid "Rocket"
+msgstr "الصاروخ"
+
+msgctxt "vehicle"
+msgid "Santa Truck"
+msgstr "شاحنة بابا نويل"
+
+msgid "Share via"
+msgstr "شارك عبر"
+
+msgid "Hit a bug? Use this button to report it."
+msgstr "لقيت مشكلة؟ استخدم الزر ده للإبلاغ عنها."
+
+msgid "REPORT BUG"
+msgstr "أبلغ عن مشكلة"
+
+msgid "Hit one vehicle with a missile"
+msgid_plural "Hit %# vehicles with a missile"
+msgstr[0] "ضربت مركبة بصاروخ"
+msgstr[1] "ضربت مركبة بصاروخ"
+msgstr[2] "ضربت مركبتين بصاروخ"
+msgstr[3] "ضربت %# مركبات بصاروخ"
+msgstr[4] "ضربت %# مركبة بصاروخ"
+msgstr[5] "ضربت %# مركبة بصاروخ"
+
+msgid "Leave road one time"
+msgid_plural "Leave road %# times"
+msgstr[0] "خرجت عن الطريق"
+msgstr[1] "خرجت عن الطريق مرة"
+msgstr[2] "خرجت عن الطريق مرتين"
+msgstr[3] "خرجت عن الطريق %# مرات"
+msgstr[4] "خرجت عن الطريق %# مرة"
+msgstr[5] "خرجت عن الطريق %# مرة"
+
+msgid "Drive in the sand one time"
+msgid_plural "Drive in the sand %# times"
+msgstr[0] "سقت على الرمل"
+msgstr[1] "سقت على الرمل مرة"
+msgstr[2] "سقت على الرمل مرتين"
+msgstr[3] "سقت على الرمل %# مرات"
+msgstr[4] "سقت على الرمل %# مرة"
+msgstr[5] "سقت على الرمل %# مرة"
+
+msgid "Pick one bonus"
+msgid_plural "Pick %# bonuses"
+msgstr[0] "جمعت مكافآت"
+msgstr[1] "جمعت مكافأة"
+msgstr[2] "جمعت مكافأتين"
+msgstr[3] "جمعت %# مكافآت"
+msgstr[4] "جمعت %# مكافأة"
+msgstr[5] "جمعت %# مكافأة"
+
+msgid "Gamepad"
+msgstr "يد التحكم"
+
+msgid "Keyboard"
+msgstr "لوحة المفاتيح"
+
+msgid "Pie buttons"
+msgstr "أزرار دائرية"
+
+msgid "Side buttons"
+msgstr "أزرار جانبية"
+
+msgid "Casual"
+msgstr "عادي"
+
+msgid "Pro"
+msgstr "محترف"
+
+msgid "Legendary"
+msgstr "أسطوري"
+
+msgid "Championship Rankings"
+msgstr "ترتيب البطولة"
+
+msgid "Race Results"
+msgstr "نتائج السباق"
+
+msgid "Congratulations, great race!"
+msgstr "مبروك، سباق رائع!"
+
+msgid "You've got some serious driving skills!"
+msgstr "عندك مهارات سواقة حقيقية!"
+
+msgid "You're a champ!"
+msgstr "أنت بطل!"
+
+msgid "Congrats for this performance!"
+msgstr "مبروك على الأداء ده!"
+
+msgid "Impressive!"
+msgstr "أداء مبهر!"
+
+msgid "#"
+msgstr "#"
+
+msgid "Best lap"
+msgstr "أفضل لفة"
+
+msgid "Racer"
+msgstr "المتسابق"
+
+msgid "Total time"
+msgstr "الوقت الكلي"
+
+msgid "Points"
+msgstr "النقاط"
+
+msgid "Race time"
+msgstr "وقت السباق"
+
+msgid "Finish third or better at %s championship"
+msgstr "احتل المركز الثالث أو أفضل في بطولة %s"
+
+msgid "Finish second or better at %s championship"
+msgstr "احتل المركز الثاني أو أفضل في بطولة %s"
+
+msgid "Finish first at %s championship"
+msgstr "احتل المركز الأول في بطولة %s"
+
+msgid "Finish third or better at %s championship in %s league"
+msgstr "احتل المركز الثالث أو أفضل في بطولة %s في دوري %s"
+
+msgid "Finish second or better at %s championship in %s league"
+msgstr "احتل المركز الثاني أو أفضل في بطولة %s في دوري %s"
+
+msgid "Finish first at %s championship in %s league"
+msgstr "احتل المركز الأول في بطولة %s في دوري %s"
+
+msgid "About"
+msgstr "حول اللعبة"
+
+msgid "Pixel Wheels %s"
+msgstr "Pixel Wheels %s"
+
+msgid "CREDITS"
+msgstr "المساهمون"
+
+msgid "WEB SITE"
+msgstr "الموقع"
+
+msgid "Under the hood"
+msgstr "تفاصيل تقنية"
+
+msgid "DEV. OPTIONS"
+msgstr "خيارات المطوّر"
+
+msgid "Controls"
+msgstr "التحكم"
+
+msgid "P%d"
+msgstr "لاعب %d"
+
+msgid "Player #%d:"
+msgstr "اللاعب %d:"
+
+msgid "Controls:"
+msgstr "التحكم:"
+
+msgid "General"
+msgstr "عام"
+
+msgid "Language:"
+msgstr "اللغة:"
+
+msgctxt "'change' refer to changing languages"
+msgid "Can't change while racing"
+msgstr "مش هينفع تغيّرها وأنت بتسابق"
+
+msgid "Audio"
+msgstr "الصوت"
+
+msgid "Sound FX:"
+msgstr "المؤثرات الصوتية:"
+
+msgid "Music:"
+msgstr "الموسيقى:"
+
+msgid "Video"
+msgstr "الصورة"
+
+msgid "Fullscreen:"
+msgstr "ملء الشاشة:"
+
+msgid "Rotate camera:"
+msgstr "تدوير الكاميرا:"
+
+msgid "CONFIGURE"
+msgstr "إعداد"
+
+msgctxt "Indicates the HUD zoom adjusts itself automatically"
+msgid "Automatic"
+msgstr "تلقائي"
+
+msgid "Zoom:"
+msgstr "التكبير:"
+
+msgid "Thank you for playing!"
+msgstr "شكراً على لعبك!"
+
+msgid "League"
+msgstr "الدوري"
+
+msgctxt "The 'P' is for 'Player'"
+msgid "P%d: %s"
+msgstr "لاعب %d: %s"
+
+msgid "Player #%d: %s"
+msgstr "اللاعب %d: %s"
+
+msgid "MAIN MENU"
+msgstr "القائمة الرئيسية"
+
+msgid "[Locked]"
+msgstr "[مقفلة]"
+
+msgctxt "vehicle-record-placeholder"
+msgid "CPU"
+msgstr "CPU"
+
+msgid "New vehicle unlocked!"
+msgstr "فتحت مركبة جديدة!"
+
+msgid "New championship unlocked!"
+msgstr "فتحت بطولة جديدة!"
+
+msgid "Steer left"
+msgstr "لف يسار"
+
+msgid "Steer right"
+msgstr "لف يمين"
+
+msgid "Screenshot"
+msgstr "لقطة شاشة"
+
+msgid "Up"
+msgstr "فوق"
+
+msgid "Down"
+msgstr "تحت"
+
+msgid "Left"
+msgstr "يسار"
+
+msgid "Right"
+msgstr "يمين"
+
+msgid "1st"
+msgstr "الأول"
+
+msgid "2nd"
+msgstr "الثاني"
+
+msgid "3rd"
+msgstr "الثالث"
+
+msgid "4th"
+msgstr "الرابع"
+
+msgid "5th"
+msgstr "الخامس"
+
+msgid "6th"
+msgstr "السادس"
+
+msgid "Disconnected"
+msgstr "غير متصل"
+
+msgid "OPEN LOG FILE FOLDER"
+msgstr "افتح مجلد ملف السجل"
