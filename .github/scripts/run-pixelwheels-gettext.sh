@@ -388,15 +388,19 @@ fi
 source_status=0
 if bash .github/scripts/build-pixelwheels-ar.sh; then
   SRC_APK=build/test-game/pixelwheels-ar/android-itchio-debug.apk
-  adb_with_reconnect uninstall com.agateau.tinywheels.android >/dev/null 2>&1 || true
-  adb_with_reconnect install -r "$SRC_APK" >/dev/null 2>&1 || { source_status=1; note_failure "install of the source-built Pixel Wheels failed"; }
+  adb_with_reconnect uninstall com.agateau.tinywheels.android > build/test-game/localized/pixelwheels-ar-uninstall.txt 2>&1 || true
+  # Keep the installer's own words: a silent install is how the first source leg
+  # ended on the launcher screen with no explanation.
+  adb_with_reconnect install -r "$SRC_APK" > build/test-game/localized/pixelwheels-ar-install.txt 2>&1 || source_status=1
+  echo "::notice::PIXELWHEELS-AR-INSTALL $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-install.txt | cut -c1-500)"
   if [[ "$source_status" -eq 0 ]]; then
-    adb shell monkey -p com.agateau.tinywheels.android 1 >/dev/null 2>&1 || true
+    adb shell am start -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher > build/test-game/localized/pixelwheels-ar-start.txt 2>&1 || true
+    echo "::notice::PIXELWHEELS-AR-START $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-start.txt | cut -c1-300)"
     for attempt in $(seq 1 12); do
       sleep 5
       if adb shell pidof com.agateau.tinywheels.android >/dev/null 2>&1; then break; fi
     done
-    sleep 15
+    sleep 20
     adb exec-out screencap -p > build/test-game/localized/pixelwheels-ar-source.png || source_status=1
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
