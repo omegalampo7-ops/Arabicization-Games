@@ -34,14 +34,17 @@ shot lamp26-1-home
 dump 1-home
 note "home labels: $(labels "$OUT/lamp26-1-home.xml")"
 
-# 2.6 shows six tabs in the strip. Right-to-left on this 1080x2340 screen the
-# strip sits at y=345; «محاكيات» is the second pill from the left, near x=270.
+# 2.6 shows six tabs in the strip at y=345 on this 1080x2340 screen. Measured
+# from the frame pixels, the pills span 103-279, 288-400, 410-581, 591-696,
+# 705-791 and 800-977, so «محاكيات» (second from the left) centres at x=344.
+# Run 48289128299 tapped 270, which is inside the first pill, and opened
+# «المركبات والبشر» instead.
 TAPXY=""
 if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/lamp26-1-home.xml" "محاكيات" 2>/dev/null); then
   TAPXY="$coords"
   note "محاكيات found by label at $TAPXY"
 else
-  TAPXY="270 345"
+  TAPXY="344 345"
   note "no labels in the dump (app draws its own text); geometric tap at $TAPXY"
 fi
 adb shell input tap $TAPXY

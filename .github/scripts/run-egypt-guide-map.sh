@@ -50,6 +50,20 @@ adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml "$OUT/egypt-home.xml" >/dev/null 2>&1
 note "home dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-home.xml" 2>/dev/null | head -20 | tr '\n' ' ')"
 
+# 0.3.4 renamed the gate button to «أوافق وأبدأ» and keeps it disabled until
+# all three boxes are ticked. Run 48289128299 still looked for the 0.3.2
+# wording «موافق، يلا نبدأ», missed it, and left the app on the launcher for
+# the rest of the stage. Accept whichever wording the build shows.
+consent_label() {  # <dump>; prints "x y" when the accept button is on screen
+  for lab in "أوافق وأبدأ" "موافق، يلا نبدأ" "موافق وأبدأ"; do
+    if coords=$(python3 .github/scripts/lamp-tap.py "$1" "$lab" exact 2>/dev/null); then
+      echo "$coords"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # 0.3.2 opens on a consent screen: three checkboxes and «موافق، يلا نبدأ». The
 # map tab is behind it, so this run accepts the app's own terms on the test
 # device and says so, instead of reporting a map tab that was never reachable.
@@ -75,9 +89,17 @@ done
 
 adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml "$OUT/egypt-consent.xml" >/dev/null 2>&1
-if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-consent.xml" "موافق، يلا نبدأ" exact); then
+if coords=$(consent_label "$OUT/egypt-consent.xml"); then
   adb shell input tap $coords
   note "consent accepted at $coords"
+  sleep 6
+  adb shell timeout 15 uiautomator dump /sdcard/uiGate.xml >/dev/null 2>&1
+  adb pull /sdcard/uiGate.xml "$OUT/egypt-consent-after.xml" >/dev/null 2>&1
+  if grep -q "قبل ما تبدأ" "$OUT/egypt-consent-after.xml" 2>/dev/null; then
+    note "STILL on the consent gate after tapping accept"
+  else
+    note "consent gate cleared"
+  fi
   sleep 20
   shot egypt-01b-after-consent
   adb shell timeout 20 uiautomator dump /sdcard/ui1.xml >/dev/null 2>&1
@@ -147,7 +169,7 @@ done
 for round in 1 2 3 4 5; do
   adb shell timeout 20 uiautomator dump /sdcard/uic2.xml >/dev/null 2>&1
   adb pull /sdcard/uic2.xml "$OUT/egypt-consent-again-$round.xml" >/dev/null 2>&1
-  if ! coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-consent-again-$round.xml" "موافق، يلا نبدأ" exact 2>/dev/null); then
+  if ! coords=$(consent_label "$OUT/egypt-consent-again-$round.xml"); then
     note "no consent button on round $round; the screen moved on"
     break
   fi
@@ -196,7 +218,7 @@ ensure_app_home() {
   d="$OUT/egypt-ensure-$tag-2.xml"
   shot "egypt-ensure-$tag-relaunch"
   for round in 1 2 3; do
-    if ! coords=$(python3 .github/scripts/lamp-tap.py "$d" "موافق، يلا نبدأ" exact 2>/dev/null); then
+    if ! coords=$(consent_label "$d"); then
       break
     fi
     while read -r x y; do
@@ -271,34 +293,38 @@ reg_tap_label() {
 
 note "=== registration stage ==="
 # Run 48274546075 reached the map and then found the launcher in the dump: the
-# app had left the foreground, so the guide tab was never on screen. Bring it
-# back first, and accept the consent screen again if the relaunch shows it.
-adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 12
-D=$(reg_dump egypt-reg-00a-relaunch)
-shot egypt-reg-00a-relaunch
-note "relaunch dump: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
-if coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
-  note "consent is up again after the relaunch"
-  for round in 1 2 3; do
+# app had left the foreground, so the guide tab was never on screen. Run
+# 48289128299 never got past the gate at all, so every registration step ran on
+# the Android launcher and reported a miss. Retry until «أنا مرشد» is really up.
+for attempt in 1 2 3; do
+  adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 12
+  D=$(reg_dump "egypt-reg-00a-relaunch-$attempt")
+  shot "egypt-reg-00a-relaunch-$attempt"
+  note "relaunch dump $attempt: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+  if grep -q "أنا مرشد" "$D" 2>/dev/null; then
+    note "app home reached on attempt $attempt"
+    break
+  fi
+  if coords=$(consent_label "$D"); then
     while read -r x y; do
       [[ -z "${x:-}" ]] && continue
       adb shell input tap "$x" "$y"
       note "relaunch consent checkbox at $x,$y"
       sleep 2
     done < <(python3 .github/scripts/egypt-checkboxes.py "$D")
-    D=$(reg_dump "egypt-reg-00b-consent-$round")
-    if ! coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
-      break
+    D=$(reg_dump "egypt-reg-00b-consent-$attempt")
+    if coords2=$(consent_label "$D"); then
+      adb shell input tap $coords2
+      note "relaunch consent accepted at $coords2"
+      sleep 18
+    else
+      note "consent button missing after ticking (attempt $attempt)"
     fi
-  done
-  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
-    adb shell input tap $coords
-    note "relaunch consent accepted at $coords"
-    sleep 18
-    D=$(reg_dump egypt-reg-00c-after-consent)
+  else
+    note "attempt $attempt: no consent gate and no «أنا مرشد» on screen"
   fi
-fi
+done
 D=$(reg_dump egypt-reg-00-start)
 reg_tap_label "$D" "أنا مرشد" "انا مرشد" || true
 sleep 6
