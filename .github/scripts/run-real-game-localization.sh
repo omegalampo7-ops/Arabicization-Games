@@ -329,6 +329,15 @@ if [[ -f .github/unity-baseline.txt ]]; then
   fi
 fi
 
+# Unity write proof: paint RGBA32 textures in the real Unity APK, re-sign,
+# install and screenshot the running game so the mark is visible in-engine.
+if [[ -f .github/unity-texture-patch.txt ]]; then
+  bash .github/scripts/run-unity-texture-patch.sh || {
+    note_failure "unity texture patch leg failed"
+    test_status=1
+  }
+fi
+
 if [[ "$test_status" -ne 0 ]]; then
   note_failure "real-game localization script failed: test_status=${test_status} launch_status=${launch_status} ui_status=${ui_status}"
 fi
