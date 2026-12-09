@@ -91,3 +91,14 @@ PY
 mkdir -p build/test-game/localized/real
 cp "$SHOTS/menu.png" build/test-game/localized/real/mindustry-hand-menu.png
 echo "::notice::SCREENSHOT menu retained in the artifact at build/test-game/localized/real/mindustry-hand-menu.png"
+
+# Run 48270593712 built and photographed the full-catalogue repack, but the APK
+# never left the runner: the workflow's artifact upload only covers
+# build/test-game/localized/real. Copy the tested APK and its hash there so the
+# published download is the same file the emulator ran.
+if [[ -s build/test-game/mindustry-ar-hand.apk ]]; then
+  cp -f build/test-game/mindustry-ar-hand.apk build/test-game/localized/real/
+  sha256sum build/test-game/mindustry-ar-hand.apk > build/test-game/localized/real/mindustry-ar-hand.sha256
+  ls -l build/test-game/localized/real/mindustry-ar-hand.apk | tee -a build/test-game/localized/real/mindustry-ar-hand.sha256
+fi
+cp -f "$SHOTS"/*.png build/test-game/localized/real/ 2>/dev/null || true
