@@ -79,6 +79,17 @@ clear_anr() {
 }
 clear_anr || { echo "::error::a system dialog covers the app and cannot be cleared"; exit 1; }
 
+# The on-screen keyboard is not part of what is being reviewed, and while it covers a row a tap
+# that the accessibility tree reports at that row's real bounds lands on the IME instead of the
+# row: run 48352344306 lost every pick and every frame read "(مختار 0)" for that reason. Turn the
+# soft keyboard off for the whole drive - `adb shell input text` injects key events directly and
+# needs no IME - so taps reach the rows and the primary button.
+adb shell settings put secure show_ime_with_hard_keyboard 0 >/dev/null 2>&1
+note "soft keyboard: show_ime_with_hard_keyboard=$(adb shell settings get secure show_ime_with_hard_keyboard 2>/dev/null | tr -d '\r')"
+for ime in $(adb shell ime list -s 2>/dev/null | tr -d '\r'); do
+  adb shell ime disable "$ime" >/dev/null 2>&1 && note "soft keyboard: disabled IME $ime"
+done
+
 note "--- the app's own driver, ci/drive.py"
 rm -rf /tmp/dyd
 git clone --depth 1 https://github.com/omegalampo7-ops/discover-your-disease.git /tmp/dyd >/dev/null 2>&1 || {
