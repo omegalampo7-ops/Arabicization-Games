@@ -12,7 +12,7 @@ cd "${GITHUB_WORKSPACE:-$(pwd)}"
 OUT=${OUT:-build/demo}
 PKG=com.egyptguide.app
 URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/latest-apk/egypt-guide.apk
-SHA=8f24b22610cfcd250f094887bbd34da25dacf87b19470fd93b5ed87940ab6043
+SHA=f8b072304bbd232cfe008a5d37202fc1e12600dbdec0c337117fb39a35872e06
 mkdir -p "$OUT"
 : > "$OUT/egypt-log.txt"
 note() { echo "$*" | tee -a "$OUT/egypt-log.txt"; }
