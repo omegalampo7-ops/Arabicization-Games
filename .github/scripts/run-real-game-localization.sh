@@ -315,11 +315,11 @@ if [[ -f .github/unity-baseline.txt ]]; then
     adb shell monkey -p "$UNITY_PKG" 1 >/dev/null 2>&1 || u_status=1
     sleep 25
     adb shell pidof "$UNITY_PKG" > build/unity-baseline/process.txt 2>/dev/null || u_status=1
-    adb exec-out screencap -p > build/test-game/localized/unity-baseline.png || u_status=1
+    adb exec-out screencap -p > build/test-game/localized/unity-baseline-doggiehood-v0.19.0.png || u_status=1
     adb shell uiautomator dump /sdcard/unity-window.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/unity-window.xml > build/unity-baseline/window.xml || true
     adb logcat -d -v time > build/unity-baseline/logcat.txt || true
-    retain_shot build/test-game/localized/unity-baseline.png "unity-baseline"
+    retain_shot build/test-game/localized/unity-baseline-doggiehood-v0.19.0.png "unity-baseline-doggiehood-v0.19.0"
     u_texts=$(grep -o 'text="[^"]*"' build/unity-baseline/window.xml 2>/dev/null | head -10 | tr '\n' ' ')
     echo "::notice::UNITY-BASELINE-WINDOW ${u_texts:0:400}"
   fi
