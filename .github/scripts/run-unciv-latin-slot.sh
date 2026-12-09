@@ -23,7 +23,10 @@ echo "::notice::LATIN-SLOT ${TARGET}: start (display name ${DISPLAY_NAME}, local
 # The original game must be installed: the test reads its installed APK and
 # rebuilds it with the target slot.
 adb get-state >/dev/null 2>&1 || fail "no adb device"
-adb install -r build/test-game/unciv.apk >/dev/null 2>&1 || fail "could not install the original Unciv APK"
+# The Arabic lane leaves its own signed build installed; the original
+# F-Droid APK cannot replace it without a signature-conflict uninstall.
+adb uninstall com.unciv.app >/dev/null 2>&1 || true
+adb install build/test-game/unciv.apk >/dev/null 2>&1 || fail "could not install the original Unciv APK"
 
 echo "::notice::LATIN-SLOT ${TARGET}: running the instrumented slot test (ML Kit model download + full rebuild + signing)"
 gradle connectedDebugAndroidTest \

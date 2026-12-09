@@ -250,6 +250,46 @@ if [[ "$test_status" -eq 0 && "$ui_status" -ne 0 ]]; then
   test_status="$ui_status"
 fi
 
+# English -> Turkish on the same installed game. Minesweeper ships
+# de/es/fr/it/pl/pt-BR and no Turkish, so any values-tr table in the output
+# can only come from this run. Requested by creating .github/tr-minesweeper.txt;
+# the workflow YAML stays untouched.
+if [[ -f .github/tr-minesweeper.txt ]]; then
+  echo "::notice::MINESWEEPER-TR start"
+  tr_status=0
+  gradle connectedDebugAndroidTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.RealGameTurkishResourceInstrumentedTest \
+    >build/minesweeper-tr-gradle.log 2>&1 || tr_status=$?
+  if [[ $tr_status -ne 0 ]]; then
+    note_failure "Turkish resource test failed (exit ${tr_status}); see build/minesweeper-tr-gradle.log"
+  else
+    adb pull /sdcard/Download/ARABIFY/minesweeper-turkish.apk build/minesweeper-turkish.apk || tr_status=1
+    adb pull /sdcard/Download/ARABIFY/minesweeper-tr-report.txt build/minesweeper-tr-report.txt || true
+    if [[ -s build/minesweeper-tr-report.txt ]]; then
+      while IFS= read -r line; do
+        [[ -n "$line" ]] && echo "::notice::MINESWEEPER-TR-REPORT ${line}"
+      done < build/minesweeper-tr-report.txt
+    fi
+    if [[ $tr_status -eq 0 && -s build/minesweeper-turkish.apk ]]; then
+      adb uninstall com.joeld.minesweeper >/dev/null 2>&1 || true
+      adb install build/minesweeper-turkish.apk >/dev/null 2>&1 || tr_status=1
+      adb shell cmd locale set-app-locales com.joeld.minesweeper --locales tr-TR >/dev/null 2>&1 || true
+      adb shell monkey -p com.joeld.minesweeper 1 >/dev/null 2>&1 || true
+      sleep 8
+      adb exec-out screencap -p > build/minesweeper-turkish-screen.png || tr_status=1
+      adb shell uiautomator dump /sdcard/tr-window.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/tr-window.xml > build/minesweeper-tr-window.xml || true
+      adb logcat -d -v time > build/minesweeper-tr-logcat.txt 2>/dev/null || true
+      retain_shot build/minesweeper-turkish-screen.png "minesweeper-turkish-screen"
+      tr_texts=$(grep -o 'text="[^"]*"' build/minesweeper-tr-window.xml 2>/dev/null | head -12 | tr '\n' ' ')
+      echo "::notice::MINESWEEPER-TR-WINDOW ${tr_texts:0:400}"
+    fi
+  fi
+  if [[ $tr_status -ne 0 ]]; then
+    test_status=1
+  fi
+fi
+
 if [[ "$test_status" -ne 0 ]]; then
   note_failure "real-game localization script failed: test_status=${test_status} launch_status=${launch_status} ui_status=${ui_status}"
 fi
