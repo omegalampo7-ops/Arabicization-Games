@@ -80,25 +80,26 @@ def install_font(root: Path):
 
     Amiri was the first choice, but at the UI's 24px its calligraphic naskh shapes
     read as slanted next to the game's upright pixel font, and the reviewer flagged
-    the track name as tilted. Almarai and Cairo look upright but their cmap lacks 26
-    of the 103 presentation forms the catalogue uses, which renders as empty boxes in
-    words such as "restart" and "settings". Rooyin Free carries all 103 in both
-    weights (checked against the cmap with fontTools, not by eye), so it is upright
-    and complete.
+    the track name as tilted. Almarai, Cairo and Tajawal look upright but their cmap
+    lacks 26 of the 103 presentation forms the catalogue uses, which renders as empty
+    boxes in words such as "restart" and "settings". Rooyin Free is complete for
+    Arabic but has no accented Latin, so the credits showed boxes around the
+    translators' names. Noto Naskh Arabic covers every character the catalogue uses
+    (183 of 183, checked against the cmap with fontTools, not by eye), so no screen
+    can show a box. It is a variable font; FreeType renders its default instance.
     """
     assets = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts"
     wanted = [
-        ("catalog/rooyinfree-regular.ttf", "RooyinFree-Regular.ttf"),
-        ("catalog/rooyinfree-bold.ttf", "RooyinFree-Bold.ttf"),
-        ("licenses/OFL-rooyin.txt", "OFL-rooyin.txt"),
+        ("catalog/notonaskharabic-var.ttf", "NotoNaskhArabic-Regular.ttf"),
+        ("licenses/OFL-notonaskharabic.txt", "OFL-notonaskharabic.txt"),
     ]
     for source, name in wanted:
         src = assets / source
         if not src.is_file():
             raise SystemExit("%s is missing from app/src/main/assets/fonts" % source)
         shutil.copyfile(src, root / "android/assets/fonts" / name)
-    print("copied Rooyin Free regular and bold with their OFL licence into the game assets")
-    return "RooyinFree-Regular.ttf", "RooyinFree-Bold.ttf"
+    print("copied Noto Naskh Arabic with its OFL licence into the game assets")
+    return "NotoNaskhArabic-Regular.ttf", "NotoNaskhArabic-Regular.ttf"
 
 
 def build_catalogue(root: Path) -> str:
