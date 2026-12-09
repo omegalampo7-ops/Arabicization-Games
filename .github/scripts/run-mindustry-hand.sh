@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Mindustry hand-localization pass: build the game from source with the hand
-# Arabic catalogue, install that build, and photograph what it actually draws.
+# Mindustry hand-localization pass: put the hand Arabic catalogue into the
+# pinned official build, install it, and photograph what it actually draws.
 #
 # The owner rejected the machine-translated output of the app on 8 Dec, so this
 # lane does not touch the injected APK at all. Every string comes from
@@ -13,7 +13,7 @@ mkdir -p "$SHOTS"
 
 fail() { echo "::error::$1"; exit 1; }
 
-bash .github/scripts/build-mindustry-hand.sh || fail "Mindustry source build failed"
+bash .github/scripts/build-mindustry-hand.sh || fail "the Arabic Mindustry build failed"
 
 adb shell settings put system system_locales ar-EG || true
 timeout 30 adb reboot || true
@@ -24,6 +24,9 @@ for _ in $(seq 1 120); do
 done
 sleep 5
 
+# The repack carries our own signature, so the pinned build installed by the
+# real-translation test above has to go first.
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 adb install -r -d build/test-game/mindustry-ar-hand.apk || fail "installing the Arabic Mindustry build failed"
 
 # A fresh install has no preferences, so the game takes the system locale.

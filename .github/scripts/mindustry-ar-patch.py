@@ -90,6 +90,11 @@ def _join(units):
 def visual(text):
     """Shape Arabic into presentation forms and lay the words out right to left."""
     text = "".join(c for c in text if not ("\u064b" <= c <= "\u0652" or c == "\u0670"))
+    # A bundle value may carry a literal \n for a hard line break. Shaping has to
+    # run per line, otherwise the two characters drift into the middle of the
+    # reversed line and the dialog prints "n\" on screen.
+    if "\\n" in text:
+        return "\\n".join(visual(part) for part in text.split("\\n"))
     if not ARABIC.search(text):
         return text
     tags = [t for t in TAG.findall(text) if t != "[]"]
@@ -160,7 +165,69 @@ def swap_font(root):
     shutil.copyfile(FONT, target)
 
 
+def patch_apk(apk, out):
+    """Same job as the source-tree patch, done on the pinned F-Droid APK.
+
+    The source build needs Arc's Android natives, which jitpack only builds on
+    request and which this runner cannot compile without the NDK, so the lane
+    repacks the official build instead: the game reads its bundle, its locale
+    list and its font straight out of assets/, so replacing those three is
+    enough for Arabic to load, and the game picks "ar" by itself on an Arabic
+    device because ar is then the closest locale.
+    """
+    import zipfile
+
+    with zipfile.ZipFile(apk) as src:
+        english = read_properties_from_zip(src, "assets/bundles/bundle.properties")
+        hand = dict(read_properties(CATALOGUE)) if CATALOGUE.exists() else {}
+        lines = []
+        for key, value in english:
+            if key in hand:
+                lines.append("%s = %s" % (key, visual(hand[key].strip())))
+            else:
+                lines.append("%s = %s" % (key, value))
+        bundle_ar = ("\n".join(lines) + "\n").encode("utf-8")
+
+        locales = src.read("assets/locales").decode("utf-8").split()
+        if "ar" not in locales:
+            locales.append("ar")
+        locales_text = ("\n".join(locales) + "\n").encode("utf-8")
+
+        font = FONT.read_bytes()
+
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                if item.filename == "assets/bundles/bundle_ar.properties":
+                    continue
+                if item.filename == "assets/locales":
+                    dst.writestr(item, locales_text)
+                elif item.filename == "assets/fonts/font.woff":
+                    dst.writestr(item, font)
+                else:
+                    dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/bundles/bundle_ar.properties", bundle_ar)
+    used = sum(1 for key, _ in english if key in hand)
+    return used, len(english) - used
+
+
+def read_properties_from_zip(zf, name):
+    pairs = []
+    for line in zf.read(name).decode("utf-8").splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        key, value = line.split("=", 1)
+        pairs.append((key.strip(), value))
+    return pairs
+
+
 def main(argv):
+    if len(argv) >= 2 and argv[1] == "--apk":
+        if len(argv) != 4:
+            print("usage: mindustry-ar-patch.py --apk <in.apk> <out.apk>", file=sys.stderr)
+            return 2
+        used, fallback = patch_apk(argv[2], argv[3])
+        print("catalogue entries used: %d, english fallbacks: %d" % (used, fallback))
+        return 0
     if len(argv) != 2:
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2
