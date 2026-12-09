@@ -31,9 +31,11 @@ ARC_HASH="$(sed -n 's/^archash=//p' "$WORK/gradle.properties" | tr -d '\r')"
 if [[ -n "$ARC_HASH" ]]; then
   ARC_DIR="$(dirname "$WORK")/Arc"
   rm -rf "$ARC_DIR"
-  git init -q "$ARC_DIR"
-  git -C "$ARC_DIR" remote add origin https://github.com/Anuken/Arc.git
-  if git -C "$ARC_DIR" fetch -q --depth 1 origin "$ARC_HASH" && git -C "$ARC_DIR" checkout -q FETCH_HEAD; then
+  # A blobless full clone, then checkout the hash: fetching a bare sha with
+  # --depth 1 is refused by the server (run 48244928064 warned exactly that and
+  # fell back to jitpack, which has no build for this hash).
+  if git clone -q --filter=blob:none https://github.com/Anuken/Arc.git "$ARC_DIR" \
+     && git -C "$ARC_DIR" checkout -q "$ARC_HASH"; then
     echo "Arc built from source at $ARC_HASH"
   else
     echo "::warning::could not fetch Arc at $ARC_HASH, falling back to jitpack"
