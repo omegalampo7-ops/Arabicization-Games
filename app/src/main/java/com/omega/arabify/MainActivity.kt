@@ -588,6 +588,9 @@ private fun ArabifyApp(context: Context) {
   )
   // Re-read install state whenever the user comes back from the system uninstall/install screens.
   var resumeTick by remember { mutableIntStateOf(0) }
+  var showReplaceConfirm by remember { mutableStateOf(false) }
+  var pendingReplaceAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+  fun requestReplace(action: () -> Unit) { pendingReplaceAction = action; showReplaceConfirm = true }
   val lifecycleOwner=androidx.compose.ui.platform.LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner) {
    val observer=androidx.lifecycle.LifecycleEventObserver { _, event -> if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++ }
@@ -601,9 +604,6 @@ private fun ArabifyApp(context: Context) {
             var alongsideBusy by remember { mutableStateOf(false) }
             var alongsideError by remember { mutableStateOf<String?>(null) }
             var replaceInstead by remember { mutableStateOf(false) }
-            var showReplaceConfirm by remember { mutableStateOf(false) }
-            var pendingReplaceAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-            fun requestReplace(action: () -> Unit) { pendingReplaceAction = action; showReplaceConfirm = true }
             val alongsideInstalled by produceState<Boolean?>(initialValue=null,repackagePkg,resumeTick) {
              value=withContext(Dispatchers.IO){runCatching{context.packageManager.getPackageInfo(PackageIdRenamer.alongsidePackageName(repackagePkg),0)}.isSuccess}
             }
