@@ -169,7 +169,7 @@ def main():
     shot('x1-influenza-search')
     want(xml, ['أمراض فيها', 'إنفلونزا'], 'name search finds إنفلونزا')
     want(xml, ['حالة شائعة', 'ويكيداتا'], 'name search marks it a common condition')
-    if tap_text('إنفلونزا'):
+    if tap_text('إنفلونزا', exact=True):
         time.sleep(2)
         xml = dump()
         shot('x2-influenza-card')
@@ -200,6 +200,47 @@ def main():
     xml = dump()
     shot('x4-no-match')
     want(xml, ['مفيش تطابق في القاعدة'], 'no-match line')
+
+    log('== D. can the harness type Arabic into the search box')
+    xml = ensure_picker('D')
+    if xml is None:
+        return 1
+    type_into_search('إنفلونزا')
+    xml = dump()
+    shot('x5-arabic-typing')
+    box = [n['text'] for n in nodes(xml) if 'EditText' in n['cls']]
+    log('search box after typing Arabic: %r' % box)
+    want(xml, ['إنفلونزا'], 'Arabic text landed in the search box')
+
+    log('== E. scroll the long symptom list to its end')
+    xml = ensure_picker('E')
+    if xml is None:
+        return 1
+    type_into_search('')
+    xml = dump()
+    note_line = [n['text'] for n in nodes(xml) if 'عرض' in n['text'] or 'بيّن' in n['text']]
+    log('count line before scrolling: %r' % note_line)
+    shot('x6-list-start')
+    t0 = time.time()
+    stuck = 0
+    prev = None
+    for i in range(60):
+        subprocess.run(ADB + ['input', 'swipe', '540', '1900', '540', '500', '60'], capture_output=True)
+        time.sleep(0.35)
+        if i % 10 == 9:
+            x = dump()
+            rows = [n['text'] for n in nodes(x) if n['text']]
+            if rows == prev:
+                stuck += 1
+            prev = rows
+            log('after %d flings (%.0fs) first rows: %r' % (i + 1, time.time() - t0, rows[:4]))
+    elapsed = time.time() - t0
+    xml = dump()
+    shot('x7-list-end')
+    rows = [n['text'] for n in nodes(xml) if n['text']]
+    log('after 60 flings in %.0fs the screen reads: %r' % (elapsed, rows[:10]))
+    log('PROBE scroll: %d rounds where the screen did not change' % stuck)
+    findings.append(('long list scrolls without hanging', [] if stuck < 3 else ['screen froze %d times' % stuck]))
 
     log('== PROBE SUMMARY')
     for label, missing in findings:
