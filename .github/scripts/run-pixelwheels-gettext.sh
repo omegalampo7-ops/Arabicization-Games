@@ -424,7 +424,7 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     # Fresh launch, straight to settings, so the tap chain never has to walk back
     # out of a race. Menu y positions on this surface: quick race 31%, settings 75%.
     pw_tap 50 75; sleep 5; pw_shot step-1-settings
-    pw_tap 50 55; sleep 5; pw_shot step-2-language-list
+    pw_tap 62 21; sleep 5; pw_shot step-2-language-list
     adb shell am force-stop com.agateau.tinywheels.android >/dev/null 2>&1 || true; sleep 3
     adb shell am start -W -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher >/dev/null 2>&1 || true
     sleep 12; pw_shot step-3-menu
