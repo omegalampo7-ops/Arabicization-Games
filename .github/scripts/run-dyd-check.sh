@@ -98,8 +98,15 @@ if curl --fail --location --retry 3 --max-time 60 -o build/ADBKeyboard.apk \
      https://raw.githubusercontent.com/senzhk/ADBKeyBoard/master/ADBKeyboard.apk; then
   if printf '%s  %s\n' "$ADBKB_SHA" build/ADBKeyboard.apk | sha256sum --check -; then
     adb install -r build/ADBKeyboard.apk >/dev/null 2>&1 && note "ADBKeyBoard installed for the Arabic typing test"
-    adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null 2>&1
-    adb shell ime set com.android.adbkeyboard/.AdbIME 2>&1 | tee -a "$LOG"
+    COMP=$(adb shell ime list -a -s 2>/dev/null | tr -d '\r' | grep -i adbkeyboard | head -1)
+    if [[ -n "$COMP" ]]; then
+      adb shell ime enable "$COMP" 2>&1 | tee -a "$LOG"
+      adb shell ime set "$COMP" 2>&1 | tee -a "$LOG"
+      note "ADBKeyBoard IME set to $COMP"
+    else
+      note "ADBKeyBoard is not registered as an IME on this image: $(adb shell ime list -a -s 2>&1 | tr -d '\r' | tr '\n' ' ')"
+    fi
+    adb shell settings get secure default_input_method 2>&1 | tee -a "$LOG"
   else
     note "ADBKeyBoard does not match the pinned sha; Arabic typing will not be tested"
   fi

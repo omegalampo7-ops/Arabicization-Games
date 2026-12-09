@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import xml.etree.ElementTree as ET
@@ -123,6 +124,44 @@ def wait_for(cond, timeout):
     return None
 
 
+DIAG_STOP = threading.Event()
+
+
+def cold_diagnostics(seconds=40):
+    """Sample the app while the first open is stuck: which thread burns CPU, which files it holds
+    open, and Java stacks from SIGQUIT. This is the evidence for whatever the 33 s window is."""
+    pid = subprocess.run(['adb', 'shell', 'pidof', PKG], capture_output=True, text=True).stdout.strip()
+    if not pid:
+        log('diagnostics: the app has no pid yet')
+        return
+    uid = subprocess.run(ADB + ['id', '-u'], capture_output=True, text=True).stdout.strip()
+    log('diagnostics: pid %s, adb shell uid %s' % (pid, uid))
+    t0 = time.time()
+    while time.time() - t0 < seconds and not DIAG_STOP.is_set():
+        el = time.time() - t0
+        top = subprocess.run(['adb', 'shell', 'top -H -b -n 1 -p %s | head -14' % pid],
+                             capture_output=True, text=True).stdout
+        rows = [l.strip() for l in top.splitlines() if l.strip()][-8:]
+        log('diag %.0fs cpu: %s' % (el, ' || '.join(rows)))
+        fds = subprocess.run(['adb', 'shell', 'ls -l /proc/%s/fd' % pid],
+                             capture_output=True, text=True).stdout
+        opened = sorted({l.split('->')[-1].strip() for l in fds.splitlines() if '->' in l})
+        keep = [f for f in opened if not f.startswith('/dev/') and 'anon_inode' not in f
+                and 'socket' not in f and 'pipe' not in f]
+        log('diag %.0fs open files: %s' % (el, keep[:12]))
+        r = subprocess.run(ADB + ['kill', '-3', pid], capture_output=True, text=True)
+        if r.stderr.strip():
+            log('diag %.0fs SIGQUIT refused: %s' % (el, r.stderr.strip()))
+        time.sleep(4)
+    ls = subprocess.run(['adb', 'shell', 'ls -t /data/anr'], capture_output=True, text=True).stdout.split()
+    log('diag: /data/anr holds %s' % (ls[:4],))
+    for name in ls[:3]:
+        dest = os.path.join(SHOTS, 'anr-' + name)
+        subprocess.run(['adb', 'pull', '/data/anr/' + name, dest], capture_output=True)
+        log('diag: pulled /data/anr/%s -> %s (%d bytes)'
+            % (name, dest, os.path.getsize(dest) if os.path.exists(dest) else -1))
+
+
 def open_and_time(clear, tag):
     """Time from `am start` to the symptom list actually being on screen."""
     if clear:
@@ -131,6 +170,11 @@ def open_and_time(clear, tag):
     subprocess.run(ADB + ['am', 'force-stop', PKG], capture_output=True)
     time.sleep(1)
     t0 = time.time()
+    diag = None
+    if clear:
+        DIAG_STOP.clear()
+        diag = threading.Thread(target=cold_diagnostics, args=(45,), daemon=True)
+        diag.start()
     started = subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'],
                              capture_output=True, text=True)
     for line in (started.stdout or '').splitlines():
@@ -150,12 +194,17 @@ def open_and_time(clear, tag):
             tap(*n['center'])
         x = wait_for(has_picker, 240)
     dt = time.time() - t0
+    if diag is not None:
+        DIAG_STOP.set()
     if x is None:
         log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
         timings[tag] = None
         return None
     log('%s: SYMPTOM LIST ON SCREEN %.1fs AFTER am start' % (tag, dt))
     timings[tag] = dt
+    if diag is not None:
+        DIAG_STOP.set()
+        diag.join(90)
     shot('t-%s' % tag)
     return x
 
@@ -245,6 +294,12 @@ def step(name, fn):
 
 
 def main():
+    r = subprocess.run(['adb', 'root'], capture_output=True, text=True)
+    log('adb root: %s' % ((r.stdout or '').strip() + ' ' + (r.stderr or '').strip()).strip())
+    subprocess.run(['adb', 'wait-for-device'], capture_output=True)
+    time.sleep(2)
+    log('adb shell uid after root: %s'
+        % subprocess.run(ADB + ['id', '-u'], capture_output=True, text=True).stdout.strip())
     step('1. first open on a cleared install', lambda: open_and_time(True, 'cold'))
     xml = dump()
     shot('x0-home')
@@ -254,6 +309,9 @@ def main():
         shot('x-picker')
 
     def arabic():
+        ime = subprocess.run(ADB + ['settings', 'get', 'secure', 'default_input_method'],
+                             capture_output=True, text=True).stdout.strip()
+        log('the IME in use is %s' % ime)
         xml = ensure_picker('arabic')
         if xml is None:
             return
@@ -265,7 +323,7 @@ def main():
         typed = [t for t in box if t and SEARCH_HINT not in t]
         ok = any('إنفلونزا' in t for t in typed)
         log('PROBE %-42s %s' % ('Arabic letters landed in the search box',
-                                'OK' if ok else 'MISSING (the box still holds only its placeholder)'))
+                                'OK' if ok else 'MISSING (the box still holds only its placeholder; IME was %s)' % ime))
         findings.append(('Arabic letters landed in the search box',
                          [] if ok else ['box stayed empty']))
     step('2. typing Arabic letter by letter', arabic)
