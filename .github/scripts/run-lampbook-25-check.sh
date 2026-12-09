@@ -1,54 +1,54 @@
 #!/usr/bin/env bash
-# LampBook 2.5 acceptance: install over whatever build is on the emulator, then
-# photograph the three screens the owner named.
+# LampBook acceptance: install the release over whatever build is on the emulator,
+# then photograph the two screens the owner named for 2.6 — the home tab strip
+# with all six tabs visible on first open, and the «محاكيات» panel.
 #
 # Run 48284795098 proved the app draws its own UI: its uiautomator dump holds no
-# text and no content-desc at all, so no control can be found by label. The taps
-# below are geometric, taken from the 2.5 home frame on this 1080x2340 screen,
-# and every frame is kept so a wrong tap is visible instead of guessed at.
+# text and no content-desc at all, so no control can be found by label. Every tap
+# therefore tries the label first and falls back to geometry from the frame, and
+# every frame is kept so a wrong tap is visible instead of guessed at.
 set -uo pipefail
 PKG=${PKG:-com.omegasong.lampbook}
 APK=${APK:-hand/lampbook-release.apk}
 OUT=${OUT:-build/demo}
 mkdir -p "$OUT"
-LOG="$OUT/lamp25-log.txt"
+LOG="$OUT/lamp26-log.txt"
 : > "$LOG"
 
 note() { echo "$*" | tee -a "$LOG"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "frame $1"; }
 dump() {
-  adb shell timeout 15 uiautomator dump /sdcard/ui25.xml >/dev/null 2>&1
-  adb pull /sdcard/ui25.xml "$OUT/lamp25-$1.xml" >/dev/null 2>&1
+  adb shell timeout 15 uiautomator dump /sdcard/ui26.xml >/dev/null 2>&1
+  adb pull /sdcard/ui26.xml "$OUT/lamp26-$1.xml" >/dev/null 2>&1
 }
 labels() { grep -o 'text="[^"]*"' "$1" 2>/dev/null | head -30 | tr '\n' ' '; }
 
-note "=== LampBook 2.5 check ==="
+note "=== LampBook 2.6 check ==="
 note "installing $APK over the existing build"
 adb install -r "$APK" 2>&1 | tail -3 | tee -a "$LOG"
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -W -n "$PKG/.Main" >/dev/null 2>&1 || true
 sleep 3
-shot lamp25-1-home
+shot lamp26-1-home
 dump 1-home
-note "home labels: $(labels "$OUT/lamp25-1-home.xml")"
+note "home labels: $(labels "$OUT/lamp26-1-home.xml")"
 
-# Strip geometry on 1080x2340: the tab row sits at y=345. In the 2.5 home frame
-# «الفضاء السحيق» is the second pill at x=225, with «محاكيات» clipped at the left
-# edge; once the strip centres on the tapped pill, «محاكيات» sits near x=350.
-adb shell input tap 225 345
-note "tap الفضاء السحيق at 225,345"
-sleep 1
-shot lamp25-2-deep
-dump 2-deep
-note "deep labels: $(labels "$OUT/lamp25-2-deep.xml")"
-
-adb shell input tap 350 345
-note "tap محاكيات at 350,345"
+# 2.6 shows six tabs in the strip. Right-to-left on this 1080x2340 screen the
+# strip sits at y=345; «محاكيات» is the second pill from the left, near x=270.
+TAPXY=""
+if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/lamp26-1-home.xml" "محاكيات" 2>/dev/null); then
+  TAPXY="$coords"
+  note "محاكيات found by label at $TAPXY"
+else
+  TAPXY="270 345"
+  note "no labels in the dump (app draws its own text); geometric tap at $TAPXY"
+fi
+adb shell input tap $TAPXY
 sleep 2
-shot lamp25-3-sims
-dump 3-sims
-note "sims labels: $(labels "$OUT/lamp25-3-sims.xml")"
+shot lamp26-2-sims
+dump 2-sims
+note "sims labels: $(labels "$OUT/lamp26-2-sims.xml")"
 
 adb shell dumpsys activity activities 2>/dev/null | grep -i -m2 'topResumedActivity' | tee -a "$LOG" || true
-note "=== LampBook 2.5 check done ==="
+note "=== LampBook 2.6 check done ==="
