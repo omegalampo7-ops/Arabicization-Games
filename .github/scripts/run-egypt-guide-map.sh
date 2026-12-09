@@ -11,8 +11,8 @@ cd "${GITHUB_WORKSPACE:-$(pwd)}"
 
 OUT=${OUT:-build/demo}
 PKG=com.egyptguide.app
-URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/latest-apk/egypt-guide.apk
-SHA=f8b072304bbd232cfe008a5d37202fc1e12600dbdec0c337117fb39a35872e06
+URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/store-apk/egypt-guide-release.apk
+SHA=07883dba37f3c74fdf4ad7cdfdcd3e8aca7b2d853470cb1cc6799154add2c115
 mkdir -p "$OUT"
 : > "$OUT/egypt-log.txt"
 note() { echo "$*" | tee -a "$OUT/egypt-log.txt"; }
@@ -269,21 +269,47 @@ D=$(reg_dump egypt-reg-02-form)
 shot egypt-reg-02-form
 note "form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -60 | tr '\n' ' ')"
 note "form fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
-# The form as run 48277183441 dumped it: name field at 540,997, price at
-# 540,1966, city already القاهرة, language chips on rows y=1487 and y=1625.
-# Fill only what the owner approved: a fake name, a fake licence, no photo.
-adb shell input tap 540 997; sleep 2; adb shell input text "IKHTIBAR-TEST"; sleep 2
-adb shell input tap 540 1966; sleep 2; adb shell input text "500"; sleep 2
-adb shell input tap 940 1487; sleep 1
-adb shell input tap 770 1487; sleep 1
+# Run 48279691472 filled the name with junk ("IKHTIBAR-TESTv500 by") and never
+# moved the page: the price tap kept the focus in the name field, and the scroll
+# gesture crossed that field while the keyboard was up. Fill each field from a
+# fresh dump by its own coordinates, close the keyboard after each, then scroll
+# along the left margin where no field sits.
+clear_field() {
+  adb shell input keyevent 123 >/dev/null 2>&1
+  for _ in $(seq 1 40); do adb shell input keyevent 67 >/dev/null 2>&1; done
+}
+field_coords() {  # <dump> <index>
+  python3 .github/scripts/egypt-editfields.py "$1" 2>/dev/null | sed -n "${2}p" | cut -d'|' -f1
+}
+fill_field() {  # <x> <y> <text> <tag>
+  adb shell input tap "$1" "$2"; sleep 2
+  clear_field
+  adb shell input text "$3"; sleep 2
+  adb shell input keyevent 4; sleep 2
+  note "typed «$3» into $1,$2 ($4)"
+}
+
+D=$(reg_dump egypt-reg-03a-fields)
+read -r NX NY < <(field_coords "$D" 1)
+read -r PX PY < <(field_coords "$D" 2)
+note "name field at ${NX:-none},${NY:-none}; price field at ${PX:-none},${PY:-none}"
+
+if [[ -n "${NX:-}" && -n "${NY:-}" ]]; then
+  fill_field "$NX" "$NY" "IKHTIBAR-TEST" name
+fi
+if [[ -n "${PX:-}" && -n "${PY:-}" ]]; then
+  fill_field "$PX" "$PY" "500" price
+fi
+
 D=$(reg_dump egypt-reg-03-filled)
 shot egypt-reg-03-filled
-note "filled form: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -30 | tr '\n' ' ')"
 note "filled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
 
-# The licence field and the submit button sit below the fold.
-adb shell input swipe 540 1900 540 900 400; sleep 3
+# Scroll from the left margin: x=20 is outside the form card, so the gesture
+# cannot land in a text field.
+adb shell input swipe 20 1900 20 700 400; sleep 3
+adb shell input swipe 20 1900 20 700 400; sleep 3
 D=$(reg_dump egypt-reg-04-scrolled)
 shot egypt-reg-04-scrolled
-note "scrolled form: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+note "scrolled form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -50 | tr '\n' ' ')"
 note "scrolled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
