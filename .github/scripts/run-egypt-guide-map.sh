@@ -109,6 +109,38 @@ if python3 .github/scripts/lamp-tap.py "$DUMP" "OK" exact >/dev/null 2>&1; then
   fi
 fi
 
+# Run 48267024691 cleared the language picker and landed on Android's
+# notification permission dialog ("Allow Egypt Guide to send you notifications?").
+# A screenshot does not need notifications or location, so decline each system
+# dialog and re-read the screen, up to three times.
+deny_system_dialog() {
+  local dump="$1" btn
+  for btn in "Don’t allow" "Don't allow" "Deny"; do
+    if c=$(python3 .github/scripts/lamp-tap.py "$dump" "$btn" exact); then
+      adb shell input tap $c
+      note "declined system dialog with $btn at $c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+for round in 1 2 3; do
+  if ! grep -q -E "notifications|location|Allow Egypt" "$DUMP" 2>/dev/null; then
+    break
+  fi
+  if ! deny_system_dialog "$DUMP"; then
+    note "a system dialog is up but no deny button was found"
+    break
+  fi
+  sleep 8
+  adb shell timeout 20 uiautomator dump /sdcard/uid.xml >/dev/null 2>&1
+  adb pull /sdcard/uid.xml "$OUT/egypt-after-dialog-$round.xml" >/dev/null 2>&1
+  DUMP="$OUT/egypt-after-dialog-$round.xml"
+  shot "egypt-01d-after-dialog-$round"
+  note "after dialog $round: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -25 | tr '\n' ' ')"
+done
+
 coords=""
 for label in "الخريطة" "خريطة" "Map"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
