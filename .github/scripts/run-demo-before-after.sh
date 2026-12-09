@@ -45,6 +45,11 @@ done
 # name - settings, tech tree, in-game HUD - on a device proven Arabic.
 # A lampbook-only run answers one question: does the 3D scene draw on the
 # emulator at all, and what does it do when WebGL is missing.
+if [[ -f .github/lampbook-session.txt ]]; then
+  echo "::notice::lampbook-session run"
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-session.sh || true
+  exit 0
+fi
 if [[ -f .github/lampbook-only.txt ]]; then
   echo "::notice::lampbook-only run"
   OUT=build/demo bash .github/scripts/run-lampbook-stage1.sh || true
