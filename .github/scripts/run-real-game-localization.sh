@@ -270,6 +270,10 @@ if [[ -f .github/tr-minesweeper.txt ]]; then
     >build/minesweeper-tr-gradle.log 2>&1 || tr_status=$?
   if [[ $tr_status -ne 0 ]]; then
     note_failure "Turkish resource test failed (exit ${tr_status}); see build/minesweeper-tr-gradle.log"
+    tr_tail=$(tail -40 build/minesweeper-tr-gradle.log 2>/dev/null | tr '\n' '|' | cut -c1-1800)
+    echo "::error::MINESWEEPER-TR-GRADLE-TAIL ${tr_tail}"
+    echo "::notice::MINESWEEPER-TR-DEVICES $(adb devices | tr '\n' ' ')"
+    echo "::notice::MINESWEEPER-TR-INSTALLED $(adb shell pm list packages com.joeld.minesweeper | tr '\n' ' ')"
   else
     adb pull /sdcard/Download/ARABIFY/minesweeper-turkish.apk build/minesweeper-turkish.apk || tr_status=1
     adb pull /sdcard/Download/ARABIFY/minesweeper-tr-report.txt build/minesweeper-tr-report.txt || true
