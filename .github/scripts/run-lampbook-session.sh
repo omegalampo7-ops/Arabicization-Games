@@ -38,6 +38,10 @@ tap_label() {
 }
 
 note "installing $APK"
+# A rebuild of the same versionCode can carry a different signing key, and then
+# install refuses the update. Remove the old copy first; nothing on the device is
+# worth keeping between runs.
+adb uninstall "$PKG" 2>&1 | tee -a "$OUT/session-log.txt" | tail -1
 adb install -r -d "$APK" 2>&1 | tee -a "$OUT/session-log.txt" | tail -2
 adb shell dumpsys package "$PKG" | grep -m2 -E "versionName|versionCode" | tee -a "$OUT/session-log.txt"
 
