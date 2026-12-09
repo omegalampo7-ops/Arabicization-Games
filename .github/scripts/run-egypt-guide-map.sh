@@ -227,6 +227,35 @@ reg_tap_label() {
 }
 
 note "=== registration stage ==="
+# Run 48274546075 reached the map and then found the launcher in the dump: the
+# app had left the foreground, so the guide tab was never on screen. Bring it
+# back first, and accept the consent screen again if the relaunch shows it.
+adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 12
+D=$(reg_dump egypt-reg-00a-relaunch)
+shot egypt-reg-00a-relaunch
+note "relaunch dump: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+if coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
+  note "consent is up again after the relaunch"
+  for round in 1 2 3; do
+    while read -r x y; do
+      [[ -z "${x:-}" ]] && continue
+      adb shell input tap "$x" "$y"
+      note "relaunch consent checkbox at $x,$y"
+      sleep 2
+    done < <(python3 .github/scripts/egypt-checkboxes.py "$D")
+    D=$(reg_dump "egypt-reg-00b-consent-$round")
+    if ! coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
+      break
+    fi
+  done
+  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "موافق، يلا نبدأ" exact 2>/dev/null); then
+    adb shell input tap $coords
+    note "relaunch consent accepted at $coords"
+    sleep 18
+    D=$(reg_dump egypt-reg-00c-after-consent)
+  fi
+fi
 D=$(reg_dump egypt-reg-00-start)
 reg_tap_label "$D" "أنا مرشد" "انا مرشد" || true
 sleep 6
