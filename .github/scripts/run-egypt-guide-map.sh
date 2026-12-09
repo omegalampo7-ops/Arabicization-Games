@@ -54,15 +54,24 @@ note "home dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-home.xml" 2>/dev/null | he
 # map tab is behind it, so this run accepts the app's own terms on the test
 # device and says so, instead of reporting a map tab that was never reachable.
 DUMP="$OUT/egypt-home.xml"
-taps=0
-while read -r x y; do
-  [[ -z "${x:-}" ]] && continue
-  adb shell input tap "$x" "$y"
-  note "consent checkbox at $x,$y"
-  taps=$((taps + 1))
-  sleep 1
-done < <(python3 .github/scripts/egypt-checkboxes.py "$DUMP")
-note "checkboxes tapped: $taps"
+# Run 48264218430 tapped one checkbox and stopped: the dump lists only the boxes
+# that are still unchecked, and the screen redraws after each tap. So dump again
+# after every round and keep going until no unchecked box is left.
+for round in 1 2 3 4 5; do
+  adb shell timeout 20 uiautomator dump /sdcard/uic.xml >/dev/null 2>&1
+  adb pull /sdcard/uic.xml "$OUT/egypt-consent-$round.xml" >/dev/null 2>&1
+  tapped=0
+  while read -r x y; do
+    [[ -z "${x:-}" ]] && continue
+    adb shell input tap "$x" "$y"
+    note "consent checkbox at $x,$y (round $round)"
+    tapped=$((tapped + 1))
+    sleep 2
+  done < <(python3 .github/scripts/egypt-checkboxes.py "$OUT/egypt-consent-$round.xml")
+  note "round $round tapped: $tapped"
+  [[ "$tapped" == "0" ]] && break
+  sleep 2
+done
 
 adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml "$OUT/egypt-consent.xml" >/dev/null 2>&1
