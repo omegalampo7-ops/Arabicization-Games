@@ -293,6 +293,22 @@ ensure_app_home() {
     adb shell timeout 20 uiautomator dump /sdcard/uiE.xml >/dev/null 2>&1
     adb pull /sdcard/uiE.xml "$OUT/egypt-ensure-$tag-$round.xml" >/dev/null 2>&1
     d="$OUT/egypt-ensure-$tag-$round.xml"
+    # An app-not-responding dialog belongs to the system, not to the app under test. Run 48326216282
+    # photographed the Pixel Launcher's ANR dialog on every single frame and the lane read it as the
+    # app screen, so every label missed and the run still reported success. Clear it and look again.
+    if grep -q "isn't responding" "$d" 2>/dev/null; then
+      if coords=$(python3 .github/scripts/lamp-tap.py "$d" "Wait" 2>/dev/null); then
+        adb shell input tap $coords
+        note "dismissed an app-not-responding dialog with «Wait» ($tag, round $round)"
+      else
+        adb shell input keyevent 4
+        note "sent BACK to an app-not-responding dialog ($tag, round $round)"
+      fi
+      sleep 6
+      adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+      sleep 10
+      continue
+    fi
     if grep -q "أنا مرشد" "$d" 2>/dev/null; then
       note "app home is up ($tag, round $round)"
       echo "$d"
@@ -601,6 +617,13 @@ if [[ -f .github/egypt-lostkey-after-register.txt ]]; then
   D=$(ensure_app_home lostkey | tail -n1)
   shot egypt-lostkey2-01-home
   note "home after the wipe: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+  # The app has to be on screen before anything is typed into it. A frame that shows the system's own
+  # dialog is not the app, and the run must say so instead of reporting a miss as a result.
+  if ! grep -q "حذف بياناتي" "$D" 2>/dev/null; then
+    note "LOSTKEY2 FAILED: the app is not on screen after the wipe, so nothing was sent"
+    echo "::error::the lost-key lane never reached the app screen"
+    exit 1
+  fi
   reg_tap_label "$D" "حذف بياناتي" || true
   sleep 6
   D=$(reg_dump egypt-lostkey2-02-delete-screen)
