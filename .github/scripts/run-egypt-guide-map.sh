@@ -358,13 +358,23 @@ note "reg home dump: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '
 if ! grep -q "أنا مرشد" "$D" 2>/dev/null; then
   note "STILL no tab bar before the registration stage; continuing anyway"
 fi
-# A pending profile from an earlier run must not be submitted again: that
-# would leave a second row behind. If the app already shows one, skip the form
-# and go straight to the cleanup.
+# A pending profile from an earlier run must not be submitted again: that would
+# leave a second row behind. Run 48302952566 checked the guides home screen, which
+# never carries the pending line, missed the profile and submitted a second time.
+# Open the «أنا مرشد» tab first and check what it actually shows.
 SKIP_FORM=0
-if grep -q "بياناتك تحت المراجعة" "$D" 2>/dev/null || grep -q "امسح ملف المرشد" "$D" 2>/dev/null; then
-  note "a guide profile already exists on this account; skipping the form"
-  SKIP_FORM=1
+if coords=$(python3 .github/scripts/lamp-tap.py "$D" "أنا مرشد" 2>/dev/null); then
+  adb shell input tap $coords
+  note "opened «أنا مرشد» at $coords to look for an existing profile"
+  sleep 6
+  D=$(reg_dump egypt-reg-00b-profile-check)
+  note "profile check: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+  if grep -q "بياناتك تحت المراجعة" "$D" 2>/dev/null || grep -q "امسح ملف المرشد" "$D" 2>/dev/null; then
+    note "a guide profile already exists on this account; skipping the form"
+    SKIP_FORM=1
+  fi
+else
+  note "MISS the «أنا مرشد» tab while checking for an existing profile"
 fi
 if [[ "$SKIP_FORM" == "0" ]]; then
 D=$(reg_dump egypt-reg-00-start)
