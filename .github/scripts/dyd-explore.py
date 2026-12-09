@@ -470,6 +470,30 @@ def main():
                          [] if ok else ['box stayed empty']))
     step('2. typing Arabic letter by letter', arabic)
 
+    def disease_under_symptoms():
+        xml = ensure_picker('disease-below')
+        if xml is None:
+            return
+        type_into_search('fever')
+        time.sleep(2)
+        xml = dump()
+        shot('x13-fever-layout')
+        seq = sorted([(n['center'][1], n['text']) for n in nodes(xml) if n['text']])
+        log('vertical order after typing fever (y, text): %r' % (seq[:26],))
+        hdr = [y for y, t in seq if 'أمراض فيها' in t]
+        sym = [y for y, t in seq if t in ('تأخر عام في النمو', 'تشنجات (نوبة)', 'إعاقة ذهنية',
+                                          'ضيق نفس شديد', 'طفح جلدي', 'وجع في المفاصل')]
+        if hdr and sym:
+            ok = min(hdr) > min(sym)
+            log('PROBE %-42s %s' % ('the disease section sits below the symptoms',
+                                    'OK' if ok else 'FAILED (header y=%d, symptoms start y=%d)'
+                                    % (min(hdr), min(sym))))
+            findings.append(('the disease section sits below the symptoms', [] if ok else ['wrong order']))
+        else:
+            log('PROBE %-42s %s' % ('the disease section sits below the symptoms',
+                                    'MISSING (header %r, symptom rows %r)' % (hdr, sym)))
+    step('2b. where the disease section sits after typing a symptom', disease_under_symptoms)
+
     def name_search():
         xml = ensure_picker('name search')
         if xml is None:
