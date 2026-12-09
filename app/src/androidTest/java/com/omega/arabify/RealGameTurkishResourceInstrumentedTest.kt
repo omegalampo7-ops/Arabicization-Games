@@ -36,6 +36,27 @@ class RealGameTurkishResourceInstrumentedTest {
             val installedGameApk = File(gameInfo.sourceDir)
             assertTrue("The real test game APK is not readable", installedGameApk.isFile && installedGameApk.canRead())
 
+            // Guard the input: if the Arabic leg's generated APK is still the
+            // installed one, this run would measure Arabic -> Turkish and every
+            // number below would be meaningless.
+            run {
+                val guard = ApkModule.loadApkFile(installedGameApk)
+                try {
+                    val table = guard.getTableBlock() ?: error("installed APK has no resources.arsc")
+                    val packageBlock = table.firstOrNull { it.getName() == gamePackage }
+                        ?: error("installed APK package block is missing")
+                    val arabicBlocks = packageBlock.getSpecTypePair("string")
+                        ?.getTypeBlocks()
+                        ?.count { it.getResConfig().getQualifiers().contains("ar") } ?: 0
+                    assertTrue(
+                        "the installed Minesweeper already carries values-ar ($arabicBlocks blocks): the input is not the English original",
+                        arabicBlocks == 0
+                    )
+                } finally {
+                    guard.close()
+                }
+            }
+
             val output = File(context.cacheDir, "minesweeper-arabify-tr.apk")
             val unsigned = File(context.cacheDir, "minesweeper-arabify-tr-unsigned.apk")
             output.delete()
