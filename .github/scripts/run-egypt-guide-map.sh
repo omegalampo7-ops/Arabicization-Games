@@ -198,46 +198,88 @@ note "post-consent dump: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -30
 # Run 48281880033 lost the app before the map hunt: logcat shows
 # DynamiteLoaderV2Impl "Module config changed, forcing restart due to module
 # ads.dynamite" followed by SIGKILL, so Google Play services killed the process
-# while it was in the foreground and the dump showed the launcher. Relaunch and,
-# if the gate is showing again, accept it, then dump once more.
-ensure_app_home() {
-  local tag="$1" d
-  adb shell timeout 20 uiautomator dump /sdcard/uiE.xml >/dev/null 2>&1
-  adb pull /sdcard/uiE.xml "$OUT/egypt-ensure-$tag.xml" >/dev/null 2>&1
-  d="$OUT/egypt-ensure-$tag.xml"
-  if grep -q "أنا مرشد" "$d" 2>/dev/null; then
-    note "app is in the foreground ($tag)"
-    echo "$d"
+# while it was in the foreground and the dump showed the launcher. On top of that
+# the app puts up to three interstitials in the way — the consent gate, the
+# language dialog and the notification-permission dialog. Run 48295487473 spent
+# its whole stage behind the last one, so nothing could be tapped. Clear whatever
+# is on screen, in any order, then look for the tab bar again.
+clear_interstitial() {  # <dump> <tag>; returns 0 when it acted on the screen
+  local d="$1" tag="$2" c c2
+  if grep -q "قبل ما تبدأ" "$d" 2>/dev/null; then
+    if c=$(consent_label "$d"); then
+      while read -r x y; do
+        [[ -z "${x:-}" ]] && continue
+        adb shell input tap "$x" "$y"
+        note "$tag: consent box at $x,$y"
+        sleep 1
+      done < <(python3 .github/scripts/egypt-checkboxes.py "$d")
+      if c2=$(consent_label "$d"); then
+        adb shell input tap $c2
+        note "$tag: consent accepted at $c2"
+        sleep 15
+        return 0
+      fi
+    fi
+    note "$tag: consent gate is up but the accept button was not found"
     return 0
   fi
-  note "app is not in the foreground ($tag); relaunching"
-  adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-  sleep 12
-  adb shell timeout 20 uiautomator dump /sdcard/uiE2.xml >/dev/null 2>&1
-  adb pull /sdcard/uiE2.xml "$OUT/egypt-ensure-$tag-2.xml" >/dev/null 2>&1
-  d="$OUT/egypt-ensure-$tag-2.xml"
-  shot "egypt-ensure-$tag-relaunch"
-  for round in 1 2 3; do
-    if ! coords=$(consent_label "$d"); then
-      break
+  if grep -q "Language / اللغة" "$d" 2>/dev/null; then
+    for lab in "العربية  (ar)" "العربية (ar)" "العربية"; do
+      if c=$(python3 .github/scripts/lamp-tap.py "$d" "$lab" 2>/dev/null); then
+        adb shell input tap $c
+        note "$tag: language picked at $c"
+        break
+      fi
+    done
+    sleep 2
+    adb shell timeout 20 uiautomator dump /sdcard/uiLang.xml >/dev/null 2>&1
+    adb pull /sdcard/uiLang.xml "$OUT/$tag-lang.xml" >/dev/null 2>&1
+    if c=$(python3 .github/scripts/lamp-tap.py "$OUT/$tag-lang.xml" "OK" 2>/dev/null); then
+      adb shell input tap $c
+      note "$tag: language confirmed at $c"
     fi
-    while read -r x y; do
-      [[ -z "${x:-}" ]] && continue
-      adb shell input tap "$x" "$y"
-      note "ensure: consent box at $x,$y (round $round)"
-      sleep 1
-    done < <(python3 .github/scripts/egypt-checkboxes.py "$d")
-    adb shell input tap $coords
-    note "ensure: consent accepted at $coords"
-    sleep 15
-    adb shell timeout 20 uiautomator dump /sdcard/uiE3.xml >/dev/null 2>&1
-    adb pull /sdcard/uiE3.xml "$d" >/dev/null 2>&1
+    sleep 8
+    return 0
+  fi
+  if grep -q "send you notifications" "$d" 2>/dev/null; then
+    for lab in "Don’t allow" "Don't allow"; do
+      if c=$(python3 .github/scripts/lamp-tap.py "$d" "$lab" 2>/dev/null); then
+        adb shell input tap $c
+        note "$tag: notification dialog declined at $c"
+        sleep 4
+        return 0
+      fi
+    done
+    note "$tag: notification dialog is up but no decline button was found"
+    return 0
+  fi
+  return 1
+}
+
+ensure_app_home() {
+  local tag="$1" d round
+  for round in 1 2 3 4 5 6; do
+    adb shell timeout 20 uiautomator dump /sdcard/uiE.xml >/dev/null 2>&1
+    adb pull /sdcard/uiE.xml "$OUT/egypt-ensure-$tag-$round.xml" >/dev/null 2>&1
+    d="$OUT/egypt-ensure-$tag-$round.xml"
+    if grep -q "أنا مرشد" "$d" 2>/dev/null; then
+      note "app home is up ($tag, round $round)"
+      echo "$d"
+      return 0
+    fi
+    if clear_interstitial "$d" "${tag}-round${round}"; then
+      continue
+    fi
+    note "ensure ($tag, round $round): nothing recognised; relaunching the app"
+    adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    sleep 12
+    shot "egypt-ensure-$tag-$round-relaunch"
   done
-  note "ensure dump ($tag): $(grep -o 'text=\"[^\"]*\"' "$d" 2>/dev/null | head -20 | tr '\n' ' ')"
+  note "ensure dump ($tag): $(grep -o 'text="[^"]*"' "$d" 2>/dev/null | head -20 | tr '\n' ' ')"
   echo "$d"
 }
 
-DUMP=$(ensure_app_home map)
+DUMP=$(ensure_app_home map | tail -n1)
 coords=""
 # The bottom tab bar is drawn after the welcome card, so the dump taken straight
 # after the consent gate has no «الخريطة» in it: run 48291946398 reported a miss
@@ -306,38 +348,16 @@ reg_tap_label() {
 
 note "=== registration stage ==="
 # Run 48274546075 reached the map and then found the launcher in the dump: the
-# app had left the foreground, so the guide tab was never on screen. Run
-# 48289128299 never got past the gate at all, so every registration step ran on
-# the Android launcher and reported a miss. Retry until «أنا مرشد» is really up.
-for attempt in 1 2 3; do
-  adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-  sleep 12
-  D=$(reg_dump "egypt-reg-00a-relaunch-$attempt")
-  shot "egypt-reg-00a-relaunch-$attempt"
-  note "relaunch dump $attempt: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
-  if grep -q "أنا مرشد" "$D" 2>/dev/null; then
-    note "app home reached on attempt $attempt"
-    break
-  fi
-  if coords=$(consent_label "$D"); then
-    while read -r x y; do
-      [[ -z "${x:-}" ]] && continue
-      adb shell input tap "$x" "$y"
-      note "relaunch consent checkbox at $x,$y"
-      sleep 2
-    done < <(python3 .github/scripts/egypt-checkboxes.py "$D")
-    D=$(reg_dump "egypt-reg-00b-consent-$attempt")
-    if coords2=$(consent_label "$D"); then
-      adb shell input tap $coords2
-      note "relaunch consent accepted at $coords2"
-      sleep 18
-    else
-      note "consent button missing after ticking (attempt $attempt)"
-    fi
-  else
-    note "attempt $attempt: no consent gate and no «أنا مرشد» on screen"
-  fi
-done
+# app had left the foreground, so the guide tab was never on screen. Runs
+# 48289128299 and 48295487473 never got past the gate or the notification dialog
+# at all, so every registration step ran on a screen without the form. Use the
+# same interstitial handler as the map stage and only continue once «أنا مرشد»
+# is really up.
+D=$(ensure_app_home reg | tail -n1)
+note "reg home dump: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+if ! grep -q "أنا مرشد" "$D" 2>/dev/null; then
+  note "STILL no tab bar before the registration stage; continuing anyway"
+fi
 D=$(reg_dump egypt-reg-00-start)
 reg_tap_label "$D" "أنا مرشد" "انا مرشد" || true
 sleep 6
