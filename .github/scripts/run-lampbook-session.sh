@@ -100,6 +100,17 @@ adb shell input tap 540 950
 sleep 4
 shot session-07-travel-b
 
+# 2.3 fixes both touch this sheet: #sheetbody is now the scroll box, and #tabs
+# carries a fade mask at both ends. Drag inside the sheet before touching the
+# strip, because a tab tap can close it.
+note "2.3: drag inside the sheet; the content has to move"
+adb shell input swipe 540 1750 540 1050 900
+sleep 2
+shot session-07b-sheet-dragged
+adb shell input swipe 540 1750 540 1050 900
+sleep 2
+shot session-07c-sheet-dragged-again
+
 note "tab strip: swipe it towards its left end"
 adb shell input swipe 900 341 200 341 500
 sleep 1
