@@ -50,10 +50,22 @@ fi
 
 # The runner already provides JDK 17 and the Android SDK; Gradle comes from the
 # wrapper in the checkout.
-( cd "$OUT/src" && ./gradlew :android:assembleDebug --console=plain ) || {
+# Maven Central rate-limits shared runner IPs with HTTP 429, which kills the build
+# while it resolves a dependency. Retry a few times with a pause instead of
+# failing the whole run for it.
+built=0
+for attempt in 1 2 3; do
+  if ( cd "$OUT/src" && ./gradlew :android:assembleDebug --console=plain ); then
+    built=1
+    break
+  fi
+  echo "::warning::Pixel Wheels source build attempt $attempt failed; retrying in 45s"
+  sleep 45
+done
+if [[ "$built" != 1 ]]; then
   echo "::error::the Pixel Wheels source build failed"
   exit 1
-}
+fi
 
 BUILT="$OUT/src/android/build/outputs/apk/itchio/debug/android-itchio-debug.apk"
 [[ -s "$BUILT" ]] || BUILT="$(find "$OUT/src/android/build/outputs/apk" -name '*.apk' -print -quit)"
