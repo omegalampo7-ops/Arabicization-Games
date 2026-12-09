@@ -257,6 +257,14 @@ fi
 if [[ -f .github/tr-minesweeper.txt ]]; then
   echo "::notice::MINESWEEPER-TR start"
   tr_status=0
+  # The Arabic leg above leaves its generated APK installed, and this test reads
+  # the installed package. Put the untouched English original back first, or the
+  # run would measure Arabic -> Turkish instead of English -> Turkish.
+  adb uninstall com.joeld.minesweeper >/dev/null 2>&1 || true
+  if ! adb install build/test-game/minesweeper.apk >/dev/null 2>&1; then
+    note_failure "could not reinstall the original Minesweeper APK before the Turkish leg"
+    tr_status=1
+  fi
   gradle connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.RealGameTurkishResourceInstrumentedTest \
     >build/minesweeper-tr-gradle.log 2>&1 || tr_status=$?
