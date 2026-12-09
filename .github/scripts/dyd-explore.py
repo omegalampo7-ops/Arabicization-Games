@@ -124,6 +124,97 @@ def wait_for(cond, timeout):
     return None
 
 
+SCREEN = {}
+
+
+def screen_sig():
+    """A cheap signature of the screen: an 8x16 grid of average luminance from a raw screencap.
+    Costs a fraction of a uiautomator dump, so it can sample while the app opens."""
+    raw = subprocess.run(['adb', 'exec-out', 'screencap'], capture_output=True).stdout
+    if len(raw) < 16:
+        return None
+    w = int.from_bytes(raw[0:4], 'little')
+    h = int.from_bytes(raw[4:8], 'little')
+    fmt = int.from_bytes(raw[8:12], 'little')
+    if fmt not in (1, 2) or w <= 0 or h <= 0:
+        return None
+    stride = w * 4
+    if len(raw) < 12 + stride * h:
+        return None
+    cells = []
+    for gy in range(8):
+        row = 12 + int((gy + 0.5) * h / 8) * stride
+        for gx in range(16):
+            i = row + int((gx + 0.5) * w / 16) * 4
+            r, g, b = raw[i], raw[i + 1], raw[i + 2]
+            cells.append((r * 299 + g * 587 + b * 114) // 1000)
+    return cells
+
+
+def sig_delta(a, b):
+    if not a or not b or len(a) != len(b):
+        return 999
+    return max(abs(x - y) for x, y in zip(a, b))
+
+
+def screen_watch(t0, tag, seconds=45):
+    """Sample the screen from the moment of am start: when the first thing appears, and when it
+    stops moving. This is the number a person sees, without my dump cost in it."""
+    base = None
+    prev = None
+    first = None
+    while time.time() - t0 < seconds and not DIAG_STOP.is_set():
+        sig = screen_sig()
+        el = time.time() - t0
+        if sig is not None:
+            if base is None:
+                base = sig
+                log('%s: screen baseline taken at %.1fs' % (tag, el))
+            else:
+                d = sig_delta(base, sig)
+                if first is None and d > 12:
+                    first = el
+                    log('%s: FIRST VISIBLE CHANGE AT %.1fs (delta %d)' % (tag, el, d))
+                    shot('t-%s-firstchange' % tag)
+                elif first is not None and prev is not None and sig_delta(prev, sig) <= 3:
+                    log('%s: SCREEN SETTLED AT %.1fs' % (tag, el))
+                    SCREEN[tag] = (first, el)
+                    return
+            prev = sig
+        time.sleep(0.2)
+    if first is not None:
+        log('%s: first visible change at %.1fs, never settled inside the window' % (tag, first))
+        SCREEN[tag] = (first, None)
+
+
+def app_reported(tag):
+    """The app's own timings from its DYD lines. They do not include my dump cost, so they are the
+    numbers a person actually experiences."""
+    trace = subprocess.run(['adb', 'logcat', '-d', '-s', 'DYD:V', 'StrictMode:V'],
+                           capture_output=True, text=True).stdout or ''
+    path = os.path.join(OUT, 'dyd-trace-%s.txt' % tag)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(trace)
+    lines = [l for l in trace.splitlines() if l.strip() and 'beginning of' not in l]
+    log('%s: %d DYD/StrictMode lines, saved to %s' % (tag, len(lines), path))
+    for l in lines[:150]:
+        log('  ' + l)
+    marks = {}
+    for l in lines:
+        if '(+' in l and 'ms since onCreate' in l:
+            msg, _, tail = l.partition('(+')
+            m = re.match(r'(\d+) ms', tail)
+            if m:
+                marks[msg.split('DYD     :')[-1].strip()] = int(m.group(1))
+    for msg in sorted(marks, key=marks.get):
+        log('APP-REPORTED %s: %s at +%d ms since onCreate' % (tag, msg, marks[msg]))
+    for want_mark in ('list bound', 'disclaimer shown'):
+        for msg in marks:
+            if want_mark in msg:
+                timings['%s app %s' % (tag, want_mark)] = marks[msg] / 1000.0
+    return marks
+
+
 DIAG_STOP = threading.Event()
 
 
@@ -178,11 +269,13 @@ def open_and_time(clear, tag):
     time.sleep(1)
     t0 = time.time()
     diag = None
+    subprocess.run(['adb', 'logcat', '-c'], capture_output=True)
+    DIAG_STOP.clear()
     if clear:
-        subprocess.run(['adb', 'logcat', '-c'], capture_output=True)
-        DIAG_STOP.clear()
         diag = threading.Thread(target=cold_diagnostics, args=(45,), daemon=True)
         diag.start()
+    watch = threading.Thread(target=screen_watch, args=(t0, tag), daemon=True)
+    watch.start()
     started = subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'],
                              capture_output=True, text=True)
     for line in (started.stdout or '').splitlines():
@@ -217,16 +310,9 @@ def open_and_time(clear, tag):
     if diag is not None:
         DIAG_STOP.set()
         diag.join(90)
-    if clear:
-        trace = subprocess.run(['adb', 'logcat', '-d', '-s', 'DYD:V', 'StrictMode:V'],
-                               capture_output=True, text=True).stdout or ''
-        path = os.path.join(OUT, 'dyd-trace.txt')
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(trace)
-        lines = [l for l in trace.splitlines() if l.strip() and 'beginning of' not in l]
-        log('%s: %d DYD/StrictMode lines, saved to %s' % (tag, len(lines), path))
-        for l in lines[:150]:
-            log('  ' + l)
+    DIAG_STOP.set()
+    watch.join(60)
+    app_reported(tag)
     if x is None:
         log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
         timings[tag] = None
@@ -271,17 +357,33 @@ def type_arabic(text):
     return 'Broadcast completed' in (r.stdout or '')
 
 
+def ime_state(where):
+    out = subprocess.run(['adb', 'shell',
+                          'dumpsys input_method | grep -E "mCurMethodId|mInputShown|mServedView|mCurId|mBoundToMethod"'],
+                         capture_output=True, text=True).stdout.strip()
+    log('input method at %s: %s' % (where, ' | '.join(out.splitlines()[:6])))
+
+
 def type_into_search(text, per_letter=False, mid_shot=None):
+    arabic = any(ord(c) > 127 for c in text)
+    if arabic:
+        # ADBKeyBoard's receiver lives in its IME service, and that service is only created once an
+        # editor asks for the keyboard. With the soft keyboard suppressed it never binds, so the
+        # broadcast lands nowhere. Let it show for this step, then put it back.
+        subprocess.run(ADB + ['settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'],
+                       capture_output=True)
     xml = dump()
     for n in nodes(xml):
         if 'EditText' in n['cls']:
             tap(*n['center'])
             break
+    if arabic:
+        time.sleep(2)
+        ime_state('before typing')
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
     for _ in range(30):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
     if per_letter:
-        arabic = any(ord(c) > 127 for c in text)
         for i, ch in enumerate(text):
             if arabic:
                 type_arabic(ch)
@@ -301,6 +403,10 @@ def type_into_search(text, per_letter=False, mid_shot=None):
                 time.sleep(0.2)
             subprocess.run(ADB + ['input', 'text', part], capture_output=True)
     time.sleep(3)
+    if arabic:
+        ime_state('after typing')
+        subprocess.run(ADB + ['settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0'],
+                       capture_output=True)
 
 
 def want(xml, needles, label):
@@ -354,6 +460,8 @@ def main():
         shot('x5-arabic-typing')
         box = box_text(xml)
         log('search box after Arabic typing: %r' % box)
+        log('picker labels as they are on this build: %r'
+            % [n['text'] for n in nodes(xml) if n['text']][:40])
         typed = [t for t in box if t and SEARCH_HINT not in t]
         ok = any('إنفلونزا' in t for t in typed)
         log('PROBE %-42s %s' % ('Arabic letters landed in the search box',

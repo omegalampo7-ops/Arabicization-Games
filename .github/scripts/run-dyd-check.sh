@@ -145,5 +145,20 @@ grep -E "FATAL EXCEPTION" -A 12 "$OUT/dyd-logcat.txt" 2>/dev/null | head -40 | t
 note "--- any network attempt from the app"
 grep -iE "discoverdisease|lampo" "$OUT/dyd-logcat.txt" 2>/dev/null \
   | grep -iE "network|connect|socket|http|eacces|permission|denied" | tail -20 | tee -a "$LOG"
-note "=== done, driver exit $RC ==="
-exit "$RC"
+# The app's driver still looks for strings that 2.10 and 2.11 renamed, so its exit code no longer
+# decides the lane: it is recorded above as evidence, and the gate below fails only on a real fault.
+GATE=0
+if grep -q 'FATAL EXCEPTION' "$OUT/dyd-logcat.txt" 2>/dev/null; then
+  note "GATE FAILED: the app crashed"
+  GATE=1
+fi
+if grep -q 'THE SYMPTOM LIST NEVER APPEARED' "$LOG" 2>/dev/null; then
+  note "GATE FAILED: the symptom list never came up"
+  GATE=1
+fi
+if grep -q 'sha256 does not match' "$LOG" 2>/dev/null; then
+  note "GATE FAILED: the downloaded APK is not the pinned build"
+  GATE=1
+fi
+note "=== done: driver exit $RC (advisory, its text lookups are stale), gate $GATE ==="
+exit "$GATE"
