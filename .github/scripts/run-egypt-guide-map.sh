@@ -269,3 +269,21 @@ D=$(reg_dump egypt-reg-02-form)
 shot egypt-reg-02-form
 note "form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -60 | tr '\n' ' ')"
 note "form fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+# The form as run 48277183441 dumped it: name field at 540,997, price at
+# 540,1966, city already القاهرة, language chips on rows y=1487 and y=1625.
+# Fill only what the owner approved: a fake name, a fake licence, no photo.
+adb shell input tap 540 997; sleep 2; adb shell input text "IKHTIBAR-TEST"; sleep 2
+adb shell input tap 540 1966; sleep 2; adb shell input text "500"; sleep 2
+adb shell input tap 940 1487; sleep 1
+adb shell input tap 770 1487; sleep 1
+D=$(reg_dump egypt-reg-03-filled)
+shot egypt-reg-03-filled
+note "filled form: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -30 | tr '\n' ' ')"
+note "filled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+
+# The licence field and the submit button sit below the fold.
+adb shell input swipe 540 1900 540 900 400; sleep 3
+D=$(reg_dump egypt-reg-04-scrolled)
+shot egypt-reg-04-scrolled
+note "scrolled form: $(grep -o 'text=\"[^\"]*\"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+note "scrolled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
