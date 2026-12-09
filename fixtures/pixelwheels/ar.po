@@ -398,13 +398,13 @@ msgid "Support"
 msgstr "ﻢﻋﺪﻟﺍ"
 
 msgid "Buy nice Pixel Wheels themed goodies!"
-msgstr "Wheels! Pixel ﻊﺑﺎﻄﺑ ﺓﻮﻠﺣ ﺕﺎﺟﺎﺣ ﻱﺮﺘﺷﺍ"
+msgstr "!Pixel Wheels ﻊﺑﺎﻄﺑ ﺓﻮﻠﺣ ﺕﺎﺟﺎﺣ ﻱﺮﺘﺷﺍ"
 
 msgid "SHOP"
 msgstr "ﺮﺠﺘﻤﻟﺍ"
 
 msgid "Support Pixel Wheels development."
-msgstr "Wheels. Pixel ﺮﻳﻮﻄﺗ ﻢﻋﺩﺍ"
+msgstr ".Pixel Wheels ﺮﻳﻮﻄﺗ ﻢﻋﺩﺍ"
 
 msgid "SUPPORT PAGE"
 msgstr "ﻢﻋﺪﻟﺍ ﺔﺤﻔﺻ"
@@ -617,7 +617,7 @@ msgid "P%d"
 msgstr "%d ﺐﻋﻻ"
 
 msgid "Player #%d:"
-msgstr "%d: ﺐﻋﻼﻟﺍ"
+msgstr ":%d ﺐﻋﻼﻟﺍ"
 
 msgid "Controls:"
 msgstr ":ﻢﻜﺤﺘﻟﺍ"
@@ -668,10 +668,10 @@ msgstr "ﻱﺭﻭﺪﻟﺍ"
 
 msgctxt "The 'P' is for 'Player'"
 msgid "P%d: %s"
-msgstr "%s %d: ﺐﻋﻻ"
+msgstr "%d: %s ﺐﻋﻻ"
 
 msgid "Player #%d: %s"
-msgstr "%s %d: ﺐﻋﻼﻟﺍ"
+msgstr "%d: %s ﺐﻋﻼﻟﺍ"
 
 msgid "MAIN MENU"
 msgstr "ﺔﻴﺴﻴﺋﺮﻟﺍ ﺔﻤﺋﺎﻘﻟﺍ"
