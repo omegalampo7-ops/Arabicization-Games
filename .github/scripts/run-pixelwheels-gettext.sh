@@ -423,15 +423,16 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     # Menu y positions on this surface: quick race 31%, settings 75%, support 88%.
     pw_tap 50 31; pw_shot step-1-quick-race
     pw_tap 27 29; pw_shot step-2-track
-    pw_tap 86 88; pw_shot step-3
-    sleep 6; pw_shot step-4
-    sleep 10; pw_shot step-5
+    pw_tap 86 88; sleep 3; pw_shot step-3-vehicle
+    pw_tap 50 40; sleep 3; pw_shot step-4-vehicle-picked
+    pw_tap 86 91; sleep 10; pw_shot step-5-race
+    sleep 12; pw_shot step-6-race-hud
     adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
-    pw_shot step-6-pause
+    pw_shot step-7-pause
     adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 3
     adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
-    pw_tap 50 75; pw_shot step-7-settings
-    pw_tap 50 42; pw_shot step-8-language
+    pw_tap 50 75; sleep 4; pw_shot step-8-settings
+    pw_tap 50 42; sleep 4; pw_shot step-9-language
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
     echo "::notice::PIXELWHEELS-AR-SOURCE-LANG ${src_lang:-<no translation lines in logcat>}"
