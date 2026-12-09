@@ -50,6 +50,7 @@ done
 if [[ -f .github/egypt-guide-map.txt ]]; then
   echo "::notice::egypt-guide-map run"
   OUT=build/demo bash .github/scripts/run-egypt-guide-map.sh || true
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh || true
   exit 0
 fi
 if [[ -f .github/lampbook-session.txt ]]; then

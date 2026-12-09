@@ -313,3 +313,51 @@ D=$(reg_dump egypt-reg-04-scrolled)
 shot egypt-reg-04-scrolled
 note "scrolled form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -50 | tr '\n' ' ')"
 note "scrolled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+# The scrolled dump of run 48281880033 lists, below the fold: «رقم رخصة المرشد
+# السياحي» (من ٥ لـ١٢ رقم), «واتساب / تليفون», «نبذة عنك», three consent boxes
+# and the «ابعت للمراجعة» button. Fill the licence with the fake number the owner
+# approved, tick the three boxes, then send. Phone and bio stay empty on purpose.
+read -r LX LY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | sed -n '2p' | cut -d'|' -f1)
+if [[ -n "${LX:-}" && -n "${LY:-}" ]]; then
+  adb shell input tap "$LX" "$LY"; sleep 2
+  clear_field
+  adb shell input text "TEST-0001"; sleep 2
+  adb shell input keyevent 4; sleep 2
+  note "typed licence TEST-0001 into $LX,$LY"
+else
+  note "MISS the licence field in the scrolled dump"
+fi
+
+D=$(reg_dump egypt-reg-05-licence)
+note "licence fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+shot egypt-reg-05-licence
+
+for round in 1 2 3; do
+  D=$(reg_dump "egypt-reg-06-consent-$round")
+  ticked=0
+  while read -r x y; do
+    [[ -z "${x:-}" ]] && continue
+    adb shell input tap "$x" "$y"
+    note "ticked consent box at $x,$y (round $round)"
+    ticked=$((ticked + 1))
+    sleep 1
+  done < <(python3 .github/scripts/egypt-checkboxes.py "$D")
+  note "round $round ticked: $ticked"
+  [[ "$ticked" == "0" ]] && break
+  sleep 1
+done
+shot egypt-reg-06-consent
+
+D=$(reg_dump egypt-reg-07-ready)
+note "ready dump: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+if coords=$(python3 .github/scripts/lamp-tap.py "$D" "ابعت للمراجعة" 2>/dev/null); then
+  adb shell input tap $coords
+  note "submitted with «ابعت للمراجعة» at $coords"
+  sleep 15
+  shot egypt-reg-08-after-submit
+  D=$(reg_dump egypt-reg-08-after-submit)
+  note "AFTER SUBMIT: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -60 | tr '\n' ' ')"
+else
+  note "MISS the submit button; dump is $D"
+  shot egypt-reg-07-ready
+fi
