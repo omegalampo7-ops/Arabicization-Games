@@ -107,6 +107,8 @@ if curl --fail --location --retry 3 --max-time 60 -o build/ADBKeyboard.apk \
       note "ADBKeyBoard is not registered as an IME on this image: $(adb shell ime list -a -s 2>&1 | tr -d '\r' | tr '\n' ' ')"
     fi
     adb shell settings get secure default_input_method 2>&1 | tee -a "$LOG"
+    # one cheap look at why the image never lists it: is the IME service even in the package
+    adb shell dumpsys package com.android.adbkeyboard 2>&1 | grep -iE "Service|android.view.im" | head -6 | tee -a "$LOG"
   else
     note "ADBKeyBoard does not match the pinned sha; Arabic typing will not be tested"
   fi
