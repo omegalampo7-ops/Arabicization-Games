@@ -50,13 +50,34 @@ else
 fi
 
 # A system dialog is not the app: clear it before anything is read from the screen.
-adb shell timeout 20 uiautomator dump /sdcard/uiD.xml >/dev/null 2>&1
-adb pull /sdcard/uiD.xml "$OUT/dyd-precheck.xml" >/dev/null 2>&1
-if grep -q "isn't responding" "$OUT/dyd-precheck.xml" 2>/dev/null; then
-  note "an app-not-responding dialog is up; sending BACK before the run"
-  adb shell input keyevent 4
-  sleep 3
-fi
+# Run 48337651116 (1.2) sent one BACK, the Pixel Launcher dialog stayed up on every frame, and every
+# label the driver looked for was read from that dialog instead of the app - ten checks missed on a
+# screen that was actually drawing correctly. Tap its own button and confirm it is gone.
+clear_anr() {
+  local round d coords
+  for round in 1 2 3 4 5; do
+    adb shell timeout 20 uiautomator dump /sdcard/uiD.xml >/dev/null 2>&1
+    adb pull /sdcard/uiD.xml "$OUT/dyd-precheck.xml" >/dev/null 2>&1
+    d="$OUT/dyd-precheck.xml"
+    grep -q "isn't responding" "$d" 2>/dev/null || {
+      note "no app-not-responding dialog on screen (round $round)"
+      return 0
+    }
+    coords=""
+    coords=$(python3 "$ROOT/.github/scripts/lamp-tap.py" "$d" "Wait" 2>/dev/null) ||
+      coords=$(python3 "$ROOT/.github/scripts/lamp-tap.py" "$d" "انتظار" 2>/dev/null) || coords=""
+    if [[ -n "$coords" ]]; then
+      adb shell input tap $coords
+      note "dismissed an app-not-responding dialog with its Wait button (round $round)"
+    else
+      adb shell input keyevent 4
+      note "no Wait button found; sent BACK to the app-not-responding dialog (round $round)"
+    fi
+    sleep 5
+  done
+  return 1
+}
+clear_anr || { echo "::error::a system dialog covers the app and cannot be cleared"; exit 1; }
 
 note "--- the app's own driver, ci/drive.py"
 rm -rf /tmp/dyd
@@ -71,7 +92,7 @@ note "driver exit code $RC"
 cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
 note "frames: $(ls "$ROOT/$OUT/dyd" 2>/dev/null | tr '\n' ' ')"
 note "--- does «افتح المصدر الرسمي» reach a browser"
-python3 .github/scripts/dyd-source-open.py 2>&1 | tee -a "$LOG"
+python3 "$ROOT/.github/scripts/dyd-source-open.py" 2>&1 | tee -a "$LOG"
 cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
 cd "$ROOT" || exit 1
 
