@@ -346,6 +346,15 @@ if [[ -f .github/unity-texture-patch.txt ]]; then
   }
 fi
 
+# Unity text proof: swap English literals for Arabic inside global-metadata.dat
+# in the real Unity APK, re-sign, install and screenshot the running game.
+if [[ -f .github/unity-text-patch.txt ]]; then
+  bash .github/scripts/run-unity-text-patch.sh || {
+    note_failure "unity text patch leg failed"
+    test_status=1
+  }
+fi
+
 if [[ "$test_status" -ne 0 ]]; then
   note_failure "real-game localization script failed: test_status=${test_status} launch_status=${launch_status} ui_status=${ui_status}"
 fi

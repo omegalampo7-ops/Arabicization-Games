@@ -1,0 +1,3 @@
+# english|arabic : the Arabic must fit in the same UTF-8 byte budget as the English
+Learn the ropes|ابدأ هنا
+Welcome to Doggiehood! Drag to look around the neighborhood.|مرحبا بك! اسحب لتنظر حولك
