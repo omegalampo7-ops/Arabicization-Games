@@ -51,6 +51,9 @@ done
 # can a guide with no profile and no key still ask for their data to be deleted.
 # A discover-your-disease run installs that app's own APK from its public release and drives it with
 # the author's ci/drive.py, which checks the words on each screen instead of trusting a tap.
+# Every lane below is a verdict: its exit code becomes the job result. Do not put "|| true"
+# after a lane call. Run 48334142284 asked for a release that did not exist, failed on a 404
+# inside run-dyd-check.sh, and still reported green because the call swallowed the exit code.
 if [[ -f .github/dyd-check.txt ]]; then
   echo "::notice::discover-your-disease check"
   # No "|| true" here: a dyd run that cannot install or drive the app must show red.
@@ -61,59 +64,59 @@ if [[ -f .github/dyd-check.txt ]]; then
 fi
 if [[ -f .github/egypt-lostkey.txt ]]; then
   echo "::notice::egypt lost-key run"
-  OUT=build/demo bash .github/scripts/run-egypt-lostkey.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-egypt-lostkey.sh
+  exit $?
 fi
 if [[ -f .github/egypt-guide-map.txt ]]; then
   echo "::notice::egypt-guide-map run"
-  OUT=build/demo bash .github/scripts/run-egypt-guide-map.sh || true
-  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-egypt-guide-map.sh; map_rc=$?
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh; shot_rc=$?
+  exit $(( map_rc != 0 || shot_rc != 0 ))
 fi
 if [[ -f .github/lampbook-session.txt ]]; then
   echo "::notice::lampbook-session run"
-  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-session.sh || true
-  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh || true
-  exit 0
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-session.sh; sess_rc=$?
+  APK="$PWD/hand/lampbook-release.apk" OUT=build/demo bash .github/scripts/run-lampbook-25-check.sh; shot_rc=$?
+  exit $(( sess_rc != 0 || shot_rc != 0 ))
 fi
 if [[ -f .github/lampbook-only.txt ]]; then
   echo "::notice::lampbook-only run"
-  OUT=build/demo bash .github/scripts/run-lampbook-stage1.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-lampbook-stage1.sh
+  exit $?
 fi
 if [[ -f .github/feudal-prefs.txt ]]; then
   echo "::notice::feudal-prefs run"
-  APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh || true
-  exit 0
+  APK="$PWD/hand/feudal-1.5.5-20.apk" OUT=build/demo bash .github/scripts/run-feudal-prefs.sh
+  exit $?
 fi
 if [[ -f .github/mindustry-fg.txt ]]; then
   echo "::notice::mindustry-foreground run"
-  OUT=build/demo bash .github/scripts/run-mindustry-foreground.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-mindustry-foreground.sh
+  exit $?
 fi
 if [[ -f .github/mindustry-shots.txt ]]; then
   echo "::notice::mindustry-shots run"
-  OUT=build/demo bash .github/scripts/run-mindustry-shots.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-mindustry-shots.sh
+  exit $?
 fi
 if [[ -f .github/feudal-only.txt ]]; then
   echo "::notice::feudal-only run"
   # the workflow uploads build/demo, and run 48051587455 wrote to artifacts/,
   # so its six frames were captured and then thrown away
-  OUT=build/demo bash .github/scripts/run-feudal-check.sh || true
-  exit 0
+  OUT=build/demo bash .github/scripts/run-feudal-check.sh
+  exit $?
 fi
 if [[ -f .github/paragraph-only.txt ]]; then
   echo "::notice::paragraph-only run"
-  bash .github/scripts/run-mindustry-paragraph.sh || true
-  exit 0
+  bash .github/scripts/run-mindustry-paragraph.sh
+  exit $?
 fi
 # A khatma-only run answers one question - what the khatma screens read - and
 # stops there, so the artifact lands in minutes.
 if [[ -f .github/khatma-only.txt ]]; then
   echo "::notice::khatma-only run"
-  bash .github/scripts/run-khatma-screens.sh || true
-  exit 0
+  bash .github/scripts/run-khatma-screens.sh
+  exit $?
 fi
 
 foreground() {
