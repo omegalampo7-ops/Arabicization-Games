@@ -480,7 +480,7 @@ def main():
         shot('x13-fever-layout')
         seq = sorted([(n['center'][1], n['text']) for n in nodes(xml) if n['text']])
         log('vertical order after typing fever (y, text): %r' % (seq[:26],))
-        hdr = [y for y, t in seq if 'أمراض فيها' in t]
+        hdr = [y for y, t in seq if 'أمراض اسمها فيه' in t or 'من دليل الأمراض' in t]
         sym = [y for y, t in seq if t in ('تأخر عام في النمو', 'تشنجات (نوبة)', 'إعاقة ذهنية',
                                           'ضيق نفس شديد', 'طفح جلدي', 'وجع في المفاصل')]
         if hdr and sym:
@@ -501,7 +501,7 @@ def main():
         type_into_search('influenza')
         xml = dump()
         shot('x1-influenza-search')
-        want(xml, ['أمراض فيها', 'إنفلونزا'], 'name search finds إنفلونزا')
+        want(xml, ['أمراض اسمها فيه', 'إنفلونزا'], 'name search finds إنفلونزا')
         if tap_text('إنفلونزا', exact=True):
             time.sleep(2)
             xml = dump()
