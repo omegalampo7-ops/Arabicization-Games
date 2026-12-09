@@ -24,6 +24,17 @@ for _ in $(seq 1 120); do
 done
 sleep 5
 
+# Run 48256328949 died without an exception: the log shows [AndroidGraphics]
+# [pause] and then "System.exit called, status: 0", with only 604 MB of RAM free
+# on a freshly rebooted emulator whose Play services were all still starting.
+# Free what can be freed and let the system settle before launching.
+adb shell am force-stop com.google.android.gms || true
+adb shell am force-stop com.android.vending || true
+adb shell am force-stop com.google.android.googlequicksearchbox || true
+adb shell am force-stop com.google.android.apps.wellbeing || true
+adb shell am force-stop com.android.chrome || true
+sleep 30
+
 # The repack carries our own signature, so the pinned build installed by the
 # real-translation test above has to go first.
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
@@ -37,7 +48,7 @@ cat "$SHOTS/start.txt"
 grep -q 'Status: ok' "$SHOTS/start.txt" || fail "the game did not report a successful start"
 
 # First frame of the game takes the longest: assets unpack, the atlas builds.
-sleep 100
+sleep 120
 adb exec-out screencap -p > "$SHOTS/menu.png" || true
 # Run 48255145712 passed every check and then photographed the launcher: the game
 # had already left the foreground. Check who is actually on screen, and keep the
