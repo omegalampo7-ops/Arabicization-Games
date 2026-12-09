@@ -82,10 +82,14 @@ shot session-04-menu
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
-note "tab row scrolls sideways: swipe it to reveal the tabs on the left"
+note "tab row scrolls sideways: swipe it to the far left end, twice, so the first tab is fully on screen"
 adb shell input swipe 900 341 200 341 500
+sleep 1
+adb shell input swipe 900 341 150 341 500
+sleep 1
+adb shell input swipe 900 341 150 341 500
 sleep 2
-shot session-05-tabs-left
+shot session-05-tabs-left-end
 note "tap the leftmost tab"
 adb shell input tap 60 341
 sleep 3
@@ -95,9 +99,14 @@ adb shell input swipe 540 2100 540 1750 600
 sleep 2
 shot session-07-simulators-scrolled
 
-note "back to the solar system tab (rightmost) and drag the scene again"
+note "swipe the tab row to the far right end, then back to the solar system tab"
 adb shell input swipe 200 341 950 341 500
+sleep 1
+adb shell input swipe 150 341 950 341 500
+sleep 1
+adb shell input swipe 150 341 950 341 500
 sleep 2
+shot session-08-tabs-right-end
 adb shell input tap 975 341
 sleep 3
 shot session-08-solar-system
