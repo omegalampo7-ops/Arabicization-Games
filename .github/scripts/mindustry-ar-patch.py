@@ -76,7 +76,7 @@ def build_bundle(root):
         missing = [k for k, _ in english if k not in hand]
         out = []
         for key, value in english:
-            out.append("%s = %s" % (key, visual(hand[key]) if key in hand else value))
+            out.append("%s = %s" % (key, visual(hand[key].strip()) if key in hand else value))
         (root / "core/assets/bundles/bundle_ar.properties").write_text(
             "\n".join(out) + "\n", encoding="utf-8")
         return len(hand), len(missing)
@@ -91,7 +91,11 @@ def build_bundle(root):
 
 
 def add_locale(root):
+    # build.gradle's generateLocales task scans core/assets/bundles and writes
+    # this list itself, so it only needs editing if it already exists.
     path = root / "core/assets/locales"
+    if not path.exists():
+        return
     lines = [l.strip() for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     if "ar" not in lines:
         lines.append("ar")

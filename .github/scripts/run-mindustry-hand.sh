@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Mindustry hand-localization pass: build the game from source with the hand
+# Arabic catalogue, install that build, and photograph what it actually draws.
+#
+# The owner rejected the machine-translated output of the app on 8 Dec, so this
+# lane does not touch the injected APK at all. Every string comes from
+# fixtures/mindustry/ar.properties, shaped at build time.
+set -uo pipefail
+cd "${GITHUB_WORKSPACE:-$(pwd)}"
+
+SHOTS=build/test-game/localized/hand
+mkdir -p "$SHOTS"
+
+fail() { echo "::error::$1"; exit 1; }
+
+bash .github/scripts/build-mindustry-hand.sh || fail "Mindustry source build failed"
+
+adb shell settings put system system_locales ar-EG || true
+timeout 30 adb reboot || true
+timeout 240 adb wait-for-device || fail "emulator did not come back after the Arabic locale reboot"
+for _ in $(seq 1 120); do
+  [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break
+  sleep 2
+done
+sleep 5
+
+adb install -r -d build/test-game/mindustry-ar-hand.apk || fail "installing the Arabic Mindustry build failed"
+
+# A fresh install has no preferences, so the game takes the system locale.
+adb shell am force-stop io.anuke.mindustry || true
+adb logcat -c || true
+adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher > "$SHOTS/start.txt" 2>&1 || true
+cat "$SHOTS/start.txt"
+grep -q 'Status: ok' "$SHOTS/start.txt" || fail "the game did not report a successful start"
+
+# First frame of the game takes the longest: assets unpack, the atlas builds.
+sleep 75
+adb exec-out screencap -p > "$SHOTS/menu.png" || true
+adb shell dumpsys activity activities | grep -i -m3 'topResumedActivity\|mResumedActivity' > "$SHOTS/focus.txt" 2>&1 || true
+adb logcat -d -v brief > "$SHOTS/logcat.txt" 2>&1 || true
+grep -i 'Setting locale\|locale' "$SHOTS/logcat.txt" | head -20 || true
+
+[[ -s "$SHOTS/menu.png" ]] || fail "no screenshot of the menu"
+python3 - "$SHOTS/menu.png" <<'PY'
+import struct, sys
+data = open(sys.argv[1], 'rb').read()
+if not data.startswith(b'\x89PNG'):
+    print('::error::the menu frame is not a PNG'); sys.exit(1)
+w, h = struct.unpack('>II', data[16:24])
+print('menu frame: %dx%d, %d bytes' % (w, h, len(data)))
+PY
+echo "::notice::SCREENSHOT menu retained in the artifact at $SHOTS/menu.png"

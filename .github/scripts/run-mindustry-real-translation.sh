@@ -8,6 +8,13 @@
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 
+# The owner rejected machine-translated output on 8 Dec, so Mindustry now runs a
+# hand-translated source build instead. The marker keeps this ML Kit lane intact
+# for every other game that still uses it.
+if [[ -f .github/mindustry-hand.txt ]]; then
+  exec bash .github/scripts/run-mindustry-hand.sh
+fi
+
 note_failure() {
   local message="$1"
   message="${message//'%'/'%25'}"
