@@ -45,9 +45,13 @@ class RealGameTurkishResourceInstrumentedTest {
                     val table = guard.getTableBlock() ?: error("installed APK has no resources.arsc")
                     val packageBlock = table.firstOrNull { it.getName() == gamePackage }
                         ?: error("installed APK package block is missing")
-                    val arabicBlocks = packageBlock.getSpecTypePair("string")
-                        ?.getTypeBlocks()
-                        ?.count { it.getResConfig().getQualifiers().contains("ar") } ?: 0
+                    var arabicBlocks = 0
+                    val guardStringType = packageBlock.getSpecTypePair("string")
+                    if (guardStringType != null) {
+                        for (block in guardStringType.getTypeBlocks()) {
+                            if (block.getResConfig().getQualifiers().contains("ar")) arabicBlocks++
+                        }
+                    }
                     assertTrue(
                         "the installed Minesweeper already carries values-ar ($arabicBlocks blocks): the input is not the English original",
                         arabicBlocks == 0
