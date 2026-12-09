@@ -161,12 +161,14 @@ def main():
 
     if find(xml, 'فهمت', exact=True):
         tap_text('فهمت', exact=True)
-    for _ in range(45):
+    t_index = time.time()
+    for _ in range(120):
         if has_edittext(dump()):
+            log('the picker appeared %.0fs after the first frame' % (time.time() - t_index))
             break
         time.sleep(2)
     else:
-        log('the picker never loaded')
+        log('the picker never loaded within 240s')
         return 1
 
     log('== A. the name search: influenza')
@@ -280,6 +282,28 @@ def main():
         log('history text: %r' % [n['text'] for n in nodes(xml) if n['text']][:12])
     else:
         log('NO «سجلي» ON THE PICKER')
+
+    log('== G. the disease directory and a disease detail screen (2.8)')
+    xml = ensure_picker('G')
+    if xml is None:
+        return 1
+    if find(xml, 'دليل الأمراض'):
+        tap_text('دليل الأمراض')
+        time.sleep(3)
+        xml = dump()
+        shot('x9-browse')
+        log('browse text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
+        type_into_search('diabetes')
+        xml = dump()
+        shot('x10-browse-search')
+        want(xml, ['سكري'], 'the directory search finds سكري')
+        if tap_text('سكري'):
+            time.sleep(3)
+            xml = dump()
+            shot('x11-disease-detail')
+            log('disease detail text: %r' % [n['text'] for n in nodes(xml) if n['text']][:14])
+    else:
+        log('no «دليل الأمراض» on this build')
 
     log('== PROBE SUMMARY')
     for label, missing in findings:
