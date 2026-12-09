@@ -22,6 +22,24 @@ echo "cloning Mindustry $REF"
 git clone --depth 1 --branch "$REF" https://github.com/Anuken/Mindustry.git "$WORK"
 
 python3 "$REPO_ROOT/.github/scripts/mindustry-ar-patch.py" "$WORK" | tee "$OUT/mindustry-patch.txt"
+
+# Arc comes from jitpack by commit hash, and jitpack answers 404 for a hash it
+# has not built yet (run 48242536937: "Could not find com.github.Anuken.Arc:arc-core:caf89c8fee").
+# Mindustry builds a local Arc instead when a directory named Arc sits next to
+# the checkout, so fetch that exact commit and let it compile from source.
+ARC_HASH="$(sed -n 's/^archash=//p' "$WORK/gradle.properties" | tr -d '\r')"
+if [[ -n "$ARC_HASH" ]]; then
+  ARC_DIR="$(dirname "$WORK")/Arc"
+  rm -rf "$ARC_DIR"
+  git init -q "$ARC_DIR"
+  git -C "$ARC_DIR" remote add origin https://github.com/Anuken/Arc.git
+  if git -C "$ARC_DIR" fetch -q --depth 1 origin "$ARC_HASH" && git -C "$ARC_DIR" checkout -q FETCH_HEAD; then
+    echo "Arc built from source at $ARC_HASH"
+  else
+    echo "::warning::could not fetch Arc at $ARC_HASH, falling back to jitpack"
+    rm -rf "$ARC_DIR"
+  fi
+fi
 git -C "$WORK" rev-parse HEAD | tee "$OUT/mindustry-source-commit.txt"
 
 cd "$WORK"
