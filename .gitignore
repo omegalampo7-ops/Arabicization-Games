@@ -27,3 +27,4 @@ key.properties
 app/src/main/assets/arabify-models/
 app/src/androidTest/assets/bergamot/
 app/src/androidTest/assets/binding-fixture/
+__pycache__/
