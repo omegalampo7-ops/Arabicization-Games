@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Patch an upstream Mindustry checkout so the game can run in Arabic.
+
+Mindustry reads its UI text from core/assets/bundles/bundle_<locale>.properties,
+takes the locale from the "locale" setting, and lists the languages the dialog
+offers in the plain text file core/assets/locales. It draws text with a
+FreeType-generated bitmap font and has no shaping and no bidi, so a value has to
+arrive already shaped (Presentation Forms-B) and already in visual order, the
+same rule the Pixel Wheels catalogue follows.
+
+What this does to the checkout:
+1. Writes core/assets/bundles/bundle_ar.properties from
+   fixtures/mindustry/ar.properties when that hand catalogue exists, otherwise
+   from a structure proof, which is only for looking at glyphs.
+2. Adds "ar" to core/assets/locales so the language dialog can offer it.
+3. Adds the Arabic name, pre-shaped, to LanguageDialog.displayNames.
+4. Replaces core/assets/fonts/font.woff with Noto Naskh Arabic: of the fonts in
+   this repo it is the one whose cmap covers every character the catalogue uses.
+
+Usage: mindustry-ar-patch.py <path-to-mindustry-checkout>
+"""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arabic_pfb  # noqa: E402  (same directory)
+
+REPO = Path(__file__).resolve().parents[2]
+CATALOGUE = REPO / "fixtures/mindustry/ar.properties"
+FONT = REPO / "app/src/main/assets/fonts/catalog/notonaskharabic-var.ttf"
+WORD = "\u0627\u0644\u0639\u0631\u0628\u064a\u0629"  # العربية
+
+ARABIC = re.compile(r"[\u0600-\u06FF]")
+EDGES = re.compile(r"^([^\u0600-\u06FF]*)(.*?)([^\u0600-\u06FF]*)$")
+# Mindustry colours run forward from the tag, so a leading tag has to stay at the
+# start of the drawn string; only the Arabic after it moves.
+LEAD_TAGS = re.compile(r"^(?:\[[a-zA-Z0-9_#]+\])+")
+
+
+def visual(text):
+    """Shape Arabic into presentation forms and lay the words out right to left."""
+    text = "".join(c for c in text if not ("\u064b" <= c <= "\u0652" or c == "\u0670"))
+    match = LEAD_TAGS.match(text)
+    if match:
+        return match.group(0) + visual(text[len(match.group(0)):])
+    if not ARABIC.search(text):
+        return text
+    words = []
+    for word in text.split(" "):
+        if not ARABIC.search(word):
+            words.append(word)
+            continue
+        lead, core, trail = EDGES.match(word).groups()
+        words.append(trail + arabic_pfb.shape(core) + lead)
+    return " ".join(reversed(words))
+
+
+def read_properties(path):
+    """Ordered key -> value pairs. Mindustry's bundle is one key per line."""
+    pairs = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        key, value = line.split("=", 1)
+        pairs.append((key.strip(), value))
+    return pairs
+
+
+def build_bundle(root):
+    """Return the Arabic bundle text, hand catalogue first, proof second."""
+    english = read_properties(root / "core/assets/bundles/bundle.properties")
+    if CATALOGUE.exists():
+        hand = dict(read_properties(CATALOGUE))
+        missing = [k for k, _ in english if k not in hand]
+        out = []
+        for key, value in english:
+            out.append("%s = %s" % (key, visual(hand[key]) if key in hand else value))
+        (root / "core/assets/bundles/bundle_ar.properties").write_text(
+            "\n".join(out) + "\n", encoding="utf-8")
+        return len(hand), len(missing)
+    # No catalogue yet: a proof that shows shaped Arabic on every line, so a
+    # screenshot proves the font and the pipeline before any translation exists.
+    out = []
+    for index, (key, value) in enumerate(english):
+        out.append("%s = %s" % (key, visual(WORD + " %d" % index)))
+    (root / "core/assets/bundles/bundle_ar.properties").write_text(
+        "\n".join(out) + "\n", encoding="utf-8")
+    return 0, len(english)
+
+
+def add_locale(root):
+    path = root / "core/assets/locales"
+    lines = [l.strip() for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    if "ar" not in lines:
+        lines.append("ar")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def add_display_name(root):
+    path = root / "core/src/mindustry/ui/dialogs/LanguageDialog.java"
+    text = path.read_text(encoding="utf-8")
+    if '"ar", "' in text:
+        return
+    shaped = visual(WORD)
+    text = text.replace('ObjectMap.of(\n', 'ObjectMap.of(\n    "ar", "%s",\n' % shaped, 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def swap_font(root):
+    target = root / "core/assets/fonts/font.woff"
+    shutil.copyfile(FONT, target)
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__.strip().splitlines()[-1], file=sys.stderr)
+        return 2
+    root = Path(argv[1]).resolve()
+    if not (root / "core/assets/bundles/bundle.properties").exists():
+        print("not a Mindustry checkout: %s" % root, file=sys.stderr)
+        return 2
+    translated, missing = build_bundle(root)
+    add_locale(root)
+    add_display_name(root)
+    swap_font(root)
+    print("catalogue entries used: %d, english fallbacks: %d" % (translated, missing))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
