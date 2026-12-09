@@ -25,6 +25,10 @@ internal object HonestyCopy {
     const val BACKUP_SCOPE =
         "تحفظ هذه النسخة ملف اللعبة (APK وSplit) فقط. لا تشمل تقدمك ولا ملفات الحفظ."
 
+    /** Shown before any modification starts: Android asks twice, and both taps are the user's. */
+    const val REPLACE_CONFIRMATIONS =
+        "هيظهر لك تأكيدان من أندرويد: الأول لإزالة النسخة الأصلية، والتاني لتثبيت النسخة المعربة. لازم تدوس تأكيد في الاتنين."
+
     const val INSTALL_PERMISSION_TITLE = "سيطلب أندرويد إذنًا لتثبيت التطبيق"
     const val INSTALL_PERMISSION_BODY =
         "لأن النسخة المعربة تأتي من ARABIFY وليس من متجر، يطلب أندرويد إذنك قبل أن يسمح لهذا التطبيق بتثبيت تطبيقات. هذا إجراء حماية من النظام وليس خطأ.\n" +
