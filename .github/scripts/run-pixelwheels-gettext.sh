@@ -394,13 +394,19 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
   adb_with_reconnect install -r "$SRC_APK" > build/test-game/localized/pixelwheels-ar-install.txt 2>&1 || source_status=1
   echo "::notice::PIXELWHEELS-AR-INSTALL $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-install.txt | cut -c1-500)"
   if [[ "$source_status" -eq 0 ]]; then
-    adb shell am start -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher > build/test-game/localized/pixelwheels-ar-start.txt 2>&1 || true
-    echo "::notice::PIXELWHEELS-AR-START $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-start.txt | cut -c1-300)"
-    for attempt in $(seq 1 12); do
+    adb shell pm path com.agateau.tinywheels.android > build/test-game/localized/pixelwheels-ar-pmpath.txt 2>&1 || true
+    echo "::notice::PIXELWHEELS-AR-PMPATH $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-pmpath.txt | cut -c1-300)"
+    # -W waits for the launch to settle and reports Status/LaunchState; a bare
+    # "Starting: Intent" line is not proof the activity ever ran.
+    adb shell am start -W -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher > build/test-game/localized/pixelwheels-ar-start.txt 2>&1 || true
+    echo "::notice::PIXELWHEELS-AR-START $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-start.txt | cut -c1-500)"
+    for attempt in $(seq 1 18); do
       sleep 5
       if adb shell pidof com.agateau.tinywheels.android >/dev/null 2>&1; then break; fi
     done
-    sleep 20
+    adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus > build/test-game/localized/pixelwheels-ar-focus.txt || true
+    echo "::notice::PIXELWHEELS-AR-FOCUS $(tr '\n' ' ' < build/test-game/localized/pixelwheels-ar-focus.txt | cut -c1-200)"
+    sleep 40
     adb exec-out screencap -p > build/test-game/localized/pixelwheels-ar-source.png || source_status=1
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
