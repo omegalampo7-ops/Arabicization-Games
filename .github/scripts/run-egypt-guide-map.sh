@@ -239,17 +239,30 @@ ensure_app_home() {
 
 DUMP=$(ensure_app_home map)
 coords=""
-for label in "الخريطة" "خريطة" "Map"; do
-  if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
-    note "map tab found by label $label at $coords"
-    break
-  fi
-  coords=""
+# The bottom tab bar is drawn after the welcome card, so the dump taken straight
+# after the consent gate has no «الخريطة» in it: run 48291946398 reported a miss
+# and the app stayed on the guides tab for the whole map stage. Give the bar time
+# to appear, then fall back to the tab's measured position on 1080x2340
+# (x=756, y=2106, read off the guides frame).
+for attempt in 1 2 3; do
+  for label in "الخريطة" "خريطة" "Map"; do
+    if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
+      note "map tab found by label $label at $coords (attempt $attempt)"
+      break 2
+    fi
+  done
+  note "no map label in dump attempt $attempt; waiting for the tab bar"
+  sleep 5
+  adb shell timeout 20 uiautomator dump "/sdcard/uiM$attempt.xml" >/dev/null 2>&1
+  adb pull "/sdcard/uiM$attempt.xml" "$OUT/egypt-map-tab-$attempt.xml" >/dev/null 2>&1
+  DUMP="$OUT/egypt-map-tab-$attempt.xml"
 done
 if [[ -n "$coords" ]]; then
   adb shell input tap $coords
 else
-  note "MISS the map tab in the dump; nothing was tapped"
+  note "no map label after 3 dumps; tapping the map tab at its measured position"
+  adb shell input tap 756 2106
+  coords="756 2106"
 fi
 sleep 20
 shot egypt-02-map
