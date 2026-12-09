@@ -85,7 +85,10 @@ def build_bundle(root):
             out.append("%s = %s" % (key, visual(hand[key].strip()) if key in hand else value))
         (root / "core/assets/bundles/bundle_ar.properties").write_text(
             "\n".join(out) + "\n", encoding="utf-8")
-        return len(hand), len(missing)
+        unused = [k for k in hand if k not in dict(english)]
+        for key in unused:
+            print("note: catalogue key not in this bundle: %s" % key)
+        return len(hand) - len(unused), len(missing)
     # No catalogue yet: a proof that shows shaped Arabic on every line, so a
     # screenshot proves the font and the pipeline before any translation exists.
     out = []

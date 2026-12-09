@@ -6,7 +6,12 @@
 # Arabic bundle (shaped and in visual order) and an Arabic-capable font.
 set -euo pipefail
 
-REF="${MINDUSTRY_REF:-master}"
+# master ships Gradle 9.3.1 next to Android Gradle Plugin 8.2.2, and that pair
+# cannot build the android module (":android:processDebugResources" fails with
+# "Cannot mutate the dependencies of configuration ':android:debugCompileClasspath'").
+# v152 is the newest tag whose wrapper (8.14.3) matches its plugin and its
+# compileSdk 34, so that is what this lane builds.
+REF="${MINDUSTRY_REF:-v152}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK="${MINDUSTRY_WORK:-$REPO_ROOT/build/mindustry-src}"
 OUT="$REPO_ROOT/build/test-game"
