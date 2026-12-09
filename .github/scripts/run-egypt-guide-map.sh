@@ -141,6 +141,38 @@ for round in 1 2 3; do
   note "after dialog $round: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -25 | tr '\n' ' ')"
 done
 
+# Build 2.4 (sha256 f8b0723) restarts on the consent screen after the language is
+# confirmed, and the boxes come back unticked. Run 48272710773 photographed that
+# screen and then found no map tab, so accept once more before the hunt.
+for round in 1 2 3 4 5; do
+  adb shell timeout 20 uiautomator dump /sdcard/uic2.xml >/dev/null 2>&1
+  adb pull /sdcard/uic2.xml "$OUT/egypt-consent-again-$round.xml" >/dev/null 2>&1
+  if ! coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-consent-again-$round.xml" "موافق، يلا نبدأ" exact 2>/dev/null); then
+    note "no consent button on round $round; the screen moved on"
+    break
+  fi
+  tapped=0
+  while read -r x y; do
+    [[ -z "${x:-}" ]] && continue
+    adb shell input tap "$x" "$y"
+    note "second consent checkbox at $x,$y (round $round)"
+    tapped=$((tapped + 1))
+    sleep 2
+  done < <(python3 .github/scripts/egypt-checkboxes.py "$OUT/egypt-consent-again-$round.xml")
+  note "second consent round $round tapped: $tapped"
+  if [[ "$tapped" == "0" ]]; then
+    adb shell input tap $coords
+    note "consent accepted again at $coords"
+    sleep 20
+  fi
+  sleep 2
+done
+shot egypt-01e-after-second-consent
+adb shell timeout 20 uiautomator dump /sdcard/uid2.xml >/dev/null 2>&1
+adb pull /sdcard/uid2.xml "$OUT/egypt-after-second-consent.xml" >/dev/null 2>&1
+DUMP="$OUT/egypt-after-second-consent.xml"
+note "post-consent dump: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -30 | tr '\n' ' ')"
+
 coords=""
 for label in "الخريطة" "خريطة" "Map"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
