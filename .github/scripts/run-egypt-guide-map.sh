@@ -201,3 +201,42 @@ grep -i -e maplibre -e UnsatisfiedLink -e "couldn't find" -e "is 32-bit" -e dlop
 note "crash lines:"
 grep -e AndroidRuntime -e FATAL "$OUT/egypt-logcat.txt" | tail -20 | tee -a "$OUT/egypt-log.txt"
 note "done"
+
+# ---------------------------------------------------------------- GUIDE-REGISTRATION-STAGE
+# Owner request 11:45: walk the guide registration flow on the emulator with
+# obviously fake data (name IKHTIBAR-TEST, licence TEST-0001, no real photo),
+# photograph every step, quote the post-submit message, then check the tourist
+# side does not show the guide before approval. Never approve anything.
+reg_dump() {
+  adb shell timeout 20 uiautomator dump /sdcard/reg.xml >/dev/null 2>&1
+  adb pull /sdcard/reg.xml "$OUT/$1.xml" >/dev/null 2>&1
+  echo "$OUT/$1.xml"
+}
+reg_tap_label() {
+  local dump="$1"; shift
+  local needle
+  for needle in "$@"; do
+    if coords=$(python3 .github/scripts/lamp-tap.py "$dump" "$needle" 2>/dev/null); then
+      adb shell input tap $coords
+      note "tapped «$needle» at $coords"
+      return 0
+    fi
+  done
+  note "MISS no label among: $*"
+  return 1
+}
+
+note "=== registration stage ==="
+D=$(reg_dump egypt-reg-00-start)
+reg_tap_label "$D" "أنا مرشد" "انا مرشد" || true
+sleep 6
+D=$(reg_dump egypt-reg-01-guide-tab)
+shot egypt-reg-01-guide-tab
+note "guide tab: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+
+reg_tap_label "$D" "سجّل كمرشد" "سجل كمرشد" "سجّل" "تسجيل" || true
+sleep 8
+D=$(reg_dump egypt-reg-02-form)
+shot egypt-reg-02-form
+note "form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -60 | tr '\n' ' ')"
+note "form fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
