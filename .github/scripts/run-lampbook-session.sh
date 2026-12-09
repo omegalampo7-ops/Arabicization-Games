@@ -54,9 +54,12 @@ shot session-01-open
 # The 2.2 shell is a WebView: a uiautomator dump exposes one node with no text,
 # so the walk uses coordinates measured on a 1080x2340 frame of this build and
 # takes a screenshot after every action, which is what the review reads.
-# Record while the interactions happen. A smaller capture size keeps the frame
-# rate usable: the emulator renders with software GL, and a full-size recording
-# came out at 1.6 frames per second.
+# The 2.2 shell is a WebView: a uiautomator dump exposes one node with no text,
+# so the walk uses coordinates measured on a 1080x2340 frame of this build.
+# Measured on run 48249529609: the menu button is at (82,203) and «سافر إلى» is
+# the second row of that menu at (540,531). KEYCODE_BACK closes the menu AND
+# leaves the app (frame session-05 of that run was the launcher), so the walk
+# never presses back.
 adb shell rm -f /sdcard/lamp-session.mp4 >/dev/null 2>&1
 adb shell screenrecord --time-limit "$VIDEO_SECONDS" --bit-rate 2000000 --size 540x1170 /sdcard/lamp-session.mp4 &
 RECORDER=$!
@@ -75,46 +78,44 @@ adb shell input tap 540 1000
 sleep 3
 shot session-03-zoom
 
-note "open the menu button (top left) to look for the travel entry"
+note "menu -> safar ila (row measured at 540,531)"
 adb shell input tap 82 203
 sleep 3
 shot session-04-menu
-adb shell input keyevent KEYCODE_BACK
-sleep 2
+adb shell input tap 540 531
+sleep 4
+shot session-05-travel-list
 
-note "tab row scrolls sideways: swipe it to the far left end, twice, so the first tab is fully on screen"
+note "first candidate row of the travel list"
+adb shell input tap 540 700
+sleep 4
+shot session-06-travel-a
+
+note "reopen the travel list and try the next row"
+adb shell input tap 82 203
+sleep 2
+adb shell input tap 540 531
+sleep 3
+adb shell input tap 540 950
+sleep 4
+shot session-07-travel-b
+
+note "tab strip: swipe it to the far left end so the first tab is fully on screen"
 adb shell input swipe 900 341 200 341 500
 sleep 1
 adb shell input swipe 900 341 150 341 500
 sleep 1
 adb shell input swipe 900 341 150 341 500
 sleep 2
-shot session-05-tabs-left-end
-note "tap the leftmost tab"
-adb shell input tap 60 341
-sleep 3
-shot session-06-simulators
+shot session-08-tabs-left-end
+note "tap the leftmost tab (simulators)"
+adb shell input tap 150 341
+sleep 4
+shot session-09-simulators
 note "scroll inside the panel"
 adb shell input swipe 540 2100 540 1750 600
 sleep 2
-shot session-07-simulators-scrolled
-
-note "swipe the tab row to the far right end, then back to the solar system tab"
-adb shell input swipe 200 341 950 341 500
-sleep 1
-adb shell input swipe 150 341 950 341 500
-sleep 1
-adb shell input swipe 150 341 950 341 500
-sleep 2
-shot session-08-tabs-right-end
-adb shell input tap 975 341
-sleep 3
-shot session-08-solar-system
-adb shell input swipe 540 1000 200 800 600
-sleep 1
-adb shell input swipe 200 800 800 1200 600
-sleep 1
-shot session-09-final
+shot session-10-simulators-scrolled
 
 wait "$RECORDER" 2>/dev/null
 sleep 2
