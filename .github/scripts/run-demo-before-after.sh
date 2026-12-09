@@ -53,8 +53,11 @@ done
 # the author's ci/drive.py, which checks the words on each screen instead of trusting a tap.
 if [[ -f .github/dyd-check.txt ]]; then
   echo "::notice::discover-your-disease check"
-  OUT=build/demo bash .github/scripts/run-dyd-check.sh || true
-  exit 0
+  # No "|| true" here: a dyd run that cannot install or drive the app must show red.
+  # The 1.1 run on 1d5deab asked for a release that does not exist, failed on a 404,
+  # and still reported green because this line swallowed the exit code.
+  OUT=build/demo bash .github/scripts/run-dyd-check.sh
+  exit $?
 fi
 if [[ -f .github/egypt-lostkey.txt ]]; then
   echo "::notice::egypt lost-key run"
