@@ -51,61 +51,61 @@ grep -E "Status|Activity|TotalTime" "$OUT/session-start.txt" | tee -a "$OUT/sess
 sleep 15
 shot session-01-open
 
-# Record while the interactions happen; the file lands on the device and is
-# pulled after the recording finishes.
+# The 2.2 shell is a WebView: a uiautomator dump exposes one node with no text,
+# so the walk uses coordinates measured on a 1080x2340 frame of this build and
+# takes a screenshot after every action, which is what the review reads.
+# Record while the interactions happen. A smaller capture size keeps the frame
+# rate usable: the emulator renders with software GL, and a full-size recording
+# came out at 1.6 frames per second.
 adb shell rm -f /sdcard/lamp-session.mp4 >/dev/null 2>&1
-adb shell screenrecord --time-limit "$VIDEO_SECONDS" --bit-rate 6000000 /sdcard/lamp-session.mp4 &
+adb shell screenrecord --time-limit "$VIDEO_SECONDS" --bit-rate 2000000 --size 540x1170 /sdcard/lamp-session.mp4 &
 RECORDER=$!
 sleep 2
 
 note "rotate: drag across the 3D area"
-adb shell input swipe 360 1000 200 780 500
+adb shell input swipe 540 1100 300 900 600
 sleep 1
-adb shell input swipe 220 820 420 1020 500
+adb shell input swipe 300 900 700 1200 600
 sleep 1
 shot session-02-rotate
 
 note "zoom: double tap on the scene"
-adb shell input tap 360 900
-adb shell input tap 360 900
+adb shell input tap 540 1000
+adb shell input tap 540 1000
 sleep 3
 shot session-03-zoom
 
-note "travel to Saturn"
-if tap_label "سافر إلى" travel; then
-  tap_label "زحل" saturn || note "Saturn row not in the travel list"
-  sleep 6
-  shot session-04-saturn
-  tap_label "رجوع" back1 || adb shell input keyevent KEYCODE_BACK
-  sleep 3
-fi
+note "open the menu button (top left) to look for the travel entry"
+adb shell input tap 82 203
+sleep 3
+shot session-04-menu
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 
-note "travel to Jupiter"
-if tap_label "سافر إلى" travel2; then
-  tap_label "المشتري" jupiter || note "Jupiter row not in the travel list"
-  sleep 6
-  shot session-05-jupiter
-  tap_label "رجوع" back2 || adb shell input keyevent KEYCODE_BACK
-  sleep 3
-fi
+note "tab row scrolls sideways: swipe it to reveal the tabs on the left"
+adb shell input swipe 900 341 200 341 500
+sleep 2
+shot session-05-tabs-left
+note "tap the leftmost tab"
+adb shell input tap 60 341
+sleep 3
+shot session-06-simulators
+note "scroll inside the panel"
+adb shell input swipe 540 2100 540 1750 600
+sleep 2
+shot session-07-simulators-scrolled
 
-note "simulators tab: the weight table has to be complete and scroll inside the panel"
-if tap_label "المحاكيات" simtab; then
-  sleep 3
-  shot session-06-simulators
-  adb shell input swipe 360 1300 360 800 600
-  sleep 2
-  shot session-07-simulators-scrolled
-fi
-
-note "vehicles tab"
-if tap_label "المركبات" vehtab; then
-  sleep 3
-  shot session-08-vehicles
-  adb shell input swipe 360 1300 360 800 600
-  sleep 2
-  shot session-09-vehicles-scrolled
-fi
+note "back to the solar system tab (rightmost) and drag the scene again"
+adb shell input swipe 200 341 950 341 500
+sleep 2
+adb shell input tap 975 341
+sleep 3
+shot session-08-solar-system
+adb shell input swipe 540 1000 200 800 600
+sleep 1
+adb shell input swipe 200 800 800 1200 600
+sleep 1
+shot session-09-final
 
 wait "$RECORDER" 2>/dev/null
 sleep 2
