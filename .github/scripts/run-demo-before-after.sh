@@ -49,6 +49,13 @@ done
 # the map screen the owner asked to see.
 # A lost-key run installs the build under test from the emulator-test tag and asks one question:
 # can a guide with no profile and no key still ask for their data to be deleted.
+# A discover-your-disease run installs that app's own APK from its public release and drives it with
+# the author's ci/drive.py, which checks the words on each screen instead of trusting a tap.
+if [[ -f .github/dyd-check.txt ]]; then
+  echo "::notice::discover-your-disease check"
+  OUT=build/demo bash .github/scripts/run-dyd-check.sh || true
+  exit 0
+fi
 if [[ -f .github/egypt-lostkey.txt ]]; then
   echo "::notice::egypt lost-key run"
   OUT=build/demo bash .github/scripts/run-egypt-lostkey.sh || true

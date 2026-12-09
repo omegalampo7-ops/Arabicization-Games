@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Discover Your Disease 1.1 on the same emulator as the other lanes.
+#
+# The APK is Java only with no native libraries, so the x86_64 image runs it as-is. The app is
+# driven by its own script, ci/drive.py, which the app's author wrote: it clears the app data, opens
+# the first-run disclaimer, checks the words that must be on it, picks fever and cough, opens the
+# results, then does the chest-pain case and checks the emergency card. Its own checks are the ones
+# that decide the result here; this lane adds the download, the install, the permissions and the
+# crash and network scan.
+set -uo pipefail
+cd "${GITHUB_WORKSPACE:-$(pwd)}"
+
+OUT=${OUT:-build/demo}
+PKG=com.lampo.discoverdisease
+URL=https://github.com/omegalampo7-ops/discover-your-disease/releases/download/v1.1/discover-your-disease-1.1.apk
+SHA=ffb57695ca38c0d3245fa56ae467883846f5ea4513f0a8467e535a77e1edd31d
+ROOT=$PWD
+mkdir -p "$OUT" "$OUT/dyd"
+LOG="$ROOT/$OUT/dyd-log.txt"
+: > "$LOG"
+
+note() { echo "$*" | tee -a "$LOG"; }
+
+note "=== discover your disease 1.1 ==="
+note "downloading $URL"
+mkdir -p build
+curl --fail --location --retry 3 --retry-all-errors -o build/dyd.apk "$URL" || {
+  echo "::error::the APK could not be downloaded"; exit 1;
+}
+note "bytes $(stat -c %s build/dyd.apk)"
+printf '%s  %s\n' "$SHA" build/dyd.apk | sha256sum --check - || {
+  echo "::error::the APK does not match the sha256 the owner gave"; exit 1;
+}
+note "sha256 matches the owner's value"
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r -d build/dyd.apk 2>&1 | tail -2 | tee -a "$LOG"
+adb shell dumpsys package "$PKG" | grep -m3 -E "versionName|versionCode|primaryCpuAbi" | tee -a "$LOG"
+
+note "requested permissions:"
+adb shell dumpsys package "$PKG" | sed -n '/requested permissions:/,/install permissions:/p' | head -20 | tee -a "$LOG"
+if adb shell dumpsys package "$PKG" | grep -q "android.permission.INTERNET"; then
+  note "INTERNET PERMISSION IS DECLARED - the app is not offline-only"
+else
+  note "no android.permission.INTERNET in the manifest"
+fi
+
+# A system dialog is not the app: clear it before anything is read from the screen.
+adb shell timeout 20 uiautomator dump /sdcard/uiD.xml >/dev/null 2>&1
+adb pull /sdcard/uiD.xml "$OUT/dyd-precheck.xml" >/dev/null 2>&1
+if grep -q "isn't responding" "$OUT/dyd-precheck.xml" 2>/dev/null; then
+  note "an app-not-responding dialog is up; sending BACK before the run"
+  adb shell input keyevent 4
+  sleep 3
+fi
+
+note "--- the app's own driver, ci/drive.py"
+rm -rf /tmp/dyd
+git clone --depth 1 https://github.com/omegalampo7-ops/discover-your-disease.git /tmp/dyd >/dev/null 2>&1 || {
+  echo "::error::the driver repo could not be cloned"; exit 1;
+}
+cd /tmp/dyd || exit 1
+note "driver commit $(git rev-parse --short HEAD)"
+python3 ci/drive.py 2>&1 | tee -a "$LOG"
+RC=${PIPESTATUS[0]}
+note "driver exit code $RC"
+cp shots/*.png "$ROOT/$OUT/dyd/" 2>/dev/null || true
+note "frames: $(ls "$ROOT/$OUT/dyd" 2>/dev/null | tr '\n' ' ')"
+cd "$ROOT" || exit 1
+
+note "--- logcat"
+adb logcat -d -v brief > "$OUT/dyd-logcat.txt" 2>&1
+note "crash lines: $(grep -cE 'FATAL EXCEPTION' "$OUT/dyd-logcat.txt" 2>/dev/null || echo 0)"
+grep -E "FATAL EXCEPTION" -A 12 "$OUT/dyd-logcat.txt" 2>/dev/null | head -40 | tee -a "$LOG"
+note "--- any network attempt from the app"
+grep -iE "discoverdisease|lampo" "$OUT/dyd-logcat.txt" 2>/dev/null \
+  | grep -iE "network|connect|socket|http|eacces|permission|denied" | tail -20 | tee -a "$LOG"
+note "=== done, driver exit $RC ==="
+exit "$RC"
