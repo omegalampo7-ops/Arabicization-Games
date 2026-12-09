@@ -172,6 +172,7 @@ def open_and_time(clear, tag):
     t0 = time.time()
     diag = None
     if clear:
+        subprocess.run(['adb', 'logcat', '-c'], capture_output=True)
         DIAG_STOP.clear()
         diag = threading.Thread(target=cold_diagnostics, args=(45,), daemon=True)
         diag.start()
@@ -205,6 +206,16 @@ def open_and_time(clear, tag):
     if diag is not None:
         DIAG_STOP.set()
         diag.join(90)
+    if clear:
+        trace = subprocess.run(['adb', 'logcat', '-d', '-s', 'DYD:V', 'StrictMode:V'],
+                               capture_output=True, text=True).stdout or ''
+        path = os.path.join(OUT, 'dyd-trace.txt')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(trace)
+        lines = [l for l in trace.splitlines() if l.strip() and 'beginning of' not in l]
+        log('%s: %d DYD/StrictMode lines, saved to %s' % (tag, len(lines), path))
+        for l in lines[:150]:
+            log('  ' + l)
     shot('t-%s' % tag)
     return x
 
@@ -365,6 +376,16 @@ def main():
             want(xml, ['08008880700'], 'mental-health card and its number')
             want(xml, ['علامات خطر'], 'red-flag card on the results')
             log('results text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
+            if find(xml, 'إزاي بنحسب النتيجة'):
+                tap_text('إزاي بنحسب النتيجة')
+                time.sleep(2)
+                xml2 = dump()
+                shot('x3b-results-explained')
+                log('after tapping the explanation: %r'
+                    % [n['text'] for n in nodes(xml2) if 'شرح' in n['text'] or 'نحسب' in n['text']])
+                want(xml2, ['إخفاء الشرح'], 'the explanation toggle flips to إخفاء الشرح')
+            else:
+                log('no «إزاي بنحسب النتيجة» on the results screen')
         else:
             log('no primary button found to open the results')
     step('4. the results screen', results)
@@ -431,6 +452,7 @@ def main():
             xml = dump()
             shot('x11-disease-detail')
             log('disease detail text: %r' % [n['text'] for n in nodes(xml) if n['text']][:14])
+            want(xml, ['علامات ومصطلحات مرتبطة في المصدر'], 'the detail section carries its new title')
     step('7. the disease directory and a detail screen', directory)
 
     def scroll():
