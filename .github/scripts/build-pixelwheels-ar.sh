@@ -84,6 +84,10 @@ unzip -q -o "$APK_OUT" "assets/po/ar.po" "assets/ui/languages.xml" "assets/fonts
 grep -q 'id="ar"' "$WORK/assets/ui/languages.xml" || { echo "::error::languages.xml has no Arabic entry"; exit 1; }
 grep -q 'nplurals=6' "$WORK/assets/po/ar.po" || { echo "::error::ar.po does not carry the six Arabic plural forms"; exit 1; }
 grep -q 'n==0?0:n==1?1:n==2?2' "$WORK/assets/po/ar.po" || { echo "::error::ar.po does not use the registered Arabic plural rule"; exit 1; }
-ls "$WORK/assets/fonts/" | grep -qi 'amiri' || { echo "::error::the Arabic font is not in the APK"; exit 1; }
+# Check the font the Arabic font set actually names, not a hard-coded family,
+# so swapping the face does not fail the run.
+ar_font="$(tr '\n' ' ' < "$WORK/assets/ui/languages.xml" | grep -o 'id="arabic"[^>]*defaultFontName="[^"]*"' | sed 's/.*defaultFontName="\([^"]*\)".*/\1/' | head -1)"
+[[ -n "$ar_font" ]] || { echo "::error::languages.xml has no Arabic font set"; exit 1; }
+ls "$WORK/assets/fonts/" | grep -qxF "$ar_font" || { echo "::error::the Arabic font $ar_font is not in the APK"; exit 1; }
 
 echo "::notice::PIXELWHEELS-AR-APK $(stat -c%s "$APK_OUT") bytes sha256 $(sha256sum "$APK_OUT" | cut -c1-16) entries=$(grep -c '^msgid ' "$WORK/assets/po/ar.po")"
