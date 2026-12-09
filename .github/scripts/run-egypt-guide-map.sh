@@ -14,8 +14,9 @@ PKG=com.egyptguide.app
 URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/store-apk/egypt-guide-release.apk
 SHA=9ca094e79743cafb396e62418abc8568ad60b826a441cc989a46d71394ee3567
 # A change can be looked at before it ships: with .github/egypt-debug-build.txt in
-# the tree this lane installs the app's own debug build (tag latest-apk) instead
-# of the store APK, skips its sha check, and runs the map only.
+# the tree this lane installs the build under test from the private emulator-test
+# tag instead of the store APK, skips its sha check, and runs the map only.
+# Nothing in this repo writes to latest-apk or store-apk.
 # The test profile needs its own phone and licence every run: once register_guide refuses a second
 # profile per phone or per licence, a fixed pair would be rejected after the first run (and the row
 # left behind by run 48299278508 still holds 01000000000 / 9990001).
@@ -26,7 +27,7 @@ TEST_LICENCE="$(printf '%07d' "$RUNNO")"
 DEBUG_BUILD=0
 if [[ -f .github/egypt-debug-build.txt ]]; then
   DEBUG_BUILD=1
-  URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/latest-apk/egypt-guide.apk
+  URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/emulator-test/egypt-guide.apk
   SHA=""
 fi
 mkdir -p "$OUT"
