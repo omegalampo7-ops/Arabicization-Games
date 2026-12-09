@@ -2991,3 +2991,26 @@ LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while th
   as published contains 51 translation files and no `Arabic.properties` at all, so
   its «6576 مفتاح» claim was not measured on that file. `pixelwheels-ar-0.1` body now
   states 165 of 221 strings carry Arabic, the other 56 being proper nouns.
+
+## 2026-12-09 12:04 — Mindustry catalogue complete, tested APK published
+
+- The catalogue is finished: 3496 of 3496 keys, none missing. The count is measured,
+  not estimated: `fixtures/mindustry/ar.properties` is compared against the game's own
+  English bundle, and the hand build prints `catalogue entries used: 3496, english
+  fallbacks: 0`, so no string fell back to English at build time.
+- What this stage added: the item and liquid database text, the Erekir and Serpulo
+  tutorials, the Atolls and payload tutorials, weapon stat readouts, block info bars,
+  the core UI (stats, campaign, planets, settings, servers, workshop, map editor,
+  schematics, mods), every logic instruction, variable and picker label, and the
+  campaign rework notice.
+- Release `mindustry-ar-0.1` is public with asset `mindustry-ar-0.1.apk`, 74,881,387
+  bytes, sha256 `698d7c8e791822a36576aae13b46e3b0ace131c834fd80e8c79583af98ce533c`.
+  The published download was fetched again and hashed to that same value, so the link
+  serves the file the emulator ran.
+- The workflow artifact only uploaded `build/test-game/localized/real`, which is why
+  the full-catalogue APK from run 48270593712 never left the runner.
+  `run-mindustry-hand.sh` now copies the built APK and its sha256 into that directory,
+  so the tested file and the published file are the same bytes by construction.
+- Menu frame from run 48272724837 (commit 4db50f6), `mindustry-hand-menu.png`, shows
+  الحملة / تحميل لعبة / لعبة مخصصة / انضم لعبة / المحرر / الإعدادات / الإضافات / خروج.
+  Screens beyond the menu are still unphotographed; nothing is claimed for them.
