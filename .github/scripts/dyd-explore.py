@@ -143,8 +143,17 @@ def want(xml, needles, label):
 
 
 def main():
-    subprocess.run(ADB + ['am', 'force-stop', PKG], capture_output=True)
-    subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+    log('== first open on a clean device')
+    subprocess.run(ADB + ['pm', 'clear', PKG], capture_output=True)
+    time.sleep(1)
+    t0 = time.time()
+    started = subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'],
+                             capture_output=True, text=True)
+    wall = time.time() - t0
+    for line in (started.stdout or '').splitlines():
+        if 'TotalTime' in line or 'WaitTime' in line or 'Status' in line:
+            log('cold start: %s' % line.strip())
+    log('cold start wall clock: %.2fs' % wall)
     time.sleep(6)
     xml = dump()
     shot('x0-home')
@@ -205,7 +214,24 @@ def main():
     xml = ensure_picker('D')
     if xml is None:
         return 1
-    type_into_search('إنفلونزا')
+    # letter by letter, the way a person types, with a frame after the third letter
+    xml = dump()
+    for n in nodes(xml):
+        if 'EditText' in n['cls']:
+            tap(*n['center'])
+            break
+    subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
+    for _ in range(30):
+        subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
+    for i, ch in enumerate('إنفلونزا'):
+        subprocess.run(ADB + ['input', 'text', ch], capture_output=True)
+        time.sleep(0.5)
+        if i == 2:
+            mid = dump()
+            log('after 3 letters the box holds: %r'
+                % [n['text'] for n in nodes(mid) if 'EditText' in n['cls']])
+            shot('x5a-arabic-typing-3')
+    time.sleep(2)
     xml = dump()
     shot('x5-arabic-typing')
     box = [n['text'] for n in nodes(xml) if 'EditText' in n['cls']]
@@ -241,6 +267,19 @@ def main():
     log('after 60 flings in %.0fs the screen reads: %r' % (elapsed, rows[:10]))
     log('PROBE scroll: %d rounds where the screen did not change' % stuck)
     findings.append(('long list scrolls without hanging', [] if stuck < 3 else ['screen froze %d times' % stuck]))
+
+    log('== F. my history after a saved test')
+    xml = ensure_picker('F')
+    if xml is None:
+        return 1
+    if tap_text('سجلي', exact=True):
+        time.sleep(3)
+        xml = dump()
+        shot('x8-history')
+        want(xml, ['سجل الاختبارات'], 'history screen opens')
+        log('history text: %r' % [n['text'] for n in nodes(xml) if n['text']][:12])
+    else:
+        log('NO «سجلي» ON THE PICKER')
 
     log('== PROBE SUMMARY')
     for label, missing in findings:
