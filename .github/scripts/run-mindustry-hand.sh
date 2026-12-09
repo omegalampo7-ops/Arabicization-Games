@@ -48,20 +48,30 @@ cat "$SHOTS/start.txt"
 grep -q 'Status: ok' "$SHOTS/start.txt" || fail "the game did not report a successful start"
 
 # First frame of the game takes the longest: assets unpack, the atlas builds.
-sleep 120
-adb exec-out screencap -p > "$SHOTS/menu.png" || true
-# Run 48255145712 passed every check and then photographed the launcher: the game
-# had already left the foreground. Check who is actually on screen, and keep the
-# log so a native death can be read instead of guessed.
-adb shell dumpsys activity activities > "$SHOTS/activities.txt" 2>&1 || true
-if ! grep -q mindustry "$SHOTS/activities.txt"; then
-  echo "::error::Mindustry is not in the foreground at screenshot time"
+# Documented startup race: right after an install Android refreshes the package
+# and the game quits on the pause - run 48256328949 logged "System.exit called,
+# status: 0" with no exception at all. Relaunch once, as the other CI passes
+# do, before calling it a failure.
+capture_menu() {
+  sleep 120
+  adb exec-out screencap -p > "$SHOTS/menu.png" || true
+  adb shell dumpsys activity activities > "$SHOTS/activities.txt" 2>&1 || true
+  grep -q mindustry "$SHOTS/activities.txt"
+}
+
+if ! capture_menu; then
+  echo "::warning::the game left the foreground after install; relaunching once"
+  adb logcat -d -v brief > "$SHOTS/logcat-first.txt" 2>&1 || true
+  adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >> "$SHOTS/start.txt" 2>&1 || true
+  if ! capture_menu; then
+    echo "::error::Mindustry is not in the foreground at screenshot time"
   adb logcat -d -v brief > "$SHOTS/logcat.txt" 2>&1 || true
   grep -e AndroidRuntime -e FATAL -e mindustry "$SHOTS/logcat.txt" | tail -40 || true
   mkdir -p build/test-game/localized/real
   cp "$SHOTS/activities.txt" build/test-game/localized/real/ 2>/dev/null || true
   cp "$SHOTS/logcat.txt" build/test-game/localized/real/ 2>/dev/null || true
   exit 1
+  fi
 fi
 adb shell dumpsys activity activities | grep -i -m3 'topResumedActivity\|mResumedActivity' > "$SHOTS/focus.txt" 2>&1 || true
 adb logcat -d -v brief > "$SHOTS/logcat.txt" 2>&1 || true
