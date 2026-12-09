@@ -88,6 +88,27 @@ else
   note "MISS the consent button"
 fi
 
+# Run 48265585076 cleared the consent screen and landed on the app's language
+# picker ("Language / اللغة" with العربية (ar) first, then OK). Pick Arabic and
+# confirm before looking for the map tab.
+if python3 .github/scripts/lamp-tap.py "$DUMP" "OK" exact >/dev/null 2>&1; then
+  if lang=$(python3 .github/scripts/lamp-tap.py "$DUMP" "العربية"); then
+    adb shell input tap $lang
+    note "language picked at $lang"
+    sleep 3
+  fi
+  if okc=$(python3 .github/scripts/lamp-tap.py "$DUMP" "OK" exact); then
+    adb shell input tap $okc
+    note "language confirmed at $okc"
+    sleep 15
+    shot egypt-01c-after-language
+    adb shell timeout 20 uiautomator dump /sdcard/ui1b.xml >/dev/null 2>&1
+    adb pull /sdcard/ui1b.xml "$OUT/egypt-app.xml" >/dev/null 2>&1
+    DUMP="$OUT/egypt-app.xml"
+    note "app dump: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -30 | tr '\n' ' ')"
+  fi
+fi
+
 coords=""
 for label in "الخريطة" "خريطة" "Map"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
