@@ -10,7 +10,7 @@ msgstr "ﻒﻳﺮﻟﺍ ﺓﺎﻴﺣ"
 
 msgctxt "track"
 msgid "Welcome!"
-msgstr "!ًﻻﻫﺃ"
+msgstr "!ﻼﻫﺃ"
 
 msgctxt "track"
 msgid "River"
@@ -26,7 +26,7 @@ msgstr "ﺕﺎﻌﺑﺮﻤﻟﺍ ﻝﺎﺒﺟ"
 
 msgctxt "track"
 msgid "Let it snow"
-msgstr "ﺞﻠﺜﺗ ﺎﻬﻴّﻠﺧ"
+msgstr "ﺞﻠﺜﺗ ﺎﻬﻴﻠﺧ"
 
 msgctxt "track"
 msgid "Don't slip!"
@@ -371,7 +371,7 @@ msgid "Select Language"
 msgstr "ﺔﻐﻠﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "Select Players"
-msgstr "ﻦﻴﺒﻋﻻﻟﺍ ﺮﺘﺧﺍ"
+msgstr "ﻦﻴﺒﻋﻼﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "2 PLAYERS"
 msgstr "ﻥﺎﺒﻋﻻ"
@@ -473,7 +473,7 @@ msgid "Share via"
 msgstr "ﺮﺒﻋ ﻙﺭﺎﺷ"
 
 msgid "Hit a bug? Use this button to report it."
-msgstr ".ﺎﻬﻨﻋ ﻍﻻﺑﻹﻟ ﻩﺩ ﺭﺰﻟﺍ ﻡﺪﺨﺘﺳﺍ ؟ﺔﻠﻜﺸﻣ ﺖﻴﻘﻟ"
+msgstr ".ﺎﻬﻨﻋ ﻍﻼﺑﻺﻟ ﻩﺩ ﺭﺰﻟﺍ ﻡﺪﺨﺘﺳﺍ ؟ﺔﻠﻜﺸﻣ ﺖﻴﻘﻟ"
 
 msgid "REPORT BUG"
 msgstr "ﺔﻠﻜﺸﻣ ﻦﻋ ﻎﻠﺑﺃ"
@@ -608,7 +608,7 @@ msgid "Under the hood"
 msgstr "ﺔﻴﻨﻘﺗ ﻞﻴﺻﺎﻔﺗ"
 
 msgid "DEV. OPTIONS"
-msgstr "ﺭّﻮﻄﻤﻟﺍ ﺕﺍﺭﺎﻴﺧ"
+msgstr "ﺭﻮﻄﻤﻟﺍ ﺕﺍﺭﺎﻴﺧ"
 
 msgid "Controls"
 msgstr "ﻢﻜﺤﺘﻟﺍ"
@@ -617,7 +617,7 @@ msgid "P%d"
 msgstr "%d ﺐﻋﻻ"
 
 msgid "Player #%d:"
-msgstr "%d: ﺐﻋﻻﻟﺍ"
+msgstr "%d: ﺐﻋﻼﻟﺍ"
 
 msgid "Controls:"
 msgstr ":ﻢﻜﺤﺘﻟﺍ"
@@ -630,7 +630,7 @@ msgstr ":ﺔﻐﻠﻟﺍ"
 
 msgctxt "'change' refer to changing languages"
 msgid "Can't change while racing"
-msgstr "ﻖﺑﺎﺴﺘﺑ ﺖﻧﺃﻭ ﺎﻫﺮّﻴﻐﺗ ﻊﻔﻨﻴﻫ ﺶﻣ"
+msgstr "ﻖﺑﺎﺴﺘﺑ ﺖﻧﺃﻭ ﺎﻫﺮﻴﻐﺗ ﻊﻔﻨﻴﻫ ﺶﻣ"
 
 msgid "Audio"
 msgstr "ﺕﻮﺼﻟﺍ"
@@ -661,7 +661,7 @@ msgid "Zoom:"
 msgstr ":ﺮﻴﺒﻜﺘﻟﺍ"
 
 msgid "Thank you for playing!"
-msgstr "!ﻚﺒﻌﻟ ﻰﻠﻋ ًﺍﺮﻜﺷ"
+msgstr "!ﻚﺒﻌﻟ ﻰﻠﻋ ﺍﺮﻜﺷ"
 
 msgid "League"
 msgstr "ﻱﺭﻭﺪﻟﺍ"
@@ -671,7 +671,7 @@ msgid "P%d: %s"
 msgstr "%s %d: ﺐﻋﻻ"
 
 msgid "Player #%d: %s"
-msgstr "%s %d: ﺐﻋﻻﻟﺍ"
+msgstr "%s %d: ﺐﻋﻼﻟﺍ"
 
 msgid "MAIN MENU"
 msgstr "ﺔﻴﺴﻴﺋﺮﻟﺍ ﺔﻤﺋﺎﻘﻟﺍ"

@@ -31,6 +31,7 @@ for cp in range(0xFE70, 0xFEFD):
 RIGHT_ONLY = set("اأإآدذرزوؤةءى")
 TRANSPARENT = set("\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0670")
 LAM_ALEF = {"\u0627": "\uFEFB", "\u0623": "\uFEF7", "\u0625": "\uFEF9", "\u0622": "\uFEF5"}
+LAM_ALEF_FINAL = {"\u0627": "\uFEFC", "\u0623": "\uFEF8", "\u0625": "\uFEFA", "\u0622": "\uFEF6"}
 
 
 def shape(text):
@@ -59,8 +60,12 @@ def shape(text):
         joins_next = nxt is not None and ch not in RIGHT_ONLY and ch in FORM
         # lam + alef ligature
         if ch == "\u0644" and nxt in LAM_ALEF:
-            lig = LAM_ALEF[nxt]
-            out.append(lig if joins_prev else lig.replace("FEFB", "FEFC").replace("FEF7", "FEF8").replace("FEF9", "FEFA").replace("FEF5", "FEF6"))
+            # A lam that joins the letter before it takes the FINAL ligature; only a
+            # word-initial lam takes the isolated one. The old code tried to switch
+            # forms with str.replace("FEFB", "FEFC"), which never matched the actual
+            # ligature character, so every lam-alef came out isolated and broke the
+            # connection inside words such as "سلام" and "أهلا".
+            out.append(LAM_ALEF_FINAL[nxt] if joins_prev else LAM_ALEF[nxt])
             i = k + 1
             continue
         forms = FORM.get(ch)
