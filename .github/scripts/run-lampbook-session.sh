@@ -111,64 +111,66 @@ adb shell input swipe 540 1750 540 1050 900
 sleep 2
 shot session-07c-sheet-dragged-again
 
-note "tab strip: swipe it towards its left end"
-adb shell input swipe 900 341 200 341 500
-sleep 1
-adb shell input swipe 900 341 150 341 500
-sleep 1
-adb shell input swipe 900 341 150 341 500
-sleep 2
-shot session-08-tabs-left-end
-# Run 48254133711 frame 09 shows where the tabs land after those swipes: the
-# «محاكيات» tab sits at (312,306) on the device frame, not at the strip edge the
-# earlier tap used, which is why that tap opened «الفضاء السحيق» instead.
-note "tap the simulators tab where it now sits"
-adb shell input tap 312 306
-sleep 5
-shot session-09-simulators
-note "scroll inside the panel: two slow drags"
-adb shell input swipe 540 1900 540 1200 900
-sleep 2
-adb shell input swipe 540 1900 540 1200 900
-sleep 3
-shot session-10-simulators-scrolled
-note "back to the top of the panel"
-adb shell input swipe 540 1200 540 2000 900
-sleep 2
-note "strip to its far end, then the vehicles tab"
-adb shell input swipe 900 341 120 341 500
-sleep 1
-adb shell input swipe 900 341 120 341 500
-sleep 2
-shot session-11-strip-far-end
-adb shell input tap 200 306
-sleep 5
-shot session-12-vehicles
-
 wait "$RECORDER" 2>/dev/null
 sleep 2
-# A second clip at a much smaller frame size: if the low frame rate were the
-# encoder's fault this one would come out far smoother, and if it stays slow the
-# limit is the emulator's software renderer, which is what the numbers say.
-note "second clip at 360x780 to compare frame rate"
-adb shell rm -f /sdcard/lamp-small.mp4 >/dev/null 2>&1
-adb shell screenrecord --time-limit 10 --bit-rate 2000000 --size 360x780 /sdcard/lamp-small.mp4 &
-SMALL_RECORDER=$!
-sleep 1
-adb shell input swipe 800 1100 300 900 700
-sleep 1
-adb shell input swipe 300 900 800 1200 700
-wait "$SMALL_RECORDER" 2>/dev/null
-sleep 1
-adb pull /sdcard/lamp-small.mp4 "$OUT/lamp-small.mp4" >/dev/null 2>&1 || true
-if [[ -s "$OUT/lamp-small.mp4" ]]; then
-  note "small video: $(stat -c%s "$OUT/lamp-small.mp4") bytes"
-fi
 adb pull /sdcard/lamp-session.mp4 "$OUT/lamp-session.mp4" >/dev/null 2>&1
 if [[ -s "$OUT/lamp-session.mp4" ]]; then
   note "video: $(stat -c%s "$OUT/lamp-session.mp4") bytes"
 else
   note "MISS video file"
+fi
+
+# Run 48256417357 tapped a fixed (312,306) and opened «الفضاء السحيق»: frame 08
+# of that run puts the strip at y=345 with «محاكيات» clipped at the left edge and
+# more tabs still off screen, so no fixed coordinate can name a tab. Instead each
+# phase reopens the sheet from a fresh launch, drives the strip to its end, taps
+# one pill, and photographs whatever that pill opened. The frames name the tabs;
+# this script claims nothing it did not see.
+open_sheet() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+  adb shell am start -W -n "$PKG/.Main" >/dev/null 2>&1
+  sleep 15
+  adb shell input tap 82 203
+  sleep 3
+  adb shell input tap 540 531
+  sleep 4
+  adb shell input tap 540 700
+  sleep 5
+  for _ in 1 2 3 4; do adb shell input swipe 950 345 130 345 400; sleep 1; done
+  sleep 2
+}
+
+# A second clip covers the tab phases; screenrecord caps a single clip at 180s,
+# so the two halves of the session are two files.
+adb shell rm -f /sdcard/lamp-tabs.mp4 >/dev/null 2>&1
+adb shell screenrecord --time-limit 175 --bit-rate 2000000 --size 540x1170 /sdcard/lamp-tabs.mp4 &
+TAB_RECORDER=$!
+sleep 2
+
+note "strip: drive it to its far end from a fresh sheet"
+open_sheet
+shot session-08-strip-end
+
+for i in 1 2 3 4; do
+  x=$(( 110 + (i - 1) * 215 ))
+  note "pill $i: fresh sheet, strip to the end, tap x=$x"
+  if [[ "$i" != "1" ]]; then open_sheet; fi
+  adb shell input tap "$x" 345
+  sleep 6
+  shot "session-09-tab-$i"
+  adb shell input swipe 540 1900 540 1150 900
+  sleep 2
+  adb shell input swipe 540 1900 540 1150 900
+  sleep 3
+  shot "session-10-tab-$i-scrolled"
+  adb shell dumpsys activity activities | grep -m1 -i topResumedActivity | tee -a "$OUT/session-log.txt"
+done
+
+wait "$TAB_RECORDER" 2>/dev/null
+sleep 2
+adb pull /sdcard/lamp-tabs.mp4 "$OUT/lamp-tabs.mp4" >/dev/null 2>&1
+if [[ -s "$OUT/lamp-tabs.mp4" ]]; then
+  note "tab video: $(stat -c%s "$OUT/lamp-tabs.mp4") bytes"
 fi
 
 adb logcat -d -v brief > "$OUT/session-logcat.txt" 2>&1
