@@ -75,6 +75,45 @@ def patch_languages(root: Path, font_name: str, bold_name: str) -> None:
     print("registered the Arabic language and its font set")
 
 
+def patch_tab_strip(root: Path) -> None:
+    """Draw the settings tab strip from the right edge, so the first tab sits right.
+
+    TabMenuItem lays its tabs out left to right from the frame's left edge, which
+    reads backwards in Arabic: the default "عام" tab ended up at the far left. Mirror
+    the text, the selection handle, the trailing border and the hit test so the first
+    tab is the rightmost one and clicks still select the tab under the finger.
+    """
+    path = root / "core/src/com/agateau/ui/menu/TabMenuItem.java"
+    text = path.read_text()
+    pairs = [
+        (
+            "mFont.draw(batch, name, getX() + x, y, tabWidth, Align.center, /* wrap= */ false);",
+            "mFont.draw(batch, name, getRight() - x - tabWidth, y, tabWidth, Align.center, /* wrap= */ false);",
+        ),
+        (
+            "                getX() + framePadding + x,",
+            "                getRight() - framePadding - x - width,",
+        ),
+        (
+            "batch, mStyle.rightTabBorder, getRight(), getStage().getWidth() - getRight());",
+            "batch, mStyle.rightTabBorder, 0, getX());",
+        ),
+        (
+            "                            if (x < tabRight) {",
+            "                            if (x > getWidth() - tabRight) {",
+        ),
+    ]
+    if "getRight() - x - tabWidth" in text:
+        print("tab strip already mirrored")
+        return
+    for old, new in pairs:
+        if old not in text:
+            raise SystemExit("TabMenuItem anchor not found: %s" % old[:60])
+        text = text.replace(old, new, 1)
+    path.write_text(text)
+    print("mirrored the settings tab strip")
+
+
 def patch_hud_inset(root: Path) -> None:
     """Give the top-right HUD room for Arabic rank text.
 
@@ -169,6 +208,7 @@ def main(argv):
     root = Path(argv[0]).resolve()
     patch_plural_expression(root)
     patch_hud_inset(root)
+    patch_tab_strip(root)
     font, bold = install_font(root)
     patch_languages(root, font, bold)
     kind = build_catalogue(root)
