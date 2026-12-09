@@ -27,7 +27,7 @@ TEST_LICENCE="$(printf '%07d' "$RUNNO")"
 DEBUG_BUILD=0
 if [[ -f .github/egypt-debug-build.txt ]]; then
   DEBUG_BUILD=1
-  URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/emulator-test/egypt-guide.apk
+  URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/emulator-test/egypt-guide-emulator.apk
   SHA=""
 fi
 mkdir -p "$OUT"
@@ -367,8 +367,8 @@ reg_tap_label() {
   return 1
 }
 
-if [[ "$DEBUG_BUILD" == "1" ]]; then
-  note "debug build lane: the map is the whole check, so registration and cleanup are skipped"
+if [[ -f .github/egypt-map-only.txt ]]; then
+  note "map-only lane: registration and cleanup are skipped"
 else
 note "test profile for this run: phone $TEST_PHONE licence $TEST_LICENCE"
 note "=== registration stage ==="

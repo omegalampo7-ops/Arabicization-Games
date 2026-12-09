@@ -10,7 +10,7 @@ cd "${GITHUB_WORKSPACE:-$(pwd)}"
 
 OUT=${OUT:-build/demo}
 PKG=com.egyptguide.app
-URL=${EGYPT_URL:-https://github.com/omegalampo7-ops/egypt-guide/releases/download/emulator-test/egypt-guide.apk}
+URL=${EGYPT_URL:-https://github.com/omegalampo7-ops/egypt-guide/releases/download/emulator-test/egypt-guide-emulator.apk}
 CONTACT=${CONTACT:-01000000000}
 mkdir -p "$OUT"
 LOG="$OUT/egypt-lostkey-log.txt"
