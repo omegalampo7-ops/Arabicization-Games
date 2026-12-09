@@ -16,6 +16,13 @@ SHA=9ca094e79743cafb396e62418abc8568ad60b826a441cc989a46d71394ee3567
 # A change can be looked at before it ships: with .github/egypt-debug-build.txt in
 # the tree this lane installs the app's own debug build (tag latest-apk) instead
 # of the store APK, skips its sha check, and runs the map only.
+# The test profile needs its own phone and licence every run: once register_guide refuses a second
+# profile per phone or per licence, a fixed pair would be rejected after the first run (and the row
+# left behind by run 48299278508 still holds 01000000000 / 9990001).
+RUNNO=${GITHUB_RUN_NUMBER:-1}
+TEST_PHONE="010$(printf '%08d' "$RUNNO")"
+TEST_LICENCE="$(printf '%07d' "$RUNNO")"
+
 DEBUG_BUILD=0
 if [[ -f .github/egypt-debug-build.txt ]]; then
   DEBUG_BUILD=1
@@ -362,6 +369,7 @@ reg_tap_label() {
 if [[ "$DEBUG_BUILD" == "1" ]]; then
   note "debug build lane: the map is the whole check, so registration and cleanup are skipped"
 else
+note "test profile for this run: phone $TEST_PHONE licence $TEST_LICENCE"
 note "=== registration stage ==="
 # Run 48274546075 reached the map and then found the launcher in the dump: the
 # app had left the foreground, so the guide tab was never on screen. Runs
@@ -474,9 +482,9 @@ if [[ -n "${LX:-}" && -n "${LY:-}" ]]; then
   clear_field
   # The app wants 5-12 digits: run 48284795098 sent TEST-0001 and got
   # «رقم الرخصة لازم يكون من ٥ لـ١٢ رقم», so the fake number is digits only.
-  adb shell input text "9990001"; sleep 2
+  adb shell input text "$TEST_LICENCE"; sleep 2
   adb shell input keyevent 4; sleep 2
-  note "typed licence 9990001 into $LX,$LY"
+  note "typed licence $TEST_LICENCE into $LX,$LY"
 else
   note "MISS the licence field in the scrolled dump"
 fi
@@ -490,7 +498,7 @@ shot egypt-reg-05-licence
 # The scrolled form lists four fields: price, licence, phone, bio.
 read -r HX HY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | sed -n '3p' | cut -d'|' -f1)
 if [[ -n "${HX:-}" && -n "${HY:-}" ]]; then
-  fill_field "$HX" "$HY" "01000000000" phone
+  fill_field "$HX" "$HY" "$TEST_PHONE" phone
 else
   note "MISS the phone field in the scrolled dump"
 fi
