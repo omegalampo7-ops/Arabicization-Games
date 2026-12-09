@@ -90,6 +90,23 @@ for ime in $(adb shell ime list -s 2>/dev/null | tr -d '\r'); do
   adb shell ime disable "$ime" >/dev/null 2>&1 && note "soft keyboard: disabled IME $ime"
 done
 
+# `adb shell input text` drops every non-ASCII character, so Arabic cannot be typed that way.
+# ADBKeyBoard is an open-source test IME that accepts a broadcast and draws no keyboard of its
+# own; it is installed on the emulator only. Pinned by sha so a changed upstream file fails loudly.
+ADBKB_SHA=e698adea5633135a067b038f9a0cf41baa4de09888713a81593fb2b9682cdc59
+if curl --fail --location --retry 3 --max-time 60 -o build/ADBKeyboard.apk \
+     https://raw.githubusercontent.com/senzhk/ADBKeyBoard/master/ADBKeyboard.apk; then
+  if printf '%s  %s\n' "$ADBKB_SHA" build/ADBKeyboard.apk | sha256sum --check -; then
+    adb install -r build/ADBKeyboard.apk >/dev/null 2>&1 && note "ADBKeyBoard installed for the Arabic typing test"
+    adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null 2>&1
+    adb shell ime set com.android.adbkeyboard/.AdbIME 2>&1 | tee -a "$LOG"
+  else
+    note "ADBKeyBoard does not match the pinned sha; Arabic typing will not be tested"
+  fi
+else
+  note "ADBKeyBoard could not be downloaded; Arabic typing will not be tested"
+fi
+
 note "--- the app's own driver, ci/drive.py"
 rm -rf /tmp/dyd
 git clone --depth 1 https://github.com/omegalampo7-ops/discover-your-disease.git /tmp/dyd >/dev/null 2>&1 || {

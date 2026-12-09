@@ -179,6 +179,15 @@ def ensure_picker(tag):
     return None
 
 
+def type_arabic(text):
+    """Arabic through ADBKeyBoard's broadcast; `input text` cannot carry non-ASCII."""
+    r = subprocess.run(ADB + ['am', 'broadcast', '-a', 'ADB_INPUT_TEXT', '--es', 'msg', text],
+                       capture_output=True, text=True)
+    tail = (r.stdout or '').strip().splitlines()
+    log('ADBKeyBoard broadcast for %r: %s' % (text, tail[-1] if tail else '(no output)'))
+    return 'Broadcast completed' in (r.stdout or '')
+
+
 def type_into_search(text, per_letter=False, mid_shot=None):
     xml = dump()
     for n in nodes(xml):
@@ -189,9 +198,13 @@ def type_into_search(text, per_letter=False, mid_shot=None):
     for _ in range(30):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
     if per_letter:
+        arabic = any(ord(c) > 127 for c in text)
         for i, ch in enumerate(text):
-            subprocess.run(ADB + ['input', 'text', ch], capture_output=True)
-            time.sleep(0.5)
+            if arabic:
+                type_arabic(ch)
+            else:
+                subprocess.run(ADB + ['input', 'text', ch], capture_output=True)
+            time.sleep(0.6)
             if mid_shot and i == 2:
                 log('after 3 letters the box holds: %r'
                     % [n['text'] for n in nodes(dump()) if 'EditText' in n['cls']])
