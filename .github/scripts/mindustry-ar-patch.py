@@ -43,24 +43,47 @@ TAG = re.compile(r"\[[a-zA-Z0-9_#]*\]")
 
 
 def _words(text):
-    words = []
+    """Shape the Arabic words, keep every Latin run in its own order, reverse units.
+
+    A run of consecutive non-Arabic words is one unit: reversing inside it would
+    turn "Pixel Wheels" into "Wheels Pixel", which reads as a broken name. Only
+    the order of the units is reversed, because the game draws left to right.
+    """
+    units = []
+    latin = []
     for word in text.split(" "):
         if not ARABIC.search(word):
-            words.append(word)
+            latin.append(word)
             continue
+        if latin:
+            units.append(" ".join(latin))
+            latin = []
         lead, core, trail = EDGES.match(word).groups()
-        words.append(trail + arabic_pfb.shape(core) + lead)
-    return " ".join(reversed(words))
+        units.append(trail + arabic_pfb.shape(core) + lead)
+    if latin:
+        units.append(" ".join(latin))
+    units.reverse()
+    return units
+
+
+def _join(units):
+    """Join visual units, moving a sentence-final mark to the left end of the line."""
+    if not units:
+        return ""
+    tail = re.search(r"([.!\u061f\u060c:;]+)$", units[0])
+    if tail:
+        return tail.group(1) + " ".join([units[0][: tail.start()].rstrip()] + units[1:]).lstrip()
+    return " ".join(units)
 
 
 def visual(text):
     """Shape Arabic into presentation forms and lay the words out right to left."""
     text = "".join(c for c in text if not ("\u064b" <= c <= "\u0652" or c == "\u0670"))
+    if not ARABIC.search(text):
+        return text
     tags = [t for t in TAG.findall(text) if t != "[]"]
     body = TAG.sub("", text).strip()
-    if not ARABIC.search(body):
-        return body
-    return (tags[0] if tags else "") + _words(body)
+    return (tags[0] if tags else "") + _join(_words(body))
 
 
 def read_properties(path):
