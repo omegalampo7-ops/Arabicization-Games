@@ -45,12 +45,16 @@ fi
 git -C "$WORK" rev-parse HEAD | tee "$OUT/mindustry-source-commit.txt"
 
 cd "$WORK"
+# Maven Central rate-limits the shared runner addresses with HTTP 429 (run
+# 48246179900 died on a javaparser POM with "Received status code 429"), and a
+# short retry lands in the same window, so the waits grow.
 built=0
-for attempt in 1 2 3; do
+waits=(45 90 150 240)
+for attempt in 1 2 3 4 5; do
   echo "gradle attempt $attempt"
-  if ./gradlew --no-daemon --stacktrace android:assembleDebug; then built=1; break; fi
+  if ./gradlew --no-daemon --stacktrace --max-workers=2 android:assembleDebug; then built=1; break; fi
   echo "::warning::gradle attempt $attempt failed"
-  sleep 30
+  if (( attempt <= ${#waits[@]} )); then sleep "${waits[$((attempt-1))]}"; fi
 done
 [[ "$built" == 1 ]] || { echo "::error::Mindustry did not build"; exit 1; }
 
