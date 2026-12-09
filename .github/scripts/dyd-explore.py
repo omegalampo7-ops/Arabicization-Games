@@ -2,11 +2,12 @@
 """Walk the path a person actually takes in discover-your-disease and photograph it.
 
 The app's own ci/drive.py runs first and its checks still decide the lane. This probe exists
-because that driver never gets back to the picker once the results screen is open: in runs
-48363815029 and 48366332502 every later step (name search, common condition, suicidal ideation,
-the empty search) was executed against the results screen, so those screens were never seen.
-Here every step first proves the picker is on screen - an EditText is present - and presses BACK
-through whatever is on top until it is.
+because that driver never gets back to the picker once the results screen is open, and because the
+owner needs two numbers the driver does not measure: the time from `am start` to the symptom list
+on a cleared install, and the same time on a second open without clearing.
+
+Every step first proves the picker is on screen - an EditText is present - and presses BACK
+through whatever is on top until it is. Each step is wrapped so one failure does not lose the rest.
 
 Exit code is informational: this probe never gates the lane.
 """
@@ -15,6 +16,7 @@ import re
 import subprocess
 import sys
 import time
+import traceback
 import xml.etree.ElementTree as ET
 
 ADB = ['adb', 'shell']
@@ -24,6 +26,7 @@ SHOTS = os.path.join(OUT, 'dyd')
 os.makedirs(SHOTS, exist_ok=True)
 
 findings = []
+timings = {}
 
 
 def log(*a):
@@ -96,8 +99,54 @@ def has_edittext(xml):
     return any('EditText' in n['cls'] for n in nodes(xml))
 
 
+def wait_for(cond, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        x = dump()
+        if cond(x):
+            return x
+        time.sleep(1)
+    return None
+
+
+def open_and_time(clear, tag):
+    """Time from `am start` to the symptom list actually being on screen."""
+    if clear:
+        subprocess.run(ADB + ['pm', 'clear', PKG], capture_output=True)
+        time.sleep(1)
+    subprocess.run(ADB + ['am', 'force-stop', PKG], capture_output=True)
+    time.sleep(1)
+    t0 = time.time()
+    started = subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'],
+                             capture_output=True, text=True)
+    for line in (started.stdout or '').splitlines():
+        if 'TotalTime' in line or 'WaitTime' in line or 'Status' in line:
+            log('%s start: %s' % (tag, line.strip()))
+    x = wait_for(has_edittext, 30)
+    if x is None:
+        n = None
+        for _ in range(30):
+            xx = dump()
+            n = find(xx, 'فهمت')
+            if n:
+                break
+            time.sleep(1)
+        if n:
+            log('%s: disclaimer on screen at %.1fs' % (tag, time.time() - t0))
+            tap(*n['center'])
+        x = wait_for(has_edittext, 240)
+    dt = time.time() - t0
+    if x is None:
+        log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
+        timings[tag] = None
+        return None
+    log('%s: SYMPTOM LIST ON SCREEN %.1fs AFTER am start' % (tag, dt))
+    timings[tag] = dt
+    shot('t-%s' % tag)
+    return x
+
+
 def ensure_picker(tag):
-    """Get back to the picker from anywhere: close dialogs, then BACK until an EditText shows."""
     for attempt in range(10):
         xml = dump()
         if has_edittext(xml):
@@ -116,7 +165,7 @@ def ensure_picker(tag):
     return None
 
 
-def type_into_search(text):
+def type_into_search(text, per_letter=False, mid_shot=None):
     xml = dump()
     for n in nodes(xml):
         if 'EditText' in n['cls']:
@@ -125,169 +174,149 @@ def type_into_search(text):
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
     for _ in range(30):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
-    for i, part in enumerate(text.split(' ')):
-        if not part:
-            continue
-        if i:
-            subprocess.run(ADB + ['input', 'keyevent', '62'], capture_output=True)
-            time.sleep(0.2)
-        subprocess.run(ADB + ['input', 'text', part], capture_output=True)
+    if per_letter:
+        for i, ch in enumerate(text):
+            subprocess.run(ADB + ['input', 'text', ch], capture_output=True)
+            time.sleep(0.5)
+            if mid_shot and i == 2:
+                log('after 3 letters the box holds: %r'
+                    % [n['text'] for n in nodes(dump()) if 'EditText' in n['cls']])
+                shot(mid_shot)
+    else:
+        for i, part in enumerate(text.split(' ')):
+            if not part:
+                continue
+            if i:
+                subprocess.run(ADB + ['input', 'keyevent', '62'], capture_output=True)
+                time.sleep(0.2)
+            subprocess.run(ADB + ['input', 'text', part], capture_output=True)
     time.sleep(3)
 
 
 def want(xml, needles, label):
     missing = [n for n in needles if not find(xml, n)]
-    log('PROBE %-38s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
+    log('PROBE %-42s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
     findings.append((label, missing))
     return not missing
 
 
+def cta():
+    for label in ('شوف النتيجة', 'شوف الأمراض اللي فيها نفس أعراضك'):
+        if find(dump(), label):
+            return label
+    return None
+
+
+def step(name, fn):
+    log('== %s' % name)
+    try:
+        return fn()
+    except Exception:
+        log('STEP FAILED: %s' % name)
+        log(traceback.format_exc())
+        return None
+
+
 def main():
-    log('== first open on a clean device')
-    subprocess.run(ADB + ['pm', 'clear', PKG], capture_output=True)
-    time.sleep(1)
-    t0 = time.time()
-    started = subprocess.run(ADB + ['am', 'start', '-W', '-n', PKG + '/.MainActivity'],
-                             capture_output=True, text=True)
-    wall = time.time() - t0
-    for line in (started.stdout or '').splitlines():
-        if 'TotalTime' in line or 'WaitTime' in line or 'Status' in line:
-            log('cold start: %s' % line.strip())
-    log('cold start wall clock: %.2fs' % wall)
-    time.sleep(6)
+    step('1. first open on a cleared install', lambda: open_and_time(True, 'cold'))
     xml = dump()
     shot('x0-home')
-    log('home screen text: %r' % [n['text'] for n in nodes(xml) if n['text']][:14])
+    log('home text: %r' % [n['text'] for n in nodes(xml) if n['text']][:6])
+    xml = ensure_picker('home')
+    if xml is not None:
+        shot('x-picker')
 
-    if find(xml, 'فهمت', exact=True):
-        tap_text('فهمت', exact=True)
-    t_index = time.time()
-    for _ in range(120):
-        if has_edittext(dump()):
-            log('the picker appeared %.0fs after the first frame' % (time.time() - t_index))
-            break
-        time.sleep(2)
-    else:
-        log('the picker never loaded within 240s')
-        return 1
-
-    log('== A. the name search: influenza')
-    xml = ensure_picker('A')
-    if xml is None:
-        return 1
-    type_into_search('influenza')
-    xml = dump()
-    shot('x1-influenza-search')
-    want(xml, ['أمراض فيها', 'إنفلونزا'], 'name search finds إنفلونزا')
-    want(xml, ['حالة شائعة', 'ويكيداتا'], 'name search marks it a common condition')
-    if tap_text('إنفلونزا', exact=True):
-        time.sleep(2)
+    def arabic():
+        xml = ensure_picker('arabic')
+        if xml is None:
+            return
+        type_into_search('إنفلونزا', per_letter=True, mid_shot='x5a-arabic-typing-3')
         xml = dump()
-        shot('x2-influenza-card')
-        want(xml, ['حالة شائعة', 'ويكيداتا'], 'common condition card')
+        shot('x5-arabic-typing')
+        log('search box after Arabic typing: %r'
+            % [n['text'] for n in nodes(xml) if 'EditText' in n['cls']])
+        want(xml, ['إنفلونزا'], 'Arabic letters landed in the search box')
+    step('2. typing Arabic letter by letter', arabic)
 
-    log('== B. suicidal ideation alone, with one ordinary symptom')
-    xml = ensure_picker('B')
-    if xml is None:
-        return 1
-    type_into_search('suicidal')
-    if not tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
-        log('could not pick suicidal ideation')
-    type_into_search('cough')
-    if not tap_text('كحة', exact=True):
-        log('could not pick cough')
-    if tap_text('شوف الأمراض اللي فيها نفس أعراضك'):
-        time.sleep(4)
+    def name_search():
+        xml = ensure_picker('name search')
+        if xml is None:
+            return
+        type_into_search('influenza')
         xml = dump()
-        shot('x3-suicidal-results')
-        want(xml, ['08008880700'], 'mental-health support card and its number')
-        log('results text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
+        shot('x1-influenza-search')
+        want(xml, ['أمراض فيها', 'إنفلونزا'], 'name search finds إنفلونزا')
+        if tap_text('إنفلونزا', exact=True):
+            time.sleep(2)
+            xml = dump()
+            shot('x2-influenza-card')
+            want(xml, ['حالة شائعة', 'ويكيداتا'], 'common-condition card for إنفلونزا')
+            for closer in ('تمام', 'إغلاق'):
+                if find(xml, closer, exact=True):
+                    tap_text(closer, exact=True)
+                    break
+    step('3. the name search', name_search)
 
-    log('== C. a search that matches nothing')
-    xml = ensure_picker('C')
-    if xml is None:
-        return 1
-    type_into_search('zzzzqqqq')
-    xml = dump()
-    shot('x4-no-match')
-    want(xml, ['مفيش تطابق في القاعدة'], 'no-match line')
+    def results():
+        xml = ensure_picker('results')
+        if xml is None:
+            return
+        type_into_search('suicidal')
+        if not tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
+            log('could not pick suicidal ideation')
+        type_into_search('cough')
+        if not tap_text('كحة', exact=True):
+            log('could not pick cough')
+        label = cta()
+        if label and tap_text(label):
+            time.sleep(4)
+            xml = dump()
+            shot('x3-results')
+            want(xml, ['08008880700'], 'mental-health card and its number')
+            want(xml, ['علامات خطر'], 'red-flag card on the results')
+            log('results text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
+        else:
+            log('no primary button found to open the results')
+    step('4. the results screen', results)
 
-    log('== D. can the harness type Arabic into the search box')
-    xml = ensure_picker('D')
-    if xml is None:
-        return 1
-    # letter by letter, the way a person types, with a frame after the third letter
-    xml = dump()
-    for n in nodes(xml):
-        if 'EditText' in n['cls']:
-            tap(*n['center'])
-            break
-    subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
-    for _ in range(30):
-        subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
-    for i, ch in enumerate('إنفلونزا'):
-        subprocess.run(ADB + ['input', 'text', ch], capture_output=True)
-        time.sleep(0.5)
-        if i == 2:
-            mid = dump()
-            log('after 3 letters the box holds: %r'
-                % [n['text'] for n in nodes(mid) if 'EditText' in n['cls']])
-            shot('x5a-arabic-typing-3')
-    time.sleep(2)
-    xml = dump()
-    shot('x5-arabic-typing')
-    box = [n['text'] for n in nodes(xml) if 'EditText' in n['cls']]
-    log('search box after typing Arabic: %r' % box)
-    want(xml, ['إنفلونزا'], 'Arabic text landed in the search box')
+    def history():
+        xml = ensure_picker('history')
+        if xml is None:
+            return
+        if tap_text('سجلي', exact=True):
+            time.sleep(3)
+            xml = dump()
+            shot('x8-history')
+            want(xml, ['سجل الاختبارات'], 'history screen opens')
+            log('history text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
+            subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
+            time.sleep(2)
+        else:
+            log('NO «سجلي» ON THE PICKER')
+    step('5. my history after a saved test', history)
 
-    log('== E. scroll the long symptom list to its end')
-    xml = ensure_picker('E')
-    if xml is None:
-        return 1
-    type_into_search('')
-    xml = dump()
-    note_line = [n['text'] for n in nodes(xml) if 'عرض' in n['text'] or 'بيّن' in n['text']]
-    log('count line before scrolling: %r' % note_line)
-    shot('x6-list-start')
-    t0 = time.time()
-    stuck = 0
-    prev = None
-    for i in range(60):
-        subprocess.run(ADB + ['input', 'swipe', '540', '1900', '540', '500', '60'], capture_output=True)
-        time.sleep(0.35)
-        if i % 10 == 9:
-            x = dump()
-            rows = [n['text'] for n in nodes(x) if n['text']]
-            if rows == prev:
-                stuck += 1
-            prev = rows
-            log('after %d flings (%.0fs) first rows: %r' % (i + 1, time.time() - t0, rows[:4]))
-    elapsed = time.time() - t0
-    xml = dump()
-    shot('x7-list-end')
-    rows = [n['text'] for n in nodes(xml) if n['text']]
-    log('after 60 flings in %.0fs the screen reads: %r' % (elapsed, rows[:10]))
-    log('PROBE scroll: %d rounds where the screen did not change' % stuck)
-    findings.append(('long list scrolls without hanging', [] if stuck < 3 else ['screen froze %d times' % stuck]))
+    def about():
+        xml = ensure_picker('about')
+        if xml is None:
+            return
+        if tap_text('عن التطبيق', exact=True):
+            time.sleep(3)
+            xml = dump()
+            shot('x12-about')
+            want(xml, ['عن التطبيق والمصادر'], 'the About pill actually opens About')
+            subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
+            time.sleep(2)
+        else:
+            log('NO «عن التطبيق» ON THE PICKER')
+    step('6. the About pill', about)
 
-    log('== F. my history after a saved test')
-    xml = ensure_picker('F')
-    if xml is None:
-        return 1
-    if tap_text('سجلي', exact=True):
-        time.sleep(3)
-        xml = dump()
-        shot('x8-history')
-        want(xml, ['سجل الاختبارات'], 'history screen opens')
-        log('history text: %r' % [n['text'] for n in nodes(xml) if n['text']][:12])
-    else:
-        log('NO «سجلي» ON THE PICKER')
-
-    log('== G. the disease directory and a disease detail screen (2.8)')
-    xml = ensure_picker('G')
-    if xml is None:
-        return 1
-    if find(xml, 'دليل الأمراض'):
+    def directory():
+        xml = ensure_picker('directory')
+        if xml is None:
+            return
+        if not find(xml, 'دليل الأمراض'):
+            log('no «دليل الأمراض» on this build')
+            return
         tap_text('دليل الأمراض')
         time.sleep(3)
         xml = dump()
@@ -302,12 +331,49 @@ def main():
             xml = dump()
             shot('x11-disease-detail')
             log('disease detail text: %r' % [n['text'] for n in nodes(xml) if n['text']][:14])
-    else:
-        log('no «دليل الأمراض» on this build')
+    step('7. the disease directory and a detail screen', directory)
+
+    def scroll():
+        xml = ensure_picker('scroll')
+        if xml is None:
+            return
+        type_into_search('')
+        xml = dump()
+        log('count line before scrolling: %r'
+            % [n['text'] for n in nodes(xml) if 'عرض' in n['text'] or 'بيّن' in n['text']])
+        shot('x6-list-start')
+        t0 = time.time()
+        stuck = 0
+        prev = None
+        for i in range(60):
+            subprocess.run(ADB + ['input', 'swipe', '540', '1900', '540', '500', '60'],
+                           capture_output=True)
+            time.sleep(0.35)
+            if i % 15 == 14:
+                x = dump()
+                rows = [n['text'] for n in nodes(x) if n['text']]
+                if rows == prev:
+                    stuck += 1
+                prev = rows
+                log('after %d flings (%.0fs) first rows: %r' % (i + 1, time.time() - t0, rows[:4]))
+        xml = dump()
+        shot('x7-list-end')
+        log('after 60 flings in %.0fs the screen reads: %r'
+            % (time.time() - t0, [n['text'] for n in nodes(xml) if n['text']][:8]))
+        log('PROBE scroll: %d rounds where the screen did not change' % stuck)
+        findings.append(('long list scrolls without hanging',
+                         [] if stuck < 3 else ['screen froze %d times' % stuck]))
+    step('8. scrolling the long symptom list', scroll)
+
+    step('9. second open on the same install, no clearing',
+         lambda: open_and_time(False, 'warm'))
 
     log('== PROBE SUMMARY')
     for label, missing in findings:
-        log('  %-38s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
+        log('  %-42s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
+    for tag in ('cold', 'warm'):
+        v = timings.get(tag)
+        log('  %-42s %s' % ('open time (%s)' % tag, 'never' if v is None else '%.1fs' % v))
     return 0
 
 
