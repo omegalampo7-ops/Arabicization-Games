@@ -47,6 +47,13 @@ done
 # emulator at all, and what does it do when WebGL is missing.
 # An egypt-guide-map run installs the published Egypt Guide APK and photographs
 # the map screen the owner asked to see.
+# A lost-key run installs the build under test from the emulator-test tag and asks one question:
+# can a guide with no profile and no key still ask for their data to be deleted.
+if [[ -f .github/egypt-lostkey.txt ]]; then
+  echo "::notice::egypt lost-key run"
+  OUT=build/demo bash .github/scripts/run-egypt-lostkey.sh || true
+  exit 0
+fi
 if [[ -f .github/egypt-guide-map.txt ]]; then
   echo "::notice::egypt-guide-map run"
   OUT=build/demo bash .github/scripts/run-egypt-guide-map.sh || true
