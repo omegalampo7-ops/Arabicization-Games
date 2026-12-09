@@ -97,9 +97,13 @@ def visual(text):
         return "\\n".join(visual(part) for part in text.split("\\n"))
     if not ARABIC.search(text):
         return text
-    tags = [t for t in TAG.findall(text) if t != "[]"]
-    body = TAG.sub("", text).strip()
-    return (tags[0] if tags else "") + _join(_words(body))
+    # Mindustry escapes a literal bracket by doubling it ("[[WASD]" draws as
+    # "[WASD]"). TAG would otherwise eat that as if it were a colour tag and the
+    # key name would vanish from the line, so the escape is parked first.
+    guarded = text.replace("[[", "\u0001")
+    tags = [t for t in TAG.findall(guarded) if t != "[]"]
+    body = TAG.sub("", guarded).strip()
+    return ((tags[0] if tags else "") + _join(_words(body))).replace("\u0001", "[[")
 
 
 def read_properties(path):
