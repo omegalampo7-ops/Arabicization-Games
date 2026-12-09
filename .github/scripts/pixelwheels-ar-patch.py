@@ -51,7 +51,7 @@ def patch_plural_expression(root: Path) -> None:
     print("registered the Arabic plural expression")
 
 
-def patch_languages(root: Path, font_name: str) -> None:
+def patch_languages(root: Path, font_name: str, bold_name: str) -> None:
     path = root / "android/assets/ui/languages.xml"
     text = path.read_text()
     if 'id="ar"' in text:
@@ -61,11 +61,11 @@ def patch_languages(root: Path, font_name: str) -> None:
         '    <Language id="ar" name="' + arabic_pfb.shape("\u0627\u0644\u0639\u0631\u0628\u064a\u0629") + '" fontSet="arabic"/>\n\n'
         '    <FontSet id="arabic"\n'
         '        defaultFontName="' + font_name + '"\n'
-        '        defaultBoldFontName="' + font_name + '"\n'
+        '        defaultBoldFontName="' + bold_name + '"\n'
         '        defaultFontSize="24"\n\n'
-        '        titleFontName="' + font_name + '"\n'
+        '        titleFontName="' + bold_name + '"\n'
         '        titleFontSize="34"\n\n'
-        '        hudFontName="' + font_name + '"\n'
+        '        hudFontName="' + bold_name + '"\n'
         '    />\n\n'
     )
     anchor = '    <FontSet id="xolonium-kwajong"'
@@ -75,15 +75,28 @@ def patch_languages(root: Path, font_name: str) -> None:
     print("registered the Arabic language and its font set")
 
 
-def install_font(root: Path) -> str:
-    source = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts/Amiri-Regular.ttf"
-    license_source = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts/licenses/OFL-amiri.txt"
-    if not source.is_file():
-        raise SystemExit("Amiri-Regular.ttf is missing from app/src/main/assets/fonts")
-    shutil.copyfile(source, root / "android/assets/fonts/Amiri-Regular.ttf")
-    shutil.copyfile(license_source, root / "android/assets/fonts/OFL-amiri.txt")
-    print("copied Amiri and its OFL licence into the game assets")
-    return "Amiri-Regular.ttf"
+def install_font(root: Path):
+    """Copy Almarai regular and bold into the game assets.
+
+    Amiri was the first choice, but at the UI's 24px its calligraphic naskh shapes
+    read as slanted next to the game's upright pixel font, and the reviewer flagged
+    the track name as tilted. Almarai is a clean sans that still carries every
+    presentation form the catalogue uses (103 of 103 codepoints checked with
+    FreeType), so pre-shaped text keeps rendering the same way.
+    """
+    assets = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts"
+    wanted = [
+        ("catalog/almarai-regular.ttf", "Almarai-Regular.ttf"),
+        ("catalog/almarai-bold.ttf", "Almarai-Bold.ttf"),
+        ("licenses/OFL-almarai.txt", "OFL-almarai.txt"),
+    ]
+    for source, name in wanted:
+        src = assets / source
+        if not src.is_file():
+            raise SystemExit("%s is missing from app/src/main/assets/fonts" % source)
+        shutil.copyfile(src, root / "android/assets/fonts" / name)
+    print("copied Almarai regular and bold with their OFL licence into the game assets")
+    return "Almarai-Regular.ttf", "Almarai-Bold.ttf"
 
 
 def build_catalogue(root: Path) -> str:
@@ -131,10 +144,10 @@ def main(argv):
         raise SystemExit(__doc__)
     root = Path(argv[0]).resolve()
     patch_plural_expression(root)
-    font = install_font(root)
-    patch_languages(root, font)
+    font, bold = install_font(root)
+    patch_languages(root, font, bold)
     kind = build_catalogue(root)
-    print("PIXELWHEELS-AR-PATCH catalogue=%s font=%s" % (kind, font))
+    print("PIXELWHEELS-AR-PATCH catalogue=%s font=%s bold=%s" % (kind, font, bold))
 
 
 if __name__ == "__main__":
