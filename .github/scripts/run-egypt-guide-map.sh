@@ -50,9 +50,38 @@ adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml "$OUT/egypt-home.xml" >/dev/null 2>&1
 note "home dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-home.xml" 2>/dev/null | head -20 | tr '\n' ' ')"
 
+# 0.3.2 opens on a consent screen: three checkboxes and «موافق، يلا نبدأ». The
+# map tab is behind it, so this run accepts the app's own terms on the test
+# device and says so, instead of reporting a map tab that was never reachable.
+DUMP="$OUT/egypt-home.xml"
+taps=0
+while read -r x y; do
+  [[ -z "${x:-}" ]] && continue
+  adb shell input tap "$x" "$y"
+  note "consent checkbox at $x,$y"
+  taps=$((taps + 1))
+  sleep 1
+done < <(python3 .github/scripts/egypt-checkboxes.py "$DUMP")
+note "checkboxes tapped: $taps"
+
+adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml "$OUT/egypt-consent.xml" >/dev/null 2>&1
+if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-consent.xml" "موافق، يلا نبدأ" exact); then
+  adb shell input tap $coords
+  note "consent accepted at $coords"
+  sleep 20
+  shot egypt-01b-after-consent
+  adb shell timeout 20 uiautomator dump /sdcard/ui1.xml >/dev/null 2>&1
+  adb pull /sdcard/ui1.xml "$OUT/egypt-main.xml" >/dev/null 2>&1
+  DUMP="$OUT/egypt-main.xml"
+  note "main dump: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -25 | tr '\n' ' ')"
+else
+  note "MISS the consent button"
+fi
+
 coords=""
 for label in "الخريطة" "خريطة" "Map"; do
-  if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-home.xml" "$label"); then
+  if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
     note "map tab found by label $label at $coords"
     break
   fi
@@ -63,14 +92,14 @@ if [[ -n "$coords" ]]; then
 else
   note "MISS the map tab in the dump; nothing was tapped"
 fi
-sleep 15
+sleep 20
 shot egypt-02-map
-sleep 15
+sleep 20
 shot egypt-03-map-later
 
 adb shell timeout 20 uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1
 adb pull /sdcard/ui2.xml "$OUT/egypt-map.xml" >/dev/null 2>&1
-note "map dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-map.xml" 2>/dev/null | head -20 | tr '\n' ' ')"
+note "map dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-map.xml" 2>/dev/null | head -25 | tr '\n' ' ')"
 
 adb logcat -d -v brief > "$OUT/egypt-logcat.txt" 2>&1
 note "native library lines:"
