@@ -411,8 +411,8 @@ note "scrolled form: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -50 | tr '
 note "scrolled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
 # The scrolled dump of run 48281880033 lists, below the fold: «رقم رخصة المرشد
 # السياحي» (من ٥ لـ١٢ رقم), «واتساب / تليفون», «نبذة عنك», three consent boxes
-# and the «ابعت للمراجعة» button. Fill the licence with the fake number the owner
-# approved, tick the three boxes, then send. Phone and bio stay empty on purpose.
+# and the «ابعت للمراجعة» button. Fill the licence and the phone with the fake
+# values the owner approved, tick the three boxes, then send. The bio stays empty.
 read -r LX LY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | sed -n '2p' | cut -d'|' -f1)
 if [[ -n "${LX:-}" && -n "${LY:-}" ]]; then
   adb shell input tap "$LX" "$LY"; sleep 2
@@ -429,6 +429,19 @@ fi
 D=$(reg_dump egypt-reg-05-licence)
 note "licence fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
 shot egypt-reg-05-licence
+
+# Run 48291946398 got the form as far as the phone: the app answered «اكتب رقم
+# تليفون نوصلك عليه.» The owner approved 01000000000 as the obvious test number.
+# The scrolled form lists four fields: price, licence, phone, bio.
+read -r HX HY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | sed -n '3p' | cut -d'|' -f1)
+if [[ -n "${HX:-}" && -n "${HY:-}" ]]; then
+  fill_field "$HX" "$HY" "01000000000" phone
+else
+  note "MISS the phone field in the scrolled dump"
+fi
+D=$(reg_dump egypt-reg-05b-phone)
+note "phone fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+shot egypt-reg-05b-phone
 
 for round in 1 2 3; do
   D=$(reg_dump "egypt-reg-06-consent-$round")
@@ -459,3 +472,48 @@ else
   note "MISS the submit button; dump is $D"
   shot egypt-reg-07-ready
 fi
+
+# ---------------------------------------------------------------- CLEANUP-STAGE
+# Owner: delete the test row the moment it exists, never approve anything, and
+# show the guide count back where it started. The pending card lives in the
+# «أنا مرشد» tab. Only specific delete labels are tried: a bare «حذف» would
+# match «حذف بياناتي», which wipes the account instead of the row.
+note "=== cleanup stage ==="
+D=$(reg_dump egypt-clean-01-guide-tab)
+shot egypt-clean-01-guide-tab
+note "cleanup tab: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+deleted=0
+for lab in "حذف الطلب" "إلغاء الطلب" "سحب الطلب" "امسح الطلب" "حذف طلبي"; do
+  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lab" 2>/dev/null); then
+    adb shell input tap $coords
+    note "tapped «$lab» at $coords"
+    sleep 4
+    D=$(reg_dump egypt-clean-02-confirm)
+    shot egypt-clean-02-confirm
+    note "confirm dialog: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -30 | tr '\n' ' ')"
+    for ok in "حذف" "موافق" "تأكيد" "نعم" "امسح"; do
+      if c2=$(python3 .github/scripts/lamp-tap.py "$D" "$ok" 2>/dev/null); then
+        adb shell input tap $c2
+        note "confirmed the delete with «$ok» at $c2"
+        deleted=1
+        break
+      fi
+    done
+    break
+  fi
+done
+[[ "$deleted" == "0" ]] && note "no delete control on the guide tab; dump is $D"
+sleep 6
+D=$(reg_dump egypt-clean-03-after)
+shot egypt-clean-03-after
+note "after delete: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+for lab in "الخريطة" "خريطة"; do
+  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lab" 2>/dev/null); then
+    adb shell input tap $coords
+    note "map tab tapped for the after frame at $coords"
+    break
+  fi
+done
+sleep 15
+shot egypt-09-map-after-delete
+note "=== cleanup stage done ==="
