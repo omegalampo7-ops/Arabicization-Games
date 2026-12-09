@@ -12,7 +12,7 @@ cd "${GITHUB_WORKSPACE:-$(pwd)}"
 OUT=${OUT:-build/demo}
 PKG=com.egyptguide.app
 URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/store-apk/egypt-guide-release.apk
-SHA=07883dba37f3c74fdf4ad7cdfdcd3e8aca7b2d853470cb1cc6799154add2c115
+SHA=9ca094e79743cafb396e62418abc8568ad60b826a441cc989a46d71394ee3567
 mkdir -p "$OUT"
 : > "$OUT/egypt-log.txt"
 note() { echo "$*" | tee -a "$OUT/egypt-log.txt"; }
@@ -173,6 +173,49 @@ adb pull /sdcard/uid2.xml "$OUT/egypt-after-second-consent.xml" >/dev/null 2>&1
 DUMP="$OUT/egypt-after-second-consent.xml"
 note "post-consent dump: $(grep -o 'text="[^"]*"' "$DUMP" 2>/dev/null | head -30 | tr '\n' ' ')"
 
+# Run 48281880033 lost the app before the map hunt: logcat shows
+# DynamiteLoaderV2Impl "Module config changed, forcing restart due to module
+# ads.dynamite" followed by SIGKILL, so Google Play services killed the process
+# while it was in the foreground and the dump showed the launcher. Relaunch and,
+# if the gate is showing again, accept it, then dump once more.
+ensure_app_home() {
+  local tag="$1" d
+  adb shell timeout 20 uiautomator dump /sdcard/uiE.xml >/dev/null 2>&1
+  adb pull /sdcard/uiE.xml "$OUT/egypt-ensure-$tag.xml" >/dev/null 2>&1
+  d="$OUT/egypt-ensure-$tag.xml"
+  if grep -q "أنا مرشد" "$d" 2>/dev/null; then
+    note "app is in the foreground ($tag)"
+    echo "$d"
+    return 0
+  fi
+  note "app is not in the foreground ($tag); relaunching"
+  adb shell monkey -p com.egyptguide.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 12
+  adb shell timeout 20 uiautomator dump /sdcard/uiE2.xml >/dev/null 2>&1
+  adb pull /sdcard/uiE2.xml "$OUT/egypt-ensure-$tag-2.xml" >/dev/null 2>&1
+  d="$OUT/egypt-ensure-$tag-2.xml"
+  shot "egypt-ensure-$tag-relaunch"
+  for round in 1 2 3; do
+    if ! coords=$(python3 .github/scripts/lamp-tap.py "$d" "موافق، يلا نبدأ" exact 2>/dev/null); then
+      break
+    fi
+    while read -r x y; do
+      [[ -z "${x:-}" ]] && continue
+      adb shell input tap "$x" "$y"
+      note "ensure: consent box at $x,$y (round $round)"
+      sleep 1
+    done < <(python3 .github/scripts/egypt-checkboxes.py "$d")
+    adb shell input tap $coords
+    note "ensure: consent accepted at $coords"
+    sleep 15
+    adb shell timeout 20 uiautomator dump /sdcard/uiE3.xml >/dev/null 2>&1
+    adb pull /sdcard/uiE3.xml "$d" >/dev/null 2>&1
+  done
+  note "ensure dump ($tag): $(grep -o 'text=\"[^\"]*\"' "$d" 2>/dev/null | head -20 | tr '\n' ' ')"
+  echo "$d"
+}
+
+DUMP=$(ensure_app_home map)
 coords=""
 for label in "الخريطة" "خريطة" "Map"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$DUMP" "$label"); then
