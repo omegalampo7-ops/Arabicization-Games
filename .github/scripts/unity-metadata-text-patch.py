@@ -16,8 +16,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from arabic_visual_shape import fit_to_budget, to_visual  # noqa: E402
 
 METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 SIG_PREFIXES = ("META-INF/",)
@@ -25,12 +29,16 @@ SIG_SUFFIXES = (".RSA", ".SF", ".MF", ".DSA", ".EC")
 
 
 def fit(english: bytes, arabic: str) -> bytes:
-    encoded = arabic.encode("utf-8")
-    if len(encoded) > len(english):
-        raise SystemExit(
-            f"Arabic for {english!r} needs {len(encoded)} bytes but the English slot is {len(english)}"
-        )
-    return encoded + b" " * (len(english) - len(encoded))
+    """Shape the Arabic into visual order, then pad it to the English byte slot.
+
+    Unity's TMP does no joining and no bidi, so the literal has to arrive as
+    Arabic Presentation Forms-B already reversed into visual order.
+    """
+    visual = to_visual(arabic)
+    try:
+        return fit_to_budget(visual, len(english))
+    except SystemExit as exc:
+        raise SystemExit(f"{exc} (english slot {english!r})")
 
 
 def main() -> int:
@@ -71,6 +79,7 @@ def main() -> int:
         done.append({
             "english": english,
             "arabic": arabic,
+            "visual": to_visual(arabic),
             "offsets": offsets,
             "bytes": len(needle),
             "arabicBytes": len(arabic.encode("utf-8")),
