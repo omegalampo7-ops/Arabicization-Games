@@ -58,7 +58,7 @@ def patch_languages(root: Path, font_name: str) -> None:
         print("Arabic language entry already present")
         return
     block = (
-        '    <Language id="ar" name="\u0627\u0644\u0639\u0631\u0628\u064a\u0629" fontSet="arabic"/>\n\n'
+        '    <Language id="ar" name="' + arabic_pfb.shape("\u0627\u0644\u0639\u0631\u0628\u064a\u0629") + '" fontSet="arabic"/>\n\n'
         '    <FontSet id="arabic"\n'
         '        defaultFontName="' + font_name + '"\n'
         '        defaultBoldFontName="' + font_name + '"\n'
