@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Egypt Guide 0.3.2: install the published store APK, open the map tab and
+# photograph the screen, counter included, on the same emulator as the other
+# lanes.
+#
+# The APK carries arm64-v8a and armeabi-v7a native libraries only, and this
+# emulator is x86_64. A blank map is not evidence that the app is broken, so the
+# log is searched for the map library and the frame is kept either way.
+set -uo pipefail
+cd "${GITHUB_WORKSPACE:-$(pwd)}"
+
+OUT=${OUT:-build/demo}
+PKG=com.egyptguide.app
+URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/store-apk/egypt-guide-release.apk
+SHA=554256028feee859126ca72af835e38a6e803c26e61123a57aa5fcc0dfc6728c
+mkdir -p "$OUT"
+: > "$OUT/egypt-log.txt"
+note() { echo "$*" | tee -a "$OUT/egypt-log.txt"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "frame $1"; }
+
+note "downloading $URL"
+mkdir -p build
+curl --fail --location --retry 3 --retry-all-errors -o build/egypt-guide.apk "$URL" || {
+  echo "::error::the Egypt Guide APK could not be downloaded"; exit 1;
+}
+printf '%s  %s\n' "$SHA" build/egypt-guide.apk | sha256sum --check - || {
+  echo "::error::the Egypt Guide APK does not match the published sha256"; exit 1;
+}
+note "sha256 matches the published value"
+
+# The last LampBook run ended on "Process system isn't responding"; free the Play
+# processes and let the device settle before installing.
+adb shell am force-stop com.google.android.gms || true
+adb shell am force-stop com.android.vending || true
+adb shell am force-stop com.google.android.googlequicksearchbox || true
+sleep 10
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r -d build/egypt-guide.apk 2>&1 | tail -2 | tee -a "$OUT/egypt-log.txt"
+adb shell dumpsys package "$PKG" | grep -m3 -E "versionName|primaryCpuAbi|codePath" | tee -a "$OUT/egypt-log.txt"
+adb logcat -c || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/egypt-start.txt" 2>&1 || true
+tail -3 "$OUT/egypt-start.txt" | tee -a "$OUT/egypt-log.txt"
+sleep 25
+shot egypt-01-home
+adb shell dumpsys activity activities | grep -m2 -i topResumedActivity | tee -a "$OUT/egypt-log.txt"
+
+adb shell timeout 20 uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml "$OUT/egypt-home.xml" >/dev/null 2>&1
+note "home dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-home.xml" 2>/dev/null | head -20 | tr '\n' ' ')"
+
+coords=""
+for label in "الخريطة" "خريطة" "Map"; do
+  if coords=$(python3 .github/scripts/lamp-tap.py "$OUT/egypt-home.xml" "$label"); then
+    note "map tab found by label $label at $coords"
+    break
+  fi
+  coords=""
+done
+if [[ -n "$coords" ]]; then
+  adb shell input tap $coords
+else
+  note "MISS the map tab in the dump; nothing was tapped"
+fi
+sleep 15
+shot egypt-02-map
+sleep 15
+shot egypt-03-map-later
+
+adb shell timeout 20 uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1
+adb pull /sdcard/ui2.xml "$OUT/egypt-map.xml" >/dev/null 2>&1
+note "map dump: $(grep -o 'text="[^"]*"' "$OUT/egypt-map.xml" 2>/dev/null | head -20 | tr '\n' ' ')"
+
+adb logcat -d -v brief > "$OUT/egypt-logcat.txt" 2>&1
+note "native library lines:"
+grep -i -e maplibre -e UnsatisfiedLink -e "couldn't find" -e "is 32-bit" -e dlopen "$OUT/egypt-logcat.txt" | tail -25 | tee -a "$OUT/egypt-log.txt"
+note "crash lines:"
+grep -e AndroidRuntime -e FATAL "$OUT/egypt-logcat.txt" | tail -20 | tee -a "$OUT/egypt-log.txt"
+note "done"
