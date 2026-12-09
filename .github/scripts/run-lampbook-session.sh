@@ -11,7 +11,7 @@ set -uo pipefail
 PKG=${PKG:-com.omegasong.lampbook}
 APK=${APK:-hand/lampbook-release.apk}
 OUT=${OUT:-build/demo}
-VIDEO_SECONDS=${VIDEO_SECONDS:-45}
+VIDEO_SECONDS=${VIDEO_SECONDS:-60}
 mkdir -p "$OUT"
 : > "$OUT/session-log.txt"
 
@@ -100,7 +100,7 @@ adb shell input tap 540 950
 sleep 4
 shot session-07-travel-b
 
-note "tab strip: swipe it to the far left end so the first tab is fully on screen"
+note "tab strip: swipe it towards its left end"
 adb shell input swipe 900 341 200 341 500
 sleep 1
 adb shell input swipe 900 341 150 341 500
@@ -108,17 +108,51 @@ sleep 1
 adb shell input swipe 900 341 150 341 500
 sleep 2
 shot session-08-tabs-left-end
-note "tap the leftmost tab (simulators)"
-adb shell input tap 150 341
-sleep 4
+# Run 48254133711 frame 09 shows where the tabs land after those swipes: the
+# «محاكيات» tab sits at (312,306) on the device frame, not at the strip edge the
+# earlier tap used, which is why that tap opened «الفضاء السحيق» instead.
+note "tap the simulators tab where it now sits"
+adb shell input tap 312 306
+sleep 5
 shot session-09-simulators
-note "scroll inside the panel"
-adb shell input swipe 540 2100 540 1750 600
+note "scroll inside the panel: two slow drags"
+adb shell input swipe 540 1900 540 1200 900
 sleep 2
+adb shell input swipe 540 1900 540 1200 900
+sleep 3
 shot session-10-simulators-scrolled
+note "back to the top of the panel"
+adb shell input swipe 540 1200 540 2000 900
+sleep 2
+note "strip to its far end, then the vehicles tab"
+adb shell input swipe 900 341 120 341 500
+sleep 1
+adb shell input swipe 900 341 120 341 500
+sleep 2
+shot session-11-strip-far-end
+adb shell input tap 200 306
+sleep 5
+shot session-12-vehicles
 
 wait "$RECORDER" 2>/dev/null
 sleep 2
+# A second clip at a much smaller frame size: if the low frame rate were the
+# encoder's fault this one would come out far smoother, and if it stays slow the
+# limit is the emulator's software renderer, which is what the numbers say.
+note "second clip at 360x780 to compare frame rate"
+adb shell rm -f /sdcard/lamp-small.mp4 >/dev/null 2>&1
+adb shell screenrecord --time-limit 10 --bit-rate 2000000 --size 360x780 /sdcard/lamp-small.mp4 &
+SMALL_RECORDER=$!
+sleep 1
+adb shell input swipe 800 1100 300 900 700
+sleep 1
+adb shell input swipe 300 900 800 1200 700
+wait "$SMALL_RECORDER" 2>/dev/null
+sleep 1
+adb pull /sdcard/lamp-small.mp4 "$OUT/lamp-small.mp4" >/dev/null 2>&1 || true
+if [[ -s "$OUT/lamp-small.mp4" ]]; then
+  note "small video: $(stat -c%s "$OUT/lamp-small.mp4") bytes"
+fi
 adb pull /sdcard/lamp-session.mp4 "$OUT/lamp-session.mp4" >/dev/null 2>&1
 if [[ -s "$OUT/lamp-session.mp4" ]]; then
   note "video: $(stat -c%s "$OUT/lamp-session.mp4") bytes"
