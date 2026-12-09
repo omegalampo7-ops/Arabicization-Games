@@ -584,6 +584,56 @@ if [[ "${SUBMIT_PAUSE:-0}" != "0" ]]; then
   note "pause over, deleting now"
 fi
 
+# ---------------------------------------------------------------- LOST-KEY-AFTER-REGISTER
+# A guide who reinstalled the app holds no key, so the app cannot delete their profile for them and
+# the deletion screen refuses to send without one. This lane proves the request path end to end on a
+# real profile: register it, wipe the app data so the key is genuinely gone, then send the request by
+# phone number. The guide row and the request stay on the server for the owner to read and to purge
+# from the panel; this lane deletes nothing.
+if [[ -f .github/egypt-lostkey-after-register.txt ]]; then
+  note "=== lost-key request after a real registration ==="
+  note "registered phone $TEST_PHONE licence $TEST_LICENCE"
+  adb shell pm clear "$PKG" >/dev/null 2>&1
+  note "app data cleared with pm clear: the guide key is gone"
+  sleep 4
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 25
+  D=$(ensure_app_home lostkey | tail -n1)
+  shot egypt-lostkey2-01-home
+  note "home after the wipe: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '\n' ' ')"
+  reg_tap_label "$D" "حذف بياناتي" || true
+  sleep 6
+  D=$(reg_dump egypt-lostkey2-02-delete-screen)
+  shot egypt-lostkey2-02-delete-screen
+  note "delete screen: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+  read -r CX CY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | sed -n '2p' | cut -d'|' -f1)
+  if [[ -n "${CX:-}" && -n "${CY:-}" ]]; then
+    adb shell input tap "$CX" "$CY"; sleep 2
+    adb shell input text "$TEST_PHONE"; sleep 2
+    adb shell input keyevent 4; sleep 2
+    note "typed «$TEST_PHONE» into the contact field at $CX,$CY"
+  else
+    note "MISS the contact field; fields were: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
+  fi
+  D=$(reg_dump egypt-lostkey2-03-filled)
+  shot egypt-lostkey2-03-filled
+  note "filled: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+  reg_tap_label "$D" "ابعت الطلب من غير ملف" "Send the request without the profile" || true
+  sleep 15
+  D=$(reg_dump egypt-lostkey2-04-after-send)
+  shot egypt-lostkey2-04-after-send
+  note "after send: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+  if grep -q "الطلب اتبعت" "$D" 2>/dev/null; then
+    note "REQUEST ACCEPTED (button reads «الطلب اتبعت»)"
+  else
+    note "REQUEST NOT CONFIRMED - read the frame"
+  fi
+  note "LOSTKEY2-AT $(date -u +%Y-%m-%dT%H:%M:%SZ) phone $TEST_PHONE"
+  note "the guide row and the deletion request are left on the server on purpose"
+  note "=== lost-key request done ==="
+  exit 0
+fi
+
 note "=== cleanup stage ==="
 # Run 48299278508 got the submit through: the app answered «بياناتك تحت المراجعة.
 # هتظهر للسياح بعد الموافقة.» and the profile lives in the «أنا مرشد» tab behind
