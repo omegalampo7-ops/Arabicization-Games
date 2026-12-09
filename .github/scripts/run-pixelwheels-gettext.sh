@@ -438,6 +438,19 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     sleep 12; pw_shot step-8-race-hud
     adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
     pw_shot step-9-pause
+    # Support and championship screens, then a race held on the accelerator to reach
+    # the finished overlay.
+    pw_tap 50 73; sleep 6; pw_shot step-9b-menu-after-quit
+    pw_tap 50 88; sleep 5; pw_shot step-10-support
+    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 3
+    pw_tap 50 42; sleep 5; pw_shot step-11-championship
+    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 3
+    pw_tap 50 31; sleep 4
+    pw_tap 27 29; sleep 4
+    pw_tap 86 88; sleep 4
+    pw_tap 87 91; sleep 3; pw_shot step-12-countdown
+    adb shell input swipe 1900 900 1900 900 240000 >/dev/null 2>&1 || true
+    sleep 2; pw_shot step-13-finish
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
     echo "::notice::PIXELWHEELS-AR-SOURCE-LANG ${src_lang:-<no translation lines in logcat>}"
