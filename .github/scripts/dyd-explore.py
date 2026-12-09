@@ -163,7 +163,14 @@ def cold_diagnostics(seconds=40):
 
 
 def open_and_time(clear, tag):
-    """Time from `am start` to the symptom list actually being on screen."""
+    """Time the cleared open in phases, because the first run puts a disclaimer dialog over the
+    picker and uiautomator only ever reports the top window.
+
+    Waiting for the picker before dismissing that dialog measures nothing but the wait itself: it
+    burned 30 s on every earlier run and made a 3 s open look like 37 s. So: poll for the picker or
+    the disclaimer, whichever shows first, dismiss the disclaimer the moment it is there, then
+    count to the list.
+    """
     if clear:
         subprocess.run(ADB + ['pm', 'clear', PKG], capture_output=True)
         time.sleep(1)
@@ -181,28 +188,32 @@ def open_and_time(clear, tag):
     for line in (started.stdout or '').splitlines():
         if 'TotalTime' in line or 'WaitTime' in line or 'Status' in line:
             log('%s start: %s' % (tag, line.strip()))
-    x = wait_for(has_picker, 30)
-    if x is None:
-        n = None
-        for _ in range(30):
-            xx = dump()
-            n = find(xx, 'فهمت')
-            if n:
-                break
-            time.sleep(1)
+    log('%s: am start returned at %.1fs' % (tag, time.time() - t0))
+
+    xml = None
+    saw_dialog = None
+    deadline = time.time() + 150
+    while time.time() < deadline:
+        xml = dump()
+        if has_picker(xml):
+            log('%s: picker on screen at %.1fs, no disclaimer on this build' % (tag, time.time() - t0))
+            break
+        n = find(xml, 'فهمت', exact=True) or find(xml, 'فهمت')
         if n:
-            log('%s: disclaimer on screen at %.1fs' % (tag, time.time() - t0))
+            saw_dialog = time.time() - t0
+            log('%s: DISCLAIMER VISIBLE AT %.1fs' % (tag, saw_dialog))
             tap(*n['center'])
-        x = wait_for(has_picker, 240)
+            log('%s: tapped the disclaimer at %.1fs' % (tag, time.time() - t0))
+            break
+        time.sleep(0.4)
+    if saw_dialog is not None:
+        timings[tag + ' disclaimer'] = saw_dialog
+        shot('t-%s-disclaimer' % tag)
+    elif xml is not None and not has_picker(xml):
+        log('%s: neither the picker nor the disclaimer appeared in 150s' % tag)
+
+    x = wait_for(has_picker, 180)
     dt = time.time() - t0
-    if diag is not None:
-        DIAG_STOP.set()
-    if x is None:
-        log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
-        timings[tag] = None
-        return None
-    log('%s: SYMPTOM LIST ON SCREEN %.1fs AFTER am start' % (tag, dt))
-    timings[tag] = dt
     if diag is not None:
         DIAG_STOP.set()
         diag.join(90)
@@ -216,6 +227,13 @@ def open_and_time(clear, tag):
         log('%s: %d DYD/StrictMode lines, saved to %s' % (tag, len(lines), path))
         for l in lines[:150]:
             log('  ' + l)
+    if x is None:
+        log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
+        timings[tag] = None
+        return None
+    log('%s: SYMPTOM LIST ON SCREEN %.1fs AFTER am start (%.1fs of that after the disclaimer)'
+        % (tag, dt, dt - (saw_dialog or 0)))
+    timings[tag] = dt
     shot('t-%s' % tag)
     return x
 
@@ -226,6 +244,11 @@ def ensure_picker(tag):
         if has_picker(xml):
             log('picker is on screen (%s, attempt %d)' % (tag, attempt + 1))
             return xml
+        if not nodes(xml):
+            log('ensure_picker(%s): uiautomator returned no window at all, attempt %d' % (tag, attempt + 1))
+        else:
+            log('ensure_picker(%s): top window reads %r'
+                % (tag, [n['text'] for n in nodes(xml) if n['text']][:4]))
         for closer in ('إغلاق', 'تمام', 'فهمت', 'رجوع'):
             n = find(xml, closer, exact=True)
             if n:
