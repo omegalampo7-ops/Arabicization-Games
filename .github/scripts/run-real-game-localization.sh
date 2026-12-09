@@ -290,6 +290,45 @@ if [[ -f .github/tr-minesweeper.txt ]]; then
   fi
 fi
 
+# Unity baseline: install and launch the real Unity game BEFORE any patch, so
+# the untouched original is on record. This build is the project's own
+# -emulator.apk (x86_64), the only Unity APK we have that can run on this
+# emulator; arm64 device evidence is a separate, still-open requirement.
+if [[ -f .github/unity-baseline.txt ]]; then
+  echo "::notice::UNITY-BASELINE start"
+  u_status=0
+  mkdir -p build/unity-baseline
+  curl --fail --location --retry 3 --retry-all-errors \
+    "https://github.com/derekwinters/lucas-doggiehood/releases/download/v0.19.0/doggiehood-v0.19.0-emulator.apk" \
+    --output build/unity-baseline/doggiehood-emulator.apk || u_status=1
+  if [[ $u_status -eq 0 ]]; then
+    echo '761f3aa7a10c9287c3ca341455fffe4b0ecee26ce0c8701e9d3a679c65996196  build/unity-baseline/doggiehood-emulator.apk' | sha256sum --check - || u_status=1
+  fi
+  if [[ $u_status -eq 0 ]]; then
+    adb shell pm list packages -3 2>/dev/null | sort > build/unity-baseline/packages-before.txt || true
+    adb install build/unity-baseline/doggiehood-emulator.apk || u_status=1
+    adb shell pm list packages -3 2>/dev/null | sort > build/unity-baseline/packages-after.txt || true
+    UNITY_PKG=$(comm -13 build/unity-baseline/packages-before.txt build/unity-baseline/packages-after.txt | head -1 | sed 's/^package://')
+    echo "::notice::UNITY-BASELINE package=${UNITY_PKG:-unknown}"
+  fi
+  if [[ $u_status -eq 0 && -n "${UNITY_PKG:-}" ]]; then
+    adb shell monkey -p "$UNITY_PKG" 1 >/dev/null 2>&1 || u_status=1
+    sleep 25
+    adb shell pidof "$UNITY_PKG" > build/unity-baseline/process.txt 2>/dev/null || u_status=1
+    adb exec-out screencap -p > build/test-game/localized/unity-baseline.png || u_status=1
+    adb shell uiautomator dump /sdcard/unity-window.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/unity-window.xml > build/unity-baseline/window.xml || true
+    adb logcat -d -v time > build/unity-baseline/logcat.txt || true
+    retain_shot build/test-game/localized/unity-baseline.png "unity-baseline"
+    u_texts=$(grep -o 'text="[^"]*"' build/unity-baseline/window.xml 2>/dev/null | head -10 | tr '\n' ' ')
+    echo "::notice::UNITY-BASELINE-WINDOW ${u_texts:0:400}"
+  fi
+  if [[ $u_status -ne 0 ]]; then
+    note_failure "unity baseline install/launch failed"
+    test_status=1
+  fi
+fi
+
 if [[ "$test_status" -ne 0 ]]; then
   note_failure "real-game localization script failed: test_status=${test_status} launch_status=${launch_status} ui_status=${ui_status}"
 fi
