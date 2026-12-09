@@ -344,6 +344,20 @@ if [[ -n "${PX:-}" && -n "${PY:-}" ]]; then
   fill_field "$PX" "$PY" "500" price
 fi
 
+# Run 48284795098 sent the form with no language selected: the chips were never
+# tapped after the fill rewrite, and the app answered «اختار لغة واحدة على الأقل».
+# Pick two chips by their own label from a fresh dump.
+D=$(reg_dump egypt-reg-03b-langs)
+for lang in "عربي" "انجليزي"; do
+  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lang" 2>/dev/null); then
+    adb shell input tap $coords
+    note "language $lang tapped at $coords"
+    sleep 1
+  else
+    note "MISS language $lang in $D"
+  fi
+done
+
 D=$(reg_dump egypt-reg-03-filled)
 shot egypt-reg-03-filled
 note "filled fields: $(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null | tr '\n' ' ')"
@@ -364,9 +378,11 @@ read -r LX LY < <(python3 .github/scripts/egypt-editfields.py "$D" 2>/dev/null |
 if [[ -n "${LX:-}" && -n "${LY:-}" ]]; then
   adb shell input tap "$LX" "$LY"; sleep 2
   clear_field
-  adb shell input text "TEST-0001"; sleep 2
+  # The app wants 5-12 digits: run 48284795098 sent TEST-0001 and got
+  # «رقم الرخصة لازم يكون من ٥ لـ١٢ رقم», so the fake number is digits only.
+  adb shell input text "9990001"; sleep 2
   adb shell input keyevent 4; sleep 2
-  note "typed licence TEST-0001 into $LX,$LY"
+  note "typed licence 9990001 into $LX,$LY"
 else
   note "MISS the licence field in the scrolled dump"
 fi
