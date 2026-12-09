@@ -2970,3 +2970,24 @@ LampBook measurement is paused by the owner: 1.2 and 1.3 are superseded while th
 - Fix in the catalogue generator (`visual()`), which now groups a run of consecutive non-Arabic words into one unit before reversing the unit order, and moves a sentence-final mark in front of the whole drawn line. Regenerated `fixtures/pixelwheels/ar.po` (225 entries, same keys). Two strings changed shape: the buy-goodies line now draws "!Pixel Wheels" + the Arabic, the support line ".Pixel Wheels" + the Arabic, both reading correctly right to left.
 - The generator is now in the repo as `.github/scripts/pixelwheels-ar-catalogue.py`; it reads keys from an upstream de.po checkout, so it is a dev tool rather than a CI step.
 - Finished-race overlay still not captured: holding the accelerator for four minutes left the car against the track wall, so `-13-finish.png` is a live race frame with «السادس» and «1/3», not the results overlay. Two honest routes: write a one-lap race preference before launch, or accept the HUD and pause dialog as the race proof. Nothing is claimed until one of them is photographed.
+
+## 2026-12-09 09:50 — honest release text, Mindustry repack path
+
+- Mindustry no longer builds from source. v152's android module pulls Arc's Android
+  natives from jitpack at `archash=caf89c8fee`, jitpack has no build for that commit
+  (404), and compiling them here needs the NDK. Run 48249618561 died on
+  `Could not resolve all files for configuration ':android:natives'`.
+  `.github/scripts/build-mindustry-hand.sh` now repacks the pinned F-Droid APK
+  (`io.anuke.mindustry_1115.apk`, sha256 `64bf3384...`): `mindustry-ar-patch.py --apk`
+  swaps `assets/bundles/bundle_ar.properties`, appends `ar` to `assets/locales` and
+  replaces `assets/fonts/font.woff` with Noto Naskh, then zipalign + apksigner.
+  The run script uninstalls the pinned build first, since the repack has its own key.
+- Shaping fixes: a literal `\n` in a value is shaped line by line (it used to leave
+  `n\` inside the reversed line), and Mindustry's `[[` escape is parked before the
+  colour-tag pass (it used to eat `[WASD]` out of `hint.desktopMove`).
+- Public releases, measured and corrected: `mindustry-ar-0.1` renamed to
+  «تعريب Mindustry إلى العربية — قيد الإكمال (٢٩٪ من النصوص)» with 1024 of 3496 keys
+  stated in the body; `feudal-ar-0.1` and `unciv-ar-0.1` set to draft. The Unciv APK
+  as published contains 51 translation files and no `Arabic.properties` at all, so
+  its «6576 مفتاح» claim was not measured on that file. `pixelwheels-ar-0.1` body now
+  states 165 of 221 strings carry Arabic, the other 56 being proper nouns.
