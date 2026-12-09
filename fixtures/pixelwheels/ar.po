@@ -6,75 +6,75 @@ msgstr ""
 
 msgctxt "championship"
 msgid "Country Life"
-msgstr "حياة الريف"
+msgstr "ﻒﻳﺮﻟﺍ ﺓﺎﻴﺣ"
 
 msgctxt "track"
 msgid "Welcome!"
-msgstr "أهلاً!"
+msgstr "!ًﻻﻫﺃ"
 
 msgctxt "track"
 msgid "River"
-msgstr "النهر"
+msgstr "ﺮﻬﻨﻟﺍ"
 
 msgctxt "track"
 msgid "Flood"
-msgstr "الطوفان"
+msgstr "ﻥﺎﻓﻮﻄﻟﺍ"
 
 msgctxt "championship"
 msgid "Square Mountains"
-msgstr "جبال المربعات"
+msgstr "ﺕﺎﻌﺑﺮﻤﻟﺍ ﻝﺎﺒﺟ"
 
 msgctxt "track"
 msgid "Let it snow"
-msgstr "خلّيها تثلج"
+msgstr "ﺞﻠﺜﺗ ﺎﻬﻴّﻠﺧ"
 
 msgctxt "track"
 msgid "Don't slip!"
-msgstr "ماتزحلقش!"
+msgstr "!ﺶﻘﻠﺣﺰﺗﺎﻣ"
 
 msgctxt "track"
 msgid "Up, up, up... and down!"
-msgstr "فوق فوق فوق... ونازل!"
+msgstr "!ﻝﺯﺎﻧﻭ ...ﻕﻮﻓ ﻕﻮﻓ ﻕﻮﻓ"
 
 msgctxt "championship"
 msgid "Pix Cities"
-msgstr "مدن البكسل"
+msgstr "ﻞﺴﻜﺒﻟﺍ ﻥﺪﻣ"
 
 msgctxt "track"
 msgid "Blocky Town"
-msgstr "مدينة المكعبات"
+msgstr "ﺕﺎﺒﻌﻜﻤﻟﺍ ﺔﻨﻳﺪﻣ"
 
 msgctxt "track"
 msgid "Tiny sur Mer"
-msgstr "تيني سير مير"
+msgstr "ﺮﻴﻣ ﺮﻴﺳ ﻲﻨﻴﺗ"
 
 msgctxt "track"
 msgid "The Island"
-msgstr "الجزيرة"
+msgstr "ﺓﺮﻳﺰﺠﻟﺍ"
 
 msgid "Pixel Wheels"
 msgstr "Pixel Wheels"
 
 msgid "An open-source racing game"
-msgstr "لعبة سباقات مفتوحة المصدر"
+msgstr "ﺭﺪﺼﻤﻟﺍ ﺔﺣﻮﺘﻔﻣ ﺕﺎﻗﺎﺒﺳ ﺔﺒﻌﻟ"
 
 msgid "Code"
-msgstr "الكود"
+msgstr "ﺩﻮﻜﻟﺍ"
 
 msgid "Aurélien Gâteau"
 msgstr "Aurélien Gâteau"
 
 msgid "Pixels"
-msgstr "الرسومات"
+msgstr "ﺕﺎﻣﻮﺳﺮﻟﺍ"
 
 msgid "Antonin Gâteau"
 msgstr "Antonin Gâteau"
 
 msgid "Music"
-msgstr "الموسيقى"
+msgstr "ﻰﻘﻴﺳﻮﻤﻟﺍ"
 
 msgid "Menu:"
-msgstr "القائمة:"
+msgstr ":ﺔﻤﺋﺎﻘﻟﺍ"
 
 msgid "\"Lightspeed\""
 msgstr "\"Lightspeed\""
@@ -83,7 +83,7 @@ msgid "Thomas Tripon"
 msgstr "Thomas Tripon"
 
 msgid "Victory:"
-msgstr "الفوز:"
+msgstr ":ﺯﻮﻔﻟﺍ"
 
 msgid "\"Core Descent (16-bit) v0.9\""
 msgstr "\"Core Descent (16-bit) v0.9\""
@@ -92,25 +92,25 @@ msgid "FoxSynergy"
 msgstr "FoxSynergy"
 
 msgid "Country Life championship:"
-msgstr "بطولة حياة الريف:"
+msgstr ":ﻒﻳﺮﻟﺍ ﺓﺎﻴﺣ ﺔﻟﻮﻄﺑ"
 
 msgid "\"Cosmo Blast v1.0\""
 msgstr "\"Cosmo Blast v1.0\""
 
 msgid "Square Mountains championship:"
-msgstr "بطولة جبال المربعات:"
+msgstr ":ﺕﺎﻌﺑﺮﻤﻟﺍ ﻝﺎﺒﺟ ﺔﻟﻮﻄﺑ"
 
 msgid "\"Lunar Harvest v1.0\""
 msgstr "\"Lunar Harvest v1.0\""
 
 msgid "Pix Cities championship:"
-msgstr "بطولة مدن البكسل:"
+msgstr ":ﻞﺴﻜﺒﻟﺍ ﻥﺪﻣ ﺔﻟﻮﻄﺑ"
 
 msgid "\"Bouncing Baal v0.95\""
 msgstr "\"Bouncing Baal v0.95\""
 
 msgid "Sound Effects"
-msgstr "المؤثرات الصوتية"
+msgstr "ﺔﻴﺗﻮﺼﻟﺍ ﺕﺍﺮﺛﺆﻤﻟﺍ"
 
 msgid "\"Car tire squeal skid loop\""
 msgstr "\"Car tire squeal skid loop\""
@@ -125,10 +125,10 @@ msgid "domasx2"
 msgstr "domasx2"
 
 msgid "Other sound effects"
-msgstr "مؤثرات صوتية أخرى"
+msgstr "ﻯﺮﺧﺃ ﺔﻴﺗﻮﺻ ﺕﺍﺮﺛﺆﻣ"
 
 msgid "Fonts"
-msgstr "الخطوط"
+msgstr "ﻁﻮﻄﺨﻟﺍ"
 
 msgid "Xolonium"
 msgstr "Xolonium"
@@ -149,109 +149,109 @@ msgid "Google"
 msgstr "Google"
 
 msgid "Translations"
-msgstr "الترجمات"
+msgstr "ﺕﺎﻤﺟﺮﺘﻟﺍ"
 
 msgid "German:"
-msgstr "الألمانية:"
+msgstr ":ﺔﻴﻧﺎﻤﻟﻷﺍ"
 
 msgid "Christian Schrötter"
 msgstr "Christian Schrötter"
 
 msgid "Spanish:"
-msgstr "الإسبانية:"
+msgstr ":ﺔﻴﻧﺎﺒﺳﻹﺍ"
 
 msgid "Victor Hck"
 msgstr "Victor Hck"
 
 msgid "Basque:"
-msgstr "الباسكية:"
+msgstr ":ﺔﻴﻜﺳﺎﺒﻟﺍ"
 
 msgid "Josu Igoa"
 msgstr "Josu Igoa"
 
 msgid "Galician:"
-msgstr "الجاليكية:"
+msgstr ":ﺔﻴﻜﻴﻟﺎﺠﻟﺍ"
 
 msgid "Un Galego Mais"
 msgstr "Un Galego Mais"
 
 msgid "French:"
-msgstr "الفرنسية:"
+msgstr ":ﺔﻴﺴﻧﺮﻔﻟﺍ"
 
 msgid "Polish:"
-msgstr "البولندية:"
+msgstr ":ﺔﻳﺪﻨﻟﻮﺒﻟﺍ"
 
 msgid "PandaCoderPL, Marek Szumny"
 msgstr "PandaCoderPL, Marek Szumny"
 
 msgid "Swedish:"
-msgstr "السويدية:"
+msgstr ":ﺔﻳﺪﻳﻮﺴﻟﺍ"
 
 msgid "Sanchez"
 msgstr "Sanchez"
 
 msgid "Russian:"
-msgstr "الروسية:"
+msgstr ":ﺔﻴﺳﻭﺮﻟﺍ"
 
 msgid "Nickoriginal"
 msgstr "Nickoriginal"
 
 msgid "Bengali:"
-msgstr "البنغالية:"
+msgstr ":ﺔﻴﻟﺎﻐﻨﺒﻟﺍ"
 
 msgid "Oymate"
 msgstr "Oymate"
 
 msgid "Chinese:"
-msgstr "الصينية:"
+msgstr ":ﺔﻴﻨﻴﺼﻟﺍ"
 
 msgid "Lu Xu"
 msgstr "Lu Xu"
 
 msgid "Esperanto:"
-msgstr "الإسبرانتو:"
+msgstr ":ﻮﺘﻧﺍﺮﺒﺳﻹﺍ"
 
 msgid "Jorge Maldonado Ventura"
 msgstr "Jorge Maldonado Ventura"
 
 msgid "Hungarian:"
-msgstr "الهنغارية:"
+msgstr ":ﺔﻳﺭﺎﻐﻨﻬﻟﺍ"
 
 msgid "Balázs Úr"
 msgstr "Balázs Úr"
 
 msgid "Turkish:"
-msgstr "التركية:"
+msgstr ":ﺔﻴﻛﺮﺘﻟﺍ"
 
 msgid "nxjoseph"
 msgstr "nxjoseph"
 
 msgid "Italian:"
-msgstr "الإيطالية:"
+msgstr ":ﺔﻴﻟﺎﻄﻳﻹﺍ"
 
 msgid "Dario Canossi"
 msgstr "Dario Canossi"
 
 msgid "Dutch:"
-msgstr "الهولندية:"
+msgstr ":ﺔﻳﺪﻨﻟﻮﻬﻟﺍ"
 
 msgid "Heimen Stoffels"
 msgstr "Heimen Stoffels"
 
 msgid "Indonesian:"
-msgstr "الإندونيسية:"
+msgstr ":ﺔﻴﺴﻴﻧﻭﺪﻧﻹﺍ"
 
 msgid "Neko Nekowazarashi"
 msgstr "Neko Nekowazarashi"
 
 msgid "Video Editing"
-msgstr "مونتاج الفيديو"
+msgstr "ﻮﻳﺪﻴﻔﻟﺍ ﺝﺎﺘﻧﻮﻣ"
 
 msgid "Clara Gâteau"
 msgstr "Clara Gâteau"
 
 msgid "Special Thanks"
-msgstr "شكر خاص"
+msgstr "ﺹﺎﺧ ﺮﻜﺷ"
 
 msgid "Guillaume Roche"
 msgstr "Guillaume Roche"
@@ -263,13 +263,13 @@ msgid "Marek Szumny"
 msgstr "Marek Szumny"
 
 msgid "All bug reporters"
-msgstr "كل من أبلغ عن مشكلة"
+msgstr "ﺔﻠﻜﺸﻣ ﻦﻋ ﻎﻠﺑﺃ ﻦﻣ ﻞﻛ"
 
 msgid "All supporters on Patreon, Ko-fi and Paypal"
-msgstr "كل الداعمين على Patreon وKo-fi وPaypal"
+msgstr "Paypalﻭ Ko-fiﻭ Patreon ﻰﻠﻋ ﻦﻴﻤﻋﺍﺪﻟﺍ ﻞﻛ"
 
 msgid "Made with"
-msgstr "اتعملت بـ"
+msgstr "ـﺑ ﺖﻠﻤﻌﺗﺍ"
 
 msgid "LibGDX"
 msgstr "LibGDX"
@@ -287,127 +287,127 @@ msgid "Android Studio"
 msgstr "Android Studio"
 
 msgid "Settings affecting game play have been modified, scores won't be saved"
-msgstr "الإعدادات اللي بتأثر على اللعب اتغيرت، فالنتائج مش هتتحفظ"
+msgstr "ﻆﻔﺤﺘﺘﻫ ﺶﻣ ﺞﺋﺎﺘﻨﻟﺎﻓ ،ﺗﺮﻴﻐﺗﺍ ﺐﻌﻠﻟﺍ ﻰﻠﻋ ﺮﺛﺄﺘﺑ ﻲﻠﻟﺍ ﺕﺍﺩﺍﺪﻋﻹﺍ"
 
 msgid "RESTART"
-msgstr "إعادة"
+msgstr "ﺓﺩﺎﻋﺇ"
 
 msgid "BACK TO MENU"
-msgstr "رجوع للقائمة"
+msgstr "ﺔﻤﺋﺎﻘﻠﻟ ﻉﻮﺟﺭ"
 
 msgid "CONTINUE"
-msgstr "متابعة"
+msgstr "ﺔﻌﺑﺎﺘﻣ"
 
 msgid "Gamepad config"
-msgstr "إعداد يد التحكم"
+msgstr "ﻢﻜﺤﺘﻟﺍ ﺪﻳ ﺩﺍﺪﻋﺇ"
 
 msgid "Game"
-msgstr "اللعبة"
+msgstr "ﺔﺒﻌﻠﻟﺍ"
 
 msgid "Menu"
-msgstr "القائمة"
+msgstr "ﺔﻤﺋﺎﻘﻟﺍ"
 
 msgid "Activate"
-msgstr "تفعيل"
+msgstr "ﻞﻴﻌﻔﺗ"
 
 msgid "Trigger"
-msgstr "الزناد"
+msgstr "ﺩﺎﻧﺰﻟﺍ"
 
 msgid "Back"
-msgstr "رجوع"
+msgstr "ﻉﻮﺟﺭ"
 
 msgid "Brake"
-msgstr "الفرامل"
+msgstr "ﻞﻣﺍﺮﻔﻟﺍ"
 
 msgid "-"
 msgstr "-"
 
 msgid "Pause"
-msgstr "إيقاف مؤقت"
+msgstr "ﺖﻗﺆﻣ ﻑﺎﻘﻳﺇ"
 
 msgid "Keyboard config"
-msgstr "إعداد لوحة المفاتيح"
+msgstr "ﺢﻴﺗﺎﻔﻤﻟﺍ ﺔﺣﻮﻟ ﺩﺍﺪﻋﺇ"
 
 msgid "ONE PLAYER"
-msgstr "لاعب واحد"
+msgstr "ﺪﺣﺍﻭ ﺐﻋﻻ"
 
 msgid "MULTI PLAYER"
-msgstr "عدة لاعبين"
+msgstr "ﻦﻴﺒﻋﻻ ﺓﺪﻋ"
 
 msgid "QUICK RACE"
-msgstr "سباق سريع"
+msgstr "ﻊﻳﺮﺳ ﻕﺎﺒﺳ"
 
 msgid "CHAMPIONSHIP"
-msgstr "البطولة"
+msgstr "ﺔﻟﻮﻄﺒﻟﺍ"
 
 msgid "SETTINGS"
-msgstr "الإعدادات"
+msgstr "ﺕﺍﺩﺍﺪﻋﻹﺍ"
 
 msgid "SUPPORT"
-msgstr "الدعم"
+msgstr "ﻢﻋﺪﻟﺍ"
 
 msgid "Select Your Vehicles"
-msgstr "اختر مركباتك"
+msgstr "ﻚﺗﺎﺒﻛﺮﻣ ﺮﺘﺧﺍ"
 
 msgid "Some controllers are missing"
-msgstr "فيه يد تحكم مش متوصلة"
+msgstr "ﺔﻠﺻﻮﺘﻣ ﺶﻣ ﻢﻜﺤﺗ ﺪﻳ ﻪﻴﻓ"
 
 msgid "Paused"
-msgstr "إيقاف مؤقت"
+msgstr "ﺖﻗﺆﻣ ﻑﺎﻘﻳﺇ"
 
 msgid "RESUME"
-msgstr "متابعة"
+msgstr "ﺔﻌﺑﺎﺘﻣ"
 
 msgid "QUIT TO MENU"
-msgstr "خروج للقائمة"
+msgstr "ﺔﻤﺋﺎﻘﻠﻟ ﺝﻭﺮﺧ"
 
 msgid "Select Championship"
-msgstr "اختر البطولة"
+msgstr "ﺔﻟﻮﻄﺒﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "Select Game Mode"
-msgstr "اختر نمط اللعب"
+msgstr "ﺐﻌﻠﻟﺍ ﻂﻤﻧ ﺮﺘﺧﺍ"
 
 msgid "Select Language"
-msgstr "اختر اللغة"
+msgstr "ﺔﻐﻠﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "Select Players"
-msgstr "اختر اللاعبين"
+msgstr "ﻦﻴﺒﻋﻻﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "2 PLAYERS"
-msgstr "لاعبان"
+msgstr "ﻥﺎﺒﻋﻻ"
 
 msgid "3 PLAYERS"
-msgstr "3 لاعبين"
+msgstr "ﻦﻴﺒﻋﻻ 3"
 
 msgid "4 PLAYERS"
-msgstr "4 لاعبين"
+msgstr "ﻦﻴﺒﻋﻻ 4"
 
 msgid "Select Track"
-msgstr "اختر الحلبة"
+msgstr "ﺔﺒﻠﺤﻟﺍ ﺮﺘﺧﺍ"
 
 msgid "Best Lap"
-msgstr "أفضل لفة"
+msgstr "ﺔﻔﻟ ﻞﻀﻓﺃ"
 
 msgid "Best Total"
-msgstr "أفضل مجموع"
+msgstr "ﻉﻮﻤﺠﻣ ﻞﻀﻓﺃ"
 
 msgid "Select Your Vehicle"
-msgstr "اختر مركبتك"
+msgstr "ﻚﺘﺒﻛﺮﻣ ﺮﺘﺧﺍ"
 
 msgid "Support"
-msgstr "الدعم"
+msgstr "ﻢﻋﺪﻟﺍ"
 
 msgid "Buy nice Pixel Wheels themed goodies!"
-msgstr "اشتري حاجات حلوة بطابع Pixel Wheels!"
+msgstr "Wheels! Pixel ﻊﺑﺎﻄﺑ ﺓﻮﻠﺣ ﺕﺎﺟﺎﺣ ﻱﺮﺘﺷﺍ"
 
 msgid "SHOP"
-msgstr "المتجر"
+msgstr "ﺮﺠﺘﻤﻟﺍ"
 
 msgid "Support Pixel Wheels development."
-msgstr "ادعم تطوير Pixel Wheels."
+msgstr "Wheels. Pixel ﺮﻳﻮﻄﺗ ﻢﻋﺩﺍ"
 
 msgid "SUPPORT PAGE"
-msgstr "صفحة الدعم"
+msgstr "ﻢﻋﺪﻟﺍ ﺔﺤﻔﺻ"
 
 msgctxt "vehicle"
 msgid "2-Deuch"
@@ -431,7 +431,7 @@ msgstr "Dark M"
 
 msgctxt "vehicle"
 msgid "Harvester"
-msgstr "الحاصدة"
+msgstr "ﺓﺪﺻﺎﺤﻟﺍ"
 
 msgctxt "vehicle"
 msgid "Jeep"
@@ -447,289 +447,289 @@ msgstr "BRGP42"
 
 msgctxt "vehicle"
 msgid "Pickup"
-msgstr "بيك أب"
+msgstr "ﺏﺃ ﻚﻴﺑ"
 
 msgctxt "vehicle"
 msgid "Highway Patrol"
-msgstr "دورية الطريق"
+msgstr "ﻖﻳﺮﻄﻟﺍ ﺔﻳﺭﻭﺩ"
 
 msgctxt "vehicle"
 msgid "Red Lightning"
-msgstr "البرق الأحمر"
+msgstr "ﺮﻤﺣﻷﺍ ﻕﺮﺒﻟﺍ"
 
 msgctxt "vehicle"
 msgid "Roadster"
-msgstr "رودستر"
+msgstr "ﺮﺘﺳﺩﻭﺭ"
 
 msgctxt "vehicle"
 msgid "Rocket"
-msgstr "الصاروخ"
+msgstr "ﺥﻭﺭﺎﺼﻟﺍ"
 
 msgctxt "vehicle"
 msgid "Santa Truck"
-msgstr "شاحنة بابا نويل"
+msgstr "ﻞﻳﻮﻧ ﺎﺑﺎﺑ ﺔﻨﺣﺎﺷ"
 
 msgid "Share via"
-msgstr "شارك عبر"
+msgstr "ﺮﺒﻋ ﻙﺭﺎﺷ"
 
 msgid "Hit a bug? Use this button to report it."
-msgstr "لقيت مشكلة؟ استخدم الزر ده للإبلاغ عنها."
+msgstr ".ﺎﻬﻨﻋ ﻍﻻﺑﻹﻟ ﻩﺩ ﺭﺰﻟﺍ ﻡﺪﺨﺘﺳﺍ ؟ﺔﻠﻜﺸﻣ ﺖﻴﻘﻟ"
 
 msgid "REPORT BUG"
-msgstr "أبلغ عن مشكلة"
+msgstr "ﺔﻠﻜﺸﻣ ﻦﻋ ﻎﻠﺑﺃ"
 
 msgid "Hit one vehicle with a missile"
 msgid_plural "Hit %# vehicles with a missile"
-msgstr[0] "ضربت مركبة بصاروخ"
-msgstr[1] "ضربت مركبة بصاروخ"
-msgstr[2] "ضربت مركبتين بصاروخ"
-msgstr[3] "ضربت %# مركبات بصاروخ"
-msgstr[4] "ضربت %# مركبة بصاروخ"
-msgstr[5] "ضربت %# مركبة بصاروخ"
+msgstr[0] "ﺥﻭﺭﺎﺼﺑ ﺔﺒﻛﺮﻣ ﺖﺑﺮﺿ"
+msgstr[1] "ﺥﻭﺭﺎﺼﺑ ﺔﺒﻛﺮﻣ ﺖﺑﺮﺿ"
+msgstr[2] "ﺥﻭﺭﺎﺼﺑ ﻦﻴﺘﺒﻛﺮﻣ ﺖﺑﺮﺿ"
+msgstr[3] "ﺥﻭﺭﺎﺼﺑ ﺕﺎﺒﻛﺮﻣ %# ﺖﺑﺮﺿ"
+msgstr[4] "ﺥﻭﺭﺎﺼﺑ ﺔﺒﻛﺮﻣ %# ﺖﺑﺮﺿ"
+msgstr[5] "ﺥﻭﺭﺎﺼﺑ ﺔﺒﻛﺮﻣ %# ﺖﺑﺮﺿ"
 
 msgid "Leave road one time"
 msgid_plural "Leave road %# times"
-msgstr[0] "خرجت عن الطريق"
-msgstr[1] "خرجت عن الطريق مرة"
-msgstr[2] "خرجت عن الطريق مرتين"
-msgstr[3] "خرجت عن الطريق %# مرات"
-msgstr[4] "خرجت عن الطريق %# مرة"
-msgstr[5] "خرجت عن الطريق %# مرة"
+msgstr[0] "ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
+msgstr[1] "ﺓﺮﻣ ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
+msgstr[2] "ﻦﻴﺗﺮﻣ ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
+msgstr[3] "ﺕﺍﺮﻣ %# ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
+msgstr[4] "ﺓﺮﻣ %# ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
+msgstr[5] "ﺓﺮﻣ %# ﻖﻳﺮﻄﻟﺍ ﻦﻋ ﺖﺟﺮﺧ"
 
 msgid "Drive in the sand one time"
 msgid_plural "Drive in the sand %# times"
-msgstr[0] "سقت على الرمل"
-msgstr[1] "سقت على الرمل مرة"
-msgstr[2] "سقت على الرمل مرتين"
-msgstr[3] "سقت على الرمل %# مرات"
-msgstr[4] "سقت على الرمل %# مرة"
-msgstr[5] "سقت على الرمل %# مرة"
+msgstr[0] "ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
+msgstr[1] "ﺓﺮﻣ ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
+msgstr[2] "ﻦﻴﺗﺮﻣ ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
+msgstr[3] "ﺕﺍﺮﻣ %# ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
+msgstr[4] "ﺓﺮﻣ %# ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
+msgstr[5] "ﺓﺮﻣ %# ﻞﻣﺮﻟﺍ ﻰﻠﻋ ﺖﻘﺳ"
 
 msgid "Pick one bonus"
 msgid_plural "Pick %# bonuses"
-msgstr[0] "جمعت مكافآت"
-msgstr[1] "جمعت مكافأة"
-msgstr[2] "جمعت مكافأتين"
-msgstr[3] "جمعت %# مكافآت"
-msgstr[4] "جمعت %# مكافأة"
-msgstr[5] "جمعت %# مكافأة"
+msgstr[0] "ﺕﺂﻓﺎﻜﻣ ﺖﻌﻤﺟ"
+msgstr[1] "ﺓﺄﻓﺎﻜﻣ ﺖﻌﻤﺟ"
+msgstr[2] "ﻦﻴﺗﺄﻓﺎﻜﻣ ﺖﻌﻤﺟ"
+msgstr[3] "ﺕﺂﻓﺎﻜﻣ %# ﺖﻌﻤﺟ"
+msgstr[4] "ﺓﺄﻓﺎﻜﻣ %# ﺖﻌﻤﺟ"
+msgstr[5] "ﺓﺄﻓﺎﻜﻣ %# ﺖﻌﻤﺟ"
 
 msgid "Gamepad"
-msgstr "يد التحكم"
+msgstr "ﻢﻜﺤﺘﻟﺍ ﺪﻳ"
 
 msgid "Keyboard"
-msgstr "لوحة المفاتيح"
+msgstr "ﺢﻴﺗﺎﻔﻤﻟﺍ ﺔﺣﻮﻟ"
 
 msgid "Pie buttons"
-msgstr "أزرار دائرية"
+msgstr "ﺔﻳﺮﺋﺍﺩ ﺭﺍﺭﺯﺃ"
 
 msgid "Side buttons"
-msgstr "أزرار جانبية"
+msgstr "ﺔﻴﺒﻧﺎﺟ ﺭﺍﺭﺯﺃ"
 
 msgid "Casual"
-msgstr "عادي"
+msgstr "ﻱﺩﺎﻋ"
 
 msgid "Pro"
-msgstr "محترف"
+msgstr "ﻑﺮﺘﺤﻣ"
 
 msgid "Legendary"
-msgstr "أسطوري"
+msgstr "ﻱﺭﻮﻄﺳﺃ"
 
 msgid "Championship Rankings"
-msgstr "ترتيب البطولة"
+msgstr "ﺔﻟﻮﻄﺒﻟﺍ ﺐﻴﺗﺮﺗ"
 
 msgid "Race Results"
-msgstr "نتائج السباق"
+msgstr "ﻕﺎﺒﺴﻟﺍ ﺞﺋﺎﺘﻧ"
 
 msgid "Congratulations, great race!"
-msgstr "مبروك، سباق رائع!"
+msgstr "!ﻊﺋﺍﺭ ﻕﺎﺒﺳ ،ﻛﻭﺮﺒﻣ"
 
 msgid "You've got some serious driving skills!"
-msgstr "عندك مهارات سواقة حقيقية!"
+msgstr "!ﺔﻴﻘﻴﻘﺣ ﺔﻗﺍﻮﺳ ﺕﺍﺭﺎﻬﻣ ﻙﺪﻨﻋ"
 
 msgid "You're a champ!"
-msgstr "أنت بطل!"
+msgstr "!ﻞﻄﺑ ﺖﻧﺃ"
 
 msgid "Congrats for this performance!"
-msgstr "مبروك على الأداء ده!"
+msgstr "!ﻩﺩ ﺀﺍﺩﻷﺍ ﻰﻠﻋ ﻙﻭﺮﺒﻣ"
 
 msgid "Impressive!"
-msgstr "أداء مبهر!"
+msgstr "!ﺮﻬﺒﻣ ﺀﺍﺩﺃ"
 
 msgid "#"
 msgstr "#"
 
 msgid "Best lap"
-msgstr "أفضل لفة"
+msgstr "ﺔﻔﻟ ﻞﻀﻓﺃ"
 
 msgid "Racer"
-msgstr "المتسابق"
+msgstr "ﻖﺑﺎﺴﺘﻤﻟﺍ"
 
 msgid "Total time"
-msgstr "الوقت الكلي"
+msgstr "ﻲﻠﻜﻟﺍ ﺖﻗﻮﻟﺍ"
 
 msgid "Points"
-msgstr "النقاط"
+msgstr "ﻁﺎﻘﻨﻟﺍ"
 
 msgid "Race time"
-msgstr "وقت السباق"
+msgstr "ﻕﺎﺒﺴﻟﺍ ﺖﻗﻭ"
 
 msgid "Finish third or better at %s championship"
-msgstr "احتل المركز الثالث أو أفضل في بطولة %s"
+msgstr "%s ﺔﻟﻮﻄﺑ ﻲﻓ ﻞﻀﻓﺃ ﻭﺃ ﺚﻟﺎﺜﻟﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "Finish second or better at %s championship"
-msgstr "احتل المركز الثاني أو أفضل في بطولة %s"
+msgstr "%s ﺔﻟﻮﻄﺑ ﻲﻓ ﻞﻀﻓﺃ ﻭﺃ ﻲﻧﺎﺜﻟﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "Finish first at %s championship"
-msgstr "احتل المركز الأول في بطولة %s"
+msgstr "%s ﺔﻟﻮﻄﺑ ﻲﻓ ﻝﻭﻷﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "Finish third or better at %s championship in %s league"
-msgstr "احتل المركز الثالث أو أفضل في بطولة %s في دوري %s"
+msgstr "%s ﻱﺭﻭﺩ ﻲﻓ %s ﺔﻟﻮﻄﺑ ﻲﻓ ﻞﻀﻓﺃ ﻭﺃ ﺚﻟﺎﺜﻟﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "Finish second or better at %s championship in %s league"
-msgstr "احتل المركز الثاني أو أفضل في بطولة %s في دوري %s"
+msgstr "%s ﻱﺭﻭﺩ ﻲﻓ %s ﺔﻟﻮﻄﺑ ﻲﻓ ﻞﻀﻓﺃ ﻭﺃ ﻲﻧﺎﺜﻟﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "Finish first at %s championship in %s league"
-msgstr "احتل المركز الأول في بطولة %s في دوري %s"
+msgstr "%s ﻱﺭﻭﺩ ﻲﻓ %s ﺔﻟﻮﻄﺑ ﻲﻓ ﻝﻭﻷﺍ ﺰﻛﺮﻤﻟﺍ ﻞﺘﺣﺍ"
 
 msgid "About"
-msgstr "حول اللعبة"
+msgstr "ﺔﺒﻌﻠﻟﺍ ﻝﻮﺣ"
 
 msgid "Pixel Wheels %s"
 msgstr "Pixel Wheels %s"
 
 msgid "CREDITS"
-msgstr "المساهمون"
+msgstr "ﻥﻮﻤﻫﺎﺴﻤﻟﺍ"
 
 msgid "WEB SITE"
-msgstr "الموقع"
+msgstr "ﻊﻗﻮﻤﻟﺍ"
 
 msgid "Under the hood"
-msgstr "تفاصيل تقنية"
+msgstr "ﺔﻴﻨﻘﺗ ﻞﻴﺻﺎﻔﺗ"
 
 msgid "DEV. OPTIONS"
-msgstr "خيارات المطوّر"
+msgstr "ﺭّﻮﻄﻤﻟﺍ ﺕﺍﺭﺎﻴﺧ"
 
 msgid "Controls"
-msgstr "التحكم"
+msgstr "ﻢﻜﺤﺘﻟﺍ"
 
 msgid "P%d"
-msgstr "لاعب %d"
+msgstr "%d ﺐﻋﻻ"
 
 msgid "Player #%d:"
-msgstr "اللاعب %d:"
+msgstr "%d: ﺐﻋﻻﻟﺍ"
 
 msgid "Controls:"
-msgstr "التحكم:"
+msgstr ":ﻢﻜﺤﺘﻟﺍ"
 
 msgid "General"
-msgstr "عام"
+msgstr "ﻡﺎﻋ"
 
 msgid "Language:"
-msgstr "اللغة:"
+msgstr ":ﺔﻐﻠﻟﺍ"
 
 msgctxt "'change' refer to changing languages"
 msgid "Can't change while racing"
-msgstr "مش هينفع تغيّرها وأنت بتسابق"
+msgstr "ﻖﺑﺎﺴﺘﺑ ﺖﻧﺃﻭ ﺎﻫﺮّﻴﻐﺗ ﻊﻔﻨﻴﻫ ﺶﻣ"
 
 msgid "Audio"
-msgstr "الصوت"
+msgstr "ﺕﻮﺼﻟﺍ"
 
 msgid "Sound FX:"
-msgstr "المؤثرات الصوتية:"
+msgstr ":ﺔﻴﺗﻮﺼﻟﺍ ﺕﺍﺮﺛﺆﻤﻟﺍ"
 
 msgid "Music:"
-msgstr "الموسيقى:"
+msgstr ":ﻰﻘﻴﺳﻮﻤﻟﺍ"
 
 msgid "Video"
-msgstr "الصورة"
+msgstr "ﺓﺭﻮﺼﻟﺍ"
 
 msgid "Fullscreen:"
-msgstr "ملء الشاشة:"
+msgstr ":ﺔﺷﺎﺸﻟﺍ ﺀﻠﻣ"
 
 msgid "Rotate camera:"
-msgstr "تدوير الكاميرا:"
+msgstr ":ﺍﺮﻴﻣﺎﻜﻟﺍ ﺮﻳﻭﺪﺗ"
 
 msgid "CONFIGURE"
-msgstr "إعداد"
+msgstr "ﺩﺍﺪﻋﺇ"
 
 msgctxt "Indicates the HUD zoom adjusts itself automatically"
 msgid "Automatic"
-msgstr "تلقائي"
+msgstr "ﻲﺋﺎﻘﻠﺗ"
 
 msgid "Zoom:"
-msgstr "التكبير:"
+msgstr ":ﺮﻴﺒﻜﺘﻟﺍ"
 
 msgid "Thank you for playing!"
-msgstr "شكراً على لعبك!"
+msgstr "!ﻚﺒﻌﻟ ﻰﻠﻋ ًﺍﺮﻜﺷ"
 
 msgid "League"
-msgstr "الدوري"
+msgstr "ﻱﺭﻭﺪﻟﺍ"
 
 msgctxt "The 'P' is for 'Player'"
 msgid "P%d: %s"
-msgstr "لاعب %d: %s"
+msgstr "%s %d: ﺐﻋﻻ"
 
 msgid "Player #%d: %s"
-msgstr "اللاعب %d: %s"
+msgstr "%s %d: ﺐﻋﻻﻟﺍ"
 
 msgid "MAIN MENU"
-msgstr "القائمة الرئيسية"
+msgstr "ﺔﻴﺴﻴﺋﺮﻟﺍ ﺔﻤﺋﺎﻘﻟﺍ"
 
 msgid "[Locked]"
-msgstr "[مقفلة]"
+msgstr "]ﺔﻠﻔﻘﻣ["
 
 msgctxt "vehicle-record-placeholder"
 msgid "CPU"
 msgstr "CPU"
 
 msgid "New vehicle unlocked!"
-msgstr "فتحت مركبة جديدة!"
+msgstr "!ﺓﺪﻳﺪﺟ ﺔﺒﻛﺮﻣ ﺖﺤﺘﻓ"
 
 msgid "New championship unlocked!"
-msgstr "فتحت بطولة جديدة!"
+msgstr "!ﺓﺪﻳﺪﺟ ﺔﻟﻮﻄﺑ ﺖﺤﺘﻓ"
 
 msgid "Steer left"
-msgstr "لف يسار"
+msgstr "ﺭﺎﺴﻳ ﻒﻟ"
 
 msgid "Steer right"
-msgstr "لف يمين"
+msgstr "ﻦﻴﻤﻳ ﻒﻟ"
 
 msgid "Screenshot"
-msgstr "لقطة شاشة"
+msgstr "ﺔﺷﺎﺷ ﺔﻄﻘﻟ"
 
 msgid "Up"
-msgstr "فوق"
+msgstr "ﻕﻮﻓ"
 
 msgid "Down"
-msgstr "تحت"
+msgstr "ﺖﺤﺗ"
 
 msgid "Left"
-msgstr "يسار"
+msgstr "ﺭﺎﺴﻳ"
 
 msgid "Right"
-msgstr "يمين"
+msgstr "ﻦﻴﻤﻳ"
 
 msgid "1st"
-msgstr "الأول"
+msgstr "ﻝﻭﻷﺍ"
 
 msgid "2nd"
-msgstr "الثاني"
+msgstr "ﻲﻧﺎﺜﻟﺍ"
 
 msgid "3rd"
-msgstr "الثالث"
+msgstr "ﺚﻟﺎﺜﻟﺍ"
 
 msgid "4th"
-msgstr "الرابع"
+msgstr "ﻊﺑﺍﺮﻟﺍ"
 
 msgid "5th"
-msgstr "الخامس"
+msgstr "ﺲﻣﺎﺨﻟﺍ"
 
 msgid "6th"
-msgstr "السادس"
+msgstr "ﺱﺩﺎﺴﻟﺍ"
 
 msgid "Disconnected"
-msgstr "غير متصل"
+msgstr "ﻞﺼﺘﻣ ﺮﻴﻏ"
 
 msgid "OPEN LOG FILE FOLDER"
-msgstr "افتح مجلد ملف السجل"
+msgstr "ﻞﺠﺴﻟﺍ ﻒﻠﻣ ﺪﻠﺠﻣ ﺢﺘﻓﺍ"

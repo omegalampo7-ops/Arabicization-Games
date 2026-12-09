@@ -414,6 +414,20 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     # screenshot can be tied to the exact strings that produced it.
     unzip -p "$SRC_APK" assets/po/ar.po > build/test-game/localized/pixelwheels-ar-source-catalogue.po 2>/dev/null || true
     adb exec-out screencap -p > build/test-game/localized/pixelwheels-ar-source.png || source_status=1
+    # Walk the game far enough to show more than one screen: settings (and the
+    # language list behind it) and a race, not just the main menu. Coordinates
+    # are percentages of the landscape surface, the space presses actually land
+    # in on this emulator.
+    pw_tap() { adb shell input tap $((2340 * $1 / 100)) $((1080 * $2 / 100)) >/dev/null 2>&1 || true; sleep 5; }
+    pw_shot() { adb exec-out screencap -p > "build/test-game/localized/pixelwheels-ar-$1.png" || true; }
+    pw_tap 50 65; pw_shot step-settings
+    pw_tap 50 30; pw_shot step-settings-2
+    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
+    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
+    pw_tap 50 31; pw_shot step-race-1
+    pw_tap 50 85; pw_shot step-race-2
+    pw_tap 50 85; pw_shot step-race-3
+    pw_tap 50 85; pw_shot step-race-4
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
     echo "::notice::PIXELWHEELS-AR-SOURCE-LANG ${src_lang:-<no translation lines in logcat>}"
