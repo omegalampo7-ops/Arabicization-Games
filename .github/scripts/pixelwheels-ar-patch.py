@@ -75,6 +75,27 @@ def patch_languages(root: Path, font_name: str, bold_name: str) -> None:
     print("registered the Arabic language and its font set")
 
 
+def patch_hud_inset(root: Path) -> None:
+    """Give the top-right HUD room for Arabic rank text.
+
+    RacerHudController pins the rank label to the top-right corner with a 5px
+    inset, which the English "1st"/"2nd" strings barely fill. The Arabic rank
+    words are wider and ran off the screen edge, so inset the label further. The
+    lap label and its icon hang off the rank label, so they follow.
+    """
+    path = root / "core/src/com/agateau/pixelwheels/racescreen/RacerHudController.java"
+    text = path.read_text()
+    old = "root.addPositionRule(mRankLabel, Anchor.TOP_RIGHT, root, Anchor.TOP_RIGHT, -5, 0);"
+    new = "root.addPositionRule(mRankLabel, Anchor.TOP_RIGHT, root, Anchor.TOP_RIGHT, -85, 0);"
+    if new in text:
+        print("HUD inset already applied")
+        return
+    if old not in text:
+        raise SystemExit("RacerHudController anchor line not found; upstream moved it")
+    path.write_text(text.replace(old, new, 1))
+    print("inset the top-right HUD for wider Arabic rank labels")
+
+
 def install_font(root: Path):
     """Copy Almarai regular and bold into the game assets.
 
@@ -147,6 +168,7 @@ def main(argv):
         raise SystemExit(__doc__)
     root = Path(argv[0]).resolve()
     patch_plural_expression(root)
+    patch_hud_inset(root)
     font, bold = install_font(root)
     patch_languages(root, font, bold)
     kind = build_catalogue(root)
