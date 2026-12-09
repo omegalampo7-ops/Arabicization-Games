@@ -96,9 +96,10 @@ internal object AndroidResourceLocalizer {
   unsignedApk: File,
   translate: suspend (String) -> String,
   context: android.content.Context,
-  onProgress: (Int, Int) -> Unit = { _, _ -> }
+  onProgress: (Int, Int) -> Unit = { _, _ -> },
+  targetLanguage: String = "ar"
  ): AndroidLocalizationReport {
-  val report = transformEnglishStringsToUnsigned(inputApk, unsignedApk, translate, onProgress)
+  val report = transformEnglishStringsToUnsigned(inputApk, unsignedApk, translate, onProgress, targetLanguage)
   ApkSigningService.signAndVerify(context, unsignedApk, outputApk)
   return report.copy(signedApk = outputApk)
  }
@@ -114,7 +115,8 @@ internal object AndroidResourceLocalizer {
   inputApk: File,
   unsignedApk: File,
   translate: suspend (String) -> String,
-  onProgress: (Int, Int) -> Unit = { _, _ -> }
+  onProgress: (Int, Int) -> Unit = { _, _ -> },
+  targetLanguage: String = "ar"
  ): AndroidLocalizationReport {
   require(inputApk.isFile) { "ملف اللعبة الأصلي غير موجود." }
   val module = ApkModule.loadApkFile(inputApk)
@@ -174,7 +176,10 @@ internal object AndroidResourceLocalizer {
    var translated = 0
    var existingArabic = 0
    var skipped = 0
-   val arabicConfig = ResConfig.parse("-ar")
+   // The target config is a parameter so the same tier can serve a language the
+   // game does not ship at all (Minesweeper has no values-tr). "ar" keeps every
+   // existing caller byte-identical.
+   val arabicConfig = ResConfig.parse("-$targetLanguage")
    var lastSkipReason = "translator_error"
    val skipReasons = mutableMapOf<String, Int>()
    fun countSkip(reason: String, count: Int = 1) {
@@ -279,6 +284,20 @@ internal object AndroidResourceLocalizer {
       continue
      }
      translated += bag.items.size
+     if (targetLanguage != "ar") {
+      // Latin-script targets keep the source bag's own quantity keys: Turkish
+      // and Spanish have one/other, not Arabic's six categories.
+      for ((key, sourceText) in bag.items) {
+       currentCoroutineContext().ensureActive()
+       val value = translateOrNull(sourceText) ?: sourceText
+       val bagItem = mapArray.createNext()
+       bagItem.setNameId(key)
+       bagItem.setValueAsString(value)
+      }
+      bagItemsDone += bag.items.size
+      onProgress(sources.size + bagItemsDone, totalUnits)
+      continue
+     }
      for (category in ArabicPluralRules.Category.values()) {
       val bagItem = mapArray.createNext()
       bagItem.setNameId(ArabicPluralBagKeys.keyFor(category))
