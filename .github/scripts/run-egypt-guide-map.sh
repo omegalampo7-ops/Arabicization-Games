@@ -13,6 +13,15 @@ OUT=${OUT:-build/demo}
 PKG=com.egyptguide.app
 URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/store-apk/egypt-guide-release.apk
 SHA=9ca094e79743cafb396e62418abc8568ad60b826a441cc989a46d71394ee3567
+# A change can be looked at before it ships: with .github/egypt-debug-build.txt in
+# the tree this lane installs the app's own debug build (tag latest-apk) instead
+# of the store APK, skips its sha check, and runs the map only.
+DEBUG_BUILD=0
+if [[ -f .github/egypt-debug-build.txt ]]; then
+  DEBUG_BUILD=1
+  URL=https://github.com/omegalampo7-ops/egypt-guide/releases/download/latest-apk/egypt-guide.apk
+  SHA=""
+fi
 mkdir -p "$OUT"
 : > "$OUT/egypt-log.txt"
 note() { echo "$*" | tee -a "$OUT/egypt-log.txt"; }
@@ -23,10 +32,14 @@ mkdir -p build
 curl --fail --location --retry 3 --retry-all-errors -o build/egypt-guide.apk "$URL" || {
   echo "::error::the Egypt Guide APK could not be downloaded"; exit 1;
 }
-printf '%s  %s\n' "$SHA" build/egypt-guide.apk | sha256sum --check - || {
-  echo "::error::the Egypt Guide APK does not match the published sha256"; exit 1;
-}
-note "sha256 matches the published value"
+if [[ -n "$SHA" ]]; then
+  printf '%s  %s\n' "$SHA" build/egypt-guide.apk | sha256sum --check - || {
+    echo "::error::the Egypt Guide APK does not match the published sha256"; exit 1;
+  }
+  note "sha256 matches the published value"
+else
+  note "debug build lane: sha256 $(sha256sum build/egypt-guide.apk | cut -d' ' -f1)"
+fi
 
 # The last LampBook run ended on "Process system isn't responding"; free the Play
 # processes and let the device settle before installing.
@@ -346,6 +359,9 @@ reg_tap_label() {
   return 1
 }
 
+if [[ "$DEBUG_BUILD" == "1" ]]; then
+  note "debug build lane: the map is the whole check, so registration and cleanup are skipped"
+else
 note "=== registration stage ==="
 # Run 48274546075 reached the map and then found the launcher in the dump: the
 # app had left the foreground, so the guide tab was never on screen. Runs
@@ -597,3 +613,4 @@ done
 sleep 15
 shot egypt-09-map-after-delete
 note "=== cleanup stage done ==="
+fi
