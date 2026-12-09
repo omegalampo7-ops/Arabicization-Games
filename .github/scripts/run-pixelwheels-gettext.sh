@@ -421,18 +421,20 @@ if bash .github/scripts/build-pixelwheels-ar.sh; then
     pw_tap() { adb shell input tap $((2340 * $1 / 100)) $((1080 * $2 / 100)) >/dev/null 2>&1 || true; sleep 5; }
     pw_shot() { adb exec-out screencap -p > "build/test-game/localized/pixelwheels-ar-$1.png" || true; }
     # Menu y positions on this surface: quick race 31%, settings 75%, support 88%.
-    pw_tap 50 31; pw_shot step-1-quick-race
-    pw_tap 27 29; pw_shot step-2-track
-    pw_tap 86 88; sleep 3; pw_shot step-3-vehicle
-    pw_tap 50 40; sleep 3; pw_shot step-4-vehicle-picked
-    pw_tap 86 91; sleep 10; pw_shot step-5-race
-    sleep 12; pw_shot step-6-race-hud
+    # Fresh launch, straight to settings, so the tap chain never has to walk back
+    # out of a race. Menu y positions on this surface: quick race 31%, settings 75%.
+    pw_tap 50 75; sleep 5; pw_shot step-1-settings
+    pw_tap 50 55; sleep 5; pw_shot step-2-language-list
+    adb shell am force-stop com.agateau.tinywheels.android >/dev/null 2>&1 || true; sleep 3
+    adb shell am start -W -n com.agateau.tinywheels.android/com.agateau.pixelwheels.android.AndroidLauncher >/dev/null 2>&1 || true
+    sleep 12; pw_shot step-3-menu
+    pw_tap 50 31; sleep 4; pw_shot step-4-quick-race
+    pw_tap 27 29; sleep 4; pw_shot step-5-track
+    pw_tap 86 88; sleep 4; pw_shot step-6-vehicle
+    pw_tap 87 91; sleep 14; pw_shot step-7-race
+    sleep 12; pw_shot step-8-race-hud
     adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
-    pw_shot step-7-pause
-    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 3
-    adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 4
-    pw_tap 50 75; sleep 4; pw_shot step-8-settings
-    pw_tap 50 42; sleep 4; pw_shot step-9-language
+    pw_shot step-9-pause
     adb logcat -d -v time > build/test-game/localized/pixelwheels-ar-source-logcat.txt || true
     src_lang=$(grep -aiE "loadTranslations|Failed to parse|setLanguage" build/test-game/localized/pixelwheels-ar-source-logcat.txt 2>/dev/null | tail -n 6 | tr '\n' ' ' | cut -c1-900)
     echo "::notice::PIXELWHEELS-AR-SOURCE-LANG ${src_lang:-<no translation lines in logcat>}"
