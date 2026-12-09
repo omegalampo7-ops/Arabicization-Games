@@ -99,6 +99,20 @@ def has_edittext(xml):
     return any('EditText' in n['cls'] for n in nodes(xml))
 
 
+def has_picker(xml):
+    """The symptom picker, not the disease directory: both carry a search box."""
+    if not has_edittext(xml):
+        return False
+    return any(find(xml, h) for h in ('شوف النتيجة', 'كل الأعراض'))
+
+
+def box_text(xml):
+    return [n['text'] for n in nodes(xml) if 'EditText' in n['cls']]
+
+
+SEARCH_HINT = 'دوّر بعرض أو باسم مرض'
+
+
 def wait_for(cond, timeout):
     end = time.time() + timeout
     while time.time() < end:
@@ -122,7 +136,7 @@ def open_and_time(clear, tag):
     for line in (started.stdout or '').splitlines():
         if 'TotalTime' in line or 'WaitTime' in line or 'Status' in line:
             log('%s start: %s' % (tag, line.strip()))
-    x = wait_for(has_edittext, 30)
+    x = wait_for(has_picker, 30)
     if x is None:
         n = None
         for _ in range(30):
@@ -134,7 +148,7 @@ def open_and_time(clear, tag):
         if n:
             log('%s: disclaimer on screen at %.1fs' % (tag, time.time() - t0))
             tap(*n['center'])
-        x = wait_for(has_edittext, 240)
+        x = wait_for(has_picker, 240)
     dt = time.time() - t0
     if x is None:
         log('%s: THE SYMPTOM LIST NEVER APPEARED (%.1fs and counting)' % (tag, dt))
@@ -149,7 +163,7 @@ def open_and_time(clear, tag):
 def ensure_picker(tag):
     for attempt in range(10):
         xml = dump()
-        if has_edittext(xml):
+        if has_picker(xml):
             log('picker is on screen (%s, attempt %d)' % (tag, attempt + 1))
             return xml
         for closer in ('إغلاق', 'تمام', 'فهمت', 'رجوع'):
@@ -233,9 +247,14 @@ def main():
         type_into_search('إنفلونزا', per_letter=True, mid_shot='x5a-arabic-typing-3')
         xml = dump()
         shot('x5-arabic-typing')
-        log('search box after Arabic typing: %r'
-            % [n['text'] for n in nodes(xml) if 'EditText' in n['cls']])
-        want(xml, ['إنفلونزا'], 'Arabic letters landed in the search box')
+        box = box_text(xml)
+        log('search box after Arabic typing: %r' % box)
+        typed = [t for t in box if t and SEARCH_HINT not in t]
+        ok = any('إنفلونزا' in t for t in typed)
+        log('PROBE %-42s %s' % ('Arabic letters landed in the search box',
+                                'OK' if ok else 'MISSING (the box still holds only its placeholder)'))
+        findings.append(('Arabic letters landed in the search box',
+                         [] if ok else ['box stayed empty']))
     step('2. typing Arabic letter by letter', arabic)
 
     def name_search():
@@ -287,6 +306,12 @@ def main():
             time.sleep(3)
             xml = dump()
             shot('x8-history')
+            if not nodes(xml):
+                log('the history screen came up with no text at all; waiting 5s and looking again')
+                time.sleep(5)
+                xml = dump()
+                shot('x8b-history-later')
+                log('second look: %r' % [n['text'] for n in nodes(xml) if n['text']][:8])
             want(xml, ['سجل الاختبارات'], 'history screen opens')
             log('history text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
             subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
@@ -323,7 +348,11 @@ def main():
         shot('x9-browse')
         log('browse text: %r' % [n['text'] for n in nodes(xml) if n['text']][:10])
         type_into_search('diabetes')
-        xml = dump()
+        for _ in range(20):
+            xml = dump()
+            if find(xml, 'سكري') or not find(xml, 'بحمّل'):
+                break
+            time.sleep(1)
         shot('x10-browse-search')
         want(xml, ['سكري'], 'the directory search finds سكري')
         if tap_text('سكري'):
