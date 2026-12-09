@@ -358,6 +358,15 @@ note "reg home dump: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -20 | tr '
 if ! grep -q "أنا مرشد" "$D" 2>/dev/null; then
   note "STILL no tab bar before the registration stage; continuing anyway"
 fi
+# A pending profile from an earlier run must not be submitted again: that
+# would leave a second row behind. If the app already shows one, skip the form
+# and go straight to the cleanup.
+SKIP_FORM=0
+if grep -q "بياناتك تحت المراجعة" "$D" 2>/dev/null || grep -q "امسح ملف المرشد" "$D" 2>/dev/null; then
+  note "a guide profile already exists on this account; skipping the form"
+  SKIP_FORM=1
+fi
+if [[ "$SKIP_FORM" == "0" ]]; then
 D=$(reg_dump egypt-reg-00-start)
 reg_tap_label "$D" "أنا مرشد" "انا مرشد" || true
 sleep 6
@@ -498,12 +507,24 @@ fi
 # show the guide count back where it started. The pending card lives in the
 # «أنا مرشد» tab. Only specific delete labels are tried: a bare «حذف» would
 # match «حذف بياناتي», which wipes the account instead of the row.
+fi
+
 note "=== cleanup stage ==="
+# Run 48299278508 got the submit through: the app answered «بياناتك تحت المراجعة.
+# هتظهر للسياح بعد الموافقة.» and the profile lives in the «أنا مرشد» tab behind
+# the control «امسح ملف المرشد», which my first label list did not know. Open the
+# tab, then delete with that control.
+D=$(reg_dump egypt-clean-00-start)
+if coords=$(python3 .github/scripts/lamp-tap.py "$D" "أنا مرشد" 2>/dev/null); then
+  adb shell input tap $coords
+  note "cleanup: opened the guide tab at $coords"
+  sleep 6
+fi
 D=$(reg_dump egypt-clean-01-guide-tab)
 shot egypt-clean-01-guide-tab
 note "cleanup tab: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
 deleted=0
-for lab in "حذف الطلب" "إلغاء الطلب" "سحب الطلب" "امسح الطلب" "حذف طلبي"; do
+for lab in "امسح ملف المرشد" "حذف الطلب" "إلغاء الطلب" "سحب الطلب" "امسح الطلب" "حذف طلبي"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lab" 2>/dev/null); then
     adb shell input tap $coords
     note "tapped «$lab» at $coords"
@@ -511,7 +532,7 @@ for lab in "حذف الطلب" "إلغاء الطلب" "سحب الطلب" "ام
     D=$(reg_dump egypt-clean-02-confirm)
     shot egypt-clean-02-confirm
     note "confirm dialog: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -30 | tr '\n' ' ')"
-    for ok in "حذف" "موافق" "تأكيد" "نعم" "امسح"; do
+    for ok in "امسح الملف" "متأكد" "حذف" "موافق" "تأكيد" "نعم" "امسح"; do
       if c2=$(python3 .github/scripts/lamp-tap.py "$D" "$ok" 2>/dev/null); then
         adb shell input tap $c2
         note "confirmed the delete with «$ok» at $c2"
@@ -527,6 +548,13 @@ sleep 6
 D=$(reg_dump egypt-clean-03-after)
 shot egypt-clean-03-after
 note "after delete: $(grep -o 'text="[^"]*"' "$D" 2>/dev/null | head -40 | tr '\n' ' ')"
+if grep -q "بياناتك تحت المراجعة" "$D" 2>/dev/null; then
+  note "STILL pending: the profile is not deleted"
+elif grep -q "سجّل كمرشد" "$D" 2>/dev/null; then
+  note "profile deleted: the guide tab is back to «سجّل كمرشد»"
+else
+  note "profile state unclear after the delete; dump is $D"
+fi
 for lab in "الخريطة" "خريطة"; do
   if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lab" 2>/dev/null); then
     adb shell input tap $coords
