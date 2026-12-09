@@ -151,7 +151,10 @@ note "strip: drive it to its far end from a fresh sheet"
 open_sheet
 shot session-08-strip-end
 
-for i in 1 2 3 4; do
+# Run 48262210247 answered the first question: pill 1 at x=110 is «محاكيات», and
+# its frame puts «المركبات والبشر» at (262,345) once that tab is open. Only the
+# simulators tab needs its own phase now.
+for i in 1; do
   x=$(( 110 + (i - 1) * 215 ))
   note "pill $i: fresh sheet, strip to the end, tap x=$x"
   if [[ "$i" != "1" ]]; then open_sheet; fi
@@ -165,6 +168,20 @@ for i in 1 2 3 4; do
   shot "session-10-tab-$i-scrolled"
   adb shell dumpsys activity activities | grep -m1 -i topResumedActivity | tee -a "$OUT/session-log.txt"
 done
+
+note "vehicles tab: open the simulators tab, then the tab beside it"
+open_sheet
+adb shell input tap 110 345
+sleep 6
+shot session-11-simulators
+adb shell input tap 262 345
+sleep 6
+shot session-11-vehicles
+adb shell input swipe 540 1900 540 1150 900
+sleep 2
+adb shell input swipe 540 1900 540 1150 900
+sleep 3
+shot session-11-vehicles-scrolled
 
 wait "$TAB_RECORDER" 2>/dev/null
 sleep 2
