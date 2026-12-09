@@ -23,6 +23,16 @@ SHA=9ca094e79743cafb396e62418abc8568ad60b826a441cc989a46d71394ee3567
 RUNNO=${GITHUB_RUN_NUMBER:-1}
 TEST_PHONE="010$(printf '%08d' "$RUNNO")"
 TEST_LICENCE="$(printf '%07d' "$RUNNO")"
+# A run that someone watches live needs its identity known before it starts, so the file wins.
+if [[ -f .github/egypt-test-identity.txt ]]; then
+  read -r TEST_PHONE TEST_LICENCE < .github/egypt-test-identity.txt || true
+fi
+# A pause between the send and the delete, so a counter can be read while the row exists.
+SUBMIT_PAUSE=0
+if [[ -f .github/egypt-pause-after-submit.txt ]]; then
+  SUBMIT_PAUSE=$(tr -dc '0-9' < .github/egypt-pause-after-submit.txt)
+  [[ -z "$SUBMIT_PAUSE" ]] && SUBMIT_PAUSE=0
+fi
 
 DEBUG_BUILD=0
 if [[ -f .github/egypt-debug-build.txt ]]; then
@@ -565,6 +575,14 @@ for lab in "المرشدين" "المرشدون"; do
   fi
 done
 [[ -z "$TG" ]] && note "could not open the tourist guides tab"
+
+# The owner watches the counter while the row exists: hold here, then delete.
+if [[ "${SUBMIT_PAUSE:-0}" != "0" ]]; then
+  note "SUBMIT-AT $(date -u +%Y-%m-%dT%H:%M:%SZ) phone $TEST_PHONE licence $TEST_LICENCE"
+  note "pausing ${SUBMIT_PAUSE}s before the delete so the counter can be read"
+  sleep "$SUBMIT_PAUSE"
+  note "pause over, deleting now"
+fi
 
 note "=== cleanup stage ==="
 # Run 48299278508 got the submit through: the app answered «بياناتك تحت المراجعة.
