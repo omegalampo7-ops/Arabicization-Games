@@ -509,6 +509,28 @@ fi
 # match «حذف بياناتي», which wipes the account instead of the row.
 fi
 
+# The owner's step 2: a guide waiting for review must not show on the tourist
+# side. Run 48302952566 deleted the profile without ever opening «المرشدين», so
+# that half of the test was never photographed. Look at the list before deleting.
+TG=""
+for lab in "المرشدين" "المرشدون"; do
+  if coords=$(python3 .github/scripts/lamp-tap.py "$D" "$lab" 2>/dev/null); then
+    adb shell input tap $coords
+    note "tourist side: opened «$lab» at $coords"
+    sleep 8
+    TG=$(reg_dump egypt-tourist-01-guides)
+    shot egypt-tourist-01-guides
+    note "tourist guides: $(grep -o 'text="[^"]*"' "$TG" 2>/dev/null | head -40 | tr '\n' ' ')"
+    if grep -q "IKHTIBAR" "$TG" 2>/dev/null; then
+      note "TOURIST SIDE SHOWS THE TEST GUIDE BEFORE APPROVAL"
+    else
+      note "tourist side does not list the test guide"
+    fi
+    break
+  fi
+done
+[[ -z "$TG" ]] && note "could not open the tourist guides tab"
+
 note "=== cleanup stage ==="
 # Run 48299278508 got the submit through: the app answered «بياناتك تحت المراجعة.
 # هتظهر للسياح بعد الموافقة.» and the profile lives in the «أنا مرشد» tab behind
