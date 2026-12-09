@@ -40,6 +40,9 @@ EDGES = re.compile(r"^([^\u0600-\u06FF]*)(.*?)([^\u0600-\u06FF]*)$")
 # drawn line, so a line is one colour instead of a coloured fragment in the
 # wrong place. Keys that had more than one tag are reported for review.
 TAG = re.compile(r"\[[a-zA-Z0-9_#]*\]")
+# Mindustry writes an inline icon as :name: and it belongs to the word after it.
+# Left alone it would be a Latin token and would drift away from its word.
+ICON = re.compile(r"^:[a-zA-Z0-9-]+:$")
 
 
 def _words(text):
@@ -51,7 +54,14 @@ def _words(text):
     """
     units = []
     latin = []
+    pending = ""
     for word in text.split(" "):
+        if ICON.match(word):
+            pending += word + " "
+            continue
+        if pending:
+            word = pending + word
+            pending = ""
         if not ARABIC.search(word):
             latin.append(word)
             continue
@@ -68,6 +78,7 @@ def _words(text):
 
 def _join(units):
     """Join visual units, moving a sentence-final mark to the left end of the line."""
+    units = [u.strip() for u in units if u.strip()]
     if not units:
         return ""
     tail = re.search(r"([.!\u061f\u060c:;]+)$", units[0])
