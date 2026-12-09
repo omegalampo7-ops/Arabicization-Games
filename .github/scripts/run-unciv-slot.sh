@@ -463,4 +463,21 @@ if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
   test_status="$launch_status"
 fi
 
+# Latin-script targets (en->tr, en->es) on the same real game, run last so the
+# Arabic evidence above is untouched. Requested by listing targets one per line
+# in .github/lang-matrix.txt; the workflow YAML itself never changes.
+if [[ -f .github/lang-matrix.txt ]]; then
+  phase "latin-slot-matrix"
+  while IFS= read -r latin_target; do
+    latin_target="$(printf '%s' "$latin_target" | tr -d '\r[:space:]')"
+    [[ -z "$latin_target" ]] && continue
+    if bash .github/scripts/run-unciv-latin-slot.sh "$latin_target"; then
+      echo "::notice::LATIN-SLOT ${latin_target} PASSED"
+    else
+      note_failure "latin slot run failed for ${latin_target}"
+      test_status=1
+    fi
+  done < .github/lang-matrix.txt
+fi
+
 exit "$test_status"
