@@ -52,4 +52,8 @@ if not data.startswith(b'\x89PNG'):
 w, h = struct.unpack('>II', data[16:24])
 print('menu frame: %dx%d, %d bytes' % (w, h, len(data)))
 PY
-echo "::notice::SCREENSHOT menu retained in the artifact at $SHOTS/menu.png"
+# The workflow uploads build/test-game/localized/real/, so the hand frame has to
+# land there too; otherwise the run succeeds and the picture is thrown away.
+mkdir -p build/test-game/localized/real
+cp "$SHOTS/menu.png" build/test-game/localized/real/mindustry-hand-menu.png
+echo "::notice::SCREENSHOT menu retained in the artifact at build/test-game/localized/real/mindustry-hand-menu.png"
