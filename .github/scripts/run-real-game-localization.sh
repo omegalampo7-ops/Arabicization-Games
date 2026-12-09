@@ -265,8 +265,11 @@ if [[ -f .github/tr-minesweeper.txt ]]; then
     note_failure "could not reinstall the original Minesweeper APK before the Turkish leg"
     tr_status=1
   fi
+  tr_expected_sha=$(sha256sum build/test-game/minesweeper.apk | cut -d' ' -f1)
+  echo "::notice::MINESWEEPER-TR-EXPECTED-SHA ${tr_expected_sha}"
   gradle connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=com.omega.arabify.RealGameTurkishResourceInstrumentedTest \
+    -Pandroid.testInstrumentationRunnerArguments.expectedSha256="$tr_expected_sha" \
     >build/minesweeper-tr-gradle.log 2>&1 || tr_status=$?
   if [[ $tr_status -ne 0 ]]; then
     note_failure "Turkish resource test failed (exit ${tr_status}); see build/minesweeper-tr-gradle.log"

@@ -36,30 +36,18 @@ class RealGameTurkishResourceInstrumentedTest {
             val installedGameApk = File(gameInfo.sourceDir)
             assertTrue("The real test game APK is not readable", installedGameApk.isFile && installedGameApk.canRead())
 
-            // Guard the input: if the Arabic leg's generated APK is still the
-            // installed one, this run would measure Arabic -> Turkish and every
-            // number below would be meaningless.
-            run {
-                val guard = ApkModule.loadApkFile(installedGameApk)
-                try {
-                    val table = guard.getTableBlock() ?: error("installed APK has no resources.arsc")
-                    val packageBlock = table.firstOrNull { it.getName() == gamePackage }
-                        ?: error("installed APK package block is missing")
-                    var arabicBlocks = 0
-                    val guardStringType = packageBlock.getSpecTypePair("string")
-                    if (guardStringType != null) {
-                        for (block in guardStringType.getTypeBlocks()) {
-                            if (block.getResConfig().getQualifiers().contains("ar")) arabicBlocks++
-                        }
-                    }
-                    assertTrue(
-                        "the installed Minesweeper already carries values-ar ($arabicBlocks blocks): the input is not the English original",
-                        arabicBlocks == 0
-                    )
-                } finally {
-                    guard.close()
-                }
-            }
+            // Guard the input: the Arabic leg leaves its own generated APK installed,
+            // so the shell hands us the sha256 of the pristine fixture and we refuse to
+            // measure anything else. Without this the run would translate Arabic -> Turkish.
+            val expectedSha = InstrumentationRegistry.getArguments().getString("expectedSha256").orEmpty()
+            assertTrue("expectedSha256 instrumentation argument is missing", expectedSha.length == 64)
+            val installedSha = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(installedGameApk.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            assertTrue(
+                "the installed game is not the pristine English fixture (sha256 $installedSha)",
+                installedSha == expectedSha
+            )
 
             val output = File(context.cacheDir, "minesweeper-arabify-tr.apk")
             val unsigned = File(context.cacheDir, "minesweeper-arabify-tr-unsigned.apk")
