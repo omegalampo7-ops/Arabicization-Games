@@ -1,0 +1,29 @@
+Provenance of this folder
+=========================
+This folder was pushed as "mindustry/7cde248" on 2026-12-10. That label does not
+describe its contents, so the folder was renamed.
+
+What was checked
+----------------
+The campaign-select frame p-02-serpulo.png shows the Serpulo description as:
+  line 1: "... أكثر انفتاحا"
+  line 2: "ومحتوى."
+  line 3: "خرائط وآليات قد تكون غير متوازنة. أقل صقلا."
+
+The bundle committed at 7cde248 (ci/bundle_ar-0.4.visual.properties, sha256
+94cdb59cadc7accf23f18dcc036690e61c5da4387d64475f290d97a1126f58dd) carries the same
+key on one line ("... أكثر انفتاحا ومحتوى.") and reads
+"خرائط وميكانيكا حملة ممكن تكون غير متوازنة." on the next line.
+
+No bundle in this repository's history contains the on-screen wording. It matches
+only bundle sha256 99a133694cb3146c7c022e0469c25b730bca03abb095d701ad9a6eea94087ace,
+which is the bundle inside the local hand builds mind-hand.apk and mind-pub.apk of
+2026-12-09. That bundle is not committed anywhere.
+
+What is unknown
+---------------
+- The sha256 of the APK these frames came from.
+- Whether every frame came from one build: the prefixes here (en-, fix-, g-, p-,
+  feudal-, sanaye3-) suggest more than one capture run.
+
+Rule going forward: docs/SCREENSHOT-PROVENANCE.md
