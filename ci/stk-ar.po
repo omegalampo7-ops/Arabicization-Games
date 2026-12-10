@@ -3811,7 +3811,7 @@ msgid ""
 "Would you like this feature to be enabled? (To change this setting at a "
 "later time, go to options, select tab 'General', and edit \"Connect to the "
 "Internet\")."
-msgstr "قد يتصل سوبرتوكس كارت بخادم لتنزيل الإضافات وإعلامك بالتحديثات. يُرجى قراءة سياسة الخصوصية على https://supertuxkart.net/Privacy. هل تريد تمكين هذه الميزة؟ (لتغيير هذا الإعداد لاحقًا اذهب إلى الخيارات واختر تبويب «عام» وعدّل \"الاتصال بالإنترنت\".)"
+msgstr "قد يتصل سوبرتوكس كارت بخادم لتنزيل الإضافات وإعلامك بالتحديثات. هل تريد تمكين هذه الميزة؟ لتغيير هذا الإعداد لاحقًا اذهب إلى الخيارات واختر تبويب «عام» ثم عدّل خيار الاتصال بالإنترنت. سياسة الخصوصية: https://supertuxkart.net/Privacy"
 
 #: src/main.cpp:2393
 msgid "Your screen resolution is too low to run STK."
