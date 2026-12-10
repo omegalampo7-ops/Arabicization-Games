@@ -44,6 +44,26 @@ for attempt in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/de
 sleep 5
 echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
 echo "SYSTEM_LOCALES $(adb shell settings get system system_locales 2>/dev/null | tr -d '\r')"
+# --- Feudal Tactics tour (runs first: it is the priority app) ---
+AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
+if [[ -n "$AUTH" ]]; then
+  GHTOK="$(printf '%s' "$AUTH" | base64 -d 2>/dev/null | sed 's/^x-access-token://')"
+  curl -sL -H "Authorization: Bearer $GHTOK" -H "Accept: application/octet-stream" -o build/test-game/feudal.apk "https://api.github.com/repos/omegalampo7-ops/Arabicization-Games/releases/assets/858927840"
+fi
+echo "FEUDAL-SHA256 $(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1) $(stat -c%s build/test-game/feudal.apk 2>/dev/null)"
+if [[ "$(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1)" == "1697a9d67a5e9114d90edf03d436140285f66ce9f8070223c42737963b09401b" ]]; then
+  adb install -r build/test-game/feudal.apk || adb install build/test-game/feudal.apk || echo "::error::feudal install failed"
+  adb shell cmd package compile -m speed -f com.omegasong.feudaltactics >/dev/null 2>&1 || true
+  echo "FEUDAL-ACTIVITY $(adb shell cmd package resolve-activity --brief com.omegasong.feudaltactics 2>/dev/null | tail -1 | tr -d '\r')"
+  adb shell monkey -p com.omegasong.feudaltactics -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 30; shot 00-feudal-30s
+  sleep 30; shot 01-feudal-60s
+  sleep 30; shot 02-feudal-90s
+  adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
+  adb shell am force-stop com.omegasong.feudaltactics >/dev/null 2>&1 || true
+else
+  echo "::error::feudal APK hash mismatch or download failed; skipping feudal tour"
+fi
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb install -r build/test-game/mind-ar-0.2-signed.apk || adb install build/test-game/mind-ar-0.2-signed.apk || { echo "::error::0.2 install failed"; exit 1; }
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
@@ -53,20 +73,20 @@ adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher 2>&1 | tail -4
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
-sleep 80; shot 01-menu
+sleep 80; shot mind-01-menu
 adb shell input tap 693 1335
-sleep 10; shot 02-settings
+sleep 10; shot mind-02-settings
 adb shell input tap 586 900
-sleep 8; shot 03-settings-game
+sleep 8; shot mind-03-settings-game
 adb shell input tap 586 1015
-sleep 8; shot 04-settings-graphics
+sleep 8; shot mind-04-settings-graphics
 adb shell input tap 586 1130
-sleep 8; shot 05-settings-sound
+sleep 8; shot mind-05-settings-sound
 adb shell input tap 527 2191
-sleep 8; shot 06-after-back
+sleep 8; shot mind-06-after-back
 adb shell input tap 412 1283
-sleep 14; shot 07-editor
-sleep 8; shot 08-editor-late
+sleep 14; shot mind-07-editor
+sleep 8; shot mind-08-editor-late
 exit 0
 
 # Surface failures as GitHub check-run annotations so they are readable
