@@ -162,5 +162,13 @@ if grep -q 'sha256 does not match' "$LOG" 2>/dev/null; then
   note "GATE FAILED: the downloaded APK is not the pinned build"
   GATE=1
 fi
+# The Kinfold lane runs only when the flag file is present, so the ordinary app runs stay short.
+if [[ -f "$ROOT/.github/kinfold-record.txt" ]]; then
+  note "--- Kinfold: install through Aurora Store and look at the game"
+  AURORA_SHA=$(tr -d ' \n' < "$ROOT/.github/kinfold-record.txt")
+  AURORA_SHA="$AURORA_SHA" OUT="$OUT" python3 "$ROOT/.github/scripts/kinfold-record.py" 2>&1 | tee -a "$LOG"
+  note "kinfold probe exit ${PIPESTATUS[0]} (does not gate this lane)"
+fi
+
 note "=== done: driver exit $RC (advisory, its text lookups are stale), gate $GATE ==="
 exit "$GATE"
