@@ -128,11 +128,14 @@ tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
 # loads is worse than an English name, so both are captured
 # The campaign dialog is modal, so closing it needs its own back arrow (bottom left). A relaunch
 # just restores the same dialog, which is how the last run photographed it twice.
-tap 122 2242; sleep 8; shot ar-02b-menu; echo "FOCUS $(focus)"
+# the dialog's own back arrow sits at about 0.167 of the width, not 0.11; two presses
+# take the campaign dialog away and leave the main menu
+tap 181 2224; sleep 6; shot ar-02b-menu; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot ar-02c-menu2; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
 tap 315 640; sleep 25; shot ar-04-map-open; echo "FOCUS $(focus)"
 # the about screen: the three long lines that used to lose their tail
-tap 122 2242; sleep 6; tap 46 2265; sleep 12; shot ar-05-about; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; tap 46 2265; sleep 12; shot ar-05-about; echo "FOCUS $(focus)"
 
 # 4. English vanilla: same screen, no Arabic anywhere
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
@@ -150,9 +153,10 @@ adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || 
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
-tap 122 2242; sleep 8; shot en-02b-menu; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot en-02b-menu; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot en-02c-menu2; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
-tap 122 2242; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(focus)"
 
 # 5. publish the frames and the APK to a branch of this repo.
 # Nothing here touches the worktree. The two earlier versions ran `git checkout --orphan` plus
