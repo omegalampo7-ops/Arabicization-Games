@@ -1469,3 +1469,32 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Files**: `ci/bundle_ar-0.4.2.logical.properties` sha256 `30ef7389e8250f038bc91b586a923054abc51fd273eae629ef04f80da2b42940` (unchanged from 0.4.1: the logical was already right), `ci/bundle_ar-0.4.2.visual.properties` sha256 `ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac`. 3,496 keys, 3,492 with Arabic.
 - **0.4 and 0.4.1 must not be built.** 0.4.2 replaces both.
 - **Not done**: no APK built, signed, uploaded or published; no workflow touched. No on-device screenshot exists for any bundle after 0.3.1.
+
+## 2026-12-10 23:10 EET — Instinct: 0.4.3, long labels were wrapping into reverse
+
+- **Found on a screen, not in the file.** In the About screen of the tour frames on `ci-screenshots` (`mindustry/b8d8017`), three rows put their clauses in the wrong order: Discord showed «Discord الرسمية لمايندستري» above «غرفة», Trello showed «الرسمية للميزات المخطط لها» above «لوحة Trello», itch.io showed «itch.io بتنزيلات الحاسوب» above «صفحة». The shorter rows (GitHub, Google Play, Wiki, Suggestions, Reddit) sat on one line and read correctly.
+- **Cause, and it is not the translation.** The bundle stores each line mirrored, because the game draws left to right. A short label is drawn whole and the mirror puts the sentence's first word at the right edge, so reading right to left recovers it. A label wider than its row is wrapped by the game at the head of the mirrored string, which is the sentence's tail, so the tail lands on the top line and the clauses read backwards. Any Arabic line long enough to wrap does this. It is in 0.3 as published, not only in 0.4.x.
+- **Fix is in the text, not the builder**: an explicit `\n` at a clause boundary in the logical source, in reading order, with each piece short enough not to wrap again. The shaper mirrors each piece separately, so every drawn line reads correctly and the top line stays the first clause.
+- **Only three keys changed.** `diff` against the 0.4.2 visual is three lines; against the 0.4.2 logical, three lines.
+  - `link.discord.description` = «غرفة مايندستري الرسمية» / «على Discord»
+  - `link.trello.description` = «لوحة Trello الرسمية» / «للميزات المخطط لها»
+  - `link.itch.io.description` = «صفحة itch.io» / «بتنزيلات الحاسوب»
+- **Measured by `verify.py` on the shipped file**, 0.4.2 -> 0.4.3:
+
+  | | 0.4.2 | 0.4.3 |
+  |---|---|---|
+  | colour tags lost | 0 | **0** |
+  | colour tags added | 0 | **0** |
+  | raw tag-count differs | 3 | **3** |
+  | placeholder multiset | 0 | **0** |
+  | placeholder order not mirrored | 0 | **0** |
+  | tag word position off | 272 | 275 |
+  | line count differs | 7 | 10 |
+  | unshaped Arabic letter | 0 | **0** |
+  | double space | 64 | 64 |
+
+- The three new line-count diffs and the three extra word-position diffs are the same three keys.
+- **Files**: `ci/bundle_ar-0.4.3.logical.properties` sha256 `c7094f75742cbab5a999e82fd1f0b1de9324880afa9339fd4887b93afd84e523`, `ci/bundle_ar-0.4.3.visual.properties` sha256 `6ae7e076b918450c852ac2c18088990834dde0660c3ed4ee6086b5e0de8b5f91`. 3,496 keys, 3,492 with Arabic.
+- **0.4.3 is the bundle to build next.** 0.4.2 stays in the tree unchanged as history; the APK already built from `ea94b7e0` stands as the fix build and is not replaced retroactively.
+- **Open, deliberately not swept**: the wrap problem is a class, not three keys. Every Arabic line wider than its widget reverses. A sweep of long lines needs a game frame proving each one wraps; without the frame it is a guess. Not done tonight.
+- **Not done**: no APK built, signed, uploaded or published; no workflow touched. No on-device screenshot exists for any bundle after 0.3.1.
