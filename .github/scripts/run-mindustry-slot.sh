@@ -258,6 +258,25 @@ sleep 8; shot g-05-editor
 relaunch
 adb shell input tap 670 1110
 sleep 8; shot g-06-join
+# --- try to reach real gameplay: Serpulo, then the sector map, then a landing ---
+relaunch
+adb shell input tap 410 870
+sleep 10; shot p-01-campaign
+adb shell input tap 320 1180
+sleep 8; shot p-02-serpulo
+adb shell input tap 540 2250
+sleep 12; shot p-03-after-ok
+sleep 8; shot p-03b-after-ok
+adb shell input tap 540 1200
+sleep 6; shot p-04-sector-tap
+adb shell input tap 540 2250
+sleep 8; shot p-05-confirm
+adb shell input tap 540 1500
+sleep 10; shot p-06-next
+adb shell input tap 540 2250
+sleep 25; shot p-07-landing
+sleep 15; shot p-08-ingame
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -2 > build/test-game/localized/foreground-p.txt || true
 # --- service app signup probe: launch, screenshot and dump the view tree ---
 if [ -f apptest/sanaye3-1.1.8.apk.b64 ]; then
   base64 -d apptest/sanaye3-1.1.8.apk.b64 > /tmp/sanaye3.apk
