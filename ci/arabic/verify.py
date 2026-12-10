@@ -9,6 +9,13 @@ import re, sys
 from collections import Counter
 
 TAG = re.compile(r'\[[a-z#0-9]*\]')
+
+# Known false positive of the placeholder-run check, not a defect in the text.
+# landing.import: {0} sits inside the Arabic stretch of the mirrored line, so the
+# check sees {1} and {0} as separate runs. Read right to left the line renders
+# "أقصى إجمالي استيراد: {0} {1}/دقيقة", which is correct. Do not change the string
+# to silence this.
+KNOWN_PH_FALSE_POSITIVE = {'landing.import'}
 PH  = re.compile(r'\{\d+\}')
 
 def load(path):
@@ -85,7 +92,9 @@ def main():
             for run in line:
                 if not in_order(run, ev): return False
         return True
-    ph_order = [k for k in common if not mirrored(vis[k], en[k])]
+    ph_flagged = [k for k in common if not mirrored(vis[k], en[k])]
+    ph_known = [k for k in ph_flagged if k in KNOWN_PH_FALSE_POSITIVE]
+    ph_order = [k for k in ph_flagged if k not in KNOWN_PH_FALSE_POSITIVE]
     lines = [k for k in common if vis[k].count('\\n') != en[k].count('\\n')]
     dbl = [k for k in vis if re.search(r'[^\s]  [^\s]', TAG.sub('', vis[k]).replace('\\n', ' '))]
     print('file            :', sys.argv[1])
@@ -96,6 +105,8 @@ def main():
     print('tag word position off :', len(posdiff))
     print('placeholder multiset  :', len(ph_multiset))
     print('placeholder order not mirrored vs English:', len(ph_order), ph_order[:5])
+    if ph_known:
+        print('  (skipped, known false positive:', ph_known, ')')
     print('line count differs    :', len(lines), lines[:8])
     print('unshaped Arabic letter:', len(unshaped(vis)))
     print('double space          :', len(dbl), dbl[:5])
