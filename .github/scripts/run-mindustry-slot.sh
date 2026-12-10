@@ -126,9 +126,10 @@ sleep 55; shot ar-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
 # the map list, then the first map opened: the names are the point, and a map that no longer
 # loads is worse than an English name, so both are captured
-adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 3
-adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 30; tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
+# The campaign dialog is modal, so closing it needs its own back arrow (bottom left). A relaunch
+# just restores the same dialog, which is how the last run photographed it twice.
+tap 122 2242; sleep 8; shot ar-02b-menu; echo "FOCUS $(focus)"
+tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
 tap 315 640; sleep 25; shot ar-04-map-open; echo "FOCUS $(focus)"
 
 # 4. English vanilla: same screen, no Arabic anywhere
@@ -147,9 +148,8 @@ adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || 
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
-adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 3
-adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 30; tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
+tap 122 2242; sleep 8; shot en-02b-menu; echo "FOCUS $(focus)"
+tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
 
 # 5. publish the frames and the APK to a branch of this repo.
 # Nothing here touches the worktree. The two earlier versions ran `git checkout --orphan` plus
