@@ -220,6 +220,44 @@ sleep 2; shot fix-09b-settings
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -4 > build/test-game/localized/foreground.txt || true
 adb logcat -d -b crash -v time > build/test-game/localized/logcat-crash.txt 2>&1 || true
 adb logcat -d -v time > build/test-game/localized/logcat-full.txt 2>&1 || true
+# --- gameplay and long-text lane on the 0.2.6fix build: fresh launch per screen ---
+relaunch(){
+  adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+  adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
+  sleep 40
+}
+# Add-ons screen (long description text in a narrow panel)
+relaunch
+adb shell input tap 410 1650
+sleep 6; shot g-01-addons
+sleep 2; shot g-01b-addons
+# Load game
+relaunch
+adb shell input tap 670 870
+sleep 6; shot g-02-loadgame
+# Campaign
+relaunch
+adb shell input tap 410 870
+sleep 10; shot g-03-campaign
+sleep 8; shot g-03b-campaign
+adb shell input tap 540 1200
+sleep 6; shot g-03c-campaign-tap
+# Custom game: map list, then a map, then play
+relaunch
+adb shell input tap 410 1110
+sleep 8; shot g-04-custom
+adb shell input tap 540 1000
+sleep 5; shot g-04b-custom-pick
+adb shell input tap 540 1700
+sleep 5; shot g-04c-custom-lower
+# Editor
+relaunch
+adb shell input tap 410 1370
+sleep 8; shot g-05-editor
+# Join: unreachable host so the failure message is shown
+relaunch
+adb shell input tap 670 1110
+sleep 8; shot g-06-join
 # --- service app signup probe: launch, screenshot and dump the view tree ---
 if [ -f apptest/sanaye3-1.1.8.apk.b64 ]; then
   base64 -d apptest/sanaye3-1.1.8.apk.b64 > /tmp/sanaye3.apk
