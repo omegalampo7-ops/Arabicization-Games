@@ -102,4 +102,16 @@ adb shell input swipe 1120 690 1120 690 120; sleep 12; shot t-03-options
 adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus
 adb logcat -d -b crash -v time > build/test-game/localized/logcat-crash.txt 2>&1 || true
 grep -cE 'FATAL EXCEPTION|Fatal signal' build/test-game/localized/logcat-crash.txt || true
+cd "$GITHUB_WORKSPACE" || exit 0
+git config user.name ci; git config user.email ci@example.com
+: > /tmp/entries.txt
+for f in build/test-game/localized/t-0*.png build/test-game/localized/logcat-crash.txt; do
+  [ -f "$f" ] || continue
+  H=$(git hash-object -w "$f") || continue
+  printf '100644 blob %s\t%s\n' "$H" "$(basename "$f")" >> /tmp/entries.txt
+done
+TREE=$(git mktree < /tmp/entries.txt) || exit 0
+COMMIT=$(git commit-tree "$TREE" -m "stk final po frames") || exit 0
+git push -f origin "$COMMIT:refs/heads/stk-out" > /tmp/stkpush.log 2>&1
+echo "PUBLISH $(tail -2 /tmp/stkpush.log | tr '\n' ' ')"
 exit 0
