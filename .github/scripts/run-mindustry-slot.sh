@@ -38,10 +38,10 @@ echo "BASE-SHA256 $(sha256sum "$BASE" | cut -d' ' -f1) $(stat -c%s "$BASE")"
 # 2. swap exactly one file: assets/bundles/bundle_ar.properties
 rm -rf build/tour/x && mkdir -p build/tour/x
 unzip -q "$BASE" -d build/tour/x
-BUNDLE=ci/bundle_ar-0.4.2.visual.properties
+BUNDLE=ci/bundle_ar-0.4.3.visual.properties
 # Guard the bundle itself: 0.4 and 0.4.1 are dead, and a copy of the 0.4.2 file that
 # differs from the verified one must stop the run instead of shipping silently.
-[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac" ]] || { note_failure "bundle_ar-0.4.2 hash mismatch"; exit 1; }
+[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "6ae7e076b918450c852ac2c18088990834dde0660c3ed4ee6086b5e0de8b5f91" ]] || { note_failure "bundle_ar-0.4.3 hash mismatch"; exit 1; }
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 # 2a. The text font carries no icon glyphs, so an icon character that shares a label with Arabic
@@ -131,6 +131,8 @@ tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
 tap 122 2242; sleep 8; shot ar-02b-menu; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
 tap 315 640; sleep 25; shot ar-04-map-open; echo "FOCUS $(focus)"
+# the about screen: the three long lines that used to lose their tail
+tap 122 2242; sleep 6; tap 46 2265; sleep 12; shot ar-05-about; echo "FOCUS $(focus)"
 
 # 4. English vanilla: same screen, no Arabic anywhere
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
@@ -150,6 +152,7 @@ sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
 tap 122 2242; sleep 8; shot en-02b-menu; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
+tap 122 2242; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(focus)"
 
 # 5. publish the frames and the APK to a branch of this repo.
 # Nothing here touches the worktree. The two earlier versions ran `git checkout --orphan` plus
