@@ -94,20 +94,13 @@ if [[ -f .github/mindustry-fg.txt ]]; then
   OUT=build/demo bash .github/scripts/run-mindustry-foreground.sh
   exit $?
 fi
-if [[ -f .github/mindustry-itch-shots.txt ]]; then
-  echo "::notice::mindustry 0.1 shots run"
-  URL="https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk" \
-  APK=build/test-game/mind-ar-0.1.apk \
-  OUT=build/demo/itch01 \
+if [[ -f .github/mindustry-025-shots.txt ]]; then
+  echo "::notice::mindustry 0.2.5 shots run"
+  URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.5/mind-ar-0.2.5.apk" \
+  APK=build/test-game/mind-ar-0.2.5.apk \
+  OUT=build/demo/v025 \
     bash .github/scripts/run-mindustry-shots.sh
-  rc1=$?
-  echo "::notice::mindustry 0.2.1 shots run"
-  URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" \
-  APK=build/test-game/mind-ar-0.2.1.apk \
-  OUT=build/demo/itch02 \
-    bash .github/scripts/run-mindustry-shots.sh
-  rc2=$?
-  exit $(( rc1 != 0 || rc2 != 0 ))
+  exit $?
 fi
 if [[ -f .github/mindustry-shots.txt ]]; then
   echo "::notice::mindustry-shots run"

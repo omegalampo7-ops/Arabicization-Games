@@ -1,0 +1,1 @@
+Mindustry 0.2.5 (sha 7f7b766c) on the emulator: menu, settings, tech tree, in-game HUD. Images only.

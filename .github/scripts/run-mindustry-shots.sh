@@ -142,7 +142,7 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 
 curl --fail --location --retry 3 --retry-all-errors -o "$APK" "$URL" || { echo "::error::APK not reachable at $URL"; exit 1; }
-echo "::notice::SHOTS apk $(basename "$APK") sha256 $(sha256sum "$APK" | cut -c1-16) bytes $(stat -c%s "$APK")"
+echo "::notice::SHOTS apk $(basename "$APK") sha256 $(sha256sum "$APK" | cut -d" " -f1) bytes $(stat -c%s "$APK")"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" > "$OUT/install.txt" 2>&1
 rc=$?
