@@ -1,3 +1,5 @@
+Need a game in Arabic? Full localization with a year of revisions: https://lampoblob.blogspot.com/p/arabic-game-localization_01674387231.html
+
 # ARABIFY — Offline Android Game Localization
 
 تطبيق Android لمعالجة ملفات الألعاب محليًا، واكتشاف محركها، واستخراج النصوص، وتجهيز موارد عربية وإعادة بناء APK عندما تكون بنية اللعبة مدعومة.
