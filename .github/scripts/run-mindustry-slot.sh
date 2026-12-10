@@ -162,12 +162,17 @@ sleep 5; shot fix-03-join
 sleep 2; shot fix-03b-join
 adb shell input tap 740 2224
 sleep 3; shot fix-04-addserver
-adb shell input tap 540 1150
+adb shell input tap 540 1200
+sleep 1
+adb shell input keyevent 123
+adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67
 sleep 1
 adb shell input text "127.0.0.1"
 sleep 2; shot fix-04b-typed
-adb shell input tap 540 1560
-sleep 3; shot fix-05-confirmadd
-sleep 2; shot fix-05b-confirmadd
+adb shell input tap 719 2231
+sleep 4; shot fix-05-added
+adb shell input tap 965 880
+sleep 6; shot fix-06-connect
+sleep 4; shot fix-06b-connect
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
