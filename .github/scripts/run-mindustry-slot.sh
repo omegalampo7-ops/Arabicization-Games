@@ -169,10 +169,17 @@ adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 6
 sleep 1
 adb shell input text "127.0.0.1"
 sleep 2; shot fix-04b-typed
+adb shell input keyevent 4
+sleep 2
 adb shell input tap 719 2231
 sleep 4; shot fix-05-added
-adb shell input tap 965 880
-sleep 6; shot fix-06-connect
-sleep 4; shot fix-06b-connect
+adb shell input swipe 540 700 540 1800 300
+sleep 1; adb shell input swipe 540 700 540 1800 300
+sleep 1; adb shell input swipe 540 700 540 1800 300
+sleep 3; shot fix-05b-top
+adb shell input tap 965 940
+sleep 8; shot fix-06-connect
+sleep 5; shot fix-06b-connect
+sleep 5; shot fix-06c-connect
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
