@@ -130,7 +130,13 @@ shot en-00-menu
 adb shell input tap 687 1385
 sleep 6; shot en-00b-settings
 sleep 2; shot en-00c-settings
-adb shell input keyevent KEYCODE_BACK
+# Hardware BACK exits the activity from the main menu; use the on-screen Back button.
+adb shell input tap 364 1485
+sleep 3
+adb shell input tap 364 610
+sleep 4; shot en-00d-settings-game
+sleep 1; shot en-00e-settings-game
+adb shell input tap 364 1485
 sleep 3
 adb shell input tap 667 1068
 sleep 12; shot en-01-join
@@ -162,7 +168,13 @@ shot fix-00-menu
 adb shell input tap 687 1385
 sleep 6; shot fix-00b-settings
 sleep 2; shot fix-00c-settings
-adb shell input keyevent KEYCODE_BACK
+# Hardware BACK exits the activity from the main menu; use the on-screen Back button.
+adb shell input tap 364 1485
+sleep 3
+adb shell input tap 364 610
+sleep 4; shot fix-00d-settings-game
+sleep 1; shot fix-00e-settings-game
+adb shell input tap 364 1485
 sleep 3
 adb shell input tap 667 1068
 sleep 12; shot fix-01-join
@@ -202,5 +214,10 @@ sleep 3; shot fix-08-menu
 adb shell input tap 687 1385
 sleep 6; shot fix-09-settings
 sleep 2; shot fix-09b-settings
-adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -4 > build/test-game/localized/foreground.txt || true
+adb logcat -d -b crash -v time > build/test-game/localized/logcat-crash.txt 2>&1 || true
+adb logcat -d -v time > build/test-game/localized/logcat-full.txt 2>&1 || true
+grep -nE 'FATAL EXCEPTION|AndroidRuntime|Fatal signal|tombstone' build/test-game/localized/logcat-crash.txt build/test-game/localized/logcat-full.txt > build/test-game/localized/crash-grep.txt 2>&1 || true
+echo "CRASH-GREP-LINES $(wc -l < build/test-game/localized/crash-grep.txt)"
+head -40 build/test-game/localized/crash-grep.txt || true
 exit 0
