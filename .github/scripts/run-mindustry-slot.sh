@@ -11,11 +11,19 @@ echo "HAND-APK-SHA256 $(sha256sum "$HAND_APK" | cut -d' ' -f1)"
 echo "HAND-APK-BYTES $(stat -c%s "$HAND_APK")"
 adb wait-for-device
 for attempt in $(seq 1 40); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 4; done
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb wait-for-device
+adb shell 'setprop persist.sys.locale ar-EG' >/dev/null 2>&1 || true
+adb shell 'setprop persist.sys.language ar; setprop persist.sys.country EG' >/dev/null 2>&1 || true
 adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+echo "PRE-REBOOT-LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
 adb reboot >/dev/null 2>&1 || true
-timeout 240 adb wait-for-device || true
-for attempt in $(seq 1 120); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+timeout 300 adb wait-for-device || true
+for attempt in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+sleep 5
 echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+echo "SYSTEM_LOCALES $(adb shell settings get system system_locales 2>/dev/null | tr -d '\r')"
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb install -r "$HAND_APK" || adb install "$HAND_APK" || { echo "::error::hand APK install failed"; exit 1; }
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
@@ -25,20 +33,19 @@ adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher 2>&1 | tail -4
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
-sleep 60; shot 01-menu-60s
-sleep 60; shot 02-menu-120s
-adb shell input tap 693 1335
-sleep 12; shot 03-campaign
+sleep 75; shot 01-menu
+adb shell input tap 412 816
+sleep 14; shot 02-campaign
 adb shell input tap 344 1128
-sleep 6; shot 04-planet-picked
+sleep 8; shot 03-planet
 adb shell input tap 534 2191
-sleep 30; shot 05-after-ok
-sleep 15; shot 06-after-ok-late
-adb shell input tap 540 1170
-sleep 10; shot 07-sector
-adb shell input tap 900 2150
-sleep 15; shot 08-launch
-sleep 15; shot 09-ingame
+sleep 30; shot 04-sector
+sleep 15; shot 05-sector-late
+adb shell input tap 200 2150
+sleep 14; shot 06-techtree
+adb shell input tap 950 2150
+sleep 25; shot 07-ingame
+sleep 20; shot 08-ingame-late
 exit 0
 
 # Surface failures as GitHub check-run annotations so they are readable
