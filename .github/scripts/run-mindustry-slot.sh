@@ -130,7 +130,7 @@ shot en-00-menu
 adb shell input tap 667 1068
 sleep 12; shot en-01-join
 sleep 2; shot en-01b-join
-adb shell input tap 540 1557
+adb shell input tap 540 1489
 sleep 5; shot en-02-join
 adb shell input tap 950 630
 sleep 1; shot en-02b-join
@@ -160,5 +160,14 @@ sleep 3; shot fix-02c-join
 adb shell input swipe 540 1600 540 1000 400
 sleep 5; shot fix-03-join
 sleep 2; shot fix-03b-join
+adb shell input tap 740 2224
+sleep 3; shot fix-04-addserver
+adb shell input tap 540 1150
+sleep 1
+adb shell input text "127.0.0.1"
+sleep 2; shot fix-04b-typed
+adb shell input tap 540 1560
+sleep 3; shot fix-05-confirmadd
+sleep 2; shot fix-05b-confirmadd
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
