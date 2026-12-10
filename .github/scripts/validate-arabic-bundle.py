@@ -19,13 +19,26 @@ CORE_KEYS = [
 ARABIC_LETTER = re.compile(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
 
 
-def is_pseudo_marker(value: str) -> bool:
-    """A value that is a number followed by a single Arabic word is a pseudo marker."""
+def numbered_word(value: str) -> str:
+    """Return the Arabic word of a "number + one Arabic word" value, else an empty string.
+
+    A pseudo-localization run replaces every string with the same word behind an increasing
+    number ("8 العربية", "9 العربية"). A single such value is not proof: a real translation
+    can be "0078 ارتطام" for a sector called Impact 0078. So the word is collected here and
+    only becomes a failure when it repeats across many keys, which no real translation does.
+    """
     text = unicodedata.normalize("NFKC", value).strip()
     parts = text.split()
     if len(parts) != 2 or not parts[0].isdigit():
-        return False
-    return bool(ARABIC_LETTER.search(parts[1]))
+        return ""
+    return parts[1] if ARABIC_LETTER.search(parts[1]) else ""
+
+
+PSEUDO_REPEAT = 5
+
+
+def is_pseudo_marker(value: str) -> bool:
+    return bool(numbered_word(value))
 
 
 def main() -> int:
@@ -60,16 +73,27 @@ def main() -> int:
         return 1
 
     values = {}
+    numbered = {}
     for line in data.splitlines():
         if not line.strip() or line.lstrip().startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip()
         values[key] = value
-        if is_pseudo_marker(value):
-            problems.append(f"{key} renders a pseudo marker: {value!r}")
+        word = numbered_word(value)
+        if word:
+            numbered.setdefault(word, []).append(key)
         if value and value == key:
             problems.append(f"{key} renders its own key")
+
+    for word, keys in numbered.items():
+        if len(keys) < PSEUDO_REPEAT:
+            print(f"note: {len(keys)} value(s) are a number plus {word!r} ({', '.join(keys[:3])}), "
+                  f"below the pseudo threshold of {PSEUDO_REPEAT}; kept as real text")
+            continue
+        for key in keys:
+            problems.append(f"{key} renders a pseudo marker: {values[key]!r} "
+                            f"(the word {word!r} repeats on {len(keys)} keys)")
 
     for key in CORE_KEYS:
         if not values.get(key):
