@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Refuse an Arabic bundle that would show markers or keys instead of words.
+
+Run before anything is captured or published. A pseudo-localization run replaces every
+string with a numbered marker ("8 العربية"), which looks exactly like a broken translation
+to anyone who sees the screenshot, and a bundle whose value equals its key means the game
+found no translation at all. Both are hard failures here.
+"""
+import re
+import sys
+import unicodedata
+import zipfile
+
+CORE_KEYS = [
+    "play", "campaign", "loadgame", "customgame", "joingame",
+    "editor", "settings", "mods", "quit", "back",
+]
+
+ARABIC_LETTER = re.compile(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
+
+
+def is_pseudo_marker(value: str) -> bool:
+    """A value that is a number followed by a single Arabic word is a pseudo marker."""
+    text = unicodedata.normalize("NFKC", value).strip()
+    parts = text.split()
+    if len(parts) != 2 or not parts[0].isdigit():
+        return False
+    return bool(ARABIC_LETTER.search(parts[1]))
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("usage: validate-arabic-bundle.py <apk> [report.txt]", file=sys.stderr)
+        return 2
+    apk_path = sys.argv[1]
+    report_path = sys.argv[2] if len(sys.argv) > 2 else None
+
+    problems = []
+
+    if report_path:
+        try:
+            with open(report_path, encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    if line.startswith("translationMode=") and line.strip().endswith("pseudo"):
+                        problems.append(
+                            "translationMode=pseudo: this run is a pseudo-localization test, "
+                            "not a translation, and its frames must not be published"
+                        )
+        except OSError as error:
+            problems.append(f"report unreadable: {error}")
+
+    try:
+        with zipfile.ZipFile(apk_path) as archive:
+            data = archive.read("assets/bundles/bundle_ar.properties").decode("utf-8")
+    except KeyError:
+        print(f"FAIL no assets/bundles/bundle_ar.properties inside {apk_path}")
+        return 1
+    except (OSError, zipfile.BadZipFile) as error:
+        print(f"FAIL cannot read {apk_path}: {error}")
+        return 1
+
+    values = {}
+    for line in data.splitlines():
+        if not line.strip() or line.lstrip().startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        values[key] = value
+        if is_pseudo_marker(value):
+            problems.append(f"{key} renders a pseudo marker: {value!r}")
+        if value and value == key:
+            problems.append(f"{key} renders its own key")
+
+    for key in CORE_KEYS:
+        if not values.get(key):
+            problems.append(f"core menu key {key} is missing or empty")
+
+    print(f"bundle strings: {len(values)}")
+    for key in CORE_KEYS:
+        print(f"  {key} = {values.get(key, '<missing>')}")
+
+    if problems:
+        print(f"FAIL {len(problems)} problem(s)")
+        for problem in problems[:40]:
+            print(f"  - {problem}")
+        if len(problems) > 40:
+            print(f"  ... and {len(problems) - 40} more")
+        return 1
+
+    print("PASS no pseudo markers, no key-as-value, all core menu keys present")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
