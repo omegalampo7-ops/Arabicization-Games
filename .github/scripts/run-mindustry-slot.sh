@@ -130,8 +130,11 @@ tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
 # just restores the same dialog, which is how the last run photographed it twice.
 # the dialog's own back arrow sits at about 0.167 of the width, not 0.11; two presses
 # take the campaign dialog away and leave the main menu
-tap 181 2224; sleep 6; shot ar-02b-menu; echo "FOCUS $(focus)"
-tap 181 2224; sleep 6; shot ar-02c-menu2; echo "FOCUS $(focus)"
+# the sector screen: pick the left planet card, then the OK button under the dialog
+tap 310 1090; sleep 6; shot ar-02b-planet-picked; echo "FOCUS $(focus)"
+tap 540 2242; sleep 25; shot ar-02c-sector; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot ar-02d-back; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot ar-02e-menu2; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
 tap 315 640; sleep 25; shot ar-04-map-open; echo "FOCUS $(focus)"
 # the about screen: the three long lines that used to lose their tail
@@ -153,8 +156,10 @@ adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || 
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
-tap 181 2224; sleep 6; shot en-02b-menu; echo "FOCUS $(focus)"
-tap 181 2224; sleep 6; shot en-02c-menu2; echo "FOCUS $(focus)"
+tap 310 1090; sleep 6; shot en-02b-planet-picked; echo "FOCUS $(focus)"
+tap 540 2242; sleep 25; shot en-02c-sector; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot en-02d-back; echo "FOCUS $(focus)"
+tap 181 2224; sleep 6; shot en-02e-menu2; echo "FOCUS $(focus)"
 tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
 tap 181 2224; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(focus)"
 
@@ -164,6 +169,18 @@ tap 181 2224; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(fo
 # upload step could collect it, so captured frames and the built APK were lost twice.
 PUB=/tmp/pub; rm -rf "$PUB"; mkdir -p "$PUB"
 cp "$OUTD"/ar-*.png "$OUTD"/en-*.png "$OUTD"/mindustry-ar-0.3.1-arfix.apk "$PUB"/ 2>/dev/null
+# PROVENANCE.txt: the folder name is a commit and a commit does not say which bundle is inside
+# the APK that was photographed. These frames came from a build, not from the source tree.
+cat > "$PUB/PROVENANCE.txt" <<PROV
+run: ${GITHUB_RUN_ID:-local}
+commit: ${GITHUB_SHA:-local}
+bundle inside the APK: $(sha256sum "$BUNDLE" | cut -d' ' -f1) ($(basename "$BUNDLE"), $(stat -c%s "$BUNDLE") bytes)
+bundle inside the installed APK, read back after the build: $(unzip -p build/tour/mindustry-ar-0.3.1-arfix.apk assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)
+font inside the APK: $(unzip -p build/tour/mindustry-ar-0.3.1-arfix.apk assets/fonts/font.woff | sha256sum | cut -d' ' -f1)
+maps patched: $(ls ci/maps/*.msav | wc -l)
+apk: mindustry-ar-0.3.1-arfix.apk $(sha256sum build/tour/mindustry-ar-0.3.1-arfix.apk | cut -d' ' -f1)
+PROV
+cat "$PUB/PROVENANCE.txt"
 ORIGIN="$(git remote get-url origin)"
 cd "$PUB" || exit 1
 git init -q; git config user.name "ci"; git config user.email "ci@example.com"
