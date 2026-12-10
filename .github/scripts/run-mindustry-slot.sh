@@ -61,7 +61,7 @@ FIX_APK="build/test-game/mind-ar-0.2.6fix.apk"
 curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix/mind-ar-0.2.6fix.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
 FIX_SHA="$(sha256sum "$FIX_APK" | cut -d' ' -f1)"
 echo "FIX-APK-SHA256 $FIX_SHA $(stat -c%s "$FIX_APK")"
-[[ "$FIX_SHA" == "b39e43d8b9af55f158df4f23f78f68c1d00d1ee07009c83056c0321a3979dda6" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
+[[ "$FIX_SHA" == "f45abd4a5d4904a993b6ea365f89c067f0ed7f0fba19641fd233c04aed3acc40" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
 AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
 echo "FIX-APK-BADGING $("$AAPT2" dump badging "$FIX_APK" 2>/dev/null | head -1)"
 echo "FIX-APK-BUNDLE-SHA256 $(unzip -p "$FIX_APK" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
