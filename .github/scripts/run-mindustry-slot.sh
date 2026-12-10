@@ -49,7 +49,13 @@ line = [l for l in t.split('\n') if l.startswith('campaign.none')][0]
 print('BUNDLE-CAMPAIGN-NONE', line)
 print('BUNDLE-HAS-TANWEEN', 'ً' in line)
 PY
-( cd build/tour/x && zip -qr ../mindustry-ar-0.3.2-unsigned.apk . )
+# resources.arsc must stay STORED and 4-byte aligned: Android 11+ refuses the install otherwise
+# ("Targeting R+ requires the resources.arsc of installed APKs to be stored uncompressed and aligned").
+# So: everything else compressed first, then the arsc added stored, then zipalign -f 4 fixes alignment.
+rm -f build/tour/mindustry-ar-0.3.2-unsigned.apk
+( cd build/tour/x && zip -qXr ../mindustry-ar-0.3.2-unsigned.apk . -x 'resources.arsc' -x 'META-INF/*' \
+  && zip -qX -0 ../mindustry-ar-0.3.2-unsigned.apk resources.arsc )
+( cd build/tour/x && unzip -v ../mindustry-ar-0.3.2-unsigned.apk resources.arsc | tail -1 )
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
 "$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.3.2-unsigned.apk build/tour/mindustry-ar-0.3.2-aligned.apk || { note_failure "zipalign failed"; exit 1; }
 keytool -genkeypair -keystore build/tour/k.jks -storepass android -alias k -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mindustry AR Build" >/dev/null 2>&1
