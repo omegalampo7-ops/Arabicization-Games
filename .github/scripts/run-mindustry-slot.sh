@@ -44,6 +44,14 @@ BUNDLE=ci/bundle_ar-0.4.2.visual.properties
 [[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac" ]] || { note_failure "bundle_ar-0.4.2 hash mismatch"; exit 1; }
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
+# 2a. The text font carries no icon glyphs, so an icon character that shares a label with Arabic
+# text falls back to another face and draws as a letter F (campaign tabs, editor map cards).
+# ci/font_ar_icons.woff is the same font.woff with the 137 glyphs from icon.ttf added at their
+# own code points; nothing that was already there was changed.
+FONT=ci/font_ar_icons.woff
+[[ "$(sha256sum "$FONT" | cut -d' ' -f1)" == "195bcac88b6d7d413f15d3b1ad9279338f88c8cf9b1c73284a654ecd72b09f7f" ]] || { note_failure "font hash mismatch"; exit 1; }
+cp "$FONT" build/tour/x/assets/fonts/font.woff
+echo "FONT-SHA256 $(sha256sum build/tour/x/assets/fonts/font.woff | cut -d' ' -f1)"
 # 2b. The 19 map names are stored inside assets/maps/default/*.msav, not in the bundle, so the
 # bundle swap alone leaves "Archipelago" and "Debris Field" on screen in Arabic. ci/maps holds
 # the same map files with only the name field (and the metadata length) changed.
