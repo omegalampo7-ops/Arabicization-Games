@@ -62,7 +62,29 @@ echo "::notice::SHOTS apk sha256 $(sha256sum "$APK" | cut -c1-16) bytes $(stat -
 adb install -r "$APK" >/dev/null 2>&1 || { echo "::error::install failed"; exit 1; }
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -W -n "$PKG/$ACT" >/dev/null 2>&1 || true
-sleep 25
+# Mindustry builds its font atlas on first launch, and a frame taken while it is
+# still building shows broken glyphs - that is the trap run 48067773099 was meant
+# to avoid. Wait until the picture stops changing: at least 45s, at most 200s.
+frame_md5() { adb exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1; }
+atlas_wait() {
+  local prev="" cur="" start now
+  start=$(date +%s)
+  while :; do
+    cur=$(frame_md5)
+    now=$(date +%s)
+    if [ -n "$prev" ] && [ "$cur" = "$prev" ] && [ $((now - start)) -ge 45 ]; then
+      echo "::notice::SHOTS menu stopped changing after $((now - start))s"
+      return 0
+    fi
+    if [ $((now - start)) -ge 200 ]; then
+      echo "::warning::SHOTS menu never stopped changing in 200s"
+      return 0
+    fi
+    prev="$cur"
+    sleep 8
+  done
+}
+atlas_wait
 shot shots-01-menu
 cp "$OUT/shots-01-menu.png" "$OUT/.last.png" 2>/dev/null || true
 
