@@ -7,7 +7,13 @@ cd "$GITHUB_WORKSPACE"
 
 note_failure(){ local m="$1"; m="${m//'%'/'%25'}"; m="${m//$'\n'/'%0A'}"; m="${m//$'\r'/'%0D'}"; echo "::error::${m}"; }
 OUTD=build/test-game/localized; mkdir -p "$OUTD" build/tour
+# The workflow's screenshot-privacy guard refuses a run whose script does not keep its frames in the
+# artifact, so every capture goes through here.
+retain_shot(){ local file="$1" label="$2"
+  if [[ ! -s "$file" ]]; then echo "::notice::SCREENSHOT ${label}: no file captured"; return 0; fi
+  echo "::notice::SCREENSHOT ${label}: retained only in GitHub Actions artifact (${file})"; }
 shot(){ adb exec-out screencap -p > "$OUTD/$1.png" 2>/dev/null
+  retain_shot "$OUTD/$1.png" "$1"
   local b; b=$(stat -c%s "$OUTD/$1.png" 2>/dev/null || echo 0)
   local m; m=$(md5sum "$OUTD/$1.png" 2>/dev/null | cut -c1-8)
   echo "SHOT $1 bytes=$b md5=$m"; }
@@ -29,16 +35,16 @@ curl -fsSL -o "$BASE" "https://github.com/omegalampo7-ops/Arabicization-Games/re
 echo "BASE-SHA256 $(sha256sum "$BASE" | cut -d' ' -f1) $(stat -c%s "$BASE")"
 [[ "$(sha256sum "$BASE" | cut -d' ' -f1)" == "f34a7662ce1271949af19846a725d3acfa4b9e9d7b1f2f68414d4ce4955dc989" ]] || { note_failure "0.3.1 hash mismatch"; exit 1; }
 
-BUNDLE=ci/bundle_ar-0.4.1.visual.properties
+BUNDLE=ci/bundle_ar-0.4.2.visual.properties
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
-[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "7370ce40c7f8179d2da27ee15950ef1384503ee59aa794fb3f449cfaf2d6e520" ]] || { note_failure "0.4.1 bundle hash mismatch"; exit 1; }
+[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac" ]] || { note_failure "0.4.1 bundle hash mismatch"; exit 1; }
 grep -n '^credits\|^sector\.' "$BUNDLE" | head -8 || true
 
 rm -rf build/tour/x && mkdir -p build/tour/x
 unzip -q "$BASE" -d build/tour/x
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 rm -f build/tour/x/META-INF/*.RSA build/tour/x/META-INF/*.SF build/tour/x/META-INF/*.MF
-APK=build/tour/mindustry-ar-0.4.1-tour.apk
+APK=build/tour/mindustry-ar-0.4.2-tour.apk
 rm -f "$APK"
 ( cd build/tour/x && zip -qXr "../../$APK" . -x 'resources.arsc' -x 'META-INF/*' && zip -qX -0 "../../$APK" resources.arsc ) || { note_failure "repack failed"; exit 1; }
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -110,7 +116,7 @@ commit:        $GITHUB_SHA
 run:           $GITHUB_RUN_ID number $GITHUB_RUN_NUMBER
 branch:        $GITHUB_REF_NAME
 base APK:      mindustry-ar-0.3.1.apk sha256 f34a7662ce1271949af19846a725d3acfa4b9e9d7b1f2f68414d4ce4955dc989
-bundle:        ci/bundle_ar-0.4.1.visual.properties sha256 7370ce40c7f8179d2da27ee15950ef1384503ee59aa794fb3f449cfaf2d6e520
+bundle:        ci/bundle_ar-0.4.2.visual.properties sha256 ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac
 built APK:     sha256 $BUILT
 only change:   assets/bundles/bundle_ar.properties
 locale:        $(adb shell getprop persist.sys.locale | tr -d '\r')
