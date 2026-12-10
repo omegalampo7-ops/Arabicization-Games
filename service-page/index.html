@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arabic localization for indie games</title>
+<meta name="description" content="I turn English indie games into Arabic that reads like it was written in Arabic, and that survives the engine: right-to-left layout, fonts, buttons, and the language file ready to drop in.">
+<style>
+  :root { --ink:#16181d; --muted:#5b6472; --line:#e3e6ec; --bg:#fbfbfc; --accent:#0f6b4f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 22px 72px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 17px; margin: 0 0 40px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em;
+       color: var(--muted); margin: 40px 0 14px; font-weight: 600; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 8px 0; }
+  .note { background:#fff; border:1px solid var(--line); border-radius:10px;
+          padding:16px 18px; color:var(--muted); }
+  table { width:100%; border-collapse: collapse; background:#fff;
+          border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; background:#f6f7f9; }
+  tr:last-child td { border-bottom:none; }
+  ol { margin:0; padding-left:20px; }
+  ol li { margin:10px 0; }
+  a { color: var(--accent); }
+  .contact { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
+  .contact p { margin: 0 0 6px; }
+  .contact p:last-child { margin-bottom: 0; }
+  footer { margin-top: 56px; padding-top: 22px; border-top:1px solid var(--line);
+           color: var(--muted); font-size: 15px; }
+  .ar { direction: rtl; unicode-bidi: isolate; font-size: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>Arabic localization for indie games</h1>
+  <p class="sub">I turn English indie games into Arabic that reads like it was written in Arabic, and that survives the engine: right-to-left layout, fonts, buttons, and the language file ready to drop in.</p>
+
+  <h2>What you get</h2>
+  <ul>
+    <li>Full translation of your strings file, in Modern Standard Arabic (the register players in Egypt and the Gulf read).</li>
+    <li>Right-to-left checked in the actual game, not in a spreadsheet: menus, dialogs, buttons, tooltips.</li>
+    <li>Font and overflow check: Arabic needs different line heights, and long words break layouts.</li>
+    <li>The finished file back in your format (.properties, .json, .csv, .po, or whatever your engine reads), keys and placeholders untouched.</li>
+    <li>A short glossary of your game's terms, so units, items and UI words stay consistent.</li>
+  </ul>
+
+  <h2>Proof</h2>
+  <p class="note">Mindustry, 3,496 of 3,496 interface strings, tested in the game on an Android device and published free: <a href="https://omegalampo.itch.io/mindustry-ar">omegalampo.itch.io/mindustry-ar</a></p>
+
+  <h2>Price and time</h2>
+  <table>
+    <tr><th>Length</th><th>Price</th><th>Delivery</th></tr>
+    <tr><td>Up to 5,000 words</td><td>$80</td><td>3 days</td></tr>
+    <tr><td>Up to 15,000 words</td><td>$160</td><td>6 days</td></tr>
+    <tr><td>Larger projects</td><td>$0.015 per word</td><td>by word count</td></tr>
+  </table>
+  <p class="sub" style="margin-top:14px; font-size:15px;">Prices cover the translation and the RTL pass. Tell me your word count and I will confirm the exact figure before starting.</p>
+
+  <h2>How it works</h2>
+  <ol>
+    <li>You send the English strings file and the game build.</li>
+    <li>I send back a sample of 20 strings within a day, so you see the tone before we commit.</li>
+    <li>I deliver the full file, you drop it in, and I fix anything that looks wrong on screen.</li>
+  </ol>
+
+  <h2>Contact</h2>
+  <div class="contact">
+    <p>Email: <a href="mailto:omegalampo7@gmail.com">omegalampo7@gmail.com</a></p>
+    <p>Send the word count and the file format, and I will reply with a quote the same day.</p>
+  </div>
+
+  <footer>
+    <p class="ar">تعريب ألعاب الإندي إلى العربية: ترجمة، واتجاه من اليمين للشمال، وملف لغة جاهز.</p>
+  </footer>
+
+</main>
+</body>
+</html>
