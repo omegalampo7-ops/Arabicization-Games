@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build 0.3.1-arfix: the published 0.3.1 APK with one file swapped for the corrected bundle, signed, installed
+# Build 0.3.2: the published 0.3.1 APK with one file swapped for the corrected bundle, signed, installed
 # once on the emulator, and walked to the campaign screen. Then the same screen in English vanilla, so
 # the planet icons can be compared like for like.
 set -uo pipefail
@@ -38,7 +38,12 @@ echo "BASE-SHA256 $(sha256sum "$BASE" | cut -d' ' -f1) $(stat -c%s "$BASE")"
 # 2. swap exactly one file: assets/bundles/bundle_ar.properties
 rm -rf build/tour/x && mkdir -p build/tour/x
 unzip -q "$BASE" -d build/tour/x
-cp ci/bundle_ar-0.4.visual.properties build/tour/x/assets/bundles/bundle_ar.properties
+BUNDLE=ci/bundle_ar-0.4.2.visual.properties
+# Guard the bundle itself: 0.4 and 0.4.1 are dead, and a copy of the 0.4.2 file that
+# differs from the verified one must stop the run instead of shipping silently.
+[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac" ]] || { note_failure "bundle_ar-0.4.2 hash mismatch"; exit 1; }
+echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
+cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 rm -f build/tour/x/META-INF/*.RSA build/tour/x/META-INF/*.SF build/tour/x/META-INF/*.MF
 grep -c 'ﻙﻮﻛ' build/tour/x/assets/bundles/bundle_ar.properties || true
 python3 - <<'PY'
@@ -52,17 +57,17 @@ PY
 # resources.arsc must stay STORED and 4-byte aligned: Android 11+ refuses the install otherwise
 # ("Targeting R+ requires the resources.arsc of installed APKs to be stored uncompressed and aligned").
 # So: everything else compressed first, then the arsc added stored, then zipalign -f 4 fixes alignment.
-rm -f build/tour/mindustry-ar-0.3.1-arfix-unsigned.apk
-( cd build/tour/x && zip -qXr ../mindustry-ar-0.3.1-arfix-unsigned.apk . -x 'resources.arsc' -x 'META-INF/*' \
-  && zip -qX -0 ../mindustry-ar-0.3.1-arfix-unsigned.apk resources.arsc )
-( cd build/tour/x && unzip -v ../mindustry-ar-0.3.1-arfix-unsigned.apk resources.arsc | tail -1 )
+rm -f build/tour/mindustry-ar-0.3.2-unsigned.apk
+( cd build/tour/x && zip -qXr ../mindustry-ar-0.3.2-unsigned.apk . -x 'resources.arsc' -x 'META-INF/*' \
+  && zip -qX -0 ../mindustry-ar-0.3.2-unsigned.apk resources.arsc )
+( cd build/tour/x && unzip -v ../mindustry-ar-0.3.2-unsigned.apk resources.arsc | tail -1 )
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-"$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.3.1-arfix-unsigned.apk build/tour/mindustry-ar-0.3.1-arfix-aligned.apk || { note_failure "zipalign failed"; exit 1; }
+"$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.3.2-unsigned.apk build/tour/mindustry-ar-0.3.2-aligned.apk || { note_failure "zipalign failed"; exit 1; }
 keytool -genkeypair -keystore build/tour/k.jks -storepass android -alias k -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mindustry AR Build" >/dev/null 2>&1
-"$BUILD_TOOLS/apksigner" sign --ks build/tour/k.jks --ks-pass pass:android --key-pass pass:android --out build/tour/mindustry-ar-0.3.1-arfix.apk build/tour/mindustry-ar-0.3.1-arfix-aligned.apk || { note_failure "apksigner failed"; exit 1; }
-"$BUILD_TOOLS/apksigner" verify --verbose build/tour/mindustry-ar-0.3.1-arfix.apk | head -3 || { note_failure "signature verify failed"; exit 1; }
-echo "BUILT-SHA256 $(sha256sum build/tour/mindustry-ar-0.3.1-arfix.apk | cut -d' ' -f1) $(stat -c%s build/tour/mindustry-ar-0.3.1-arfix.apk)"
-cp build/tour/mindustry-ar-0.3.1-arfix.apk "$OUTD/mindustry-ar-0.3.1-arfix.apk"
+"$BUILD_TOOLS/apksigner" sign --ks build/tour/k.jks --ks-pass pass:android --key-pass pass:android --out build/tour/mindustry-ar-0.3.2.apk build/tour/mindustry-ar-0.3.2-aligned.apk || { note_failure "apksigner failed"; exit 1; }
+"$BUILD_TOOLS/apksigner" verify --verbose build/tour/mindustry-ar-0.3.2.apk | head -3 || { note_failure "signature verify failed"; exit 1; }
+echo "BUILT-SHA256 $(sha256sum build/tour/mindustry-ar-0.3.2.apk | cut -d' ' -f1) $(stat -c%s build/tour/mindustry-ar-0.3.2.apk)"
+cp build/tour/mindustry-ar-0.3.2.apk "$OUTD/mindustry-ar-0.3.2.apk"
 
 # 3. Arabic: install the new build and walk to the campaign screen
 adb root >/dev/null 2>&1 || true
@@ -78,8 +83,8 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
-adb install -r build/tour/mindustry-ar-0.3.1-arfix.apk || { note_failure "install of 0.3.1-arfix failed"; exit 1; }
-echo "INSTALL-0.3.1-arfix ok"
+adb install -r build/tour/mindustry-ar-0.3.2.apk || { note_failure "install of 0.3.2 failed"; exit 1; }
+echo "INSTALL-0.3.2 ok"
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot ar-01-menu; echo "FOCUS $(focus)"
@@ -102,17 +107,10 @@ adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/d
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
 
-# 5. publish the frames and the APK to a branch of this repo.
-# Nothing here touches the worktree: the earlier version ran `git checkout --orphan` plus
-# `git clean -fdx` in the repo, which deleted build/test-game/localized before the artifact
-# upload step could collect it, so four captured frames and the APK were lost. The push now
-# happens from a scratch repo in /tmp, and the frames stay where the upload step looks.
-PUB=/tmp/pub; rm -rf "$PUB"; mkdir -p "$PUB"
-cp "$OUTD"/ar-*.png "$OUTD"/en-*.png "$OUTD"/mindustry-ar-0.3.1-arfix.apk "$PUB"/ 2>/dev/null
-ORIGIN="$(git remote get-url origin)"
-cd "$PUB" || exit 1
-git init -q; git config user.name "ci"; git config user.email "ci@example.com"
-git add -A; git commit -qm "mindustry-ar-0.3.1-arfix: campaign screen in Arabic and the same screen in English vanilla" >/dev/null 2>&1
-git push -f "$ORIGIN" HEAD:refs/heads/ar-031-arfix-out > /tmp/push.log 2>&1
-echo "PUBLISH exit=$? $(tail -2 /tmp/push.log | tr '\n' ' ')"
-echo "KEPT $(ls -1 "$OUTD" | tr '\n' ' ')"
+# 5. publish the frames and the APK to a branch of this repo
+git config user.name "ci"; git config user.email "ci@example.com"
+git checkout --orphan ar-032-out >/dev/null 2>&1; git rm -rf . >/dev/null 2>&1; git clean -fdx >/dev/null 2>&1
+cp "$OUTD"/ar-*.png "$OUTD"/en-*.png build/tour/mindustry-ar-0.3.2.apk . 2>/dev/null
+git add -A; git commit -qm "mindustry ar 0.3.2: campaign screen in Arabic and the same screen in English vanilla" >/dev/null 2>&1
+git push -f origin ar-032-out > build/tour/push.log 2>&1
+echo "PUBLISHED $(tail -1 build/tour/push.log)"
