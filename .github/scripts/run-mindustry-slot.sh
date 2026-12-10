@@ -174,6 +174,9 @@ sleep 3
 adb shell input tap 364 610
 sleep 4; shot fix-00d-settings-game
 sleep 1; shot fix-00e-settings-game
+adb shell input tap 364 692
+sleep 4; shot fix-00f-settings-graphics
+sleep 1; shot fix-00g-settings-graphics
 adb shell input tap 364 1485
 sleep 3
 adb shell input tap 667 1068
@@ -217,6 +220,22 @@ sleep 2; shot fix-09b-settings
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -4 > build/test-game/localized/foreground.txt || true
 adb logcat -d -b crash -v time > build/test-game/localized/logcat-crash.txt 2>&1 || true
 adb logcat -d -v time > build/test-game/localized/logcat-full.txt 2>&1 || true
+# --- service app signup probe: launch, screenshot and dump the view tree ---
+if [ -f apptest/sanaye3-1.1.8.apk.b64 ]; then
+  base64 -d apptest/sanaye3-1.1.8.apk.b64 > /tmp/sanaye3.apk
+  adb install -r /tmp/sanaye3.apk || echo "::warning::sanaye3 install failed"
+  adb shell monkey -p com.omegalampo.sanaye3 -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 14
+  adb exec-out screencap -p > build/test-game/localized/sanaye3-00-launch.png || true
+  adb shell uiautomator dump /sdcard/s0.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/s0.xml build/test-game/localized/sanaye3-00.xml || true
+  adb shell input swipe 540 1300 540 800 300 || true
+  sleep 3
+  adb exec-out screencap -p > build/test-game/localized/sanaye3-01-scrolled.png || true
+  adb shell uiautomator dump /sdcard/s1.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/s1.xml build/test-game/localized/sanaye3-01.xml || true
+fi
+
 grep -nE 'FATAL EXCEPTION|AndroidRuntime|Fatal signal|tombstone' build/test-game/localized/logcat-crash.txt build/test-game/localized/logcat-full.txt > build/test-game/localized/crash-grep.txt 2>&1 || true
 echo "CRASH-GREP-LINES $(wc -l < build/test-game/localized/crash-grep.txt)"
 head -40 build/test-game/localized/crash-grep.txt || true
