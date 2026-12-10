@@ -57,15 +57,15 @@ HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 
-FIX_APK="build/test-game/mind-ar-0.2.6fix.apk"
-curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix/mind-ar-0.2.6fix.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
+FIX_APK="build/test-game/mind-ar-0.2.6fix2.apk"
+curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix2/mind-ar-0.2.6fix2.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
 FIX_SHA="$(sha256sum "$FIX_APK" | cut -d' ' -f1)"
 echo "FIX-APK-SHA256 $FIX_SHA $(stat -c%s "$FIX_APK")"
-[[ "$FIX_SHA" == "f45abd4a5d4904a993b6ea365f89c067f0ed7f0fba19641fd233c04aed3acc40" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
+[[ "$FIX_SHA" == "32dacaf232052e8298a6c0ccab49f1bdff0167f6915ed1004624caf2e1d80f68" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
 AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
 echo "FIX-APK-BADGING $("$AAPT2" dump badging "$FIX_APK" 2>/dev/null | head -1)"
 echo "FIX-APK-BUNDLE-SHA256 $(unzip -p "$FIX_APK" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
-cp "$FIX_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6fix.apk"
+cp "$FIX_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6fix2.apk"
 
 AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
 if [[ -n "$AUTH" ]]; then
@@ -130,11 +130,12 @@ shot en-00-menu
 adb shell input tap 667 1068
 sleep 12; shot en-01-join
 sleep 2; shot en-01b-join
-adb shell input tap 540 1506
-sleep 6; shot en-02-join
-adb shell input tap 737 1399
-sleep 8; shot en-03-join
-sleep 5; shot en-03b-join
+adb shell input tap 540 1500
+sleep 5; shot en-02-join
+sleep 2; shot en-02b-join
+adb shell input swipe 540 1600 540 1000 400
+sleep 5; shot en-03-join
+sleep 2; shot en-03b-join
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 
 # --- 0.2.6fix build, same taps ---
@@ -149,10 +150,11 @@ shot fix-00-menu
 adb shell input tap 667 1068
 sleep 12; shot fix-01-join
 sleep 2; shot fix-01b-join
-adb shell input tap 540 1506
-sleep 6; shot fix-02-join
-adb shell input tap 737 1399
-sleep 8; shot fix-03-join
-sleep 5; shot fix-03b-join
+adb shell input tap 540 1500
+sleep 5; shot fix-02-join
+sleep 2; shot fix-02b-join
+adb shell input swipe 540 1600 540 1000 400
+sleep 5; shot fix-03-join
+sleep 2; shot fix-03b-join
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
