@@ -106,7 +106,20 @@ internal object ArabicShaper {
         return sb.toString()
     }
 
-    private fun isRtl(ch: Char) = ch.code in 0x0600..0x06FF || ch.code in 0xFB50..0xFDFF || ch.code in 0xFE70..0xFEFF
+    // Characters that belong inside one Latin/number span. Splitting a span on
+    // '@', '.' or '/' reverses its parts, so "anukendev@gmail.com" came out as
+    // "com.gmail@anukendev" and "1.2.3" as "3.2.1".
+    private val connectors = "@./:+-_%~#?=&,;'\""
+
+    private fun isArabicDigit(ch: Char) = ch.code in 0x0660..0x0669 || ch.code in 0x06F0..0x06F9
+
+    /** Digits read left to right inside Arabic text; treating them as RTL shows 4.5 as 5.4. */
+    private fun isRtl(ch: Char): Boolean {
+        if (isArabicDigit(ch)) return false
+        return ch.code in 0x0600..0x06FF || ch.code in 0xFB50..0xFDFF || ch.code in 0xFE70..0xFEFF
+    }
+
+    private fun inLtrSpan(ch: Char) = !isRtl(ch) && (ch.isLetterOrDigit() || connectors.indexOf(ch) >= 0)
 
     /** RTL base: reverse whole text, then restore LTR (Latin/digit) runs. Marks stay after base glyphs. */
     private fun reorder(t: String): String {
@@ -115,9 +128,9 @@ internal object ArabicShaper {
         var i = 0
         while (i < rev.length) {
             val ch = rev[i]
-            if (ch.isLetterOrDigit() && !isRtl(ch)) {
+            if (inLtrSpan(ch)) {
                 var j = i
-                while (j < rev.length && rev[j].isLetterOrDigit() && !isRtl(rev[j])) j++
+                while (j < rev.length && inLtrSpan(rev[j])) j++
                 sb.append(rev.substring(i, j).reversed())
                 i = j
             } else { sb.append(mirror[ch] ?: ch); i++ }

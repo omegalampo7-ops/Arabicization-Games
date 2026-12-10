@@ -69,4 +69,34 @@ class ArabicShaperTest {
                 }
             }
     }
+
+    // Latin/number spans must survive shaping intact: emails, URLs, file names,
+    // version numbers, decimals and Arabic-Indic digits were being reversed
+    // (anukendev@gmail.com -> com.gmail@anukendev, 1.2.3 -> 3.2.1, ١٢٣٤٥ -> ٥٤٣٢١).
+    @Test fun emailStaysIntact() =
+        assertTrue(ArabicShaper.toVisual("راسلني على anukendev@gmail.com").contains("anukendev@gmail.com"))
+
+    @Test fun urlStaysIntact() =
+        assertTrue(ArabicShaper.toVisual("زي https://omegalampo.itch.io/mindustry-ar")
+            .contains("https://omegalampo.itch.io/mindustry-ar"))
+
+    @Test fun fileNameStaysIntact() =
+        assertTrue(ArabicShaper.toVisual("الملف save.zip جاهز").contains("save.zip"))
+
+    @Test fun versionNumberStaysIntact() =
+        assertTrue(ArabicShaper.toVisual("الإصدار 1.2.3 متاح").contains("1.2.3"))
+
+    @Test fun decimalStaysIntact() =
+        assertTrue(ArabicShaper.toVisual("التقييم 4.5 من 5").contains("4.5"))
+
+    @Test fun arabicIndicDigitsStayInOrder() =
+        assertTrue(ArabicShaper.toVisual("١٢٣٤٥").contains("١٢٣٤٥"))
+
+    @Test fun mixedLineKeepsEveryLatinSpan() {
+        val v = ArabicShaper.toVisual("سطر مختلط: 1.2.3 و anukendev@gmail.com و https://x.io/a-b و ٤.٥")
+        assertTrue(v.contains("1.2.3"))
+        assertTrue(v.contains("anukendev@gmail.com"))
+        assertTrue(v.contains("https://x.io/a-b"))
+        assertTrue(v.contains("٤.٥"))
+    }
 }
