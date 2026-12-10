@@ -22,7 +22,16 @@ echo "::notice::LATIN-SLOT ${TARGET}: start (display name ${DISPLAY_NAME}, local
 
 # The original game must be installed: the test reads its installed APK and
 # rebuilds it with the target slot.
-adb get-state >/dev/null 2>&1 || fail "no adb device"
+# adb can be left with a dead server between matrix targets; revive it once.
+if [[ "$(adb get-state 2>/dev/null | tr -d '\r')" != "device" ]]; then
+  adb kill-server >/dev/null 2>&1 || true
+  adb start-server >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] && break
+    sleep 2
+  done
+fi
+[[ "$(adb get-state 2>/dev/null | tr -d '\r')" == "device" ]] || fail "no adb device"
 # The Arabic lane leaves its own signed build installed; the original
 # F-Droid APK cannot replace it without a signature-conflict uninstall.
 adb uninstall com.unciv.app >/dev/null 2>&1 || true
@@ -84,19 +93,38 @@ adb install "$OUT/unciv-$TARGET.apk" >/dev/null 2>&1 || fail "install of the reb
 # Seed the game's own language setting. Base64 keeps non-ASCII display names
 # out of the adb shell quoting layer entirely.
 PAYLOAD=$(printf '{"language":"%s"}' "$DISPLAY_NAME" | base64 -w0)
-if adb root >/dev/null 2>&1; then
-  sleep 2
+SEED_MODE=""
+# adbd root is not always available (image/userdebug state varies, and adbd can
+# come back unrooted after a reboot). Try root, then the app-private run-as
+# path the Arabic lane already uses, and only then fail: a missing seed means
+# the run verified nothing, so it must not be reported as a pass.
+for attempt in 1 2; do
+  if adb root >/dev/null 2>&1; then
+    sleep 2
+    adb wait-for-device
+    if adb shell "mkdir -p /data/data/com.unciv.app/files && echo '$PAYLOAD' | base64 -d > /data/data/com.unciv.app/files/GameSettings.json" >/dev/null 2>&1; then
+      SEED_MODE="adb root"
+      break
+    fi
+    adb unroot >/dev/null 2>&1 || true
+  fi
+  adb kill-server >/dev/null 2>&1 || true
+  adb start-server >/dev/null 2>&1 || true
   adb wait-for-device
-  adb shell "mkdir -p /data/data/com.unciv.app/files && echo '$PAYLOAD' | base64 -d > /data/data/com.unciv.app/files/GameSettings.json" \
-    || fail "could not seed GameSettings.json via adb root"
-  SEEDED=$(adb shell "cat /data/data/com.unciv.app/files/GameSettings.json" 2>/dev/null | tr -d '\r')
-  echo "::notice::LATIN-SLOT ${TARGET}: GameSettings.json = ${SEEDED}"
-  adb unroot >/dev/null 2>&1 || true
-  sleep 2
-  adb wait-for-device
-else
-  fail "adb root unavailable on this emulator; cannot seed the game language"
+  sleep 3
+done
+if [[ -z "$SEED_MODE" ]]; then
+  if adb shell "run-as com.unciv.app sh -c \"mkdir -p files && echo '$PAYLOAD' | base64 -d > files/GameSettings.json\"" >/dev/null 2>&1; then
+    SEED_MODE="run-as"
+  fi
 fi
+[[ -n "$SEED_MODE" ]] || fail "could not seed GameSettings.json (adb root unavailable and run-as refused)"
+SEEDED=$(adb shell "cat /data/data/com.unciv.app/files/GameSettings.json" 2>/dev/null | tr -d '\r')
+[[ -n "$SEEDED" ]] || SEEDED=$(adb shell "run-as com.unciv.app cat files/GameSettings.json" 2>/dev/null | tr -d '\r')
+echo "::notice::LATIN-SLOT ${TARGET}: GameSettings.json = ${SEEDED} (seeded via ${SEED_MODE})"
+adb unroot >/dev/null 2>&1 || true
+sleep 2
+adb wait-for-device
 
 adb shell settings put system system_locales "$SYS_LOCALE" >/dev/null 2>&1 \
   || fail "could not switch the emulator locale to ${SYS_LOCALE}"
