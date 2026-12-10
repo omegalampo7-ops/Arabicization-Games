@@ -57,15 +57,15 @@ HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 
-TEST_APK="build/test-game/mind-ar-0.2.6.apk"
-curl -fsSL -o "$TEST_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6/mind-ar-0.2.6.apk" || { echo "::error::0.2.6 download failed"; exit 1; }
-TEST_SHA="$(sha256sum "$TEST_APK" | cut -d' ' -f1)"
-echo "TEST-APK-SHA256 $TEST_SHA $(stat -c%s "$TEST_APK")"
-[[ "$TEST_SHA" == "96acf24e90dc20d17719c3f73cb14f0300692c24398fb70e072d012d264b6725" ]] || { echo "::error::0.2.6 hash mismatch $TEST_SHA"; exit 1; }
+FIX_APK="build/test-game/mind-ar-0.2.6fix.apk"
+curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix/mind-ar-0.2.6fix.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
+FIX_SHA="$(sha256sum "$FIX_APK" | cut -d' ' -f1)"
+echo "FIX-APK-SHA256 $FIX_SHA $(stat -c%s "$FIX_APK")"
+[[ "$FIX_SHA" == "b39e43d8b9af55f158df4f23f78f68c1d00d1ee07009c83056c0321a3979dda6" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
 AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
-echo "TEST-APK-BADGING $("$AAPT2" dump badging "$TEST_APK" 2>/dev/null | head -1)"
-echo "TEST-APK-BUNDLE-SHA256 $(unzip -p "$TEST_APK" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
-cp "$TEST_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6.apk"
+echo "FIX-APK-BADGING $("$AAPT2" dump badging "$FIX_APK" 2>/dev/null | head -1)"
+echo "FIX-APK-BUNDLE-SHA256 $(unzip -p "$FIX_APK" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
+cp "$FIX_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6fix.apk"
 
 AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
 if [[ -n "$AUTH" ]]; then
@@ -117,58 +117,42 @@ else
   echo "::error::feudal APK hash mismatch; feudal tour skipped"
 fi
 
-# --- Mindustry 0.2.6 test build (versionCode 23) ---
+# --- English baseline on the stock F-Droid build, same taps ---
+STOCK_APK="build/test-game/mindustry.apk"
+echo "STOCK-APK-SHA256 $(sha256sum "$STOCK_APK" | cut -d' ' -f1)"
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
-adb install -r "$TEST_APK" || adb install "$TEST_APK" || { echo "::error::0.2.6 install failed"; exit 1; }
+adb install -r "$STOCK_APK" || adb install "$STOCK_APK" || echo "::error::stock install failed"
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
+sleep 85
+shot en-00-menu
+adb shell input tap 667 1068
+sleep 12; shot en-01-join
+sleep 2; shot en-01b-join
+adb shell input tap 540 1506
+sleep 6; shot en-02-join
+adb shell input tap 737 1399
+sleep 8; shot en-03-join
+sleep 5; shot en-03b-join
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+
+# --- 0.2.6fix build, same taps ---
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
+adb install -r "$FIX_APK" || adb install "$FIX_APK" || { echo "::error::0.2.6fix install failed"; exit 1; }
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 echo "INSTALLED-VERSION $(adb shell dumpsys package io.anuke.mindustry 2>/dev/null | grep -m1 versionCode | tr -d '\r')"
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
 sleep 85
-shot m26-00-menu
-# 1) settings tab list, then the game tab where the keyboard-control row lives
-adb shell input tap 667 1311
-sleep 12; shot m26-01-settings
-sleep 2; shot m26-01b-settings
-adb shell input tap 667 926
-sleep 10; shot m26-02-gametab
-sleep 2; shot m26-02b-gametab
-adb shell input tap 540 2220
-sleep 6; shot m26-03-settings-again
-adb shell input tap 540 2220
-sleep 8; shot m26-04-menu-again
-# 2) load game list (menu, right column, first row)
-adb shell input tap 667 828
-sleep 10; shot m26-05-loadgame
-sleep 2; shot m26-05b-loadgame
-adb shell input tap 540 2220
-sleep 8; shot m26-06-after-loadgame
-# 3) join game: clear the tip, then add a refused server to reach cantconnect
+shot fix-00-menu
 adb shell input tap 667 1068
-sleep 10; shot m26-07-join
+sleep 12; shot fix-01-join
+sleep 2; shot fix-01b-join
 adb shell input tap 540 1506
-sleep 6; shot m26-08-join-tip-gone
+sleep 6; shot fix-02-join
 adb shell input tap 737 1399
-sleep 6; shot m26-09-join-warning-gone
-adb shell input tap 920 2191
-sleep 8; shot m26-10-addserver
-adb shell input text "127.0.0.1:6567" >/dev/null 2>&1 || true
-sleep 3; shot m26-11-addserver-typed
-adb shell input keyevent KEYCODE_ENTER
-sleep 6; shot m26-12-addserver-enter
-sleep 8; shot m26-12b-addserver-enter
-adb shell input tap 540 1900
-sleep 10; shot m26-13-connect-attempt
-sleep 10; shot m26-13b-connect-attempt
-# 4) back to the menu, then campaign recon
-adb shell input tap 260 2191
-sleep 8; shot m26-14-after-join-back
-adb shell input tap 412 828
-sleep 25; shot m26-15-campaign
-adb shell input tap 540 1170
-sleep 12; shot m26-16-campaign-tap
-adb shell input tap 900 2150
-sleep 20; shot m26-17-campaign-launch
-sleep 15; shot m26-17b-campaign-launch
+sleep 8; shot fix-03-join
+sleep 5; shot fix-03b-join
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
