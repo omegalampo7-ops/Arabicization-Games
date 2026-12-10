@@ -14,7 +14,7 @@
 #
 # Output: build/test-game/localized/*.png plus built-apk-sha256.txt
 set -uo pipefail
-cd "$GITHUB_WORKSPACE"
+cd "$(dirname "$0")/.."   # repository root, wherever this is run from
 
 BT="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* | sort -V | tail -n1)"
 STOCK="build/test-game/mindustry.apk"
@@ -31,7 +31,7 @@ note_failure() {
 retain_shot() {
   local file="$1" label="$2"
   if [[ ! -s "$file" ]]; then echo "::notice::SCREENSHOT ${label}: no file captured"; return 0; fi
-  echo "::notice::SCREENSHOT ${label}: retained only in GitHub Actions artifact (${file})"
+  echo "shot ${label}: ${file}"
 }
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
@@ -43,7 +43,13 @@ same_frame() {  # 1 when the two shots are byte-identical (a missed tap, not a n
 
 mkdir -p "$OUT" "$WORK"
 
-[[ -s "$STOCK" ]] || { note_failure "stock APK missing at $STOCK"; exit 1; }
+if [[ ! -s "$STOCK" ]]; then
+  echo "downloading the pinned stock APK"
+  curl --fail --location --retry 3 --retry-all-errors "https://f-droid.org/repo/io.anuke.mindustry_1115.apk" --output "$STOCK" \
+    || { note_failure "could not download the stock APK"; exit 1; }
+  printf '%s  %s\n' '64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428064dcc58c2e9f44' "$STOCK" | sha256sum --check - \
+    || { note_failure "stock APK sha256 mismatch"; exit 1; }
+fi
 [[ -s "$BUNDLE" ]] || { note_failure "bundle missing at $BUNDLE"; exit 1; }
 echo "::notice::bundle sha256 $(sha256sum "$BUNDLE" | cut -d' ' -f1)"
 
