@@ -130,9 +130,11 @@ shot en-00-menu
 adb shell input tap 667 1068
 sleep 12; shot en-01-join
 sleep 2; shot en-01b-join
-adb shell input tap 540 1500
+adb shell input tap 540 1557
 sleep 5; shot en-02-join
-sleep 2; shot en-02b-join
+adb shell input tap 950 630
+sleep 1; shot en-02b-join
+sleep 3; shot en-02c-join
 adb shell input swipe 540 1600 540 1000 400
 sleep 5; shot en-03-join
 sleep 2; shot en-03b-join
@@ -150,9 +152,11 @@ shot fix-00-menu
 adb shell input tap 667 1068
 sleep 12; shot fix-01-join
 sleep 2; shot fix-01b-join
-adb shell input tap 540 1500
+adb shell input tap 540 1557
 sleep 5; shot fix-02-join
-sleep 2; shot fix-02b-join
+adb shell input tap 950 630
+sleep 1; shot fix-02b-join
+sleep 3; shot fix-02c-join
 adb shell input swipe 540 1600 540 1000 400
 sleep 5; shot fix-03-join
 sleep 2; shot fix-03b-join
