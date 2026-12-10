@@ -13,9 +13,19 @@ note_failure() {
   echo "::error::${message}"
 }
 
+# Keep screenshots inside the workflow artifact. Never upload screenshot bytes to third-party hosts.
+retain_shot() {
+  local file="$1" label="$2"
+  if [[ ! -s "$file" ]]; then
+    echo "::notice::SCREENSHOT ${label}: no file captured"
+    return 0
+  fi
+  echo "::notice::SCREENSHOT ${label}: retained only in GitHub Actions artifact (${file})"
+}
+
 OUTD=build/test-game/localized
 mkdir -p "$OUTD" build/tour
-shot(){ adb exec-out screencap -p > "$OUTD/$1.png" 2>/dev/null; echo "SHOT $1 $(stat -c%s "$OUTD/$1.png" 2>/dev/null)"; }
+shot(){ adb exec-out screencap -p > "$OUTD/$1.png" 2>/dev/null; retain_shot "$OUTD/$1.png" "$1"; echo "SHOT $1 $(stat -c%s "$OUTD/$1.png" 2>/dev/null)"; }
 focus(){ adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
 tap(){ adb shell input swipe "$1" "$2" "$1" "$2" 120 >/dev/null 2>&1; }
 
