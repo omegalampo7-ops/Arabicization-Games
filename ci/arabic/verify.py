@@ -64,11 +64,27 @@ def main():
                                     sorted(t[1:-1] for t in TAG.findall(en[k]) if t != '[]')]
     posdiff = [k for k in common if tag_pos(vis[k]) != tag_pos(en[k])]
     ph_multiset = [k for k in common if sorted(PH.findall(vis[k])) != sorted(PH.findall(en[k]))]
-    # a stored line is mirrored, so its placeholder order should be the reverse of English
+    # A stored line is mirrored: whole runs swap places, but placeholders that
+    # sit in the same Latin run keep their order. Reversing inside a run would
+    # show {0}/{1} as {1}/{0}, so compare run by run, not placeholder by placeholder.
+    AR = re.compile(r'[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]+')
+    def ph_runs(s):
+        out = []
+        for line in s.split('\\n'):
+            runs = [tuple(PH.findall(piece)) for piece in AR.split(line)]
+            out.append([r for r in runs if r])
+        return out
+    def in_order(run, seq):
+        it = iter(seq)
+        return all(item in it for item in run)
     def mirrored(v, e):
-        a = v.split('\\n'); b = e.split('\\n')
-        if len(a) != len(b): return False
-        return all(list(reversed(PH.findall(x))) == PH.findall(y) for x, y in zip(a, b))
+        # every run of placeholders that the shipped line keeps together must
+        # appear in the same relative order as in English
+        ev = [p for line in ph_runs(e) for run in line for p in run]
+        for line in ph_runs(v):
+            for run in line:
+                if not in_order(run, ev): return False
+        return True
     ph_order = [k for k in common if not mirrored(vis[k], en[k])]
     lines = [k for k in common if vis[k].count('\\n') != en[k].count('\\n')]
     dbl = [k for k in vis if re.search(r'[^\s]  [^\s]', TAG.sub('', vis[k]).replace('\\n', ' '))]

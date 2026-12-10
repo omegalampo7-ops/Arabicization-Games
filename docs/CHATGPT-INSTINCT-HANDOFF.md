@@ -1451,3 +1451,21 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Known gap, not claimed as fixed**: the tag sits at a different word offset than English in a few hundred keys (my proxies put it between 240 and 276; 0.3 is in the same band). No colour is lost, but word-level scope is not proven for every key. The keys I rewrote by hand were checked by rendering.
 - **Files**: `ci/bundle_ar-0.4.1.logical.properties` sha256 `30ef7389e8250f038bc91b586a923054abc51fd273eae629ef04f80da2b42940`, `ci/bundle_ar-0.4.1.visual.properties` sha256 `7370ce40c7f8179d2da27ee15950ef1384503ee59aa794fb3f449cfaf2d6e520`. 3,496 keys, 3,492 with Arabic. 0.4 stays in the tree unchanged as history and must not be built.
 - **Not done**: no APK built, signed, uploaded or published; no workflow touched.
+
+## 2026-12-10 21:35 EET — Instinct: 0.4.2, placeholders were being reversed inside a run
+
+- **The owner found this one by reading a render, not by trusting a number.** In `asset.image.toolarge` the shipped Arabic ended with `{2}x{3}` in the logical source but the visual bundle carried `{3}x{2}`, so an image-import dialog would have shown the maximum size with the two dimensions the wrong way round. The same reversal hit `wave.cap` (`{1}/{0}`, a wave counter reading 10/3), `server.version` (`{1} {0}`) and `schematic.info`. It was introduced by the 0.4 rebuild: the published 0.3 has zero keys with a swapped placeholder pair.
+- **Cause.** The visual builder reverses spans so the line reads right to left. Two placeholders with only a tag or a `/` between them are not Arabic, so they were reversed as separate pieces and their order swapped. Mindustry has no bidi: runs swap places, but the order inside a run has to survive.
+- **Fix, in the builder.** `arabic_shaper._visual_line` and `shaper2.line_visual` now group neighbouring pieces that carry no Arabic into one run and keep the order inside it. `{0}/{1}`, `{2}x{3}` and `{0} {1}` come out unchanged; only whole runs move.
+- **`verify.py` was wrong too**, in the same direction: it compared the shipped placeholders to English by reversing the line, which blessed the swap. It now compares run by run and requires every run the shipped line keeps together to appear in the same relative order as English.
+- **Numbers, measured by `verify.py` on the file that ships**:
+
+  | | 0.3 published | 0.4 | 0.4.1 | 0.4.2 |
+  |---|---|---|---|---|
+  | colour tags lost | 115 | 130 | 0 | **0** |
+  | placeholder order wrong | 0 | 18 | 18 | **1** |
+
+- **The single remaining key** is `landing.import`. Read from the right it renders `أقصى إجمالي استيراد: {0} {1}/دقيقة`, which is correct; the checker flags it because `{0}` sits inside the Arabic stretch of the mirrored line. Left as a known false positive of the check, not fixed by changing the text.
+- **Files**: `ci/bundle_ar-0.4.2.logical.properties` sha256 `30ef7389e8250f038bc91b586a923054abc51fd273eae629ef04f80da2b42940` (unchanged from 0.4.1: the logical was already right), `ci/bundle_ar-0.4.2.visual.properties` sha256 `ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac`. 3,496 keys, 3,492 with Arabic.
+- **0.4 and 0.4.1 must not be built.** 0.4.2 replaces both.
+- **Not done**: no APK built, signed, uploaded or published; no workflow touched. No on-device screenshot exists for any bundle after 0.3.1.

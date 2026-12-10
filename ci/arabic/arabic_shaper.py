@@ -104,6 +104,27 @@ def _segments(line):
     if last < len(line): segs.append((line[last:], False))
     return segs
 
+def _has_rtl(t):
+    return any(0x0600 <= ord(ch) <= 0x06FF or 0xFB50 <= ord(ch) <= 0xFDFF or 0xFE70 <= ord(ch) <= 0xFEFF for ch in t)
+
+def _runs(line):
+    """Group the line into alternating runs. A run is either a stretch of Latin
+    text, placeholders and the separators between them, or a stretch that
+    contains Arabic. Mindustry has no bidi, so an LTR run must stay in its own
+    order and only the runs swap places; reversing inside the run is what turns
+    {0}/{1} into {1}/{0} and shows a wave counter as 10/3."""
+    runs, cur, cur_ltr = [], "", None
+    for t, ph in _segments(line):
+        ltr = ph or not _has_rtl(t)
+        if cur_ltr is None or ltr == cur_ltr:
+            cur += t; cur_ltr = ltr
+        else:
+            runs.append((cur, cur_ltr)); cur, cur_ltr = t, ltr
+    if cur: runs.append((cur, cur_ltr))
+    return runs
+
 def _visual_line(line):
-    shaped = [(t, True) if ph else (shape(t), False) for t, ph in _segments(line)]
-    return "".join(t if ph else reorder(t) for t, ph in reversed(shaped))
+    out = []
+    for t, ltr in reversed(_runs(line)):
+        out.append(t if ltr else reorder(shape(t)))
+    return "".join(out)

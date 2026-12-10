@@ -34,13 +34,29 @@ def line_visual(line):
         sep=' ' if (texts[i]!=texts[i].rstrip() or texts[i+1]!=texts[i+1].lstrip()) else ''
         seps.append(sep)
     stripped=[t.strip() for t in texts]
-    out=[]
-    for i in range(len(sp)-1,-1,-1):
+    has_ar=[any(0x0600<=ord(ch)<=0x06FF for ch in t) for t in stripped]
+    # Group neighbouring spans that carry no Arabic into one LTR run. Mindustry
+    # has no bidi: runs swap places, but the order inside a run must survive, or
+    # two placeholders either side of a colour tag come out swapped.
+    groups=[]; cur=[]
+    for i in range(len(sp)):
+        if has_ar[i]:
+            if cur: groups.append(cur); cur=[]
+            groups.append([i])
+        else:
+            cur.append(i)
+    if cur: groups.append(cur)
+    def emit(i):
         t=stripped[i]; c=cols[i]
-        has_ar=any(0x0600<=ord(ch)<=0x06FF for ch in t)
-        vis=S._visual_line(t) if has_ar else t
-        out.append(('[%s]%s[]'%(c,vis)) if c else vis)
-        if i>0: out.append(seps[i-1])
+        vis=S._visual_line(t) if has_ar[i] else t
+        return ('[%s]%s[]'%(c,vis)) if c else vis
+    out=[]
+    for gi in range(len(groups)-1,-1,-1):
+        g=groups[gi]
+        for k,i in enumerate(g):
+            if k>0: out.append(seps[i-1])
+            out.append(emit(i))
+        if gi>0: out.append(seps[g[0]-1])
     return re.sub(r' {2,}',' ',''.join(out))
 
 def to_visual_v2(value):
