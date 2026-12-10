@@ -5,33 +5,14 @@ cd "$GITHUB_WORKSPACE"
 # --- temporary lane: hand-built Arabic Mindustry APK, capture-only tour ---
 HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
-HAND_APK="build/test-game/mind-ar-hand.apk"
-curl -fsSL -o "$HAND_APK" https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk || { echo "::error::0.1 APK download failed"; exit 1; }
-echo "BASE-APK-SHA256 $(sha256sum "$HAND_APK" | cut -d' ' -f1)"
-echo "BUNDLE-SHA256 $(sha256sum ci/bundle_ar-0.2.properties | cut -d' ' -f1) $(stat -c%s ci/bundle_ar-0.2.properties)"
-python3 - <<'PYX'
-import zipfile
-src='build/test-game/mind-ar-hand.apk'
-dst='build/test-game/mind-ar-0.2-unsigned.apk'
-new=open('ci/bundle_ar-0.2.properties','rb').read()
-zin=zipfile.ZipFile(src); zout=zipfile.ZipFile(dst,'w')
-n=0
-for item in zin.infolist():
-    data=zin.read(item.filename)
-    if item.filename=='assets/bundles/bundle_ar.properties':
-        data=new; n+=1
-    zout.writestr(item, data)
-zout.close()
-print('replaced entries:', n)
-PYX
+HAND_APK="build/test-game/mind-ar-0.2.1-hand.apk"
+curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" || { echo "::error::hand 0.2.1 APK download failed"; exit 1; }
+HAND_SHA="$(sha256sum "$HAND_APK" | cut -d' ' -f1)"
+echo "HAND-APK-SHA256 $HAND_SHA $(stat -c%s "$HAND_APK")"
+if [[ "$HAND_SHA" != "0a28ea2bec6c7cfcffb080a40f5ed338756b861b2ac514756e5bb48c407a56e1" ]]; then echo "::error::hand 0.2.1 APK hash mismatch: $HAND_SHA"; exit 1; fi
 BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
-echo "BUILD-TOOLS $BT"
-"$BT/zipalign" -f -p 4 build/test-game/mind-ar-0.2-unsigned.apk build/test-game/mind-ar-0.2-aligned.apk || { echo "::error::zipalign failed"; exit 1; }
-keytool -genkeypair -keystore build/test-game/ci-tmp.jks -storepass android -keypass android -alias citest -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=CI Test Only" >/dev/null 2>&1 || { echo "::error::keytool failed"; exit 1; }
-"$BT/apksigner" sign --ks build/test-game/ci-tmp.jks --ks-pass pass:android --key-pass pass:android --out build/test-game/mind-ar-0.2-signed.apk build/test-game/mind-ar-0.2-aligned.apk || { echo "::error::apksigner sign failed"; exit 1; }
-"$BT/apksigner" verify --print-certs build/test-game/mind-ar-0.2-signed.apk | head -6
-cp build/test-game/mind-ar-0.2-signed.apk "$HAND_TOUR_DIR/mind-ar-0.2-signed.apk"
-echo "SIGNED-APK-SHA256 $(sha256sum build/test-game/mind-ar-0.2-signed.apk | cut -d' ' -f1) $(stat -c%s build/test-game/mind-ar-0.2-signed.apk)"
+"$BT/apksigner" verify --print-certs "$HAND_APK" 2>&1 | head -4 || true
+cp "$HAND_APK" "$HAND_TOUR_DIR/mind-ar-0.2.1-hand.apk"
 adb root >/dev/null 2>&1 || true
 sleep 3
 adb wait-for-device
@@ -65,7 +46,7 @@ else
   echo "::error::feudal APK hash mismatch or download failed; skipping feudal tour"
 fi
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb install -r build/test-game/mind-ar-0.2-signed.apk || adb install build/test-game/mind-ar-0.2-signed.apk || { echo "::error::0.2 install failed"; exit 1; }
+adb install -r "$HAND_APK" || adb install "$HAND_APK" || { echo "::error::0.2.1 hand install failed"; exit 1; }
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
