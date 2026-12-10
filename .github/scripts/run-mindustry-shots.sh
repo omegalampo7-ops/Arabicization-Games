@@ -87,10 +87,12 @@ walk() {
   tap_shot 667 1417 "settings" "shots-02-settings" || return 1
   tap_shot 534 2251 "settings back" "shots-03-back-to-menu" || return 1
 
+  # The campaign screen offers two planets; «موافق» is the confirm button at the bottom.
   tap_shot 430 838 "campaign" "shots-04-campaign" || return 1
-  tap_shot 324 1128 "planet serpulo" "shots-05-planet" || return 1
-  tap_shot 539 2243 "confirm" "shots-06-sector-map" || return 1
-  tap_shot 780 2262 "tech tree" "shots-07-tech-tree" || return 1
+  tap_shot 540 2242 "choose campaign" "shots-05-planet" || return 1
+  # On the planet view the bottom row is «رجوع» on the left and «شجرة التقنية» on the right,
+  # with «إطلاق» above them. The tech tree is the third screen asked for.
+  tap_shot 802 2266 "tech tree" "shots-07-tech-tree" || return 1
 
   # A fresh session for the in-game part: walking back out of the tech tree means pressing
   # back, and back on the main menu quits the game.
@@ -98,18 +100,16 @@ walk() {
   settle 20 120
   cp "$OUT/shots-01-menu$SUFFIX.png" "$OUT/.last.png" 2>/dev/null || true
   tap_shot 430 838 "campaign again" "shots-08a-campaign-again" || return 1
-  tap_shot 324 1128 "planet again" "shots-08b-planet-again" || return 1
-  tap_shot 539 2243 "confirm again" "shots-08c-sector-map-again" || return 1
-  tap_shot 539 1172 "sector hex" "shots-08-sector-selected" || return 1
-
-  adb shell input tap "$(tx 540)" "$(tx 2090)" >/dev/null 2>&1 || true
-  sleep 35
+  tap_shot 540 2242 "choose campaign again" "shots-08b-planet-again" || return 1
+  fg_ok || { echo "::warning::SHOTS the game left before the launch tap"; return 1; }
+  adb shell input tap "$(tx 540)" "$(tx 2152)" >/dev/null 2>&1 || true
+  sleep 45
   fg_ok || { echo "::warning::SHOTS the game left during loading"; return 1; }
   shot shots-09-after-launch
-  sleep 25
+  sleep 30
   fg_ok || { echo "::warning::SHOTS no game on screen for the HUD shot"; return 1; }
   shot shots-11-hud
-  sleep 20
+  sleep 25
   fg_ok || { echo "::warning::SHOTS the game left before the late HUD shot"; return 1; }
   shot shots-12-hud-late
   return 0

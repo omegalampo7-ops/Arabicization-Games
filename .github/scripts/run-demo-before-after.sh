@@ -100,7 +100,14 @@ if [[ -f .github/mindustry-itch-shots.txt ]]; then
   APK=build/test-game/mind-ar-0.1.apk \
   OUT=build/demo/itch01 \
     bash .github/scripts/run-mindustry-shots.sh
-  exit $?
+  rc1=$?
+  echo "::notice::mindustry 0.2.1 shots run"
+  URL="https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" \
+  APK=build/test-game/mind-ar-0.2.1.apk \
+  OUT=build/demo/itch02 \
+    bash .github/scripts/run-mindustry-shots.sh
+  rc2=$?
+  exit $(( rc1 != 0 || rc2 != 0 ))
 fi
 if [[ -f .github/mindustry-shots.txt ]]; then
   echo "::notice::mindustry-shots run"
