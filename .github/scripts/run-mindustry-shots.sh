@@ -5,7 +5,10 @@
 set -uo pipefail
 
 PKG=io.anuke.mindustry
-ACT=$PKG.android.AndroidLauncher
+# The launcher class is mindustry.android.AndroidLauncher. "$PKG.android.AndroidLauncher"
+# builds io.anuke.mindustry.android.AndroidLauncher, which does not exist: `am start` answers
+# result code -92 and every frame after it is the Android home screen, not the game.
+ACT=${ACT:-mindustry.android.AndroidLauncher}
 OUT=${OUT:-build/demo}
 URL=${URL:-https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/hand/mind-ar-hand.apk}
 APK=build/test-game/mind-ar-hand.apk
@@ -14,9 +17,13 @@ mkdir -p "$OUT" "$(dirname "$APK")"
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "captured $1"; }
 sum_of() { md5sum "$1" 2>/dev/null | cut -d" " -f1; }
 locale_ok() { adb shell am get-config 2>/dev/null | tr -d '\r' | grep -q 'ar-rEG'; }
+fg() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 topResumedActivity || echo "topResumedActivity=<none>"; }
+fg_ok() { case "$(fg)" in *"$PKG"*) return 0;; *) return 1;; esac; }
+wait_fg() { local n=0; while [ "$n" -lt "$1" ]; do fg_ok && return 0; sleep 2; n=$((n + 2)); done; return 1; }
 
 tap_shot() { # tap_shot X Y LABEL SHOT
   local x="$1" y="$2" label="$3" name="$4" before after
+  fg_ok || { echo "::error::SHOTS before the $label tap the game is not on screen: $(fg)"; exit 1; }
   before="$(sum_of "$OUT/.last.png")"
   adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
   sleep 7
@@ -61,30 +68,11 @@ curl --fail --location --retry 3 --retry-all-errors -o "$APK" "$URL" || { echo "
 echo "::notice::SHOTS apk sha256 $(sha256sum "$APK" | cut -c1-16) bytes $(stat -c%s "$APK")"
 adb install -r "$APK" >/dev/null 2>&1 || { echo "::error::install failed"; exit 1; }
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -W -n "$PKG/$ACT" >/dev/null 2>&1 || true
-# Mindustry builds its font atlas on first launch, and a frame taken while it is
-# still building shows broken glyphs - that is the trap run 48067773099 was meant
-# to avoid. Wait until the picture stops changing: at least 45s, at most 200s.
-frame_md5() { adb exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1; }
-atlas_wait() {
-  local prev="" cur="" start now
-  start=$(date +%s)
-  while :; do
-    cur=$(frame_md5)
-    now=$(date +%s)
-    if [ -n "$prev" ] && [ "$cur" = "$prev" ] && [ $((now - start)) -ge 45 ]; then
-      echo "::notice::SHOTS menu stopped changing after $((now - start))s"
-      return 0
-    fi
-    if [ $((now - start)) -ge 200 ]; then
-      echo "::warning::SHOTS menu never stopped changing in 200s"
-      return 0
-    fi
-    prev="$cur"
-    sleep 8
-  done
-}
-atlas_wait
+start_out="$(adb shell am start -W -n "$PKG/$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')"
+echo "::notice::SHOTS am start: $(printf '%s' "$start_out" | head -c 240)"
+wait_fg 60 || { echo "::error::SHOTS the game never took the foreground: $(fg)"; exit 1; }
+echo "::notice::SHOTS foreground after launch $(fg)"
+sleep 25
 shot shots-01-menu
 cp "$OUT/shots-01-menu.png" "$OUT/.last.png" 2>/dev/null || true
 
