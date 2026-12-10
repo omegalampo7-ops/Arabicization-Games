@@ -1,0 +1,23 @@
+Mindustry Arabic build - provenance
+====================================
+source repo     omegalampo7-ops/Arabicization-Games
+branch          ar-text-fix-build
+commit          22f81e449226dbff619489ea68fa48d806c84749
+CI run          48659591976
+
+APK             mindustry-ar-0.3.1-arfix.apk
+APK sha256      bd1c7805c2ccf72bfc52ca70ab8858766951af59791e7b5c3161a75f3f6a2a2a
+APK bytes       73394424
+
+inside the APK (read back by unzipping the shipped file):
+  assets/bundles/bundle_ar.properties
+      sha256    6ae7e076b918450c852ac2c18088990834dde0660c3ed4ee6086b5e0de8b5f91
+      bytes     317090
+  assets/fonts/font.woff
+      sha256    195bcac88b6d7d413f15d3b1ad9279338f88c8cf9b1c73284a654ecd72b09f7f
+      glyphs    1856  (Latin + Arabic + icon glyphs merged)
+  assets/fonts/icon.ttf
+      unchanged, shipped as-is
+
+maps            MAPS-PATCHED 19   MAPS-WITHOUT-ARABIC-NAME 0
+screenshots     ci-screenshots/mindustry/22f81e4 - taken on an emulator from this same APK
