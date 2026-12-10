@@ -55,7 +55,19 @@ mkdir -p build/test-game/localized
 # --- capture lane: Feudal Tactics first, then Mindustry 0.1 vs 0.2.1 ---
 HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
-shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
+# Two frames that are byte-identical mean the tap before the second one did nothing:
+# a stalled tour, not progress. The comparison is on the file bytes, so a frame that
+# only differs by the status-bar clock still counts as different, and the md5 is printed
+# so the log shows which pair matched.
+PREV_MD5=""
+DUPES=/tmp/dupes.txt; : > "$DUPES"
+shot(){ local n="$1"; adb exec-out screencap -p > "$HAND_TOUR_DIR/$n.png" 2>/dev/null
+  local m; m=$(md5sum "$HAND_TOUR_DIR/$n.png" 2>/dev/null | cut -d' ' -f1)
+  echo "shot $n $(stat -c%s "$HAND_TOUR_DIR/$n.png" 2>/dev/null) md5=${m:0:8}"
+  if [ -n "$PREV_MD5" ] && [ "$m" = "$PREV_MD5" ]; then
+    echo "FRAME-DUPLICATE $n is byte-identical to the frame before it (md5 ${m:0:8})" | tee -a "$DUPES"
+  fi
+  PREV_MD5="$m"; }
 # --- SuperTuxKart 1.5 + the final Arabic po ---
 BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
 STK="build/test-game/stk.apk"; PO="ci/stk-ar.po"; W=build/stk
@@ -114,4 +126,11 @@ TREE=$(git mktree < /tmp/entries.txt) || exit 0
 COMMIT=$(git commit-tree "$TREE" -m "stk final po frames") || exit 0
 git push -f origin "$COMMIT:refs/heads/stk-out" > /tmp/stkpush.log 2>&1
 echo "PUBLISH $(tail -2 /tmp/stkpush.log | tr '\n' ' ')"
+# The frames are published first on purpose, so a duplicate pair still leaves its evidence behind.
+if [ -s "$DUPES" ]; then
+  echo "::error::consecutive frames are identical, the tour stalled"
+  cat "$DUPES"
+  exit 1
+fi
+echo "FRAME-COMPARE no two consecutive frames are identical"
 exit 0
