@@ -2,6 +2,36 @@
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 
+# --- temporary lane: hand-built Arabic Mindustry APK, capture-only tour ---
+HAND_TOUR_DIR="build/test-game/localized"
+mkdir -p "$HAND_TOUR_DIR"
+HAND_APK="build/test-game/mind-ar-hand.apk"
+curl -fsSL -o "$HAND_APK" https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk || { echo "::error::hand APK download failed"; exit 1; }
+echo "HAND-APK-SHA256 $(sha256sum "$HAND_APK" | cut -d' ' -f1)"
+echo "HAND-APK-BYTES $(stat -c%s "$HAND_APK")"
+adb wait-for-device
+for attempt in $(seq 1 40); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 4; done
+adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+adb reboot >/dev/null 2>&1 || true
+timeout 240 adb wait-for-device || true
+for attempt in $(seq 1 120); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb install -r "$HAND_APK" || adb install "$HAND_APK" || { echo "::error::hand APK install failed"; exit 1; }
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher 2>&1 | tail -4
+shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
+sleep 60; shot 01-menu-60s
+sleep 30; shot 02-menu-90s
+sleep 30; shot 03-menu-120s
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
+adb logcat -d -t 400 2>/dev/null | grep -iE 'mindustry|AndroidRuntime|FATAL' | tail -12 || true
+exit 0
+
 # Surface failures as GitHub check-run annotations so they are readable
 # without Actions log access (annotations are public on public repos).
 note_failure() {
