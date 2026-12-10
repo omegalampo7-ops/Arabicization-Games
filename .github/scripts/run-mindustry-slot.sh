@@ -64,11 +64,12 @@ BUNDLE="ci/bundle_ar-0.4.visual.properties"
 BSHA="$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
 echo "BUNDLE-SHA256 $BSHA"
 [[ "$BSHA" == "94cdb59cadc7accf23f18dcc036690e61c5da4387d64475f290d97a1126f58dd" ]] || { echo "::error::bundle hash mismatch"; exit 1; }
-W=build/hand-build; rm -rf "$W"; mkdir -p "$W/apk"
-unzip -q "$STOCK" -d "$W/apk"
-cp "$BUNDLE" "$W/apk/assets/bundles/bundle_ar.properties"
-(cd "$W/apk" && zip -q -X -r ../unsigned.apk .)
-"$BT/zipalign" -p -f 4 "$W/unsigned.apk" "$W/aligned.apk"
+W=build/hand-build; rm -rf "$W"; mkdir -p "$W/assets/bundles"
+cp "$STOCK" "$W/base.apk"
+cp "$BUNDLE" "$W/assets/bundles/bundle_ar.properties"
+(cd "$W" && zip -q -X base.apk assets/bundles/bundle_ar.properties) || { echo "::error::repack failed"; exit 1; }
+echo "ENTRY-STORE-METHOD $(unzip -lv "$W/base.apk" resources.arsc | awk 'NR==3{print $2, $3, $7}')"
+"$BT/zipalign" -p -f 4 "$W/base.apk" "$W/aligned.apk"
 keytool -genkeypair -keystore "$W/ci.jks" -storepass photoci1 -keypass photoci1 -alias p -keyalg RSA -keysize 2048 -validity 2 -dname "CN=photo-ci" >/dev/null 2>&1
 "$BT/apksigner" sign --ks "$W/ci.jks" --ks-pass pass:photoci1 --key-pass pass:photoci1 --out "$W/photo.apk" "$W/aligned.apk" || { echo "::error::sign failed"; exit 1; }
 echo "BUILT-APK-SHA256 $(sha256sum "$W/photo.apk" | cut -d' ' -f1)"
