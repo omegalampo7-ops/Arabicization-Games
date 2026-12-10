@@ -166,105 +166,30 @@ def locale_now():
     return sh(['getprop', 'persist.sys.locale']).stdout.strip()
 
 
-def set_locale_ui():
-    """Change the system language the only way a non-rooted Play image allows: through Settings."""
-    sh(['am', 'start', '-a', 'android.settings.LOCALE_SETTINGS'])
-    time.sleep(4)
-    xml, ts = look('L1-languages')
-    if not tap_any('Add a language', 'إضافة لغة', 'Add language', 'أضف لغة', timeout=8):
-        look('L1b-no-add-button')
-        return False
-    time.sleep(4)
-    xml, ts = look('L2-language-list')
-
-    target = None
-    for n in nodes(xml):
-        t = n['text'] or ''
-        if 'العربية' in t or t.strip().lower() == 'arabic':
-            target = n
-            break
-    if target is None:
-        field = None
-        for n in own(xml, ('com.android.settings',)):
-            if n['cls'].endswith('EditText'):
-                field = n
-                break
-        if field is not None:
-            tap_node(field, 'language search field')
-            time.sleep(1)
-            sh(['input', 'text', 'Arabic'])
-            time.sleep(3)
-            xml, ts = look('L2b-search')
-            for n in nodes(xml):
-                t = n['text'] or ''
-                if 'العربية' in t or t.strip().lower() == 'arabic':
-                    target = n
-                    break
-    if target is None:
-        log('LOCALE: could not find Arabic in the language list')
-        look('L2c-no-arabic')
-        return False
-
-    tap_node(target, 'Arabic')
-    time.sleep(4)
-    xml, ts = look('L3-after-arabic-pick')
-    # a region variant may follow
-    for n in nodes(xml):
-        t = n['text'] or ''
-        if 'مصر' in t or 'Egypt' in t:
-            tap_node(n, 'Arabic (Egypt)')
-            time.sleep(4)
-            xml, ts = look('L4-after-variant')
-            break
-
-    # Arabic is now second in the list; drag it above English
-    ns = nodes(xml)
-    ar = next((n for n in ns if 'العربية' in (n['text'] or '')), None)
-    en = next((n for n in ns if re.search(r'English|الإنجليزية', n['text'] or '', re.I)), None)
-    if ar and en and ar['bounds'][1] > en['bounds'][1]:
-        width = max(n['bounds'][2] for n in ns)
-        handle = None
-        for n in ns:
-            y1, y2 = n['bounds'][1], n['bounds'][3]
-            if y1 >= ar['bounds'][1] - 5 and y2 <= ar['bounds'][3] + 5 and n['center'][0] > width * 0.75:
-                handle = n
-        hx = handle['center'][0] if handle else int(width * 0.92)
-        hy = (ar['bounds'][1] + ar['bounds'][3]) // 2
-        ty = (en['bounds'][1] + en['bounds'][3]) // 2
-        log('drag Arabic from %s,%s to %s,%s' % (hx, hy, hx, ty))
-        sh(['input', 'draganddrop', str(hx), str(hy), str(hx), str(ty), '2000'])
-        time.sleep(5)
-        look('L5-after-drag')
-    return locale_now().startswith('ar')
-
-
 def set_locale():
+    """The recipe the Mindustry lanes already proved on this image: write the locale, reboot,
+    then read the config back. The Settings UI route needs a search field that is not an
+    EditText until it is tapped, and a root path is impossible on a Play image."""
     cur = locale_now()
     log('locale before: %r' % cur)
     if cur.startswith('ar'):
         log('LOCALE: already Arabic')
         return True
-
-    r = subprocess.run(['adb', 'root'], capture_output=True, text=True)
-    rootmsg = (r.stdout + r.stderr).strip()
-    log('adb root: %r' % rootmsg[:120])
-    if 'running as root' in rootmsg or 'restarting adbd as root' in rootmsg:
-        subprocess.run(['adb', 'wait-for-device'], capture_output=True)
-        time.sleep(3)
+    for attempt in (1, 2):
         sh(['setprop', 'persist.sys.locale', LOCALE])
-        sh(['setprop', 'ctl.restart', 'zygote'])
-        time.sleep(10)
+        sh(['settings', 'put', 'system', 'system_locales', LOCALE])
+        subprocess.run(['adb', 'reboot'], capture_output=True)
+        time.sleep(8)
         subprocess.run(['adb', 'wait-for-device'], capture_output=True)
         wait_boot()
-        time.sleep(5)
-        if locale_now().startswith('ar'):
-            log('LOCALE: set through root, now %r' % locale_now())
+        time.sleep(30)
+        cfg = sh(['am', 'get-config']).stdout.strip()
+        log('locale attempt %d: persist=%r config=%r' % (attempt, locale_now(), cfg[:140]))
+        if 'ar-rEG' in cfg or locale_now().startswith('ar'):
+            log('LOCALE: Arabic is on')
             return True
-        log('LOCALE: root path did not take, now %r' % locale_now())
-
-    ok = set_locale_ui()
-    log('LOCALE: %s, now %r' % ('set through Settings' if ok else 'FAILED', locale_now()))
-    return ok
+    log('LOCALE: FAILED, still %r' % locale_now())
+    return False
 
 
 def install_aurora():
@@ -339,12 +264,29 @@ def main():
     time.sleep(8)
     xml, ts = look('a1-first-screen')
 
-    # Aurora's first run: welcome, the session chooser (anonymous is the default), notices.
-    # It must never ask for an account; an email/password field is the line.
-    for i in range(10):
+    # Aurora's first run: welcome pages, then a permissions screen with several Grant
+    # buttons and a Finish. Anonymous is the default session; an email or password field
+    # is the line this must never cross. Progress is tracked by the screen's own text, so a
+    # control that does nothing cannot loop forever.
+    prev_hash = ''
+    same = 0
+    for i in range(18):
+        if focus_pkg() != AURORA_PKG:
+            log('focus left Aurora (%r); coming back' % focus_pkg())
+            sh(['input', 'keyevent', 'KEYCODE_BACK'])
+            time.sleep(3)
+            if focus_pkg() != AURORA_PKG:
+                launch_aurora()
+            continue
         xml = dump()
         ns = own(xml, AURORA_PKG)
         joined = ' '.join(n['text'] or n['desc'] for n in ns)
+        h = str(hash(joined))
+        same = same + 1 if h == prev_hash else 0
+        prev_hash = h
+        if same >= 3:
+            log('the screen stopped changing during onboarding; moving on')
+            break
         if re.search(r'email|password|البريد|كلمة المرور', joined, re.I) and \
                 any(n['cls'].endswith('EditText') for n in ns):
             log('Aurora is asking for an account; stopping as instructed')
@@ -355,9 +297,21 @@ def main():
             log('anonymous session tap: %r' % hit)
             time.sleep(5)
             continue
-        hit = tap_any('Continue', 'Next', 'Got it', 'Accept', 'Allow', 'Start', 'Done', 'OK',
-                      'متابعة', 'التالي', 'موافق', 'Let', timeout=3, pkg=AURORA_PKG)
-        if not hit:
+        hit = None
+        for label in ('Finish', 'Grant', 'Skip', 'Next', 'Continue', 'Let', 'Got it', 'Accept',
+                      'Allow', 'OK', 'Done', 'متابعة', 'التالي', 'موافق', 'تخطي'):
+            cand = None
+            for n in ns:
+                t = (n['text'] or n['desc'] or '').strip()
+                if t.lower().startswith(label.lower()):
+                    cand = n
+                    break
+            if cand is not None:
+                tap_node(cand, 'onboarding')
+                hit = label
+                break
+        if hit is None:
+            log('no onboarding control left; assuming the home screen')
             break
         log('onboarding tap: %r' % hit)
         time.sleep(4)
