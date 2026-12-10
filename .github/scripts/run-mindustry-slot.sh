@@ -22,13 +22,27 @@ shot_changed(){ local name="$1"; shot "$name"; local m; m=$(md5sum "$OUTD/$name.
   if [[ "$m" == "$prev_md5" ]]; then echo "CHANGED $name NO (same as previous frame)"; else echo "CHANGED $name yes"; fi
   prev_md5="$m"; }
 focus(){ adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
-# taps are given as fractions of the screen so a different AVD does not silently miss every button
+# taps are given as fractions of the screen. `wm size` can print two lines (Physical and Override),
+# so the last match is the one in force; the first version took the whole line and produced
+# 2340x2340 on a 1080x2340 screen, which put every x coordinate off the right edge.
+screensize(){ adb shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | tail -1; }
 tapf(){ local fx="$1" fy="$2" W H x y
-  W=$(adb shell wm size | tr -d '\r' | awk -F'[: x]+' '{print $NF}' | cut -dx -f1)
-  H=$(adb shell wm size | tr -d '\r' | awk -F'[: x]+' '{print $NF}' | cut -dx -f2)
+  read -r W H <<< "$(screensize)"
   x=$(python3 -c "print(int($W*$fx))"); y=$(python3 -c "print(int($H*$fy))")
   echo "TAP $fx,$fy -> $x,$y on ${W}x${H}"
   adb shell input swipe "$x" "$y" "$x" "$y" 120 >/dev/null 2>&1; }
+# The menu background animates, so two frames are never byte-identical and a byte comparison
+# cannot tell navigation from noise. This signature is the frame at 8x8 grayscale; a real screen
+# change moves most of those 64 bytes, the background moving moves a handful.
+sig(){ ffmpeg -loglevel error -i "$1" -vf scale=8:8 -f rawvideo -pix_fmt gray - 2>/dev/null | od -An -tu1 | tr -s ' ' '\n' | grep -v '^$' | tr '\n' ' '; }
+sigdiff(){ python3 - "$1" "$2" <<'PY'
+import sys
+a=[int(x) for x in sys.argv[1].split()]
+b=[int(x) for x in sys.argv[2].split()]
+if len(a)!=64 or len(b)!=64: print(99); raise SystemExit
+print(sum(1 for x,y in zip(a,b) if abs(x-y)>10))
+PY
+}
 
 BASE=build/tour/mindustry-ar-0.3.1.apk
 curl -fsSL -o "$BASE" "https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.3.1/mindustry-ar-0.3.1.apk" || { note_failure "0.3.1 download failed"; exit 1; }
@@ -93,54 +107,51 @@ relaunch(){ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1; sleep 3
   adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   sleep 50; }
 
-# Mindustry draws everything on one GL surface, so uiautomator sees no buttons and there is
-# nothing to address by id. What can be checked is the result: a tap that leaves the frame
-# byte-identical did nothing, so it is retried with a small offset instead of being recorded
-# as progress. The offset stays inside the button: the menu grid is 2 columns, so 12/1000 of
-# the width and 10/1000 of the height cannot leave a 210x64 button.
 FAILS=0
-tapv(){ local fx="$1" fy="$2" name="$3" wait="$4" i=0 cur
+PREV_SIG=""
+# A tap counts as progress only when the screen content actually changes. The 8x8 signature
+# ignores the animated background: 12 of 64 cells moving by more than 10 levels is a new screen.
+tapv(){ local fx="$1" fy="$2" name="$3" wait="$4" i=0 cur diff
   while [ $i -lt 3 ]; do
     tapf "$fx" "$fy"
     sleep "$wait"
-    adb exec-out screencap -p > /tmp/cur.png 2>/dev/null
-    cur=$(md5sum /tmp/cur.png 2>/dev/null | cut -d' ' -f1)
-    cp /tmp/cur.png "$OUTD/$name.png"
-    if [ -n "$prev_md5" ] && [ "$cur" = "$prev_md5" ]; then
-      echo "TAP $name no change on try $i, retrying with an offset"
-      fx=$(python3 -c "print(round(min(0.95,max(0.05,$fx+0.012)),3))")
-      fy=$(python3 -c "print(round(min(0.95,max(0.05,$fy+0.010)),3))")
-      i=$((i+1))
-    else
-      echo "SHOT $name bytes=$(stat -c%s "$OUTD/$name.png") md5=${cur:0:8} changed=yes"
-      prev_md5=$cur; return 0
+    adb exec-out screencap -p > "$OUTD/$name.png" 2>/dev/null
+    cur=$(sig "$OUTD/$name.png")
+    diff=$(sigdiff "$PREV_SIG" "$cur")
+    if [ "$diff" -ge 12 ]; then
+      echo "SHOT $name bytes=$(stat -c%s "$OUTD/$name.png") cells-changed=$diff"
+      PREV_SIG="$cur"; return 0
     fi
+    echo "TAP $name no real change (cells=$diff) on try $i, retrying with an offset"
+    fx=$(python3 -c "print(round(min(0.95,max(0.05,$fx+0.012)),3))")
+    fy=$(python3 -c "print(round(min(0.95,max(0.05,$fy+0.010)),3))")
+    i=$((i+1))
   done
-  echo "TAP $name FAILED no change after 3 tries"; FAILS=$((FAILS+1)); prev_md5=$cur; return 1; }
+  echo "TAP $name FAILED no real change after 3 tries"; FAILS=$((FAILS+1)); PREV_SIG="$cur"; return 1; }
 
+# Menu button positions read off the 1080x2340 menu frame, not guessed: 2 columns, 4 rows,
+# plus the small info button at the bottom left.
 relaunch
-shot t01-menu; prev_md5=$(md5sum "$OUTD/t01-menu.png" | cut -d' ' -f1); echo "FOCUS $(focus)"
+shot t01-menu; PREV_SIG=$(sig "$OUTD/t01-menu.png"); echo "FOCUS $(focus)"
 
-# 5. credits: fourth row, left column. The way back is a relaunch, not KEYCODE_BACK:
-# BACK on the main menu quits the game, and last run that is exactly what happened, so
-# every frame after it was the Android home screen.
-tapv 0.374 0.697 t02-credits 12; echo "FOCUS $(focus)"
+# 5. credits: the info button at the bottom left of the menu
+tapv 0.043 0.968 t02-credits 10; echo "FOCUS $(focus)"
 relaunch
-shot t03-menu2; prev_md5=$(md5sum "$OUTD/t03-menu2.png" | cut -d' ' -f1)
+shot t03-menu2; PREV_SIG=$(sig "$OUTD/t03-menu2.png")
 
 # 1/3. campaign -> planet -> sector -> launch, for the HUD with the unit cap bar
-tapv 0.374 0.353 t04-campaign 18; echo "FOCUS $(focus)"
-tapv 0.500 0.500 t05-planets 12; echo "FOCUS $(focus)"
-tapv 0.500 0.500 t06-sector 12; echo "FOCUS $(focus)"
-tapv 0.500 0.880 t07-launch 20; echo "FOCUS $(focus)"
+tapv 0.391 0.353 t04-campaign 18; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t05-planets 14; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t06-sector 14; echo "FOCUS $(focus)"
+tapv 0.500 0.880 t07-launch 22; echo "FOCUS $(focus)"
 sleep 25; shot t08-ingame; echo "FOCUS $(focus)"
 
 # 2. editor image import: the editor, then its image dialog with the oversized PNG in Download
 relaunch
-shot t09-menu3; prev_md5=$(md5sum "$OUTD/t09-menu3.png" | cut -d' ' -f1)
-tapv 0.374 0.583 t10-editor 15; echo "FOCUS $(focus)"
-tapv 0.500 0.500 t11-editor2 10; echo "FOCUS $(focus)"
-tapv 0.500 0.500 t12-editor3 10; echo "FOCUS $(focus)"
+shot t09-menu3; PREV_SIG=$(sig "$OUTD/t09-menu3.png")
+tapv 0.391 0.550 t10-editor 16; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t11-editor2 12; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t12-editor3 12; echo "FOCUS $(focus)"
 
 cat > "$OUTD/PROVENANCE.txt" <<EOF
 Mindustry Arabic build for the five-screen check
