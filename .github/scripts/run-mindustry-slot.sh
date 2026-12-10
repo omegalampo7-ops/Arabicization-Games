@@ -89,27 +89,58 @@ PY
 adb push build/tour/big.png /sdcard/Download/big.png >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/big.png >/dev/null 2>&1 || true
 
-adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 55; shot t01-menu; echo "FOCUS $(focus)"
+relaunch(){ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1; sleep 3
+  adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 50; }
 
-# 5. credits: the button is the fourth row, left column
-tapf 0.374 0.697; sleep 12; shot_changed t02-credits; echo "FOCUS $(focus)"
-adb shell input keyevent 4 >/dev/null 2>&1; sleep 6; shot t03-back-menu
+# Mindustry draws everything on one GL surface, so uiautomator sees no buttons and there is
+# nothing to address by id. What can be checked is the result: a tap that leaves the frame
+# byte-identical did nothing, so it is retried with a small offset instead of being recorded
+# as progress. The offset stays inside the button: the menu grid is 2 columns, so 12/1000 of
+# the width and 10/1000 of the height cannot leave a 210x64 button.
+FAILS=0
+tapv(){ local fx="$1" fy="$2" name="$3" wait="$4" i=0 cur
+  while [ $i -lt 3 ]; do
+    tapf "$fx" "$fy"
+    sleep "$wait"
+    adb exec-out screencap -p > /tmp/cur.png 2>/dev/null
+    cur=$(md5sum /tmp/cur.png 2>/dev/null | cut -d' ' -f1)
+    cp /tmp/cur.png "$OUTD/$name.png"
+    if [ -n "$prev_md5" ] && [ "$cur" = "$prev_md5" ]; then
+      echo "TAP $name no change on try $i, retrying with an offset"
+      fx=$(python3 -c "print(round(min(0.95,max(0.05,$fx+0.012)),3))")
+      fy=$(python3 -c "print(round(min(0.95,max(0.05,$fy+0.010)),3))")
+      i=$((i+1))
+    else
+      echo "SHOT $name bytes=$(stat -c%s "$OUTD/$name.png") md5=${cur:0:8} changed=yes"
+      prev_md5=$cur; return 0
+    fi
+  done
+  echo "TAP $name FAILED no change after 3 tries"; FAILS=$((FAILS+1)); prev_md5=$cur; return 1; }
+
+relaunch
+shot t01-menu; prev_md5=$(md5sum "$OUTD/t01-menu.png" | cut -d' ' -f1); echo "FOCUS $(focus)"
+
+# 5. credits: fourth row, left column. The way back is a relaunch, not KEYCODE_BACK:
+# BACK on the main menu quits the game, and last run that is exactly what happened, so
+# every frame after it was the Android home screen.
+tapv 0.374 0.697 t02-credits 12; echo "FOCUS $(focus)"
+relaunch
+shot t03-menu2; prev_md5=$(md5sum "$OUTD/t03-menu2.png" | cut -d' ' -f1)
 
 # 1/3. campaign -> planet -> sector -> launch, for the HUD with the unit cap bar
-tapf 0.374 0.353; sleep 18; shot_changed t04-campaign; echo "FOCUS $(focus)"
-tapf 0.500 0.500; sleep 12; shot_changed t05-planets; echo "FOCUS $(focus)"
-tapf 0.500 0.500; sleep 12; shot_changed t06-sector; echo "FOCUS $(focus)"
-tapf 0.500 0.880; sleep 20; shot_changed t07-launch; echo "FOCUS $(focus)"
-sleep 25; shot_changed t08-ingame; echo "FOCUS $(focus)"
+tapv 0.374 0.353 t04-campaign 18; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t05-planets 12; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t06-sector 12; echo "FOCUS $(focus)"
+tapv 0.500 0.880 t07-launch 20; echo "FOCUS $(focus)"
+sleep 25; shot t08-ingame; echo "FOCUS $(focus)"
 
-# 2. editor image import
-adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
-adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 45; shot t09-menu2
-tapf 0.374 0.583; sleep 15; shot_changed t10-editor; echo "FOCUS $(focus)"
-tapf 0.500 0.500; sleep 10; shot_changed t11-editor2; echo "FOCUS $(focus)"
-tapf 0.500 0.500; sleep 10; shot_changed t12-editor3; echo "FOCUS $(focus)"
+# 2. editor image import: the editor, then its image dialog with the oversized PNG in Download
+relaunch
+shot t09-menu3; prev_md5=$(md5sum "$OUTD/t09-menu3.png" | cut -d' ' -f1)
+tapv 0.374 0.583 t10-editor 15; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t11-editor2 10; echo "FOCUS $(focus)"
+tapv 0.500 0.500 t12-editor3 10; echo "FOCUS $(focus)"
 
 cat > "$OUTD/PROVENANCE.txt" <<EOF
 Mindustry Arabic build for the five-screen check
@@ -124,4 +155,9 @@ locale:        $(adb shell getprop persist.sys.locale | tr -d '\r')
 screen:        $(adb shell wm size | tr -d '\r')
 EOF
 cat "$OUTD/PROVENANCE.txt"
+echo "TOUR-STEP-FAILURES $FAILS"
+if [ "$FAILS" -gt 0 ]; then
+  echo "::error::$FAILS tour steps produced no screen change; the tour stalled and the frames are not evidence"
+  exit 1
+fi
 echo "TOUR DONE"
