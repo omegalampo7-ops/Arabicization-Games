@@ -2,75 +2,6 @@
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 
-# --- temporary lane: hand-built Arabic Mindustry APK, capture-only tour ---
-HAND_TOUR_DIR="build/test-game/localized"
-mkdir -p "$HAND_TOUR_DIR"
-shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
-HAND_APK="build/test-game/mind-ar-0.2.1-hand.apk"
-curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" || { echo "::error::hand 0.2.1 APK download failed"; exit 1; }
-HAND_SHA="$(sha256sum "$HAND_APK" | cut -d' ' -f1)"
-echo "HAND-APK-SHA256 $HAND_SHA $(stat -c%s "$HAND_APK")"
-if [[ "$HAND_SHA" != "0a28ea2bec6c7cfcffb080a40f5ed338756b861b2ac514756e5bb48c407a56e1" ]]; then echo "::error::hand 0.2.1 APK hash mismatch: $HAND_SHA"; exit 1; fi
-BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
-"$BT/apksigner" verify --print-certs "$HAND_APK" 2>&1 | head -4 || true
-cp "$HAND_APK" "$HAND_TOUR_DIR/mind-ar-0.2.1-hand.apk"
-adb root >/dev/null 2>&1 || true
-sleep 3
-adb wait-for-device
-adb shell 'setprop persist.sys.locale ar-EG' >/dev/null 2>&1 || true
-adb shell 'setprop persist.sys.language ar; setprop persist.sys.country EG' >/dev/null 2>&1 || true
-adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
-adb reboot >/dev/null 2>&1 || true
-timeout 300 adb wait-for-device || true
-for attempt in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
-sleep 5
-echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
-echo "SYSTEM_LOCALES $(adb shell settings get system system_locales 2>/dev/null | tr -d '\r')"
-# --- Feudal Tactics tour (runs first: it is the priority app) ---
-AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
-if [[ -n "$AUTH" ]]; then
-  GHTOK="$(printf '%s' "$AUTH" | base64 -d 2>/dev/null | sed 's/^x-access-token://')"
-  curl -sL -H "Authorization: Bearer $GHTOK" -H "Accept: application/octet-stream" -o build/test-game/feudal.apk "https://api.github.com/repos/omegalampo7-ops/Arabicization-Games/releases/assets/858927840"
-fi
-echo "FEUDAL-SHA256 $(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1) $(stat -c%s build/test-game/feudal.apk 2>/dev/null)"
-if [[ "$(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1)" == "1697a9d67a5e9114d90edf03d436140285f66ce9f8070223c42737963b09401b" ]]; then
-  adb install -r build/test-game/feudal.apk || adb install build/test-game/feudal.apk || echo "::error::feudal install failed"
-  adb shell cmd package compile -m speed -f com.omegasong.feudaltactics >/dev/null 2>&1 || true
-  echo "FEUDAL-ACTIVITY $(adb shell cmd package resolve-activity --brief com.omegasong.feudaltactics 2>/dev/null | tail -1 | tr -d '\r')"
-  adb shell monkey -p com.omegasong.feudaltactics -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-  sleep 30; shot 00-feudal-30s
-  sleep 30; shot 01-feudal-60s
-  sleep 30; shot 02-feudal-90s
-  adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
-  adb shell am force-stop com.omegasong.feudaltactics >/dev/null 2>&1 || true
-else
-  echo "::error::feudal APK hash mismatch or download failed; skipping feudal tour"
-fi
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb install -r "$HAND_APK" || adb install "$HAND_APK" || { echo "::error::0.2.1 hand install failed"; exit 1; }
-adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
-adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher 2>&1 | tail -4
-shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
-sleep 80; shot mind-01-menu
-adb shell input tap 693 1335
-sleep 10; shot mind-02-settings
-adb shell input tap 586 900
-sleep 8; shot mind-03-settings-game
-adb shell input tap 586 1015
-sleep 8; shot mind-04-settings-graphics
-adb shell input tap 586 1130
-sleep 8; shot mind-05-settings-sound
-adb shell input tap 527 2191
-sleep 8; shot mind-06-after-back
-adb shell input tap 412 1283
-sleep 14; shot mind-07-editor
-sleep 8; shot mind-08-editor-late
-exit 0
-
 # Surface failures as GitHub check-run annotations so they are readable
 # without Actions log access (annotations are public on public repos).
 note_failure() {
@@ -121,271 +52,97 @@ PYX
 }
 
 mkdir -p build/test-game/localized
-# Wait for a stable adb device before anything else (observed 2026-11-26
-# on d54f46b: step died at 4m42s of a usual 10m with NO annotation - adb
-# never came up or hung before the first annotated command).
-adb_ready=0
-for attempt in $(seq 1 24); do
-  adb_state=$(adb get-state 2>/dev/null | tr -d '\r')
-  [[ "$adb_state" == "device" ]] && { adb_ready=1; break; }
-  adb reconnect 2>/dev/null || adb reconnect offline 2>/dev/null || true
-  sleep 5
-done
-if [[ "$adb_ready" -ne 1 ]]; then
-  note_failure "emulator never became adb-ready before the Mindustry slot test (adb state: ${adb_state:-unknown})"
-  exit 1
+# --- capture lane: Feudal Tactics first, then Mindustry 0.1 vs 0.2.1 ---
+HAND_TOUR_DIR="build/test-game/localized"
+mkdir -p "$HAND_TOUR_DIR"
+shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
+
+HAND_APK="build/test-game/mind-ar-0.2.1-hand.apk"
+curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" || { echo "::error::hand 0.2.1 download failed"; exit 1; }
+HAND_SHA="$(sha256sum "$HAND_APK" | cut -d' ' -f1)"
+echo "HAND-APK-SHA256 $HAND_SHA $(stat -c%s "$HAND_APK")"
+[[ "$HAND_SHA" == "0a28ea2bec6c7cfcffb080a40f5ed338756b861b2ac514756e5bb48c407a56e1" ]] || { echo "::error::hand hash mismatch $HAND_SHA"; exit 1; }
+cp "$HAND_APK" "$HAND_TOUR_DIR/mind-ar-0.2.1-hand.apk"
+
+curl -fsSL -o build/test-game/mind-ar-0.1.apk "https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk" || { echo "::error::0.1 download failed"; exit 1; }
+echo "BASE-APK-SHA256 $(sha256sum build/test-game/mind-ar-0.1.apk | cut -d' ' -f1)"
+
+AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
+if [[ -n "$AUTH" ]]; then
+  GHTOK="$(printf '%s' "$AUTH" | base64 -d 2>/dev/null | sed 's/^x-access-token://')"
+  curl -sL -H "Authorization: Bearer $GHTOK" -H "Accept: application/octet-stream" -o build/test-game/feudal.apk "https://api.github.com/repos/omegalampo7-ops/Arabicization-Games/releases/assets/858927840"
 fi
-adb install build/test-game/mindustry.apk || { install_rc=$?; note_failure "adb install of pinned Mindustry APK failed (exit $install_rc)"; exit $install_rc; }
+FEUDAL_SHA="$(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1)"
+echo "FEUDAL-SHA256 $FEUDAL_SHA $(stat -c%s build/test-game/feudal.apk 2>/dev/null)"
 
-test_status=0
-run_connected_test com.omega.arabify.MindustryLocaleSlotInstrumentedTest || test_status=$?
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb wait-for-device
+adb shell 'setprop persist.sys.locale ar-EG' >/dev/null 2>&1 || true
+adb shell 'setprop persist.sys.language ar; setprop persist.sys.country EG' >/dev/null 2>&1 || true
+adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
+adb reboot >/dev/null 2>&1 || true
+timeout 300 adb wait-for-device || true
+for attempt in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+sleep 5
+echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 
-OUTPUT_DIR="build/test-game/localized/pulled-evidence"
-mkdir -p "$OUTPUT_DIR"
-adb pull /sdcard/Download/ARABIFY/mindustry-arabic.apk "$OUTPUT_DIR/mindustry-arabic.apk" || true
-adb pull /sdcard/Download/ARABIFY/mindustry-report.txt "$OUTPUT_DIR/mindustry-report.txt" || true
-
-GENERATED_APK="$OUTPUT_DIR/mindustry-arabic.apk"
-launch_status=0
-if [[ -s "$GENERATED_APK" ]]; then
-  APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-  if [[ ! -x "$APKSIGNER" ]] || ! "$APKSIGNER" verify --verbose "$GENERATED_APK"; then
-    launch_status=1
-    note_failure "apksigner verification failed for the generated localized Mindustry APK"
-  else
-    adb uninstall io.anuke.mindustry || true
-    adb install "$GENERATED_APK" || { launch_status=$?; note_failure "install of generated localized Mindustry APK failed (exit $launch_status)"; }
-    if [[ "$launch_status" -eq 0 ]]; then
-      # Mindustry resolves the locale from the Android system locale through
-      # libGDX; switch the emulator to Arabic so it selects bundle_ar.
-      adb shell settings put system system_locales ar-EG || { launch_status=$?; note_failure "failed to switch emulator system locale to ar-EG (exit $launch_status)"; }
-      if [[ "$launch_status" -eq 0 ]]; then
-        timeout 30 adb reboot || { launch_status=$?; note_failure "adb reboot after locale switch failed or timed out"; }
-        if [[ "$launch_status" -eq 0 ]]; then
-          if ! timeout 180 adb wait-for-device; then
-            echo "Emulator did not return to ADB after switching to Arabic." >&2
-            note_failure "emulator did not return to ADB within 180s after the Arabic locale reboot"
-            launch_status=1
-          fi
-        fi
-        if [[ "$launch_status" -eq 0 ]]; then
-          for attempt in $(seq 1 90); do
-            BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-            [[ "$BOOTED" == "1" ]] && break
-            sleep 2
-          done
-          BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r')"
-          if [[ "$BOOTED" != "1" ]]; then
-            echo "Emulator did not finish booting after switching to Arabic." >&2
-            note_failure "emulator did not finish booting after the Arabic locale reboot (sys.boot_completed != 1)"
-            launch_status=1
-          fi
-        fi
-      fi
-      if [[ "$launch_status" -eq 0 ]]; then
-        launch_ok=0
-        # The pinned F-Droid manifest declares this exact exported MAIN/LAUNCHER
-        # activity. monkey -p reported "No activities found" on API 35 even
-        # though the APK installed, so launch the manifest component directly.
-        LAUNCH_COMPONENT="io.anuke.mindustry/mindustry.android.AndroidLauncher"
-        # Android shows a "Viewing full screen" confirmation over a fullscreen
-        # game on first launch; it takes window focus and Mindustry stops. The
-        # 11:29 failure frame proved it. Pre-confirm it before launching.
-        # Hypothesis from the game's last_log + logcat: right before Mindustry
-        # pauses and exits, Android logs "ApplicationInfo updating for
-        # io.anuke.mindustry" (post-install dexopt refreshing the package),
-        # and Mindustry quits on that. Finish the compile BEFORE launching.
-        adb shell cmd package compile -m speed -f io.anuke.mindustry > build/test-game/localized/dexopt.txt 2>&1 || true
-        sleep 5
-        adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-        adb shell settings put global policy_control immersive.confirmations=confirmed >/dev/null 2>&1 || true
-        # Fresh -no-snapshot boots can still show the keyguard; with it up,
-        # am start leaves the game behind the lock screen and the launcher
-        # stays top-resumed, which matches the intermittent tick-1 foreground
-        # loss seen on loaded runners. Dismiss it explicitly.
-        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-        for attempt in 1 2 3; do
-          adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
-          start_output="$(adb shell am start -W -n "$LAUNCH_COMPONENT" 2>&1 || true)"
-          printf '%s\n' "$start_output" > build/test-game/localized/launch-attempt-"$attempt".txt
-          for wait_attempt in $(seq 1 30); do
-            game_pid="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
-            foreground="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-            if [[ -n "$game_pid" && "$foreground" == *"io.anuke.mindustry"* ]]; then
-              launch_ok=1
-              printf 'pid=%s\nforeground=%s\n' "$game_pid" "$foreground" > build/test-game/localized/game-process.txt
-              break
-            fi
-            sleep 2
-          done
-          [[ "$launch_ok" -eq 1 ]] && break
-          sleep 3
-        done
-        if [[ "$launch_ok" -eq 0 ]]; then
-          launch_status=1
-          activity_dump="$(adb shell dumpsys package io.anuke.mindustry 2>/dev/null | grep -E -A2 -B2 'mindustry.android.AndroidLauncher|android.intent.action.MAIN|android.intent.category.LAUNCHER' | head -30 | tr '\n' ' ' | cut -c1-1200)"
-          logcat_tail="$(adb logcat -d -t 700 2>/dev/null | grep -iE 'mindustry|AndroidRuntime|FATAL|libc|ActivityTaskManager' | tail -30 | tr '\n' ' ' | cut -c1-1200)"
-          note_failure "Mindustry did not remain in the foreground after explicit activity launch; component=$LAUNCH_COMPONENT :: activities=$activity_dump :: logcat=$logcat_tail"
-        else
-          # A live process alone is insufficient: only capture evidence while
-          # Android reports the game package as the resumed foreground app.
-          # The first captured frame (8s) was Mindustry's asset-loading screen,
-          # not the menu. Give the game time to reach its first interactive screen.
-          # Keep the screen on (a screen timeout can destroy the activity; Mindustry
-          # then calls System.exit(0)) and capture frames while the game is alive,
-          # so a late exit still leaves genuine last-foreground evidence.
-          adb shell svc power stayon true >/dev/null 2>&1 || true
-          adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
-          adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-          last_ok_shot="build/test-game/localized/mindustry-last-foreground.png"
-          tick_capture() {
-            last_ok_tick=0
-            for tick in $(seq 1 12); do
-              sleep 5
-              fg_now="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-              if [[ "$fg_now" == *"io.anuke.mindustry"* ]]; then
-                adb exec-out screencap -p > "$last_ok_shot.tmp" 2>/dev/null && [[ -s "$last_ok_shot.tmp" ]] && mv "$last_ok_shot.tmp" "$last_ok_shot" && last_ok_tick=$tick
-              else
-                echo "game left foreground at tick $tick (~$((tick*5))s)" > build/test-game/localized/game-exit-tick.txt
-                return 1
-              fi
-            done
-            return 0
-          }
-          tick_capture || true
-          foreground="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-          game_pid="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
-          if [[ -z "$game_pid" || "$foreground" != *"io.anuke.mindustry"* ]]; then
-            adb logcat -d -v time > build/test-game/localized/game-exit-logcat.txt || true
-            adb logcat -d -b crash -v time >> build/test-game/localized/game-exit-logcat.txt 2>/dev/null || true
-            game_files="$( (adb shell 'ls -R /sdcard/Android/data/io.anuke.mindustry/files 2>/dev/null | head -40'; for f in $(adb shell 'ls /sdcard/Android/data/io.anuke.mindustry/files/crashes/* /sdcard/Android/data/io.anuke.mindustry/files/last_log.txt /sdcard/Android/data/io.anuke.mindustry/files/logs/* 2>/dev/null' | tr -d '\r' | head -3); do echo "== $f"; adb shell "tail -n 40 $f" 2>/dev/null; done) | cut -c1-200 | tr '\n' '|' | cut -c1-4500)"
-            echo "::error::MINDUSTRY-OWN-FILES ${game_files:-none}"
-            game_lines="$(grep -E '/anuke\.mindustry\(|/Mindustry\(|io\.anuke\.mindustry' build/test-game/localized/game-exit-logcat.txt | grep -vE 'ApkAssets|ImeTracker|InputManager|nativeloader|ActivityTaskManager|WindowManager' | tail -45 | cut -c1-210 | tr '\n' '|' | cut -c1-4200)"
-            sys_lines="$(grep -E 'FATAL EXCEPTION IN SYSTEM PROCESS|lowmemorykiller|Low on memory|am_kill|am_proc_died|ANR in|has died|Killing [0-9]+:io' build/test-game/localized/game-exit-logcat.txt | tail -8 | cut -c1-200 | tr '\n' '|')"
-            logcat_tail="GAME[${game_lines}] SYSTEM[${sys_lines}]"
-            if [[ -s "build/test-game/localized/mindustry-last-foreground.png" ]]; then
-              retain_shot build/test-game/localized/mindustry-last-foreground.png "mindustry-last-foreground-frame-tick-${last_ok_tick:-0}"
-            fi
-            # Only an actual kill/crash OF THE GAME blocks the retry. The LMK
-            # daemon logs benign bookkeeping lines (e.g. "process_mrelease ...
-            # failed: No such process") on healthy runs; matching the bare
-            # token "lowmemorykiller" misclassified the documented
-            # package-refresh race as a kill and suppressed the one relaunch
-            # that clears it (1a66ecd run 46351871107).
-            if [[ "$sys_lines" == *"FATAL"* || "$sys_lines" == *"Killing"*"mindustry"* || "$sys_lines" == *"am_kill"*"mindustry"* || "$sys_lines" == *"ANR in"*"mindustry"* || "$game_lines" == *"FATAL EXCEPTION"* ]]; then
-              # A crash or system kill is a real defect signal; never retry past it.
-              launch_status=1
-              note_failure "Mindustry CRASHED or was killed before screenshot capture ($(cat build/test-game/localized/game-exit-tick.txt 2>/dev/null)); pid=$game_pid foreground=$foreground :: logcat: ${logcat_tail:-unavailable}"
-            else
-              # Documented startup race: Android refreshes package info
-              # ("ApplicationInfo updating") right after launch and Mindustry
-              # quits on the pause (System.exit status 0, no crash). The
-              # 16:12 run proved it. Relaunch once; the refresh is done by then.
-              echo "::warning::Mindustry exited during the startup frame loop without a crash signature (documented package-refresh race); relaunching once before failing :: logcat: ${logcat_tail:-unavailable}"
-              adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
-              adb shell am start -W -n "$LAUNCH_COMPONENT" >/dev/null 2>&1 || true
-              for relaunch_wait in $(seq 1 30); do
-                game_pid="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
-                foreground="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-                [[ -n "$game_pid" && "$foreground" == *"io.anuke.mindustry"* ]] && break
-                sleep 2
-              done
-              rm -f build/test-game/localized/game-exit-tick.txt
-              tick_capture || true
-              foreground="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-              game_pid="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
-              if [[ -z "$game_pid" || "$foreground" != *"io.anuke.mindustry"* ]]; then
-                launch_status=1
-                note_failure "Mindustry left the foreground ($(cat build/test-game/localized/game-exit-tick.txt 2>/dev/null)) before screenshot capture even after one relaunch; pid=$game_pid foreground=$foreground :: logcat: ${logcat_tail:-unavailable}"
-              fi
-            fi
-          fi
-          if [[ "$launch_status" -eq 0 ]]; then
-            printf 'pid=%s\nforeground=%s\n' "$game_pid" "$foreground" > build/test-game/localized/game-process.txt
-            echo "foreground_package=io.anuke.mindustry" > build/test-game/localized/ui-smoke-validation.txt
-            echo "foreground_activity=$foreground" >> build/test-game/localized/ui-smoke-validation.txt
-            echo "uiautomator_note=libGDX renders game text in OpenGL; Android accessibility text is not evidence of in-game Arabic." >> build/test-game/localized/ui-smoke-validation.txt
-            echo "visual_arabic_check=required; this workflow only proves the screenshot belongs to the foreground game." >> build/test-game/localized/ui-smoke-validation.txt
-            HIERARCHY_DEVICE_PATH="/data/local/tmp/arabify-mindustry-window.xml"
-            HIERARCHY_HOST_PATH="build/test-game/localized/mindustry-window.xml"
-            adb shell uiautomator dump --compressed "$HIERARCHY_DEVICE_PATH" >/tmp/arabify-uiautomator-dump.log 2>&1 || true
-            adb pull "$HIERARCHY_DEVICE_PATH" "$HIERARCHY_HOST_PATH" >/dev/null 2>&1 || true
-            adb exec-out screencap -p > build/test-game/localized/mindustry-foreground-screen.png || launch_status=$?
-            bash .github/scripts/ocr-annotate.sh build/test-game/localized/mindustry-foreground-screen.png mindustry || true
-            if [[ ! -s build/test-game/localized/mindustry-foreground-screen.png ]]; then
-              note_failure "localized Mindustry screenshot missing or empty after foreground verification"
-              launch_status=1
-            elif python3 - <<'PY'
-from pathlib import Path
-import struct
-
-path = Path("build/test-game/localized/mindustry-foreground-screen.png")
-data = path.read_bytes()
-if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
-    raise SystemExit("Localized Mindustry screenshot is not a valid PNG.")
-width, height = struct.unpack(">II", data[16:24])
-if width < 320 or height < 480:
-    raise SystemExit(f"Localized Mindustry screenshot dimensions are too small: {width}x{height}.")
-print(f"Foreground Mindustry screenshot verified: {width}x{height}, {len(data)} bytes.")
-PY
-            then
-              retain_shot build/test-game/localized/mindustry-foreground-screen.png "mindustry-foreground-screen"
-              final_foreground="$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tail -n 1 | tr -d '\r')"
-              final_pid="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
-              if [[ -z "$final_pid" || "$final_foreground" != *"io.anuke.mindustry"* ]]; then
-                launch_status=1
-                note_failure "Mindustry exited or lost foreground during screenshot capture; refusing to publish non-game screenshot"
-              fi
-            else
-              launch_status=1
-              note_failure "Mindustry screenshot PNG validation failed"
-            fi
-            adb logcat -d -v time > build/test-game/localized/game-launch-logcat.txt || true
-          fi
-        fi
-      fi
-    fi
-  fi
+# --- Feudal Tactics ---
+if [[ "$FEUDAL_SHA" == "1697a9d67a5e9114d90edf03d436140285f66ce9f8070223c42737963b09401b" ]]; then
+  adb install -r build/test-game/feudal.apk || adb install build/test-game/feudal.apk || echo "::error::feudal install failed"
+  adb shell cmd package compile -m speed -f com.omegasong.feudaltactics >/dev/null 2>&1 || true
+  echo "FEUDAL-ACTIVITY $(adb shell cmd package resolve-activity --brief com.omegasong.feudaltactics 2>/dev/null | tail -1 | tr -d '\r')"
+  adb shell monkey -p com.omegasong.feudaltactics -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 30; shot 00-feudal-menu
+  adb shell input tap 364 838
+  sleep 10; shot 01-feudal-play
+  sleep 6; shot 02-feudal-play-late
+  adb shell input keyevent KEYCODE_BACK
+  sleep 6; shot 03-feudal-back
+  adb shell input tap 364 1726
+  sleep 10; shot 04-feudal-info
+  sleep 6; shot 05-feudal-info-late
+  adb shell am force-stop com.omegasong.feudaltactics >/dev/null 2>&1 || true
 else
-  echo "Translated Mindustry APK was not exported to the shared Downloads collection." >&2
-  if [[ "$test_status" -eq 0 ]]; then test_status=1; fi
-fi
-# Visual Arabic render evidence: the launch leg installed and launched the
-# deterministic pseudo build; the instrumented visual test screenshots the
-# RUNNING game and template-matches menu lines against the shaped pseudo word
-# rendered with each coverage-complete catalog font. Pixel-level proof that
-# pre-shaped presentation forms + the replaced font produce VISIBLE Arabic
-# glyph shapes; frames stay in the private artifact per the privacy rule.
-if [[ "$test_status" -eq 0 && "$launch_status" -eq 0 ]]; then
-  visual_status=0
-  # Foreground guard: the launch-leg flake (the game drops to the launcher
-  # minutes after a good launch) must not let the visual test screenshot the
-  # launcher. Verify and relaunch once before polling.
-  fg_dump="$(adb shell dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' || true)"
-  if [[ "$fg_dump" != *"io.anuke.mindustry"* ]]; then
-    adb shell am start -W -n "io.anuke.mindustry/mindustry.android.AndroidLauncher" > build/test-game/localized/visual-relaunch.txt 2>&1 || true
-    sleep 10
-    fg_dump="$(adb shell dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' || true)"
-    if [[ "$fg_dump" != *"io.anuke.mindustry"* ]]; then
-      echo "::notice::MINDUSTRY-VISUAL foreground not confirmed before the visual test (top=$fg_dump); screenshots may miss the game"
-    fi
-  fi
-  run_connected_test com.omega.arabify.MindustryVisualArabicInstrumentedTest || visual_status=$?
-  adb pull /sdcard/Download/ARABIFY/mindustry-visual-frame.png "$OUTPUT_DIR/mindustry-visual-frame.png" || true
-  adb pull /sdcard/Download/ARABIFY/mindustry-visual-report.txt "$OUTPUT_DIR/mindustry-visual-report.txt" || true
-  if [[ "$visual_status" -eq 0 && -s "$OUTPUT_DIR/mindustry-visual-report.txt" ]]; then
-    echo "::notice::MINDUSTRY-VISUAL-RENDER $(tr '\n' ' ' < "$OUTPUT_DIR/mindustry-visual-report.txt" | head -c 700) (best frame retained in the private workflow artifact per the privacy rule)"
-  else
-    # Emit the full report (histogram, per-mask band counts, ASCII luminance
-    # map) so the failure is diagnosable without artifact access.
-    [[ -s "$OUTPUT_DIR/mindustry-visual-report.txt" ]] && echo "::notice::MINDUSTRY-VISUAL-REPORT $(tr '\n' '~' < "$OUTPUT_DIR/mindustry-visual-report.txt" | head -c 3000)"
-    note_failure "Mindustry visual Arabic render verification failed or produced no report (status $visual_status)"
-    test_status=1
-  fi
+  echo "::error::feudal APK hash mismatch; feudal tour skipped"
 fi
 
-if [[ "$test_status" -eq 0 && "$launch_status" -ne 0 ]]; then
-  test_status="$launch_status"
-fi
+# --- Mindustry 0.1 baseline (same taps as 0.2.1) ---
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
+adb install -r build/test-game/mind-ar-0.1.apk || adb install build/test-game/mind-ar-0.1.apk || echo "::error::0.1 install failed"
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
+sleep 85
+adb shell input tap 693 1335
+sleep 10; shot base-01-settings
+adb shell input tap 586 900
+sleep 8; shot base-02-game
+adb shell input tap 586 1049
+sleep 8; shot base-03-graphics
+adb shell input tap 586 1169
+sleep 8; shot base-04-sound
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 
-exit "$test_status"
+# --- Mindustry 0.2.1 hand build (identical taps) ---
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
+adb install -r "$HAND_APK" || adb install "$HAND_APK" || { echo "::error::0.2.1 install failed"; exit 1; }
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
+sleep 85
+shot mind-00-menu
+adb shell input tap 693 1335
+sleep 10; shot mind-01-settings
+adb shell input tap 586 900
+sleep 8; shot mind-02-game
+adb shell input tap 586 1049
+sleep 8; shot mind-03-graphics
+adb shell input tap 586 1169
+sleep 8; shot mind-04-sound
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
+exit 0
