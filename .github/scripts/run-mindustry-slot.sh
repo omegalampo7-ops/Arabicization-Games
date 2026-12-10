@@ -44,6 +44,33 @@ BUNDLE=ci/bundle_ar-0.4.2.visual.properties
 [[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "ea94b7e041e14bed000d26ebc7f25e6596eb280cbe6d3aa587d273a5172e0bac" ]] || { note_failure "bundle_ar-0.4.2 hash mismatch"; exit 1; }
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
+# 2b. The 19 map names are stored inside assets/maps/default/*.msav, not in the bundle, so the
+# bundle swap alone leaves "Archipelago" and "Debris Field" on screen in Arabic. ci/maps holds
+# the same map files with only the name field (and the metadata length) changed.
+MAPS=$(ls ci/maps/*.msav 2>/dev/null | wc -l)
+[[ "$MAPS" -eq 19 ]] || { note_failure "expected 19 patched maps, found $MAPS"; exit 1; }
+for f in ci/maps/*.msav; do
+  b=$(basename "$f")
+  [[ -f "build/tour/x/assets/maps/default/$b" ]] || { note_failure "map $b is not in the base APK"; exit 1; }
+  cp "$f" "build/tour/x/assets/maps/default/$b"
+done
+echo "MAPS-PATCHED $MAPS"
+python3 - <<'PY'
+import zlib, glob, os
+bad = []
+for path in sorted(glob.glob('build/tour/x/assets/maps/default/*.msav')):
+    raw = zlib.decompress(open(path, 'rb').read())
+    i = raw.find(b'\x00\x04name\x00')
+    ln = raw[i + 7]
+    name = raw[i + 8:i + 8 + ln].decode('utf-8')
+    if not any('\u0600' <= ch <= '\u06ff' for ch in name):
+        bad.append((os.path.basename(path), name))
+    else:
+        print('MAP-NAME', os.path.basename(path), name)
+print('MAPS-WITHOUT-ARABIC-NAME', len(bad), bad[:3])
+raise SystemExit(1 if bad else 0)
+PY
+[[ $? -eq 0 ]] || { note_failure "a map kept an English name after the swap"; exit 1; }
 rm -f build/tour/x/META-INF/*.RSA build/tour/x/META-INF/*.SF build/tour/x/META-INF/*.MF
 grep -c 'ﻙﻮﻛ' build/tour/x/assets/bundles/bundle_ar.properties || true
 python3 - <<'PY'
@@ -89,6 +116,12 @@ adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || 
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot ar-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
+# the map list, then the first map opened: the names are the point, and a map that no longer
+# loads is worse than an English name, so both are captured
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 3
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 30; tap 422 1287; sleep 20; shot ar-03-maps; echo "FOCUS $(focus)"
+tap 315 640; sleep 25; shot ar-04-map-open; echo "FOCUS $(focus)"
 
 # 4. English vanilla: same screen, no Arabic anywhere
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
@@ -106,6 +139,9 @@ adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || 
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 3
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 30; tap 422 1287; sleep 20; shot en-03-maps; echo "FOCUS $(focus)"
 
 # 5. publish the frames and the APK to a branch of this repo.
 # Nothing here touches the worktree. The two earlier versions ran `git checkout --orphan` plus
