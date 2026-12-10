@@ -65,7 +65,7 @@ echo "COMMIT $(git rev-parse HEAD) BRANCH ${GITHUB_REF_NAME:-none}"
 echo "STK-SHA256 $(sha256sum "$STK" | cut -d' ' -f1) $(stat -c%s "$STK")"
 [[ "$(sha256sum "$STK" | cut -d' ' -f1)" == "e1f2f49152abfb8f3ed0ced47981e84096758bff9758563aa3b917111a2a3cbd" ]] || { echo "::error::STK apk hash mismatch"; exit 1; }
 echo "PO-MD5 $(md5sum "$PO" | cut -d' ' -f1)"
-[[ "$(md5sum "$PO" | cut -d' ' -f1)" == "6d76b7dc0f8a686c4fe5b2cd1ecfad4b" ]] || { echo "::error::po md5 mismatch"; exit 1; }
+[[ "$(md5sum "$PO" | cut -d' ' -f1)" == "2a33c0e72b594110c330114ba9e15f80" ]] || { echo "::error::po md5 mismatch"; exit 1; }
 rm -rf "$W"; mkdir -p "$W/assets/data/po"
 cp "$STK" "$W/base.apk"; cp "$PO" "$W/assets/data/po/ar.po"
 (cd "$W" && zip -q -X base.apk assets/data/po/ar.po) || { echo "::error::repack failed"; exit 1; }
