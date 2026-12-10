@@ -1,0 +1,39 @@
+import re, sys
+sys.path.insert(0,'/tmp/shape')
+import arabic_shaper as S
+TAG=re.compile(r'\[[a-z#0-9]*\]')
+
+def spans(text):
+    res=[];cur=None;buf='';i=0
+    while i<len(text):
+        m=TAG.match(text,i)
+        if m:
+            if buf: res.append((cur,buf))
+            buf=''; name=m.group(0)[1:-1]; cur=None if name=='' else name
+            i=m.end(); continue
+        buf+=text[i]; i+=1
+    if buf: res.append((cur,buf))
+    return res
+
+def line_visual(line):
+    sp=spans(line)
+    # strip each span and remember whether whitespace separated it from its neighbour
+    texts=[t for _,t in sp]
+    cols=[c for c,_ in sp]
+    seps=[]
+    for i in range(len(texts)-1):
+        sep=' ' if (texts[i]!=texts[i].rstrip() or texts[i+1]!=texts[i+1].lstrip()) else ''
+        seps.append(sep)
+    stripped=[t.strip() for t in texts]
+    out=[]
+    for i in range(len(sp)-1,-1,-1):
+        t=stripped[i]; c=cols[i]
+        has_ar=any(0x0600<=ord(ch)<=0x06FF for ch in t)
+        vis=S._visual_line(t) if has_ar else t
+        out.append(('[%s]%s[]'%(c,vis)) if c else vis)
+        if i>0: out.append(seps[i-1])
+    return ''.join(out)
+
+def to_visual_v2(value):
+    if not any(0x0600<=ord(ch)<=0x06FF for ch in value): return value
+    return '\\n'.join(line_visual(l) for l in value.split('\\n'))
