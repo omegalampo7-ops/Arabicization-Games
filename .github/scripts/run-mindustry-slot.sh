@@ -77,6 +77,17 @@ adb pull /sdcard/Download/ARABIFY/mindustry-arabic.apk "$OUTPUT_DIR/mindustry-ar
 adb pull /sdcard/Download/ARABIFY/mindustry-report.txt "$OUTPUT_DIR/mindustry-report.txt" || true
 
 GENERATED_APK="$OUTPUT_DIR/mindustry-arabic.apk"
+
+# Nothing is captured or published from a build whose bundle fails this check. A pseudo
+# localization run writes numbered markers into every string ("8 العربية"), and the four
+# buttons it produces look exactly like a broken translation to anyone who sees the frame.
+if [[ -s "$GENERATED_APK" ]]; then
+  if ! python3 .github/scripts/validate-arabic-bundle.py "$GENERATED_APK" "$OUTPUT_DIR/mindustry-report.txt"; then
+    note_failure "the generated Arabic bundle failed validation (pseudo markers, key-as-value, or missing core menu keys); this run publishes nothing"
+    exit 1
+  fi
+fi
+
 launch_status=0
 if [[ -s "$GENERATED_APK" ]]; then
   APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
