@@ -57,12 +57,12 @@ HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 
-HAND_APK="build/test-game/mind-ar-0.2.1-hand.apk"
-curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" || { echo "::error::hand 0.2.1 download failed"; exit 1; }
+HAND_APK="build/test-game/mind-ar-0.2.5.apk"
+curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.5/mind-ar-0.2.5.apk" || { echo "::error::hand 0.2.1 download failed"; exit 1; }
 HAND_SHA="$(sha256sum "$HAND_APK" | cut -d' ' -f1)"
 echo "HAND-APK-SHA256 $HAND_SHA $(stat -c%s "$HAND_APK")"
-[[ "$HAND_SHA" == "0a28ea2bec6c7cfcffb080a40f5ed338756b861b2ac514756e5bb48c407a56e1" ]] || { echo "::error::hand hash mismatch $HAND_SHA"; exit 1; }
-cp "$HAND_APK" "$HAND_TOUR_DIR/mind-ar-0.2.1-hand.apk"
+[[ "$HAND_SHA" == "7f7b766c7bf74e5c648f1b819b052881ce33c5a2a8c4deeedd02e85213396145" ]] || { echo "::error::hand hash mismatch $HAND_SHA"; exit 1; }
+cp "$HAND_APK" "$HAND_TOUR_DIR/mind-ar-0.2.5.apk"
 
 curl -fsSL -o build/test-game/mind-ar-0.1.apk "https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk" || { echo "::error::0.1 download failed"; exit 1; }
 echo "BASE-APK-SHA256 $(sha256sum build/test-game/mind-ar-0.1.apk | cut -d' ' -f1)"
@@ -70,7 +70,7 @@ echo "BASE-APK-SHA256 $(sha256sum build/test-game/mind-ar-0.1.apk | cut -d' ' -f
 AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
 if [[ -n "$AUTH" ]]; then
   GHTOK="$(printf '%s' "$AUTH" | base64 -d 2>/dev/null | sed 's/^x-access-token://')"
-  curl -sL -H "Authorization: Bearer $GHTOK" -H "Accept: application/octet-stream" -o build/test-game/feudal.apk "https://api.github.com/repos/omegalampo7-ops/Arabicization-Games/releases/assets/858927840"
+  curl -sL -H "Authorization: Bearer $GHTOK" -H "Accept: application/octet-stream" -o build/test-game/feudal.apk "https://api.github.com/repos/omegalampo7-ops/Arabicization-Games/releases/assets/859003595"
 fi
 FEUDAL_SHA="$(sha256sum build/test-game/feudal.apk 2>/dev/null | cut -d' ' -f1)"
 echo "FEUDAL-SHA256 $FEUDAL_SHA $(stat -c%s build/test-game/feudal.apk 2>/dev/null)"
@@ -92,7 +92,7 @@ adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 
 # --- Feudal Tactics ---
-if [[ "$FEUDAL_SHA" == "1697a9d67a5e9114d90edf03d436140285f66ce9f8070223c42737963b09401b" ]]; then
+if [[ "$FEUDAL_SHA" == "1560a4e859fd418db629f113121123c1a3e0da61d9c94f9160ac907264c7ef4b" ]]; then
   adb install -r build/test-game/feudal.apk || adb install build/test-game/feudal.apk || echo "::error::feudal install failed"
   adb shell cmd package compile -m speed -f com.omegasong.feudaltactics >/dev/null 2>&1 || true
   echo "FEUDAL-ACTIVITY $(adb shell cmd package resolve-activity --brief com.omegasong.feudaltactics 2>/dev/null | tail -1 | tr -d '\r')"
@@ -104,8 +104,14 @@ if [[ "$FEUDAL_SHA" == "1697a9d67a5e9114d90edf03d436140285f66ce9f8070223c4273796
   adb shell input keyevent KEYCODE_BACK
   sleep 6; shot 03-feudal-back
   adb shell input tap 364 1726
-  sleep 10; shot 04-feudal-info
-  sleep 6; shot 05-feudal-info-late
+  sleep 12; shot 04-feudal-info
+  sleep 2; shot 04b-feudal-info
+  adb shell input keyevent KEYCODE_BACK
+  sleep 6; shot 05-feudal-back
+  adb shell input tap 364 838
+  sleep 8; shot 06-feudal-play2
+  adb shell input keyevent KEYCODE_BACK
+  sleep 5; shot 07-feudal-end
   adb shell am force-stop com.omegasong.feudaltactics >/dev/null 2>&1 || true
 else
   echo "::error::feudal APK hash mismatch; feudal tour skipped"
@@ -119,9 +125,10 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
 sleep 85
 adb shell input tap 693 1335
-sleep 10; shot base-01-settings
+sleep 15; shot base-01-settings
+sleep 2; shot base-01b-settings
 adb shell input tap 586 900
-sleep 8; shot base-02-game
+sleep 10; shot base-02-game
 adb shell input tap 586 1049
 sleep 8; shot base-03-graphics
 adb shell input tap 586 1169
@@ -137,9 +144,10 @@ adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/
 sleep 85
 shot mind-00-menu
 adb shell input tap 693 1335
-sleep 10; shot mind-01-settings
+sleep 15; shot mind-01-settings
+sleep 2; shot mind-01b-settings
 adb shell input tap 586 900
-sleep 8; shot mind-02-game
+sleep 10; shot mind-02-game
 adb shell input tap 586 1049
 sleep 8; shot mind-03-graphics
 adb shell input tap 586 1169
