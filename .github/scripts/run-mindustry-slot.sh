@@ -57,15 +57,15 @@ HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 
-FIX_APK="build/test-game/mind-ar-0.2.6fix2.apk"
-curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix2/mind-ar-0.2.6fix2.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
+FIX_APK="build/test-game/mind-ar-0.2.6fix3.apk"
+curl -fsSL -o "$FIX_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.6fix3/mind-ar-0.2.6fix3.apk" || { echo "::error::0.2.6fix download failed"; exit 1; }
 FIX_SHA="$(sha256sum "$FIX_APK" | cut -d' ' -f1)"
 echo "FIX-APK-SHA256 $FIX_SHA $(stat -c%s "$FIX_APK")"
-[[ "$FIX_SHA" == "32dacaf232052e8298a6c0ccab49f1bdff0167f6915ed1004624caf2e1d80f68" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
+[[ "$FIX_SHA" == "7352d0278765b93c6e750532212f305b763ae7a22a9a28f991beddb4cca50aff" ]] || { echo "::error::0.2.6fix hash mismatch $FIX_SHA"; exit 1; }
 AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
 echo "FIX-APK-BADGING $("$AAPT2" dump badging "$FIX_APK" 2>/dev/null | head -1)"
 echo "FIX-APK-BUNDLE-SHA256 $(unzip -p "$FIX_APK" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
-cp "$FIX_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6fix2.apk"
+cp "$FIX_APK" "$HAND_TOUR_DIR/mind-ar-0.2.6fix3.apk"
 
 AUTH="$(git config --get http.https://github.com/.extraheader 2>/dev/null | sed 's/.*basic //')"
 if [[ -n "$AUTH" ]]; then
@@ -138,6 +138,11 @@ sleep 3; shot en-02c-join
 adb shell input swipe 540 1600 540 1000 400
 sleep 5; shot en-03-join
 sleep 2; shot en-03b-join
+adb shell input keyevent KEYCODE_BACK
+sleep 3; shot en-09-menu
+adb shell input tap 687 1385
+sleep 6; shot en-10-settings
+sleep 2; shot en-10b-settings
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 
 # --- 0.2.6fix build, same taps ---
@@ -181,5 +186,11 @@ adb shell input tap 965 940
 sleep 8; shot fix-06-connect
 sleep 5; shot fix-06b-connect
 sleep 5; shot fix-06c-connect
+adb shell input keyevent KEYCODE_BACK
+sleep 2; adb shell input keyevent KEYCODE_BACK
+sleep 3; shot fix-08-menu
+adb shell input tap 687 1385
+sleep 6; shot fix-09-settings
+sleep 2; shot fix-09b-settings
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
