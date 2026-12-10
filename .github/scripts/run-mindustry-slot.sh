@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
+# Build 0.3.2: the published 0.3.1 APK with one file swapped for the corrected bundle, signed, installed
+# once on the emulator, and walked to the campaign screen. Then the same screen in English vanilla, so
+# the planet icons can be compared like for like.
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 
-# Surface failures as GitHub check-run annotations so they are readable
-# without Actions log access (annotations are public on public repos).
 note_failure() {
   local message="$1"
   message="${message//'%'/'%25'}"
@@ -12,100 +13,83 @@ note_failure() {
   echo "::error::${message}"
 }
 
-# Keep screenshots inside the workflow artifact. Never upload screenshot bytes
-# to third-party hosts or embed them in public log annotations.
-retain_shot() {
-  local file="$1" label="$2"
-  if [[ ! -s "$file" ]]; then
-    echo "::notice::SCREENSHOT ${label}: no file captured"
-    return 0
-  fi
-  echo "::notice::SCREENSHOT ${label}: retained only in GitHub Actions artifact (${file})"
-}
+OUTD=build/test-game/localized
+mkdir -p "$OUTD" build/tour
+shot(){ adb exec-out screencap -p > "$OUTD/$1.png" 2>/dev/null; echo "SHOT $1 $(stat -c%s "$OUTD/$1.png" 2>/dev/null)"; }
+focus(){ adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+tap(){ adb shell input swipe "$1" "$2" "$1" "$2" 120 >/dev/null 2>&1; }
 
-run_connected_test() {
-  local test_class="$1"
-  gradle connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class="$test_class" --stacktrace && return 0
-  local status=$?
-  local details
-  details=$(python3 - <<'PYX'
-import glob
-import xml.etree.ElementTree as ET
+# 1. the published build, hash-checked
+BASE=build/tour/mindustry-ar-0.3.1.apk
+curl -fsSL -o "$BASE" "https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.3.1/mindustry-ar-0.3.1.apk" || { note_failure "0.3.1 download failed"; exit 1; }
+echo "BASE-SHA256 $(sha256sum "$BASE" | cut -d' ' -f1) $(stat -c%s "$BASE")"
+[[ "$(sha256sum "$BASE" | cut -d' ' -f1)" == "f34a7662ce1271949af19846a725d3acfa4b9e9d7b1f2f68414d4ce4955dc989" ]] || { note_failure "0.3.1 hash mismatch"; exit 1; }
 
-messages = []
-for path in sorted(glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True)):
-    try:
-        root = ET.parse(path).getroot()
-    except Exception:
-        continue
-    for testcase in root.iter('testcase'):
-        failures = list(testcase.iter('failure')) + list(testcase.iter('error'))
-        for failure in failures:
-            text = ((failure.get('message') or '') + ' ' + (failure.text or '')).strip()
-            messages.append(f"{testcase.get('classname')}.{testcase.get('name')}: {text[:600]}")
-output = ' || '.join(messages)[:1800] or 'no failure details found in connected test result XML'
-print(output.replace('%', '%25').replace('\n', ' ').replace('\r', ' '))
-PYX
-)
-  note_failure "connected test failed: ${test_class} (exit ${status}) :: ${details}"
-  return "$status"
-}
+# 2. swap exactly one file: assets/bundles/bundle_ar.properties
+rm -rf build/tour/x && mkdir -p build/tour/x
+unzip -q "$BASE" -d build/tour/x
+cp ci/bundle_ar-0.4.visual.properties build/tour/x/assets/bundles/bundle_ar.properties
+rm -f build/tour/x/META-INF/*.RSA build/tour/x/META-INF/*.SF build/tour/x/META-INF/*.MF
+grep -c 'ﻙﻮﻛ' build/tour/x/assets/bundles/bundle_ar.properties || true
+python3 - <<'PY'
+from pathlib import Path
+p = Path('build/tour/x/assets/bundles/bundle_ar.properties')
+t = p.read_text(encoding='utf-8')
+line = [l for l in t.split('\n') if l.startswith('campaign.none')][0]
+print('BUNDLE-CAMPAIGN-NONE', line)
+print('BUNDLE-HAS-TANWEEN', 'ً' in line)
+PY
+( cd build/tour/x && zip -qr ../mindustry-ar-0.3.2-unsigned.apk . )
+BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+"$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.3.2-unsigned.apk build/tour/mindustry-ar-0.3.2-aligned.apk || { note_failure "zipalign failed"; exit 1; }
+keytool -genkeypair -keystore build/tour/k.jks -storepass android -alias k -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mindustry AR Build" >/dev/null 2>&1
+"$BUILD_TOOLS/apksigner" sign --ks build/tour/k.jks --ks-pass pass:android --key-pass pass:android --out build/tour/mindustry-ar-0.3.2.apk build/tour/mindustry-ar-0.3.2-aligned.apk || { note_failure "apksigner failed"; exit 1; }
+"$BUILD_TOOLS/apksigner" verify --verbose build/tour/mindustry-ar-0.3.2.apk | head -3 || { note_failure "signature verify failed"; exit 1; }
+echo "BUILT-SHA256 $(sha256sum build/tour/mindustry-ar-0.3.2.apk | cut -d' ' -f1) $(stat -c%s build/tour/mindustry-ar-0.3.2.apk)"
+cp build/tour/mindustry-ar-0.3.2.apk "$OUTD/mindustry-ar-0.3.2.apk"
 
-mkdir -p build/test-game/localized
-# --- capture lane: Feudal Tactics first, then Mindustry 0.1 vs 0.2.1 ---
-HAND_TOUR_DIR="build/test-game/localized"
-mkdir -p "$HAND_TOUR_DIR"
-shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
-# --- the published 0.3.1 APK, walked to campaign, planet and a live game ---
-REL="build/tour/mindustry-ar-0.3.1.apk"
-mkdir -p build/tour
-curl -fsSL -o "$REL" "https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.3.1/mindustry-ar-0.3.1.apk" || { echo "::error::release download failed"; exit 1; }
-echo "RELEASE-APK-SHA256 $(sha256sum "$REL" | cut -d' ' -f1) $(stat -c%s "$REL")"
-[[ "$(sha256sum "$REL" | cut -d' ' -f1)" == "f34a7662ce1271949af19846a725d3acfa4b9e9d7b1f2f68414d4ce4955dc989" ]] || { echo "::error::release apk hash mismatch"; exit 1; }
-
-PKGN=io.anuke.mindustry
+# 3. Arabic: install the new build and walk to the campaign screen
 adb root >/dev/null 2>&1 || true
-sleep 3
 adb wait-for-device
 adb shell 'setprop persist.sys.locale ar-EG; setprop persist.sys.language ar; setprop persist.sys.country EG' >/dev/null 2>&1 || true
 adb shell settings put system system_locales ar-EG >/dev/null 2>&1 || true
 adb reboot >/dev/null 2>&1 || true
 timeout 300 adb wait-for-device || true
-for attempt in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+for i in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
 sleep 5
 echo "LOCALE $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb uninstall $PKGN >/dev/null 2>&1 || true
-adb install -r "$REL" || { echo "::error::install failed"; exit 1; }
-adb shell cmd package compile -m speed -f $PKGN >/dev/null 2>&1 || true
-adb shell monkey -p $PKGN -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 55; shot m-01-menu
-step(){ local x="$1" y="$2" name="$3" wait="$4"
-  adb shell input swipe "$x" "$y" "$x" "$y" 120 >/dev/null 2>&1
-  sleep "$wait"; shot "$name"
-  echo "STEP $name x=$x y=$y bytes=$(stat -c%s "$OUT/$name.png" 2>/dev/null)"
-  echo "FOCUS-$(basename "$name") $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
-}
-step 415 835 m-02-campaign 18
-step 540 1200 m-03-planet 18
-step 540 1400 m-04-sector 18
-step 900 1800 m-05-play 25
-echo "CRASH fatals=$(adb logcat -d | grep -c 'FATAL EXCEPTION')"
-adb logcat -d -b crash -v time > "$OUT/logcat-crash.txt" 2>&1 || true
-adb logcat -d -v time | grep -i 'io.anuke.mindustry' | tail -40 > "$OUT/mind-logs.txt" 2>&1 || true
-cd "$GITHUB_WORKSPACE" || exit 0
-git config user.name ci; git config user.email ci@example.com
-: > /tmp/entries.txt
-for f in $OUT/m-*.png $OUT/*.txt; do
-  [ -f "$f" ] || continue
-  H=$(git hash-object -w "$f") || continue
-  printf '100644 blob %s\t%s\n' "$H" "$(basename "$f")" >> /tmp/entries.txt
-done
-TREE=$(git mktree < /tmp/entries.txt) || exit 0
-COMMIT=$(git commit-tree "$TREE" -m "mindustry published tour") || exit 0
-git push -f origin "$COMMIT:refs/heads/mind-tour" > "$OUT/push.log" 2>&1
-echo "PUBLISH $(tail -2 "$OUT/push.log" | tr '\n' ' ')"
-exit 0
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
+adb install -r build/tour/mindustry-ar-0.3.2.apk || { note_failure "install of 0.3.2 failed"; exit 1; }
+echo "INSTALL-0.3.2 ok"
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 55; shot ar-01-menu; echo "FOCUS $(focus)"
+tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
+
+# 4. English vanilla: same screen, no Arabic anywhere
+adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell 'setprop persist.sys.locale en-US; setprop persist.sys.language en; setprop persist.sys.country US' >/dev/null 2>&1 || true
+adb shell settings put system system_locales en-US >/dev/null 2>&1 || true
+adb reboot >/dev/null 2>&1 || true
+timeout 300 adb wait-for-device || true
+for i in $(seq 1 150); do [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break; sleep 2; done
+sleep 5
+echo "LOCALE-EN $(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb install -r build/test-game/mindustry.apk || { note_failure "install of vanilla Mindustry failed"; exit 1; }
+adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
+tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
+
+# 5. publish the frames and the APK to a branch of this repo
+git config user.name "ci"; git config user.email "ci@example.com"
+git checkout --orphan ar-032-out >/dev/null 2>&1; git rm -rf . >/dev/null 2>&1; git clean -fdx >/dev/null 2>&1
+cp "$OUTD"/ar-*.png "$OUTD"/en-*.png build/tour/mindustry-ar-0.3.2.apk . 2>/dev/null
+git add -A; git commit -qm "mindustry ar 0.3.2: campaign screen in Arabic and the same screen in English vanilla" >/dev/null 2>&1
+git push -f origin ar-032-out > build/tour/push.log 2>&1
+echo "PUBLISHED $(tail -1 build/tour/push.log)"
