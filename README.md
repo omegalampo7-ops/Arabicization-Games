@@ -125,3 +125,7 @@ Need a game in Arabic? Full localization with a year of revisions: https://lampo
 - [ ] تضمين خط عربي مفتوح الترخيص داخل التطبيق كخيار احتياطي يعمل أوفلاين.
 - [ ] ربط الخط البديل بموارد Android ثم Unity وUnreal عبر محولات المحركات، مع shaping وRTL واختبارات عرض فعلية.
 - [ ] اختبارات التثبيت والتشغيل على الهاتف.
+
+## APK signing rule (mandatory)
+
+Every APK published from this repository is signed with the vault key **ARABIFY release** only. A build signed with any other key must never be uploaded: a different key means existing users cannot update without uninstalling and losing their saved data. See [BUILD-RULES.md](BUILD-RULES.md) for the full build checklist (including the `resources.arsc` must-be-stored rule).
