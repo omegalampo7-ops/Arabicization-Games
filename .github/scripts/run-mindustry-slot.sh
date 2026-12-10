@@ -127,6 +127,11 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
 sleep 85
 shot en-00-menu
+adb shell input tap 687 1385
+sleep 6; shot en-00b-settings
+sleep 2; shot en-00c-settings
+adb shell input keyevent KEYCODE_BACK
+sleep 3
 adb shell input tap 667 1068
 sleep 12; shot en-01-join
 sleep 2; shot en-01b-join
@@ -154,6 +159,11 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
 sleep 85
 shot fix-00-menu
+adb shell input tap 687 1385
+sleep 6; shot fix-00b-settings
+sleep 2; shot fix-00c-settings
+adb shell input keyevent KEYCODE_BACK
+sleep 3
 adb shell input tap 667 1068
 sleep 12; shot fix-01-join
 sleep 2; shot fix-01b-join
