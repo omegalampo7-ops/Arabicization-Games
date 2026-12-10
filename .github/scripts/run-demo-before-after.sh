@@ -94,6 +94,14 @@ if [[ -f .github/mindustry-fg.txt ]]; then
   OUT=build/demo bash .github/scripts/run-mindustry-foreground.sh
   exit $?
 fi
+if [[ -f .github/mindustry-itch-shots.txt ]]; then
+  echo "::notice::mindustry 0.1 shots run"
+  URL="https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.1/mindustry-ar-0.1.apk" \
+  APK=build/test-game/mind-ar-0.1.apk \
+  OUT=build/demo/itch01 \
+    bash .github/scripts/run-mindustry-shots.sh
+  exit $?
+fi
 if [[ -f .github/mindustry-shots.txt ]]; then
   echo "::notice::mindustry-shots run"
   OUT=build/demo bash .github/scripts/run-mindustry-shots.sh
