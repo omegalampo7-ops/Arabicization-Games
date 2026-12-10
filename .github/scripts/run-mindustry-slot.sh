@@ -46,7 +46,8 @@ cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 rm -f build/tour/x/META-INF/*.RSA build/tour/x/META-INF/*.SF build/tour/x/META-INF/*.MF
 APK=build/tour/mindustry-ar-0.4.2-tour.apk
 rm -f "$APK"
-( cd build/tour/x && zip -qXr "../../$APK" . -x 'resources.arsc' -x 'META-INF/*' && zip -qX -0 "../../$APK" resources.arsc ) || { note_failure "repack failed"; exit 1; }
+APKABS="$(pwd)/$APK"
+( cd build/tour/x && zip -qXr "$APKABS" . -x 'resources.arsc' -x 'META-INF/*' && zip -qX -0 "$APKABS" resources.arsc ) || { note_failure "repack failed"; exit 1; }
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
 "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" build/tour/aligned.apk || { note_failure "zipalign failed"; exit 1; }
 keytool -genkeypair -keystore build/tour/k.jks -storepass android -alias k -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mindustry AR Build" >/dev/null 2>&1
