@@ -71,7 +71,7 @@ for path in sorted(glob.glob('build/tour/x/assets/maps/default/*.msav')):
     i = raw.find(b'\x00\x04name\x00')
     ln = raw[i + 7]
     name = raw[i + 8:i + 8 + ln].decode('utf-8')
-    if not any('\u0600' <= ch <= '\u06ff' for ch in name):
+    if not any('\u0600' <= ch <= '\u06ff' or '\ufe70' <= ch <= '\ufeff' for ch in name):
         bad.append((os.path.basename(path), name))
     else:
         print('MAP-NAME', os.path.basename(path), name)
@@ -123,6 +123,10 @@ echo "INSTALL-0.3.1-arfix ok"
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot ar-01-menu; echo "FOCUS $(focus)"
+# "حول" is the info button at the bottom left of the main menu; the earlier attempt tapped it
+# from the map list, where it is not on screen, and photographed the map list again.
+tap 46 2265; sleep 12; shot ar-01b-about; echo "FOCUS $(focus)"
+tap 181 2224; sleep 8; shot ar-01c-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot ar-02-campaign; echo "FOCUS $(focus)"
 # the map list, then the first map opened: the names are the point, and a map that no longer
 # loads is worse than an English name, so both are captured
@@ -155,6 +159,8 @@ adb install -r build/test-game/mindustry.apk || { note_failure "install of vanil
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 55; shot en-01-menu; echo "FOCUS $(focus)"
+tap 46 2265; sleep 12; shot en-01b-about; echo "FOCUS $(focus)"
+tap 181 2224; sleep 8; shot en-01c-menu; echo "FOCUS $(focus)"
 tap 415 835; sleep 18; shot en-02-campaign; echo "FOCUS $(focus)"
 tap 310 1090; sleep 6; shot en-02b-planet-picked; echo "FOCUS $(focus)"
 tap 540 2242; sleep 25; shot en-02c-sector; echo "FOCUS $(focus)"
