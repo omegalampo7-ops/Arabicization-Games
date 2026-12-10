@@ -126,7 +126,7 @@ adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher >/dev/null 2>&1 || true
 sleep 85
 shot m26-00-menu
-# 1) settings screen, then its "game" tab where the keyboard-control row lives
+# 1) settings tab list, then the game tab where the keyboard-control row lives
 adb shell input tap 667 1311
 sleep 12; shot m26-01-settings
 sleep 2; shot m26-01b-settings
@@ -134,35 +134,41 @@ adb shell input tap 667 926
 sleep 10; shot m26-02-gametab
 sleep 2; shot m26-02b-gametab
 adb shell input tap 540 2220
-sleep 6; shot m26-03-back
+sleep 6; shot m26-03-settings-again
+adb shell input tap 540 2220
+sleep 8; shot m26-04-menu-again
 # 2) load game list (menu, right column, first row)
 adb shell input tap 667 828
-sleep 10; shot m26-04-loadgame
-sleep 2; shot m26-04b-loadgame
+sleep 10; shot m26-05-loadgame
+sleep 2; shot m26-05b-loadgame
 adb shell input tap 540 2220
-sleep 6; shot m26-05-back
-# 3) join game dialog (menu, right column, second row)
+sleep 8; shot m26-06-after-loadgame
+# 3) join game: clear the tip, then add a refused server to reach cantconnect
 adb shell input tap 667 1068
-sleep 10; shot m26-06-join
-sleep 3; shot m26-06b-join
-adb shell input tap 540 2050
-sleep 5; shot m26-07-join-tap
+sleep 10; shot m26-07-join
+adb shell input tap 540 1506
+sleep 6; shot m26-08-join-tip-gone
+adb shell input tap 737 1399
+sleep 6; shot m26-09-join-warning-gone
+adb shell input tap 920 2191
+sleep 8; shot m26-10-addserver
 adb shell input text "127.0.0.1:6567" >/dev/null 2>&1 || true
-sleep 3; shot m26-08-join-typed
+sleep 3; shot m26-11-addserver-typed
 adb shell input keyevent KEYCODE_ENTER
-sleep 8; shot m26-09-join-enter
-sleep 6; shot m26-09b-join-enter
-adb shell input tap 540 2220
-sleep 6; shot m26-10-after-join
-# 4) campaign, to reach an in-game state that can be saved
+sleep 6; shot m26-12-addserver-enter
+sleep 8; shot m26-12b-addserver-enter
+adb shell input tap 540 1900
+sleep 10; shot m26-13-connect-attempt
+sleep 10; shot m26-13b-connect-attempt
+# 4) back to the menu, then campaign recon
+adb shell input tap 260 2191
+sleep 8; shot m26-14-after-join-back
 adb shell input tap 412 828
-sleep 25; shot m26-11-campaign
+sleep 25; shot m26-15-campaign
 adb shell input tap 540 1170
-sleep 10; shot m26-12-campaign-tap
-adb shell input tap 540 1300
-sleep 10; shot m26-13-campaign-tap2
-adb shell input tap 900 2100
-sleep 25; shot m26-14-campaign-tap3
-sleep 10; shot m26-14b-campaign-tap3
+sleep 12; shot m26-16-campaign-tap
+adb shell input tap 900 2150
+sleep 20; shot m26-17-campaign-launch
+sleep 15; shot m26-17b-campaign-launch
 adb dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 exit 0
