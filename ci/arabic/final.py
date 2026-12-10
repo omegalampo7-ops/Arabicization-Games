@@ -1,4 +1,5 @@
 import re, sys, json
+from collections import Counter
 sys.path.insert(0,'/tmp/shape')
 from proportional import retag_proportional, spans, TAG
 from shaper2 import to_visual_v2
@@ -30,7 +31,8 @@ HAND2={
  'bar.powerstored':'مخزن: {0}/{1}',
  'bar.powerlines':'توصيلات: {0}/{1}',
  'server.version':'[gray]نسخة {0} {1}',
- 'schematic.flip':'[accent]{0}[lightgray]/[accent]{1}[lightgray]: اقلب المخطط',
+ 'schematic.flip':'[accent][[{0}][]/[accent][[{1}][]: اقلب المخطط',
+ 'split.pickup':'فيه مباني وحدة النواة تقدر تشيلها.\\nقف فوق [accent]الحاوية[] دي، شيلها وحطها على [accent]منصة التحميل[].\\n(الأزرار الافتراضية [accent][[[] و [accent]][] عشان تشيل وتنزل)',
  'schematic.disabled':'[scarlet]المخططات مقفولة[]\\nمش مسموح تستخدم مخططات على [accent]الخريطة[] أو [accent]السيرفر[] ده.',
  'sector.lost':'القطاع [accent]{0}[] ضاع!',
  'sector.capture':'القطاع [accent]{0}[] اتاخد!',
@@ -70,6 +72,46 @@ HAND2={
 
 def colours(s): return [t[1:-1] for t in TAG.findall(s) if t!='[]']
 
+def plain(s): return TAG.sub('',s)
+
+def sig(v):
+    """Where each colour tag sits, as (name, words of text before it) per line."""
+    res=[]
+    for line in v.split('\\n'):
+        parts=[]; words=0; pos=0
+        for m in TAG.finditer(line):
+            words+=len(line[pos:m.start()].split())
+            if m.group(0)[1:-1]:            # a reset [] colours nothing, ignore it
+                parts.append((m.group(0)[1:-1], words))
+            pos=m.end()
+        res.append(parts)
+    return res
+
+def names_per_line(v):
+    return [[t[1:-1] for t in TAG.findall(l) if t!='[]'] for l in v.split('\\n')]
+
+def eff_tags(s):
+    """Colour tags that colour something: a tag with text after it before the next tag."""
+    out=Counter()
+    for line in s.split('\\n'):
+        for m in TAG.finditer(line):
+            after=line[m.end():]; nxt=TAG.search(after)
+            text=after[:nxt.start()] if nxt else after
+            name=m.group(0)[1:-1]
+            if name and text.strip(): out[name]+=1
+    return out
+
+def lost_keys(d, E):
+    return set(k for k in d if k in E and (eff_tags(E[k])-eff_tags(d[k])))
+
+def extra_keys(d, E):
+    return set(k for k in d if k in E and (eff_tags(d[k])-eff_tags(E[k])))
+
+def visual_names_ok(vis,en):
+    a=names_per_line(vis); b=names_per_line(en)
+    if len(a)!=len(b): return False
+    return all(list(reversed(x))==y for x,y in zip(a,b))
+
 def retag_anchor(ar,en):
     plain=TAG.sub('',ar); esp=[(c,t) for c,t in spans(en) if c]
     if not esp: return ar,True
@@ -88,27 +130,35 @@ def retag_anchor(ar,en):
     out.append(plain[last:]); return ''.join(out),True
 
 def main():
-    L=load_cont('/tmp/shape/work/logical-0.4.properties')
+    IN  = sys.argv[1] if len(sys.argv)>1 else '/tmp/shape/work/logical-0.4.properties'
+    OUTL= sys.argv[2] if len(sys.argv)>2 else IN
+    OUTV= sys.argv[3] if len(sys.argv)>3 else '/tmp/shape/work/visual-0.4.properties'
+    L=load_cont(IN)
     E=load_cont('/tmp/pub031/stock-base.properties')
     ORIG=load_cont('/downloads/bundle_ar-0.3.logical.properties')
     for _k,_v in ORIG.items():
         if _k not in L: L[_k]='\\n'.join(reversed(_v.split('\\n')))
-    rep={'hand2':0,'colour_fixed':0,'colour_left':[]}
+    rep={'hand2':0,'colour_fixed':0,'colour_left':[],'colour_hand_kept':0}
     out={}
     for k,v in L.items():
-        if k in HAND2: v=HAND2[k]; rep['hand2']+=1
+        hand = k in HAND2
+        if hand: v=HAND2[k]; rep['hand2']+=1
         en=E.get(k)
-        if en and colours(v)!=colours(en):
+        if en and hand:
+            rep['colour_hand_kept']+=1
+        elif en and sig(v)!=sig(en):
+            cand=None
             nv,ok=retag_anchor(v,en)
-            if ok: v=nv; rep['colour_fixed']+=1
+            if ok and sig(nv)==sig(en) and plain(nv)==plain(v): cand=nv
             else:
                 p=retag_proportional(v,en)
-                if p: v=p; rep['colour_fixed']+=1
-                else: rep['colour_left'].append(k)
+                if p and sig(p)==sig(en) and plain(p)==plain(v): cand=p
+            if cand is not None: v=cand; rep['colour_fixed']+=1
+            else: rep['colour_left'].append(k)
         out[k]=v
-    with open('/tmp/shape/work/logical-0.4.properties','w',encoding='utf-8') as f:
+    with open(OUTL,'w',encoding='utf-8') as f:
         for k,v in out.items(): f.write(f'{k} = {v}\n')
-    with open('/tmp/shape/work/visual-0.4.properties','w',encoding='utf-8') as f:
+    with open(OUTV,'w',encoding='utf-8') as f:
         for k,v in out.items(): f.write(f'{k} = {to_visual_v2(v)}\n')
     print(json.dumps({k:(len(v) if isinstance(v,list) else v) for k,v in rep.items()},ensure_ascii=False))
     print('colour_left',rep['colour_left'][:12])
@@ -116,7 +166,22 @@ def main():
     PH=re.compile(r'\{\d+\}')
     print('ph multiset diffs:',len([k for k in out if k in E and sorted(PH.findall(out[k]))!=sorted(PH.findall(E[k]))]))
     print('ph order diffs:',len([k for k in out if k in E and PH.findall(out[k])!=PH.findall(E[k])]))
-    print('colour seq diffs:',len([k for k in out if k in E and colours(out[k])!=colours(E[k])]))
+    print('colour seq diffs (logical):',len([k for k in out if k in E and colours(out[k])!=colours(E[k])]))
+    print('colour position diffs (logical):',len([k for k in out if k in E and sig(out[k])!=sig(E[k])]))
+    V={k:to_visual_v2(v) for k,v in out.items()}
+    print('VISUAL colour multiset diffs:',len([k for k in V if k in E and sorted(colours(V[k]))!=sorted(colours(E[k]))]))
+    print('VISUAL colour name order diffs:',len([k for k in V if k in E and not visual_names_ok(V[k],E[k])]))
+    print('VISUAL ph multiset diffs:',len([k for k in V if k in E and sorted(PH.findall(V[k]))!=sorted(PH.findall(E[k]))]))
+    print('VISUAL line count diffs:',len([k for k in V if k in E and V[k].count('\\n')!=E[k].count('\\n')]))
+    # Hard gate: the file that ships is the visual one. If building it loses more
+    # colour tags than the logical file already had, the build is wrong.
+    lost_log=lost_keys(out,E); lost_vis=lost_keys(V,E)
+    print('LOST colour tags (effective): logical %d keys, visual %d keys' % (len(lost_log),len(lost_vis)))
+    print('EXTRA colour tags (effective): visual %d keys' % len(extra_keys(V,E)))
+    if len(lost_vis) > len(lost_log):
+        sys.exit('BUILD FAILED: the visible bundle loses colour tags in %d keys, '
+                 'the logical source in %d. Fix the builder, do not ship.' % (len(lost_vis), len(lost_log)))
+    print('GATE ok: visual lost %d <= logical lost %d' % (len(lost_vis), len(lost_log)))
     print('line count diffs:',len([k for k in out if k in E and out[k].count('\\n')!=E[k].count('\\n')]))
     print('unbalanced brackets:',[k for k in out if k in E and (out[k].replace('[[','').count('[')!=out[k].replace(']]','').count(']'))][:5])
 main()

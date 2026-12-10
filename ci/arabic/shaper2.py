@@ -16,6 +16,15 @@ def spans(text):
     return res
 
 def line_visual(line):
+    # A tag at the end of a logical line colours everything to the end of that
+    # line. After reversal it belongs at the front, so move it there instead of
+    # letting spans() drop it. A trailing reset [] is left alone.
+    moved=[]
+    while True:
+        m=re.search(r'(\[[a-z#0-9]+\])\s*$', line)
+        if not m: break
+        moved.insert(0, m.group(1)); line=line[:m.start()]
+    line=''.join(moved)+line
     sp=spans(line)
     # strip each span and remember whether whitespace separated it from its neighbour
     texts=[t for _,t in sp]
@@ -32,7 +41,7 @@ def line_visual(line):
         vis=S._visual_line(t) if has_ar else t
         out.append(('[%s]%s[]'%(c,vis)) if c else vis)
         if i>0: out.append(seps[i-1])
-    return ''.join(out)
+    return re.sub(r' {2,}',' ',''.join(out))
 
 def to_visual_v2(value):
     if not any(0x0600<=ord(ch)<=0x06FF for ch in value): return value

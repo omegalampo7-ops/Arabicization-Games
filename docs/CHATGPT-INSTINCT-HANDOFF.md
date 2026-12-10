@@ -1423,3 +1423,31 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Correction of my own claim in this session.** I first reported that the build the app agent is testing was not built from the committed code, on the strength of those frames. That was wrong. The frames are an older capture run and are not evidence about the current build, which the app agent reports carries `94cdb59c…`. The claim is withdrawn; what stands is only the narrower fact that this folder's name did not match its contents.
 - **Caveat when verifying a capture run**: if the run replaces a line inside the bundle before capturing, the inner sha256 will not equal `94cdb59c…` even when the build is 0.4. Verify by reading the campaign string on screen, not by hash alone.
 - **Not done**: no APK built, signed, uploaded or published; no workflow touched. Last commit before this section was `7cde248`.
+
+## 2026-12-10 21:20 EET — Instinct: 0.4.1, colour-tag loss fixed in the builder, and the gate that would have caught it
+
+- **The 0.4 "0 diffs" was measured on the wrong file.** The colour check ran on the logical source, not on the visual bundle that ships. Measured on the visual bundle, 0.4 loses colour tags in 138 keys, and 130 of those were correct in 0.3.
+- **Cause.** `shaper2.spans()` drops a tag that has no text after it, so a tag at the end of a logical line disappeared instead of moving to the front of the mirrored line. `final.py` compared tag names only, so a tag sitting at the wrong position counted as correct and the retag never ran.
+- **Builder fixes.**
+  - `shaper2.line_visual` moves a trailing colour tag to the front of the line instead of losing it, and collapses runs of spaces.
+  - `proportional.retag_proportional` never emits a tag with an empty span: an English tag that opens the line colours the whole line, any other tag takes the nearest word; an Arabic line with no words returns None instead of a broken span.
+  - `final.py` compares tag positions, not just names, and accepts a retag only when the plain text is unchanged.
+  - `final.py` now fails the build when the visible bundle loses more colour tags than the logical one.
+  - `ci/arabic/verify.py` measures the shipped file and exits 1 on any lost tag.
+- **Numbers, measured by `verify.py` on the file that ships**:
+
+  | | 0.3 published | 0.4.1 |
+  |---|---|---|
+  | colour tags lost | 115 keys | **0** |
+  | colour tags added | 0 | 0 |
+  | raw tag-count differs | 115 | 3 |
+  | placeholder multiset | 0 | 0 |
+  | placeholder order not mirrored | 31 | 10 |
+  | line count differs | 11 | 7 |
+  | unshaped Arabic letter | 0 | 0 |
+  | double space | 63 | 64 |
+
+- **The 3 remaining raw count diffs** are `stat.chance`, `bullet.empboost`, `bullet.empslowdown`. English ends those values with a colour tag that colours nothing; reproducing it in the mirrored line would colour the whole line, so it is dropped on purpose.
+- **Known gap, not claimed as fixed**: the tag sits at a different word offset than English in a few hundred keys (my proxies put it between 240 and 276; 0.3 is in the same band). No colour is lost, but word-level scope is not proven for every key. The keys I rewrote by hand were checked by rendering.
+- **Files**: `ci/bundle_ar-0.4.1.logical.properties` sha256 `30ef7389e8250f038bc91b586a923054abc51fd273eae629ef04f80da2b42940`, `ci/bundle_ar-0.4.1.visual.properties` sha256 `7370ce40c7f8179d2da27ee15950ef1384503ee59aa794fb3f449cfaf2d6e520`. 3,496 keys, 3,492 with Arabic. 0.4 stays in the tree unchanged as history and must not be built.
+- **Not done**: no APK built, signed, uploaded or published; no workflow touched.
