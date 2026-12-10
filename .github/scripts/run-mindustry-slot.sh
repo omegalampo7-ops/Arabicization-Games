@@ -27,18 +27,18 @@ adb shell am start -W -n io.anuke.mindustry/mindustry.android.AndroidLauncher 2>
 shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 sleep 60; shot 01-menu-60s
 sleep 60; shot 02-menu-120s
-adb shell input tap 467 900
+adb shell input tap 693 1335
 sleep 12; shot 03-campaign
-adb shell input tap 232 760
-sleep 5; shot 04-planet-picked
-adb shell input tap 360 1477
-sleep 25; shot 05-after-ok
-sleep 20; shot 06-after-ok-late
-adb shell input tap 360 900
-sleep 12; shot 07-sector
-sleep 10; shot 08-sector-late
-adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
-adb logcat -d -t 400 2>/dev/null | grep -iE 'mindustry|AndroidRuntime|FATAL' | tail -12 || true
+adb shell input tap 344 1128
+sleep 6; shot 04-planet-picked
+adb shell input tap 534 2191
+sleep 30; shot 05-after-ok
+sleep 15; shot 06-after-ok-late
+adb shell input tap 540 1170
+sleep 10; shot 07-sector
+adb shell input tap 900 2150
+sleep 15; shot 08-launch
+sleep 15; shot 09-ingame
 exit 0
 
 # Surface failures as GitHub check-run annotations so they are readable
