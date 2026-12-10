@@ -5,6 +5,7 @@ cd "$GITHUB_WORKSPACE"
 # --- temporary lane: hand-built Arabic Mindustry APK, capture-only tour ---
 HAND_TOUR_DIR="build/test-game/localized"
 mkdir -p "$HAND_TOUR_DIR"
+shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "shot $1 $(stat -c%s "$HAND_TOUR_DIR/$1.png" 2>/dev/null)"; }
 HAND_APK="build/test-game/mind-ar-0.2.1-hand.apk"
 curl -fsSL -o "$HAND_APK" "https://raw.githubusercontent.com/omegalampo7-ops/Arabicization-Games/ci-screenshots/mindustry/0.2.1/mind-ar-0.2.1-hand.apk" || { echo "::error::hand 0.2.1 APK download failed"; exit 1; }
 HAND_SHA="$(sha256sum "$HAND_APK" | cut -d' ' -f1)"
