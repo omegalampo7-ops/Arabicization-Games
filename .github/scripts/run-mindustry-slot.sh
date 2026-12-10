@@ -28,14 +28,15 @@ shot(){ adb exec-out screencap -p > "$HAND_TOUR_DIR/$1.png" 2>/dev/null; echo "s
 sleep 60; shot 01-menu-60s
 sleep 60; shot 02-menu-120s
 adb shell input tap 467 900
-sleep 7; shot 03-settings
-adb shell input tap 395 607
-sleep 6; shot 04-settings-game
-adb shell input tap 355 1477
-sleep 5; shot 05-after-back
-adb shell input tap 278 550
-sleep 14; shot 06-campaign
-sleep 8; shot 07-campaign-late
+sleep 12; shot 03-campaign
+adb shell input tap 232 760
+sleep 5; shot 04-planet-picked
+adb shell input tap 360 1477
+sleep 25; shot 05-after-ok
+sleep 20; shot 06-after-ok-late
+adb shell input tap 360 900
+sleep 12; shot 07-sector
+sleep 10; shot 08-sector-late
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity' | head -2 || true
 adb logcat -d -t 400 2>/dev/null | grep -iE 'mindustry|AndroidRuntime|FATAL' | tail -12 || true
 exit 0
