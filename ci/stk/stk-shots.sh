@@ -100,13 +100,16 @@ adb exec-out screencap -p > "$SHOTS/dialog-01-after-apply.png" 2>/dev/null
 adb shell input tap 819 798 || true
 sleep 10
 adb exec-out screencap -p > "$SHOTS/dialog-02-after-no.png" 2>/dev/null
-# then try to walk into a race from whatever menu appears
-adb shell input tap 700 540 || true
-sleep 8
-adb exec-out screencap -p > "$SHOTS/nav-01.png" 2>/dev/null
-adb shell input tap 1170 540 || true
-sleep 8
-adb exec-out screencap -p > "$SHOTS/nav-02.png" 2>/dev/null
+# A third first-run dialog follows: "هل تريد لعب الدرس التعليمي للعبة؟" (red X = لا, green check = نعم).
+# Red X centre: 40.2% x, 66.3% y of the landscape frame = (940, 716). Declining goes to the menu.
+sleep 6
+adb shell input tap 940 716 || true
+sleep 10
+adb exec-out screencap -p > "$SHOTS/menu-01.png" 2>/dev/null
+# "قصة" (story) book button on the left of the menu: 17% x, 72.8% y = (400, 786)
+adb shell input tap 400 786 || true
+sleep 12
+adb exec-out screencap -p > "$SHOTS/race-01.png" 2>/dev/null
 for i in $(seq 1 20); do
   sleep 8
   r=$(foreground)
