@@ -82,8 +82,14 @@ grep -qE '^\s*versionName: *0\.4\.5' build/tour/dec/apktool.yml || { note_failur
 # rebuild goes through aapt2 instead of the old aapt.
 apktool b --use-aapt2 build/tour/dec -o build/tour/repacked.apk > build/tour/apktool-build.log 2>&1 || { echo "APKTOOL-BUILD-LOG-TAIL"; tail -25 build/tour/apktool-build.log; note_failure "apktool rebuild failed"; exit 1; }
 AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
-"$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | head -2 | sed 's/^/BADGING /'
-"$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | grep -q "versionCode='45'" || { note_failure "repacked APK does not carry versionCode 45"; exit 1; }
+# grep -q on a pipe closes it early; with pipefail that makes aapt2 die of SIGPIPE and the whole
+# pipeline report failure even when the version IS right. Read the output once, then match on it.
+BADGING_OUT="$("$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | head -3)"
+echo "$BADGING_OUT" | sed 's/^/BADGING /'
+case "$BADGING_OUT" in
+  *"versionCode='45'"*) echo "BADGING versionCode 45 confirmed" ;;
+  *) note_failure "repacked APK does not carry versionCode 45"; exit 1 ;;
+esac
 BASE=build/tour/repacked.apk
 rm -rf build/tour/x && mkdir -p build/tour/x
 unzip -q "$BASE" -d build/tour/x
