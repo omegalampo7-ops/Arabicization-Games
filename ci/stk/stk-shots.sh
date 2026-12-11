@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# SuperTuxKart 1.5 Arabic APK - headless emulator screenshots.
+# Reached through ci/RUN_STK from .github/scripts/run-mindustry-slot.sh, the same way ci/RUN_FEUDAL
+# reaches the Feudal Tactics capture. The emulator is already booted by the workflow step.
+set -u
+ROOT="${GITHUB_WORKSPACE:-$PWD}"
+SHOTS="$ROOT/build/test-game/localized/stk"; LOG="$SHOTS/log"; mkdir -p "$LOG"
+PKG=org.supertuxkart.stk
+ACT="$PKG/$PKG.SuperTuxKartActivity"
+MD5=4f37bc29827d1e0ab3d0a2f6814dc6e8
+set -x
+
+# The APK is 175 MiB and must not sit in this public repo, so it arrives one of two ways:
+# the parts committed under apk/ (private-repo layout), or a URL given in STK_APK_URL.
+if ls apk/stk.part-*.bin >/dev/null 2>&1; then
+  cat apk/stk.part-*.bin > /tmp/stk.apk
+elif [ -n "${STK_APK_URL:-}" ]; then
+  curl -fsSL --retry 3 --retry-all-errors "$STK_APK_URL" -o /tmp/stk.apk || { echo "FAIL: could not download STK apk"; exit 1; }
+else
+  echo "FAIL: no STK apk - apk/stk.part-*.bin is absent and STK_APK_URL is unset"
+  exit 1
+fi
+ls -l /tmp/stk.apk | tee -a "$LOG/timeline.txt"
+md5sum /tmp/stk.apk | tee "$LOG/apk.md5"
+printf '%s  %s\n' "$MD5" /tmp/stk.apk | md5sum --check - || { echo "FAIL: md5 mismatch"; exit 1; }
+
+adb devices | tee -a "$LOG/timeline.txt"
+adb root >/dev/null 2>&1 || true; sleep 3
+adb shell setprop persist.sys.locale ar-EG
+adb shell setprop persist.sys.language ar
+adb shell setprop persist.sys.country EG
+adb shell 'setprop ctl.restart zygote' || true
+sleep 20
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 5; done
+echo "locale=$(adb shell getprop persist.sys.locale | tr -d '\r')" | tee -a "$LOG/timeline.txt"
+adb shell settings put global stay_on_while_plugged_in 3 || true
+adb install -r -g /tmp/stk.apk 2>&1 | tee "$LOG/install.txt"
+ok=0
+for i in $(seq 1 60); do
+  p=$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -n "$p" ]; then echo "package registered after $((i*5))s: $p" | tee -a "$LOG/timeline.txt"; ok=1; break; fi
+  sleep 5
+done
+if [ "$ok" != "1" ]; then echo "FAIL: $PKG never registered"; adb logcat -d | tail -200 > "$LOG/logcat.txt"; exit 1; fi
+
+foreground() {
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | tr -d '\r' | head -2)
+  if [ -z "$f" ]; then
+    f=$(adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | tr -d '\r' | head -2)
+  fi
+  printf '%s' "$f"
+}
+adb shell am start -W -n "$ACT" 2>&1 | tee "$LOG/launch.txt"
+fg=0
+for i in $(seq 1 90); do
+  r=$(foreground)
+  echo "$r" >> "$LOG/resumed.txt"
+  case "$r" in *"$PKG"*) fg=1; echo "foreground after $((i*5))s: $r" | tee -a "$LOG/timeline.txt"; break;; esac
+  sleep 5
+done
+if [ "$fg" != "1" ]; then
+  echo "FAIL: $PKG never reached the foreground"
+  adb logcat -d -v brief | tail -600 > "$LOG/logcat.txt"
+  exit 1
+fi
+for i in $(seq 1 20); do
+  sleep 8
+  r=$(foreground)
+  case "$r" in
+    *"$PKG"*) adb exec-out screencap -p > "$SHOTS/shot-$(printf %02d "$i").png" ;;
+    *) echo "shot $i skipped, foreground is: $r" | tee -a "$LOG/skipped.txt" ;;
+  esac
+done
+adb shell pidof "$PKG" > "$LOG/pid.txt" 2>&1 || echo "NOT RUNNING" >> "$LOG/pid.txt"
+adb logcat -d -v brief | tail -600 > "$LOG/logcat.txt" || true
+adb shell wm size > "$LOG/wm.txt" 2>&1
+for f in "$SHOTS"/shot-*.png; do echo "$(stat -c%s "$f") $(sha256sum "$f" | cut -c1-16) $f" | tee -a "$LOG/timeline.txt"; done

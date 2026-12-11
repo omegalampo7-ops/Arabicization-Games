@@ -79,13 +79,15 @@ fi
 read -r W H <<< "$(adb shell wm size | tr -d '\r' | sed 's/.*: //' | tr 'x' ' ')"
 tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); echo "tap $1% $2%"; }
 
+# The 48763866437 run only reached menus (taps at 61%/51%/74% hit Preferences and About).
+# Real in-game text lives inside a match, so walk Play -> into the match instead.
 sleep 12; shot 01_main_12s
-sleep 13; shot 02_main_25s
-tap 50 61; sleep 6; shot 03_preferences
-adb shell input keyevent KEYCODE_BACK; sleep 3
-tap 50 51; sleep 6; shot 04_play_menu
-tap 50 74; sleep 6; shot 05_game_setup
-tap 86 95; sleep 20; shot 06_ingame
+tap 50 31; sleep 8; shot 02_play_menu
+tap 50 40; sleep 6; shot 03_play_step2
+tap 50 55; sleep 6; shot 04_play_step3
+tap 50 70; sleep 6; shot 05_play_step4
+tap 50 85; sleep 10; shot 06_play_step5
+sleep 20; shot 07_match
 
 adb logcat -d > "$OUT/logcat.txt"
 grep -iE "feudaltactics|AndroidRuntime|FATAL|libgdx" "$OUT/logcat.txt" | tail -30 || true

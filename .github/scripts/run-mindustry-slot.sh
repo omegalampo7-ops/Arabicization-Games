@@ -4,6 +4,14 @@
 # the planet icons can be compared like for like.
 # ci/RUN_FEUDAL: this same emulator boot is used to capture the Feudal Tactics Arabic build. The
 # workflow file cannot be edited from here, so the branch is taken from inside the script instead.
+if [ -f ci/RUN_STK ]; then
+  echo "::notice::STK MODE"
+  bash ci/stk/stk-shots.sh
+  rc=$?
+  echo "STK EXIT $rc"
+  ls -la build/test-game/localized/stk 2>/dev/null
+  exit $rc
+fi
 if [ -f ci/RUN_FEUDAL ]; then
   echo "::notice::FEUDAL MODE"
   APK=ci/feudal/feudal-ar-release.apk OUT=build/test-game/localized/feudal bash ci/feudal/feudal-shots.sh
