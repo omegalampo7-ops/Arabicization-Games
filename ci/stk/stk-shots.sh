@@ -15,7 +15,16 @@ set -x
 if ls apk/stk.part-*.bin >/dev/null 2>&1; then
   cat apk/stk.part-*.bin > /tmp/stk.apk
 elif [ -n "${STK_APK_URL:-}" ]; then
-  curl -fsSL --retry 3 --retry-all-errors "$STK_APK_URL" -o /tmp/stk.apk || { echo "FAIL: could not download STK apk"; exit 1; }
+  # A URL ending in part-00.bin means the APK is hosted as two parts next to each other.
+  base="${STK_APK_URL%part-00.bin}"
+  if [ "$base" != "$STK_APK_URL" ]; then
+    curl -fsSL --retry 3 --retry-all-errors "${base}part-00.bin" -o /tmp/stk.p0 || { echo "FAIL: part-00 download"; exit 1; }
+    curl -fsSL --retry 3 --retry-all-errors "${base}part-01.bin" -o /tmp/stk.p1 || { echo "FAIL: part-01 download"; exit 1; }
+    ls -l /tmp/stk.p0 /tmp/stk.p1 | tee -a "$LOG/timeline.txt"
+    cat /tmp/stk.p0 /tmp/stk.p1 > /tmp/stk.apk
+  else
+    curl -fsSL --retry 3 --retry-all-errors "$STK_APK_URL" -o /tmp/stk.apk || { echo "FAIL: could not download STK apk"; exit 1; }
+  fi
 else
   echo "FAIL: no STK apk - apk/stk.part-*.bin is absent and STK_APK_URL is unset"
   exit 1
