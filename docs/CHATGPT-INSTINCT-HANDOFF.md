@@ -1551,3 +1551,10 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Verified end to end on the published file**, not on the local one: downloaded the asset back, sha256 matches the built file, `ci/check-signing-key.sh` prints `signer ok: 76:2E:D2:56:...:57:AA:1A` and exits 0, and the bundle inside the downloaded APK is `2f7572bb...` (0.4.5).
 - **Signer**: `CN=Lampo Build`, RSA 4096, the fixed key from `docs/RELEASE-KEY.md`. The release notes carry the one-time uninstall warning because every earlier build used a different key.
 - **Not done**: no device or emulator run of this build. Settings, tech tree and in-game HUD frames do not exist for it.
+
+## 2026-12-11 19:10 EET — Instinct: the "double space 64" number was my own checker lying
+
+- **What was wrong.** `verify.py` replaced every `\n` with a space before looking for a double space, so every blank line between paragraphs (`\n\n`) became a false hit. That is where the 64 came from, and it has been in every measurement table I sent since 0.3.
+- **The truth.** Checked line by line: 0 keys in 0.4.5 have two spaces inside a line, and 0 in 0.3 as well. 64 keys contain a blank line between paragraphs, which is normal and wanted.
+- **Fixed in the checker**, not in the text: `verify.py` now splits each value on `\n` and looks for a double space inside a line only. Re-run: `double space : 0 []` for both 0.4.5 and 0.3.
+- **No bundle changed.** 0.4.5 stays `2f7572bb...`; the published APK and its hashes are unaffected. Only the report of this metric changes.

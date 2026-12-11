@@ -96,7 +96,12 @@ def main():
     ph_known = [k for k in ph_flagged if k in KNOWN_PH_FALSE_POSITIVE]
     ph_order = [k for k in ph_flagged if k not in KNOWN_PH_FALSE_POSITIVE]
     lines = [k for k in common if vis[k].count('\\n') != en[k].count('\\n')]
-    dbl = [k for k in vis if re.search(r'[^\s]  [^\s]', TAG.sub('', vis[k]).replace('\\n', ' '))]
+    # A real double space is two spaces inside one line. Replacing the \n with a
+    # space first turned every blank line (\n\n) into a false positive, which is
+    # where the old "double space 64" number came from. Split first, then look.
+    def _dbl(v):
+        return any(re.search(r'[^\s]  +[^\s]', TAG.sub('', line)) for line in v.split('\\n'))
+    dbl = [k for k in vis if _dbl(vis[k])]
     print('file            :', sys.argv[1])
     print('keys            :', len(vis), '| keys also in English:', len(common), '| keys with Arabic:', arabic_keys(vis))
     print('colour tags lost      :', len(lost), lost[:5])
