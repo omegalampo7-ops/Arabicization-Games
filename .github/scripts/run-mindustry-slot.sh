@@ -7,9 +7,11 @@
 if [ -f ci/RUN_FEUDAL ]; then
   echo "::notice::FEUDAL MODE"
   APK=ci/feudal/feudal-ar-release.apk OUT=build/test-game/localized/feudal bash ci/feudal/feudal-shots.sh
-  echo "FEUDAL EXIT $?"
+  rc=$?
+  echo "FEUDAL EXIT $rc"
   echo "FEUDAL FILES"; ls -la build/test-game/localized/feudal 2>/dev/null
-  exit 0
+  # a capture that never reached the app must not report green
+  exit $rc
 fi
 
 set -uo pipefail

@@ -47,11 +47,23 @@ for i in $(seq 1 60); do
 done
 echo "package_ready=$ready after ${i}s"
 adb logcat -c
+# API 34/35 no longer print mResumedActivity, so that grep came back empty even with the app on
+# screen (run 48761473189: am start said "Status: ok, COLD, TotalTime 1779" and still counted as
+# not foreground, so nothing was captured). Ask dumpsys window for the focused window, then fall
+# back to topResumedActivity.
+foreground() {
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' | head -2)
+  if [ -z "$f" ]; then
+    f=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -E 'topResumedActivity|mResumedActivity' | head -2)
+  fi
+  printf '%s' "$f"
+}
 launched=0
 for try in 1 2 3; do
   adb shell am start -W -n "$PKG/$ACT" > "$OUT/am_start_$try.txt" 2>&1
   sleep 3
-  cur=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 'mResumedActivity' || true)
+  cur=$(foreground)
   echo "try$try resumed: $cur" | tee -a "$OUT/am_start.txt"
   case "$cur" in *"$PKG"*) launched=1; break;; esac
   sleep 4
