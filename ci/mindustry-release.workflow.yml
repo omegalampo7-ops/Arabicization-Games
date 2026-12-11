@@ -1,0 +1,38 @@
+name: Mindustry release (fixed signing key)
+# Kept under ci/ because the factory token cannot push a file under
+# .github/workflows (OAuth apps need the `workflow` scope). To switch it on,
+# move this file to .github/workflows/mindustry-release.yml.
+#
+# It builds the Mindustry Arabic APK, signs it with the one fixed release key
+# read from the repository secrets HAND_KEYSTORE_B64 / HAND_KEYSTORE_PASS, and
+# runs ci/check-signing-key.sh. A signer that is not the expected fingerprint
+# fails the job, so nothing is published with a different key.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag, e.g. mindustry-ar-0.4.5"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, sign with the fixed key, and gate the signature
+        env:
+          HAND_KEYSTORE_B64: ${{ secrets.HAND_KEYSTORE_B64 }}
+          HAND_KEYSTORE_PASS: ${{ secrets.HAND_KEYSTORE_PASS }}
+        run: |
+          bash ci/mindustry-release-build.sh "mindustry-${{ inputs.tag }}.apk"
+          sha256sum "mindustry-${{ inputs.tag }}.apk" > sha256.txt
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" "mindustry-${{ inputs.tag }}.apk" sha256.txt \
+            --title "Mindustry Arabic ${{ inputs.tag }}" \
+            --notes "نسخة موقّعة بنفس المفتاح الثابت اللي جاي بعده. **لو عندك نسخة قديمة، شيلها الأول مرة واحدة بس**: النسخ القديمة اتوقّعت بمفاتيح مختلفة، وأندرويد مش هيقبل يحدّثها فوق بعض. مسح النسخة القديمة بيمسح بيانات اللعب المحفوظة. من النسخة دي ورايح التحديثات هتشتغل عادي من غير ما تشيل حاجة.
+            Signed with the one fixed release key; the certificate fingerprint is checked before publish. SHA-256 in sha256.txt."
