@@ -1534,3 +1534,12 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Measured by `verify.py` on the shipped file, 0.4.4 -> 0.4.5**: colour tags lost 0, added 0; raw tag-count differs 3; placeholder multiset 0; placeholder order 0; tag word position 275 (unchanged); line count differs 10 (unchanged); unshaped Arabic letter 0; double space 64. Nothing moved except the 26 lines.
 - **0.4.5 is the bundle to build next**, together with the signing and naming fixes the factory owes: one fixed key, versionName 0.4.3-style matching the release, versionCode matching, and the file named like the release.
 - **Not done**: no APK built, signed, uploaded or published; no workflow touched.
+
+## 2026-12-11 17:05 EET — Instinct: one release key, generated once, with a gate
+
+- **Owner's order**: one fixed release keystore, kept in the vault, read by the build, its SHA-256 recorded in a file that every release is checked against, and a one-time uninstall notice on the first release with it.
+- **The old key was gone.** The vault slot for the Mindustry signing keystore was an empty directory. The two published APKs were signed by two different certificates: `0.3.1` by `CN=ARABIFY release` (`BD:D1:54:...:0A:65`, RSA 3072) and `0.4.3` by `CN=Mindustry AR Build` (`91:0F:D0:...:EC:B4`, RSA 2048). Neither key is recoverable from the repo.
+- **Generated once**: `mindustry-release.jks`, alias `mindustry`, RSA 4096, valid to 2054-04-28, certificate SHA-256 `76:2E:D2:56:EF:5A:37:30:F3:92:B8:97:23:4E:68:00:DD:C8:56:50:E0:97:23:18:F5:46:B7:7D:0C:57:AA:1A`. Stored at `~/.vault/arabify-hand-build-keystore-mindustry-signing-580e8f/` with its password in a 0600 file beside it. Not in the repo, not in any log, not in any message.
+- **The gate**: `ci/expected-signer-sha256.txt` holds the fingerprint, and `ci/check-signing-key.sh <apk>` compares it with the certificate inside the APK, exiting 1 on a mismatch. Both paths were run: the 0.4.3 APK is rejected against the new key (exit 1, prints both fingerprints) and accepted when the expected file is pointed at its own signer (exit 0).
+- **Still the factory's step**: the Mindustry workflows in this repo do not sign anything (`release-apk.yml` signs the Arabify app, not this), so wiring the keystore and the gate into the Mindustry build is theirs. I cannot push workflow files.
+- **Not done**: no APK built, signed, uploaded or published by me.
