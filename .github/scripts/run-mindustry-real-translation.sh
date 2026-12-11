@@ -339,5 +339,39 @@ adb shell input tap 319 668 >/dev/null 2>&1 || true
 sleep 8
 snap_screen frames-map-lobby || true
 
+
+# --- in-game HUD + tech tree (requested 2026-12-11) ---
+# The menu frames proved the UI is Arabic; they prove nothing about the game running.
+# This stage starts a real campaign sector and captures the HUD, then tries the tech tree.
+# Every capture is kept even when the step after it fails, so a miss still leaves evidence.
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+sleep 2
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 22
+snap_screen frames-ingame-00-menu || true
+# Campaign tile: left column, first tile row (same measured grid as the campaign-map step).
+adb shell input tap 411 845 >/dev/null 2>&1 || true
+sleep 20
+snap_screen frames-ingame-01-planet || true
+# Ground Zero sits near the centre of Serpulo; tap it to open the sector panel.
+adb shell input tap 540 1170 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-ingame-02-sector-panel || true
+# Launch/land button on the sector panel: bottom-right of the panel on 1080x2340.
+adb shell input tap 800 1560 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-ingame-03-after-launch || true
+# The sector loads behind a loading screen; give swiftshader real time.
+sleep 40
+snap_screen frames-ingame-hud || true
+# Tech tree: the HUD's bottom-left round menu button, then the tech tree entry.
+adb shell input tap 96 2210 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-ingame-04-menu-open || true
+adb shell input tap 300 1980 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-techtree-attempt || true
+adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/^/FOCUS-AT-END /' || true
+
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0
