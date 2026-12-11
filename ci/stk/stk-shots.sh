@@ -8,6 +8,9 @@ SHOTS="$ROOT/build/test-game/localized/stk"; LOG="$SHOTS/log"; mkdir -p "$LOG"
 PKG=org.supertuxkart.stk
 ACT="$PKG/$PKG.SuperTuxKartActivity"
 MD5=4f37bc29827d1e0ab3d0a2f6814dc6e8
+# The workflow step passes no environment, so the temporary release URL is the default here.
+# The release and its tag are deleted as soon as the screenshots land.
+STK_APK_URL="${STK_APK_URL:-https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/temp-stk-shots/stk.part-00.bin}"
 set -x
 
 # The APK is 175 MiB and must not sit in this public repo, so it arrives one of two ways:
