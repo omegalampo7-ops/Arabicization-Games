@@ -84,6 +84,15 @@ if [ "$fg" != "1" ]; then
   adb logcat -d -v brief | tail -600 > "$LOG/logcat.txt"
   exit 1
 fi
+# Run 48766998770: the game renders, but the first-run control dialog ("اختر نوع التحكم الذي
+# تفضّله" with مقياس التسارع / الجيروسكوب / عجلة القيادة and a "تطبيق" button) covers the screen,
+# so all 20 frames were that dialog. The game runs in landscape, so input tap uses 2340x1080:
+# "تطبيق" sits at 49.6% x, 76.6% y of the landscape frame = (1161, 827).
+sleep 10
+adb exec-out screencap -p > "$SHOTS/dialog-00.png" 2>/dev/null
+adb shell input tap 1161 827 || true
+sleep 8
+adb exec-out screencap -p > "$SHOTS/dialog-01-after-apply.png" 2>/dev/null
 for i in $(seq 1 20); do
   sleep 8
   r=$(foreground)
