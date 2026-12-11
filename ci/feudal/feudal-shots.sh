@@ -77,7 +77,10 @@ if [ "$launched" != "1" ]; then
 fi
 
 read -r W H <<< "$(adb shell wm size | tr -d '\r' | sed 's/.*: //' | tr 'x' ' ')"
-tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); echo "tap $1% $2%"; }
+# A plain `input tap` press/release is too short for this libgdx build: taps 54%/50% on the
+# "نعم" button only changed its highlight (458,417 vs 460,875) and never dismissed the dialog.
+# A same-point swipe holds the press for 150 ms, which the game does register.
+tap() { adb shell input swipe $((W * $1 / 100)) $((H * $2 / 100)) $((W * $1 / 100)) $((H * $2 / 100)) 150; echo "tap $1% $2% (150ms hold)"; }
 
 # The 48763866437 run only reached menus (taps at 61%/51%/74% hit Preferences and About).
 # Real in-game text lives inside a match, so walk Play -> into the match instead.
