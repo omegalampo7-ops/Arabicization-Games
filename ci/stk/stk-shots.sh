@@ -106,10 +106,15 @@ sleep 6
 adb shell input tap 940 716 || true
 sleep 10
 adb exec-out screencap -p > "$SHOTS/menu-01.png" 2>/dev/null
-# "قصة" (story) book button on the left of the menu: 17% x, 72.8% y = (400, 786)
+# Menu reached (menu-01: وضع القصة / لاعب واحد / لعب جماعي بشاشة مقسومة / أونلاين / الإضافات).
+# One tap only highlighted وضع القصة (race-01 shows it focused, screen unchanged), so tap twice.
 adb shell input tap 400 786 || true
-sleep 12
+sleep 6
+adb shell input tap 400 786 || true
+sleep 15
 adb exec-out screencap -p > "$SHOTS/race-01.png" 2>/dev/null
+sleep 10
+adb exec-out screencap -p > "$SHOTS/race-02.png" 2>/dev/null
 for i in $(seq 1 20); do
   sleep 8
   r=$(foreground)
