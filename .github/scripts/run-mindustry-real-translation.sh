@@ -307,34 +307,37 @@ tour_step custom-game-maps 8 411 1105
 
 
 # --- release-build frames requested 2026-12-11 ---
-# Two facts from run 48726181404 (2026-12-11): the accessibility tree has 4 nodes
-# and ZERO labelled ones (libGDX draws the whole UI on one surface, so
-# uiautomator cannot aim a tap by text), and KEYCODE_BACK never leaves the
-# campaign planet screen, so every later step stayed on it. Relaunch from a
-# clean process instead of pressing BACK, and verify each tap with a capture.
+# Coordinates below are measured on run 48732072573's own pixels (pixel_5 1080x2340,
+# scale 1.4835 from the 728-wide review image):
+#   main menu settings tile (671,1399) | custom game tile (411,1142)
+#   settings tab rows, x 564: game 920, graphics 1044, sound 1168, language 1288,
+#   game data 1409, developer 1530
+#   custom-game first map card (319,668)
+# KEYCODE_BACK does not leave these screens, so every stage starts from a clean
+# process and every tap is followed by its own capture.
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 sleep 2
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 22
 snap_screen frames-menu-clean || true
-# Main menu tile grid, measured on pixel_5 1080x2340 (docs/mindustry-nav-map.md).
-tour_step frames-settings-root 8 671 1427
-ui_dump settings-open
-snap_screen frames-settings-check || true
-adb shell input tap 150 620 >/dev/null 2>&1 || true
-sleep 5
-snap_screen frames-settings-tab-a || true
-adb shell input tap 150 820 >/dev/null 2>&1 || true
-sleep 5
-snap_screen frames-settings-tab-b || true
+tour_step frames-settings-root 8 671 1399
+# Settings -> Game tab (اللعب): the tab list runs down the dialog at x~564.
+adb shell input tap 564 920 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-settings-game-tab || true
+# Scroll the game tab so the descriptive lines under each setting are on screen.
+adb shell input swipe 540 1600 540 900 400 >/dev/null 2>&1 || true
+sleep 4
+snap_screen frames-settings-game-tab-scrolled || true
+# Custom game -> first map -> the lobby dialog that carries Rules.
 adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 sleep 2
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 20
 tour_step frames-maps 9 411 1142
-adb shell input tap 540 900 >/dev/null 2>&1 || true
+adb shell input tap 319 668 >/dev/null 2>&1 || true
 sleep 8
-snap_screen frames-map-selected || true
+snap_screen frames-map-lobby || true
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0
