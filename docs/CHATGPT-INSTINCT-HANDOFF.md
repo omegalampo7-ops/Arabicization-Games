@@ -1521,3 +1521,16 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Measured by `verify.py` on the shipped file, 0.4.3 -> 0.4.4**: colour tags lost 0, added 0; raw tag-count differs 3; placeholder multiset 0; placeholder order 0; tag word position 275 (unchanged); line count differs 10 (unchanged); unshaped Arabic letter 0; double space 64. Nothing moved except the three lines.
 - **0.4.4 is the bundle to build next.** 0.4.3 stays in the tree as the build that is currently published.
 - **Not done**: no APK built, signed, uploaded or published; no workflow touched.
+
+## 2026-12-11 11:05 EET — Instinct: one word for the feature, one register for the mod strings, 0.4.5
+
+- **The problem.** The main-menu button said «المودات» while six other strings called the same feature «الإضافات», and the `mod.*` strings mixed registers: `mod.warning` and `mod.noerrorplay` colloquial, `mod.missing`, `mod.folder.missing`, `mod.scripts.disable` MSA. Owner's call: one term everywhere («الإضافات») and MSA across the mod strings, so a security warning does not slide into dialect.
+- **What changed: 26 keys.** Every «مود»/«المودات» in the bundle became «الإضافة»/«الإضافات» with the grammar that goes with it (متصفح الإضافات، الإضافة المحددة، اسم الإضافة، تعطيل الإضافات عند انهيار البدء), and the two colloquial sentences were rewritten in MSA:
+  - `mod.warning` = «الإضافات تقدر تشغّل كودًا من أي حد.» / «لا تنزّل إضافات من مصادر غير موثوقة؛ قد تسرق بيانات أو تضر جهازك.»
+  - `mod.noerrorplay` = «لديك إضافات فيها أخطاء. عطّل الإضافات المتأثرة أو أصلح الأخطاء قبل اللعب.»
+  - `mods.initfailed`, `mods.browser.noreleases` also rewritten in MSA, they were colloquial inside the same domain.
+- **Register document updated**: `mod.warning` left the colloquial table and `mod.*` joined the MSA table with the single-term rule.
+- **Files**: `ci/bundle_ar-0.4.5.logical.properties` sha256 `5029b696a8a73be154131409a9ee62a5d5ce08e599e02fb537bc58e241a6055f`, `ci/bundle_ar-0.4.5.visual.properties` sha256 `2f7572bb77be1d77580f589a313e4a0b63cdea4560ab5e3e972b120c563415c0`. Diff against 0.4.4 is 26 lines in each file.
+- **Measured by `verify.py` on the shipped file, 0.4.4 -> 0.4.5**: colour tags lost 0, added 0; raw tag-count differs 3; placeholder multiset 0; placeholder order 0; tag word position 275 (unchanged); line count differs 10 (unchanged); unshaped Arabic letter 0; double space 64. Nothing moved except the 26 lines.
+- **0.4.5 is the bundle to build next**, together with the signing and naming fixes the factory owes: one fixed key, versionName 0.4.3-style matching the release, versionCode matching, and the file named like the release.
+- **Not done**: no APK built, signed, uploaded or published; no workflow touched.
