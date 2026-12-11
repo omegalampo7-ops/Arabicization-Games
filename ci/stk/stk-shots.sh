@@ -108,9 +108,9 @@ sleep 10
 adb exec-out screencap -p > "$SHOTS/menu-01.png" 2>/dev/null
 # Menu reached (menu-01: وضع القصة / لاعب واحد / لعب جماعي بشاشة مقسومة / أونلاين / الإضافات).
 # One tap only highlighted وضع القصة (race-01 shows it focused, screen unchanged), so tap twice.
-adb shell input tap 400 786 || true
+adb shell input tap 400 660 || true
 sleep 6
-adb shell input tap 400 786 || true
+adb shell input tap 400 660 || true
 sleep 15
 adb exec-out screencap -p > "$SHOTS/race-01.png" 2>/dev/null
 sleep 10
