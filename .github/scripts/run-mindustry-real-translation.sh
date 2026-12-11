@@ -307,32 +307,31 @@ tour_step custom-game-maps 8 411 1105
 
 
 # --- release-build frames requested 2026-12-11 (settings / rules / block info / tech tree) ---
-# Coordinates are measured on the fixed pixel_5 (1080x2340) layout. Each capture
-# is named for the screen it is meant to show; a capture that lands on the wrong
-# screen is kept with the same name so it can be reported as a failed capture,
-# never renamed to look like a different step.
+# Tap coordinates measured on the fixed pixel_5 (1080x2340) MAIN MENU tile grid:
+# campaign 411,856 | load 671,856 | custom game 411,1142 | join 671,1142
+# editor 411,1427 | SETTINGS 671,1427 | mods 411,1711 | quit 671,1711
+# The previous run tapped 670,1364 for settings, which sits between two tile rows
+# and hit nothing, so the game never left the campaign screen. Fixed here.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
-tour_step frames-settings-root 6 670 1364
-# The settings dialog lists its tabs down the left edge; sweep three rows so a
-# miss is visible as a distinct frame instead of a duplicate.
-adb shell input tap 210 620 >/dev/null 2>&1 || true
+tour_step frames-settings-root 7 671 1427
+# Settings dialog: capture the tab column so the next pass has real pixels.
+adb shell input tap 150 620 >/dev/null 2>&1 || true
 sleep 4
 snap_screen frames-settings-tab-a || true
-adb shell input tap 210 800 >/dev/null 2>&1 || true
+adb shell input tap 150 820 >/dev/null 2>&1 || true
 sleep 4
 snap_screen frames-settings-tab-b || true
-adb shell input tap 210 980 >/dev/null 2>&1 || true
-sleep 4
-snap_screen frames-settings-tab-c || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
-# Custom game map list -> select the first map -> the dialog that carries Rules.
-tour_step frames-maps 8 411 1105
+# Custom game -> map list -> first map -> the lobby dialog that carries Rules.
+tour_step frames-maps 9 411 1142
 adb shell input tap 540 900 >/dev/null 2>&1 || true
-sleep 6
+sleep 7
 snap_screen frames-map-selected || true
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
