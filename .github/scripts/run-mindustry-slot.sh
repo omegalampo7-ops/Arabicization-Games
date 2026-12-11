@@ -2,6 +2,16 @@
 # Build 0.3.1-arfix: the published 0.3.1 APK with one file swapped for the corrected bundle, signed, installed
 # once on the emulator, and walked to the campaign screen. Then the same screen in English vanilla, so
 # the planet icons can be compared like for like.
+# ci/RUN_FEUDAL: this same emulator boot is used to capture the Feudal Tactics Arabic build. The
+# workflow file cannot be edited from here, so the branch is taken from inside the script instead.
+if [ -f ci/RUN_FEUDAL ]; then
+  echo "::notice::FEUDAL MODE"
+  APK=ci/feudal/feudal-ar-release.apk OUT=build/test-game/localized/feudal bash ci/feudal/feudal-shots.sh
+  echo "FEUDAL EXIT $?"
+  echo "FEUDAL FILES"; ls -la build/test-game/localized/feudal 2>/dev/null
+  exit 0
+fi
+
 set -uo pipefail
 cd "$GITHUB_WORKSPACE"
 

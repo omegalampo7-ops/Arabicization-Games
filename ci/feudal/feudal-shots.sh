@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Feudal Tactics (Arabic build) - capture screenshots from the SIGNED APK on a real Android emulator.
+# Run:  APK=/path/to/feudal-ar-release.apk bash feudal-shots.sh
+# Works whether the emulator is already booted (preferred: let the workflow boot it) or not.
+set -uo pipefail
+PKG=com.omegasong.feudaltactics
+ACT=$PKG.android.AndroidLauncher
+APK=${APK:-feudal-ar-release.apk}
+EXPECT=1560a4e859fd418db629f113121123c1a3e0da61d9c94f9160ac907264c7ef4b
+OUT=${OUT:-artifacts}
+mkdir -p "$OUT"
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "shot $1 bytes=$(stat -c%s "$OUT/$1.png" 2>/dev/null)"; }
+
+if ! adb devices | awk 'NR>1 && $2=="device"' | grep -q .; then
+  echo "no device attached: booting emulator t"
+  "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.log 2>&1 &
+fi
+for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 4; done
+echo "boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')"
+
+adb root > /dev/null 2>&1 || true
+sleep 3
+adb shell setprop persist.sys.locale ar-EG 2>/dev/null || true
+adb shell settings put system system_locales ar-EG > /dev/null 2>&1 || true
+adb shell stop > /dev/null 2>&1; sleep 2; adb shell start > /dev/null 2>&1; sleep 8
+for i in $(seq 1 45); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 4; done
+
+echo "locale=$(adb shell getprop persist.sys.locale | tr -d '\r')"
+echo "model=$(adb shell getprop ro.product.model | tr -d '\r') sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+echo "wm_size=$(adb shell wm size | tr -d '\r') density=$(adb shell wm density | tr -d '\r')"
+echo "apk_sha256=$(sha256sum "$APK" | cut -d' ' -f1)"
+echo "apk_sha256_expected=$EXPECT"
+
+adb uninstall "$PKG" > /dev/null 2>&1
+adb install -r "$APK" || { echo INSTALL_FAILED; adb logcat -d > "$OUT/logcat-install.txt"; exit 0; }
+adb logcat -c
+adb shell am start -W -n "$PKG/$ACT" > "$OUT/am_start.txt" 2>&1 || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
+
+read -r W H <<< "$(adb shell wm size | tr -d '\r' | sed 's/.*: //' | tr 'x' ' ')"
+tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); echo "tap $1% $2%"; }
+
+sleep 12; shot 01_main_12s
+sleep 13; shot 02_main_25s
+tap 50 61; sleep 6; shot 03_preferences
+adb shell input keyevent KEYCODE_BACK; sleep 3
+tap 50 51; sleep 6; shot 04_play_menu
+tap 50 74; sleep 6; shot 05_game_setup
+tap 86 95; sleep 20; shot 06_ingame
+
+adb logcat -d > "$OUT/logcat.txt"
+grep -iE "feudaltactics|AndroidRuntime|FATAL|libgdx" "$OUT/logcat.txt" | tail -30 || true
+adb shell pidof "$PKG" > "$OUT/pid.txt" 2>/dev/null
+if [ -s "$OUT/pid.txt" ]; then echo "PROCESS ALIVE $(cat $OUT/pid.txt)"; else echo "PROCESS NOT RUNNING"; fi
+ls -l "$OUT"
