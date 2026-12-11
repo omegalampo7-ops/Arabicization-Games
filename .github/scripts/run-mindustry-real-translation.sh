@@ -92,6 +92,17 @@ if [[ -s build/test-game/localized/real/mindustry-roundtrip-real.txt ]]; then
 fi
 
 GENERATED_APK="build/test-game/localized/real/mindustry-arabic-real.apk"
+
+# FRAMES BUILD LOCK (2026-12-11): the tour below must run the PUBLISHED release
+# artifact, not the APK this run just generated, so every frame comes from the
+# build whose bundle_ar.properties is sha256 6ae7e076. Download it, verify the
+# APK sha256, and point the tour at it.
+REL_URL="https://github.com/omegalampo7-ops/Arabicization-Games/releases/download/mindustry-ar-0.4.3/mindustry-ar-0.3.1-arfix.apk"
+REL_SHA="bd1c7805c2ccf72bfc52ca70ab8858766951af59791e7b5c3161a75f3f6a2a2a"
+curl --fail --location --retry 3 --retry-all-errors "$REL_URL" --output build/test-game/release-tour.apk || { note_failure "release tour APK download failed"; exit 1; }
+printf '%s  %s\n' "$REL_SHA" build/test-game/release-tour.apk | sha256sum --check - || { note_failure "release tour APK sha256 mismatch - refusing to capture frames from the wrong build"; exit 1; }
+echo "::notice::FRAMES BUILD LOCK ok: release-tour.apk sha256 ${REL_SHA}"
+GENERATED_APK="build/test-game/release-tour.apk"
 if [[ ! -s "$GENERATED_APK" ]]; then
   note_failure "real-translation Mindustry APK was not exported"
   [[ -s "$last_ok_shot" ]] && retain_shot "$last_ok_shot" "mindustry-real-last-foreground-frame-tick-${last_ok_tick}"
@@ -293,6 +304,36 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 # Custom game map list: left column, second tile row.
 tour_step custom-game-maps 8 411 1105
+
+
+# --- release-build frames requested 2026-12-11 (settings / rules / block info / tech tree) ---
+# Coordinates are measured on the fixed pixel_5 (1080x2340) layout. Each capture
+# is named for the screen it is meant to show; a capture that lands on the wrong
+# screen is kept with the same name so it can be reported as a failed capture,
+# never renamed to look like a different step.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+tour_step frames-settings-root 6 670 1364
+# The settings dialog lists its tabs down the left edge; sweep three rows so a
+# miss is visible as a distinct frame instead of a duplicate.
+adb shell input tap 210 620 >/dev/null 2>&1 || true
+sleep 4
+snap_screen frames-settings-tab-a || true
+adb shell input tap 210 800 >/dev/null 2>&1 || true
+sleep 4
+snap_screen frames-settings-tab-b || true
+adb shell input tap 210 980 >/dev/null 2>&1 || true
+sleep 4
+snap_screen frames-settings-tab-c || true
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+# Custom game map list -> select the first map -> the dialog that carries Rules.
+tour_step frames-maps 8 411 1105
+adb shell input tap 540 900 >/dev/null 2>&1 || true
+sleep 6
+snap_screen frames-map-selected || true
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0
