@@ -93,6 +93,20 @@ adb exec-out screencap -p > "$SHOTS/dialog-00.png" 2>/dev/null
 adb shell input tap 1161 827 || true
 sleep 8
 adb exec-out screencap -p > "$SHOTS/dialog-01-after-apply.png" 2>/dev/null
+# A second first-run dialog follows: STK asks to enable the add-on/update server and links
+# https://supertuxkart.net/Privacy, with a red X (لا) and a green check (نعم).
+# Declining keeps the run offline, which is what we want on an emulator.
+# Red X centre: 35.0% x, 73.9% y of the landscape frame = (819, 798).
+adb shell input tap 819 798 || true
+sleep 10
+adb exec-out screencap -p > "$SHOTS/dialog-02-after-no.png" 2>/dev/null
+# then try to walk into a race from whatever menu appears
+adb shell input tap 700 540 || true
+sleep 8
+adb exec-out screencap -p > "$SHOTS/nav-01.png" 2>/dev/null
+adb shell input tap 1170 540 || true
+sleep 8
+adb exec-out screencap -p > "$SHOTS/nav-02.png" 2>/dev/null
 for i in $(seq 1 20); do
   sleep 8
   r=$(foreground)
