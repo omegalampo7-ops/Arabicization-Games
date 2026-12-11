@@ -1543,3 +1543,11 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **The gate**: `ci/expected-signer-sha256.txt` holds the fingerprint, and `ci/check-signing-key.sh <apk>` compares it with the certificate inside the APK, exiting 1 on a mismatch. Both paths were run: the 0.4.3 APK is rejected against the new key (exit 1, prints both fingerprints) and accepted when the expected file is pointed at its own signer (exit 0).
 - **Still the factory's step**: the Mindustry workflows in this repo do not sign anything (`release-apk.yml` signs the Arabify app, not this), so wiring the keystore and the gate into the Mindustry build is theirs. I cannot push workflow files.
 - **Not done**: no APK built, signed, uploaded or published by me.
+
+## 2026-12-11 17:19 EET — Instinct: 0.4.5 built, signed with the fixed key, published
+
+- **Owner's order changed the lane**: no workflow, build and sign locally. So the APK was made here for the first time: stock Mindustry 160.7 f-droid from `/tmp/pub031/m031.apk`, `assets/bundles/bundle_ar.properties` replaced with `ci/bundle_ar-0.4.5.visual.properties`, `zipalign -p 4`, then `apksigner sign` with `mindustry-release.jks` (alias `mindustry`).
+- **Release**: `mindustry-ar-0.4.5`, asset `mindustry-ar-0.4.5.apk`, 74,885,382 B, sha256 `44410557c62fdb706692712d1c8a2a5a686427ab8a9d779c9fdef183f93043db`. https://github.com/omegalampo7-ops/Arabicization-Games/releases/tag/mindustry-ar-0.4.5
+- **Verified end to end on the published file**, not on the local one: downloaded the asset back, sha256 matches the built file, `ci/check-signing-key.sh` prints `signer ok: 76:2E:D2:56:...:57:AA:1A` and exits 0, and the bundle inside the downloaded APK is `2f7572bb...` (0.4.5).
+- **Signer**: `CN=Lampo Build`, RSA 4096, the fixed key from `docs/RELEASE-KEY.md`. The release notes carry the one-time uninstall warning because every earlier build used a different key.
+- **Not done**: no device or emulator run of this build. Settings, tech tree and in-game HUD frames do not exist for it.
