@@ -52,10 +52,29 @@ fi
 command -v apktool >/dev/null 2>&1 || { note_failure "apktool unavailable: cannot set versionName/versionCode"; exit 1; }
 rm -rf build/tour/dec build/tour/repacked.apk
 apktool d -f -q -o build/tour/dec "$BASE" >/dev/null 2>&1 || { note_failure "apktool decode failed"; exit 1; }
-sed -i -E 's/android:versionCode="[^"]*"/android:versionCode="45"/' build/tour/dec/AndroidManifest.xml
-sed -i -E 's/android:versionName="[^"]*"/android:versionName="0.4.5"/' build/tour/dec/AndroidManifest.xml
-grep -q 'android:versionCode="45"' build/tour/dec/AndroidManifest.xml || { note_failure "versionCode rewrite did not land"; exit 1; }
-grep -q 'android:versionName="0.4.5"' build/tour/dec/AndroidManifest.xml || { note_failure "versionName rewrite did not land"; exit 1; }
+# The attribute name differs between apktool versions and manifests (android:versionCode vs
+# versionCode, and some builds carry the values only in apktool.yml), so rewrite both places and
+# print what the decoded manifest actually said when a rewrite misses.
+echo "MANIFEST-VERSION-BEFORE $(grep -oE 'version(Code|Name)="[^"]*"' build/tour/dec/AndroidManifest.xml | tr '\n' ' ')"
+python3 - <<'PYEDIT'
+import re, io
+man = 'build/tour/dec/AndroidManifest.xml'
+y = 'build/tour/dec/apktool.yml'
+s = io.open(man, encoding='utf-8').read()
+s = re.sub(r'(versionCode)="[^"]*"', r'\1="45"', s)
+s = re.sub(r'(versionName)="[^"]*"', r'\1="0.4.5"', s)
+io.open(man, 'w', encoding='utf-8').write(s)
+try:
+    t = io.open(y, encoding='utf-8').read()
+    t = re.sub(r'(?m)^(\s*versionCode:).*$', r'\1 45', t)
+    t = re.sub(r'(?m)^(\s*versionName:).*$', r'\1 0.4.5', t)
+    io.open(y, 'w', encoding='utf-8').write(t)
+except IOError:
+    pass
+PYEDIT
+echo "MANIFEST-VERSION-AFTER $(grep -oE 'version(Code|Name)="[^"]*"' build/tour/dec/AndroidManifest.xml | tr '\n' ' ')"
+grep -qE 'versionCode="45"' build/tour/dec/AndroidManifest.xml || { note_failure "versionCode rewrite did not land"; exit 1; }
+grep -qE 'versionName="0.4.5"' build/tour/dec/AndroidManifest.xml || { note_failure "versionName rewrite did not land"; exit 1; }
 apktool b build/tour/dec -o build/tour/repacked.apk >/dev/null 2>&1 || { note_failure "apktool rebuild failed"; exit 1; }
 AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
 "$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | head -2 | sed 's/^/BADGING /'
