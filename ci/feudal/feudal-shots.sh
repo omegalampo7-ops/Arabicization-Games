@@ -81,13 +81,14 @@ tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); echo "tap $1% $
 
 # The 48763866437 run only reached menus (taps at 61%/51%/74% hit Preferences and About).
 # Real in-game text lives inside a match, so walk Play -> into the match instead.
+# Run 48765127272: 31% missed the "العب" button (its band is 31-38.7% of the screen, centre 35%),
+# and 85% landed on the community link and opened Chrome. Aim at the button centres this time.
 sleep 12; shot 01_main_12s
-tap 50 31; sleep 8; shot 02_play_menu
-tap 50 40; sleep 6; shot 03_play_step2
-tap 50 55; sleep 6; shot 04_play_step3
-tap 50 70; sleep 6; shot 05_play_step4
-tap 50 85; sleep 10; shot 06_play_step5
-sleep 20; shot 07_match
+tap 50 35; sleep 8; shot 02_play_menu
+tap 50 25; sleep 6; shot 03_step2
+tap 50 50; sleep 6; shot 04_step3
+tap 50 75; sleep 6; shot 05_step4
+sleep 25; shot 06_match
 
 adb logcat -d > "$OUT/logcat.txt"
 grep -iE "feudaltactics|AndroidRuntime|FATAL|libgdx" "$OUT/logcat.txt" | tail -30 || true
