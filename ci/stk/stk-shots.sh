@@ -46,6 +46,10 @@ sleep 20
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 5; done
 echo "locale=$(adb shell getprop persist.sys.locale | tr -d '\r')" | tee -a "$LOG/timeline.txt"
 adb shell settings put global stay_on_while_plugged_in 3 || true
+# Run 48765316686: the game rendered, but Android's immersive-mode confirmation dialog
+# ("جارٍ العرض بملء الشاشة") covered every frame, so all 20 shots were the same dialog.
+# Pre-confirm immersive mode, and tap the dialog's OK button as a fallback.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb install -r -g /tmp/stk.apk 2>&1 | tee "$LOG/install.txt"
 ok=0
 for i in $(seq 1 60); do
@@ -64,6 +68,10 @@ foreground() {
   printf '%s' "$f"
 }
 adb shell am start -W -n "$ACT" 2>&1 | tee "$LOG/launch.txt"
+sleep 8
+# fallback: dismiss the immersive dialog if it still appears (its button sits mid-screen)
+adb shell input tap 540 1170 || true
+sleep 3
 fg=0
 for i in $(seq 1 90); do
   r=$(foreground)
