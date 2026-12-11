@@ -51,7 +51,7 @@ if ! command -v apktool >/dev/null 2>&1; then
 fi
 command -v apktool >/dev/null 2>&1 || { note_failure "apktool unavailable: cannot set versionName/versionCode"; exit 1; }
 rm -rf build/tour/dec build/tour/repacked.apk
-apktool d -f -q -o build/tour/dec "$BASE" >/dev/null 2>&1 || { note_failure "apktool decode failed"; exit 1; }
+apktool d -f -o build/tour/dec "$BASE" > build/tour/apktool-decode.log 2>&1 || { tail -20 build/tour/apktool-decode.log; note_failure "apktool decode failed"; exit 1; }
 # The attribute name differs between apktool versions and manifests (android:versionCode vs
 # versionCode, and some builds carry the values only in apktool.yml), so rewrite both places and
 # print what the decoded manifest actually said when a rewrite misses.
@@ -78,7 +78,7 @@ echo "MANIFEST-VERSION-AFTER $(grep -oE 'version(Code|Name)="[^"]*"' build/tour/
 # with aapt2 below.
 grep -qE '^\s*versionCode: *45' build/tour/dec/apktool.yml || { note_failure "versionCode rewrite did not land in apktool.yml"; exit 1; }
 grep -qE '^\s*versionName: *0\.4\.5' build/tour/dec/apktool.yml || { note_failure "versionName rewrite did not land in apktool.yml"; exit 1; }
-apktool b build/tour/dec -o build/tour/repacked.apk >/dev/null 2>&1 || { note_failure "apktool rebuild failed"; exit 1; }
+apktool b build/tour/dec -o build/tour/repacked.apk > build/tour/apktool-build.log 2>&1 || { echo "APKTOOL-BUILD-LOG-TAIL"; tail -20 build/tour/apktool-build.log; note_failure "apktool rebuild failed"; exit 1; }
 AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
 "$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | head -2 | sed 's/^/BADGING /'
 "$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | grep -q "versionCode='45'" || { note_failure "repacked APK does not carry versionCode 45"; exit 1; }
