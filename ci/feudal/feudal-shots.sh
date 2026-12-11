@@ -37,8 +37,32 @@ echo "apk_sha256_expected=$EXPECT"
 
 adb uninstall "$PKG" > /dev/null 2>&1
 adb install -r "$APK" || { echo INSTALL_FAILED; adb logcat -d > "$OUT/logcat-install.txt"; exit 0; }
+# adb install returns before PackageManager has registered the package. Run 48760238957 started the
+# activity 0.25 s too early: "START ... result code=-92" then monkey "No activities found to run",
+# and every capture was the launcher. Wait until pm path answers before launching.
+ready=0
+for i in $(seq 1 60); do
+  if [ -n "$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r')" ]; then ready=1; break; fi
+  sleep 1
+done
+echo "package_ready=$ready after ${i}s"
 adb logcat -c
-adb shell am start -W -n "$PKG/$ACT" > "$OUT/am_start.txt" 2>&1 || adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
+launched=0
+for try in 1 2 3; do
+  adb shell am start -W -n "$PKG/$ACT" > "$OUT/am_start_$try.txt" 2>&1
+  sleep 3
+  cur=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 'mResumedActivity' || true)
+  echo "try$try resumed: $cur" | tee -a "$OUT/am_start.txt"
+  case "$cur" in *"$PKG"*) launched=1; break;; esac
+  sleep 4
+done
+echo "launched=$launched"
+if [ "$launched" != "1" ]; then
+  echo "APP NOT IN FOREGROUND - captures would not be the app"
+  adb logcat -d > "$OUT/logcat.txt"
+  ls -l "$OUT"
+  exit 1
+fi
 
 read -r W H <<< "$(adb shell wm size | tr -d '\r' | sed 's/.*: //' | tr 'x' ' ')"
 tap() { adb shell input tap $((W * $1 / 100)) $((H * $2 / 100)); echo "tap $1% $2%"; }
