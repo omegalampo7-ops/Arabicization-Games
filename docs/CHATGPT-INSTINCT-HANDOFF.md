@@ -1508,3 +1508,16 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **Method for each line.** Measure the widget's text width in a frame, measure the line with the game font, and only if the line is wider does it go on the list. A line without a frame does not go on the list.
 - **What blocks the rest of the sweep**: there are no frames of the settings list with descriptions visible, the rules dialog, a block info panel, or the tech tree from a build carrying `6ae7e076`. The settings frames that exist (6888ebc) show labels only, no description text, so that column cannot even be measured.
 - **Unrelated finding in the 6888ebc set**: `fix-00f-settings-graphics.png` is byte-identical to `fix-00d-settings-game.png` (both sha256 `519ae18940ae...`), so the graphics tab was never actually captured. A frame identical to its predecessor is a failed step, not a pass.
+
+## 2026-12-11 07:20 EET — Instinct: register fixed at the document, three settings lines brought in line, 0.4.4
+
+- **The audit.** The shipped 0.4.3 had 54 `setting.*.description` strings, and 50 of them were Egyptian colloquial while `docs/TRANSLATION-REGISTER.md` said the `setting.` domain was simple MSA. Three were MSA (alwaysmusic, detach-camera, minmagnificationmultiplierpercent) and sat among the fifty, which the register itself calls worse than either register alone.
+- **Owner's decision: the document was wrong, not the fifty.** Settings descriptions are read in a second and colloquial is clearer there; consistency matters more than which dialect is chosen. The document now says `setting.` and `rules.` are simple Egyptian colloquial, one sentence, direct verb. MSA stays for `laccess.`, `asset.`, technical error messages and long narrative text. A new section ٤ says the register must describe what actually ships.
+- **The three MSA lines were rewritten into the same tone as the rest**, nothing else touched:
+  - `setting.alwaysmusic.description` = «لما تتشغّل، الموسيقى بتشتغل على طول جوه اللعبة.» / «لما تتقفل، بتشتغل على فترات عشوائية.»
+  - `setting.detach-camera.description` = «لما تتشغّل، الكاميرا بتتحرك لوحدها بعيد عن الوحدة.» / «بتتربط باختصار من الإعدادات.»
+  - `setting.minmagnificationmultiplierpercent.description` = «القيم العالية ممكن تعمل مشاكل في الأداء.»
+- **Files**: `ci/bundle_ar-0.4.4.logical.properties` sha256 `aedc5b4c90996c81e18d2cf3a2fd14fa6a5a7ece6379e3427a29b7290fde8b28`, `ci/bundle_ar-0.4.4.visual.properties` sha256 `f63c2241ae2fadd4cfa6ab7e2161aa863ff37a91af1e7c24fb567c50b966e7e5`. Diff against 0.4.3 is three lines in each file.
+- **Measured by `verify.py` on the shipped file, 0.4.3 -> 0.4.4**: colour tags lost 0, added 0; raw tag-count differs 3; placeholder multiset 0; placeholder order 0; tag word position 275 (unchanged); line count differs 10 (unchanged); unshaped Arabic letter 0; double space 64. Nothing moved except the three lines.
+- **0.4.4 is the bundle to build next.** 0.4.3 stays in the tree as the build that is currently published.
+- **Not done**: no APK built, signed, uploaded or published; no workflow touched.
