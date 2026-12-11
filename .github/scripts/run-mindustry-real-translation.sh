@@ -316,7 +316,41 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
+
+# UI tree probe (2026-12-11): prefer the accessibility tree over hand-measured
+# pixels. Dump before and after opening settings and log every node with text
+# plus its bounds, so a tap can be aimed at an element by its label.
+ui_dump() {
+  local label="$1"
+  adb shell uiautomator dump /sdcard/ui-"$label".xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui-"$label".xml "build/test-game/localized/real/ui-${label}.xml" >/dev/null 2>&1 || true
+  local f="build/test-game/localized/real/ui-${label}.xml"
+  if [[ ! -s "$f" ]]; then
+    echo "::notice::UI-TREE ${label}: dump missing"
+    return 0
+  fi
+  echo "::notice::UI-TREE ${label}: bytes=$(wc -c < "$f") nodes=$(grep -o '<node' "$f" | wc -l)"
+  python3 - "$f" <<'PYNODE' || true
+import re, sys
+x = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+n = 0
+for m in re.finditer(r'<node[^>]*>', x):
+    tag = m.group(0)
+    t = re.search(r'text="([^"]*)"', tag)
+    b = re.search(r'bounds="([^"]*)"', tag)
+    c = re.search(r'class="([^"]*)"', tag)
+    if t and t.group(1).strip():
+        n += 1
+        print("UI-NODE", (c.group(1) if c else "")[-30:], "|", t.group(1)[:40], "|", (b.group(1) if b else ""))
+        if n >= 40:
+            break
+print("UI-NODE-TOTAL-LABELLED", n)
+PYNODE
+}
+
+ui_dump menu-before-settings
 tour_step frames-settings-root 7 671 1427
+ui_dump settings-open
 # Settings dialog: capture the tab column so the next pass has real pixels.
 adb shell input tap 150 620 >/dev/null 2>&1 || true
 sleep 4
