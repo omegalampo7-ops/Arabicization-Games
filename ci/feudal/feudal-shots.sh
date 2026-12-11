@@ -4,7 +4,10 @@
 # Works whether the emulator is already booted (preferred: let the workflow boot it) or not.
 set -uo pipefail
 PKG=com.omegasong.feudaltactics
-ACT=$PKG.android.AndroidLauncher
+# The launcher class keeps the upstream namespace: the manifest declares
+# de.sesu8642.feudaltactics.android.AndroidLauncher, not $PKG.android.AndroidLauncher. With the old
+# value am start failed with "Error type 3" and the captures were not the app.
+ACT=de.sesu8642.feudaltactics.android.AndroidLauncher
 APK=${APK:-feudal-ar-release.apk}
 EXPECT=1560a4e859fd418db629f113121123c1a3e0da61d9c94f9160ac907264c7ef4b
 OUT=${OUT:-artifacts}
