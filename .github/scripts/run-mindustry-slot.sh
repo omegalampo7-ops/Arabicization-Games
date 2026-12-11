@@ -41,7 +41,7 @@ unzip -q "$BASE" -d build/tour/x
 BUNDLE=ci/bundle_ar-0.4.3.visual.properties
 # Guard the bundle itself: 0.4 and 0.4.1 are dead, and a copy of the 0.4.2 file that
 # differs from the verified one must stop the run instead of shipping silently.
-[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "6ae7e076b918450c852ac2c18088990834dde0660c3ed4ee6086b5e0de8b5f91" ]] || { note_failure "bundle_ar-0.4.3 hash mismatch"; exit 1; }
+[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "89ba87f19df96118df7dcf8bffe1087e503df70941a4e72ea05312b211716747" ]] || { note_failure "bundle_ar-0.4.4 hash mismatch (mods = الإضافات)"; exit 1; }
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 # 2a. The text font carries no icon glyphs, so an icon character that shares a label with Arabic
