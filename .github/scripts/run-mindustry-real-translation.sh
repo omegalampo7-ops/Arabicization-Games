@@ -306,66 +306,34 @@ sleep 3
 tour_step custom-game-maps 8 411 1105
 
 
-# --- release-build frames requested 2026-12-11 (settings / rules / block info / tech tree) ---
-# Tap coordinates measured on the fixed pixel_5 (1080x2340) MAIN MENU tile grid:
-# campaign 411,856 | load 671,856 | custom game 411,1142 | join 671,1142
-# editor 411,1427 | SETTINGS 671,1427 | mods 411,1711 | quit 671,1711
-# The previous run tapped 670,1364 for settings, which sits between two tile rows
-# and hit nothing, so the game never left the campaign screen. Fixed here.
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+# --- release-build frames requested 2026-12-11 ---
+# Two facts from run 48726181404 (2026-12-11): the accessibility tree has 4 nodes
+# and ZERO labelled ones (libGDX draws the whole UI on one surface, so
+# uiautomator cannot aim a tap by text), and KEYCODE_BACK never leaves the
+# campaign planet screen, so every later step stayed on it. Relaunch from a
+# clean process instead of pressing BACK, and verify each tap with a capture.
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 sleep 2
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-
-# UI tree probe (2026-12-11): prefer the accessibility tree over hand-measured
-# pixels. Dump before and after opening settings and log every node with text
-# plus its bounds, so a tap can be aimed at an element by its label.
-ui_dump() {
-  local label="$1"
-  adb shell uiautomator dump /sdcard/ui-"$label".xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui-"$label".xml "build/test-game/localized/real/ui-${label}.xml" >/dev/null 2>&1 || true
-  local f="build/test-game/localized/real/ui-${label}.xml"
-  if [[ ! -s "$f" ]]; then
-    echo "::notice::UI-TREE ${label}: dump missing"
-    return 0
-  fi
-  echo "::notice::UI-TREE ${label}: bytes=$(wc -c < "$f") nodes=$(grep -o '<node' "$f" | wc -l)"
-  python3 - "$f" <<'PYNODE' || true
-import re, sys
-x = open(sys.argv[1], encoding='utf-8', errors='replace').read()
-n = 0
-for m in re.finditer(r'<node[^>]*>', x):
-    tag = m.group(0)
-    t = re.search(r'text="([^"]*)"', tag)
-    b = re.search(r'bounds="([^"]*)"', tag)
-    c = re.search(r'class="([^"]*)"', tag)
-    if t and t.group(1).strip():
-        n += 1
-        print("UI-NODE", (c.group(1) if c else "")[-30:], "|", t.group(1)[:40], "|", (b.group(1) if b else ""))
-        if n >= 40:
-            break
-print("UI-NODE-TOTAL-LABELLED", n)
-PYNODE
-}
-
-ui_dump menu-before-settings
-tour_step frames-settings-root 7 671 1427
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 22
+snap_screen frames-menu-clean || true
+# Main menu tile grid, measured on pixel_5 1080x2340 (docs/mindustry-nav-map.md).
+tour_step frames-settings-root 8 671 1427
 ui_dump settings-open
-# Settings dialog: capture the tab column so the next pass has real pixels.
+snap_screen frames-settings-check || true
 adb shell input tap 150 620 >/dev/null 2>&1 || true
-sleep 4
+sleep 5
 snap_screen frames-settings-tab-a || true
 adb shell input tap 150 820 >/dev/null 2>&1 || true
-sleep 4
+sleep 5
 snap_screen frames-settings-tab-b || true
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-# Custom game -> map list -> first map -> the lobby dialog that carries Rules.
+adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+sleep 2
+adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 20
 tour_step frames-maps 9 411 1142
 adb shell input tap 540 900 >/dev/null 2>&1 || true
-sleep 7
+sleep 8
 snap_screen frames-map-selected || true
 
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
