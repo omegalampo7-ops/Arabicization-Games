@@ -38,11 +38,31 @@ echo "BASE-SHA256 $(sha256sum "$BASE" | cut -d' ' -f1) $(stat -c%s "$BASE")"
 # 2. swap exactly one file: assets/bundles/bundle_ar.properties
 rm -rf build/tour/x && mkdir -p build/tour/x
 unzip -q "$BASE" -d build/tour/x
-BUNDLE=ci/bundle_ar-0.4.3.visual.properties
+BUNDLE=ci/bundle_ar-0.4.5.visual.properties
 # Guard the bundle itself: 0.4 and 0.4.1 are dead, and a copy of the 0.4.2 file that
 # differs from the verified one must stop the run instead of shipping silently.
-[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "89ba87f19df96118df7dcf8bffe1087e503df70941a4e72ea05312b211716747" ]] || { note_failure "bundle_ar-0.4.4 hash mismatch (mods = الإضافات)"; exit 1; }
+[[ "$(sha256sum "$BUNDLE" | cut -d' ' -f1)" == "2f7572bb77be1d77580f589a313e4a0b63cdea4560ab5e3e972b120c563415c0" ]] || { note_failure "bundle_ar-0.4.5 hash mismatch (mods = الإضافات, MSA mod strings)"; exit 1; }
 echo "BUNDLE-SHA256 $(sha256sum "$BUNDLE" | cut -d' ' -f1) $(stat -c%s "$BUNDLE")"
+# 3. versionName/versionCode: the F-Droid manifest says 8-fdroid-160.7 / 16, which tells a
+# reader nothing about this build and makes "which version is this" unanswerable. Rewrite the
+# manifest with apktool, then check the result with aapt before anything is signed.
+if ! command -v apktool >/dev/null 2>&1; then
+  sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq apktool >/dev/null 2>&1 || true
+fi
+command -v apktool >/dev/null 2>&1 || { note_failure "apktool unavailable: cannot set versionName/versionCode"; exit 1; }
+rm -rf build/tour/dec build/tour/repacked.apk
+apktool d -f -q -o build/tour/dec "$BASE" >/dev/null 2>&1 || { note_failure "apktool decode failed"; exit 1; }
+sed -i -E 's/android:versionCode="[^"]*"/android:versionCode="45"/' build/tour/dec/AndroidManifest.xml
+sed -i -E 's/android:versionName="[^"]*"/android:versionName="0.4.5"/' build/tour/dec/AndroidManifest.xml
+grep -q 'android:versionCode="45"' build/tour/dec/AndroidManifest.xml || { note_failure "versionCode rewrite did not land"; exit 1; }
+grep -q 'android:versionName="0.4.5"' build/tour/dec/AndroidManifest.xml || { note_failure "versionName rewrite did not land"; exit 1; }
+apktool b build/tour/dec -o build/tour/repacked.apk >/dev/null 2>&1 || { note_failure "apktool rebuild failed"; exit 1; }
+AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
+"$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | head -2 | sed 's/^/BADGING /'
+"$AAPT" dump badging build/tour/repacked.apk 2>/dev/null | grep -q "versionCode='45'" || { note_failure "repacked APK does not carry versionCode 45"; exit 1; }
+BASE=build/tour/repacked.apk
+rm -rf build/tour/x && mkdir -p build/tour/x
+unzip -q "$BASE" -d build/tour/x
 cp "$BUNDLE" build/tour/x/assets/bundles/bundle_ar.properties
 # 2a. The text font carries no icon glyphs, so an icon character that shares a label with Arabic
 # text falls back to another face and draws as a letter F (campaign tabs, editor map cards).
@@ -92,17 +112,28 @@ PY
 # resources.arsc must stay STORED and 4-byte aligned: Android 11+ refuses the install otherwise
 # ("Targeting R+ requires the resources.arsc of installed APKs to be stored uncompressed and aligned").
 # So: everything else compressed first, then the arsc added stored, then zipalign -f 4 fixes alignment.
-rm -f build/tour/mindustry-ar-0.3.1-arfix-unsigned.apk
-( cd build/tour/x && zip -qXr ../mindustry-ar-0.3.1-arfix-unsigned.apk . -x 'resources.arsc' -x 'META-INF/*' \
-  && zip -qX -0 ../mindustry-ar-0.3.1-arfix-unsigned.apk resources.arsc )
-( cd build/tour/x && unzip -v ../mindustry-ar-0.3.1-arfix-unsigned.apk resources.arsc | tail -1 )
+rm -f build/tour/mindustry-ar-0.4.5-unsigned.apk
+( cd build/tour/x && zip -qXr ../mindustry-ar-0.4.5-unsigned.apk . -x 'resources.arsc' -x 'META-INF/*' \
+  && zip -qX -0 ../mindustry-ar-0.4.5-unsigned.apk resources.arsc )
+( cd build/tour/x && unzip -v ../mindustry-ar-0.4.5-unsigned.apk resources.arsc | tail -1 )
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-"$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.3.1-arfix-unsigned.apk build/tour/mindustry-ar-0.3.1-arfix-aligned.apk || { note_failure "zipalign failed"; exit 1; }
-keytool -genkeypair -keystore build/tour/k.jks -storepass android -alias k -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mindustry AR Build" >/dev/null 2>&1
-"$BUILD_TOOLS/apksigner" sign --ks build/tour/k.jks --ks-pass pass:android --key-pass pass:android --out build/tour/mindustry-ar-0.3.1-arfix.apk build/tour/mindustry-ar-0.3.1-arfix-aligned.apk || { note_failure "apksigner failed"; exit 1; }
-"$BUILD_TOOLS/apksigner" verify --verbose build/tour/mindustry-ar-0.3.1-arfix.apk | head -3 || { note_failure "signature verify failed"; exit 1; }
-echo "BUILT-SHA256 $(sha256sum build/tour/mindustry-ar-0.3.1-arfix.apk | cut -d' ' -f1) $(stat -c%s build/tour/mindustry-ar-0.3.1-arfix.apk)"
-cp build/tour/mindustry-ar-0.3.1-arfix.apk "$OUTD/mindustry-ar-0.3.1-arfix.apk"
+"$BUILD_TOOLS/zipalign" -f -p 4 build/tour/mindustry-ar-0.4.5-unsigned.apk build/tour/mindustry-ar-0.4.5-aligned.apk || { note_failure "zipalign failed"; exit 1; }
+# One key for every release. A fresh keystore per run (what this script did until 0.4.5) means
+# each build has a different signature, so anyone who has an older APK must uninstall it first.
+# The key lives in the repo secrets, never in the log.
+if [[ -n "${HAND_KEYSTORE_B64:-}" && -n "${HAND_KEYSTORE_PASS:-}" ]]; then
+  echo "$HAND_KEYSTORE_B64" | base64 -d > build/tour/k.jks || { note_failure "keystore decode failed"; exit 1; }
+  KS_PASS="$HAND_KEYSTORE_PASS"
+  KS_ALIAS="$(keytool -list -keystore build/tour/k.jks -storepass "$KS_PASS" 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1}' | head -1 | sed 's/^ *//')"
+  [[ -n "$KS_ALIAS" ]] || { note_failure "keystore has no private key entry"; exit 1; }
+  echo "SIGNING fixed key, alias present, entries $(keytool -list -keystore build/tour/k.jks -storepass "$KS_PASS" 2>/dev/null | grep -c PrivateKeyEntry)"
+else
+  note_failure "fixed signing key missing: HAND_KEYSTORE_B64 / HAND_KEYSTORE_PASS not set"; exit 1
+fi
+"$BUILD_TOOLS/apksigner" sign --ks build/tour/k.jks --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --out build/tour/mindustry-ar-0.4.5.apk build/tour/mindustry-ar-0.4.5-aligned.apk || { note_failure "apksigner failed"; exit 1; }
+"$BUILD_TOOLS/apksigner" verify --verbose build/tour/mindustry-ar-0.4.5.apk | head -3 || { note_failure "signature verify failed"; exit 1; }
+echo "BUILT-SHA256 $(sha256sum build/tour/mindustry-ar-0.4.5.apk | cut -d' ' -f1) $(stat -c%s build/tour/mindustry-ar-0.4.5.apk)"
+cp build/tour/mindustry-ar-0.4.5.apk "$OUTD/mindustry-ar-0.4.5.apk"
 
 # 3. Arabic: install the new build and walk to the campaign screen
 adb root >/dev/null 2>&1 || true
@@ -118,7 +149,7 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
-adb install -r build/tour/mindustry-ar-0.3.1-arfix.apk || { note_failure "install of 0.3.1-arfix failed"; exit 1; }
+adb install -r build/tour/mindustry-ar-0.4.5.apk || { note_failure "install of 0.3.1-arfix failed"; exit 1; }
 echo "INSTALL-0.3.1-arfix ok"
 adb shell cmd package compile -m speed -f io.anuke.mindustry >/dev/null 2>&1 || true
 adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
@@ -174,23 +205,23 @@ tap 181 2224; sleep 6; tap 46 2265; sleep 12; shot en-04-about; echo "FOCUS $(fo
 # `git clean -fdx` inside the repo, which deleted build/test-game/localized before the artifact
 # upload step could collect it, so captured frames and the built APK were lost twice.
 PUB=/tmp/pub; rm -rf "$PUB"; mkdir -p "$PUB"
-cp "$OUTD"/ar-*.png "$OUTD"/en-*.png "$OUTD"/mindustry-ar-0.3.1-arfix.apk "$PUB"/ 2>/dev/null
+cp "$OUTD"/ar-*.png "$OUTD"/en-*.png "$OUTD"/mindustry-ar-0.4.5.apk "$PUB"/ 2>/dev/null
 # PROVENANCE.txt: the folder name is a commit and a commit does not say which bundle is inside
 # the APK that was photographed. These frames came from a build, not from the source tree.
 cat > "$PUB/PROVENANCE.txt" <<PROV
 run: ${GITHUB_RUN_ID:-local}
 commit: ${GITHUB_SHA:-local}
 bundle inside the APK: $(sha256sum "$BUNDLE" | cut -d' ' -f1) ($(basename "$BUNDLE"), $(stat -c%s "$BUNDLE") bytes)
-bundle inside the installed APK, read back after the build: $(unzip -p build/tour/mindustry-ar-0.3.1-arfix.apk assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)
-font inside the APK: $(unzip -p build/tour/mindustry-ar-0.3.1-arfix.apk assets/fonts/font.woff | sha256sum | cut -d' ' -f1)
+bundle inside the installed APK, read back after the build: $(unzip -p build/tour/mindustry-ar-0.4.5.apk assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)
+font inside the APK: $(unzip -p build/tour/mindustry-ar-0.4.5.apk assets/fonts/font.woff | sha256sum | cut -d' ' -f1)
 maps patched: $(ls ci/maps/*.msav | wc -l)
-apk: mindustry-ar-0.3.1-arfix.apk $(sha256sum build/tour/mindustry-ar-0.3.1-arfix.apk | cut -d' ' -f1)
+apk: mindustry-ar-0.4.5.apk $(sha256sum build/tour/mindustry-ar-0.4.5.apk | cut -d' ' -f1)
 PROV
 cat "$PUB/PROVENANCE.txt"
 ORIGIN="$(git remote get-url origin)"
 cd "$PUB" || exit 1
 git init -q; git config user.name "ci"; git config user.email "ci@example.com"
-git add -A; git commit -qm "mindustry-ar-0.3.1-arfix: campaign screen in Arabic and the same screen in English vanilla" >/dev/null 2>&1
+git add -A; git commit -qm "mindustry-ar-0.4.5: campaign screen in Arabic and the same screen in English vanilla" >/dev/null 2>&1
 git push -f "$ORIGIN" HEAD:refs/heads/ar-031-arfix-out > /tmp/push.log 2>&1
 echo "PUBLISH exit=$? $(tail -2 /tmp/push.log | tr '\n' ' ')"
 echo "KEPT $(ls -1 "$OUTD" | tr '\n' ' ')"
