@@ -55,7 +55,7 @@ class SingleLineWrapperTest {
         // Same rule for any script: the budget is a width, not an Arabic-only path.
         val value = "Move near the copper ore on the ground and tap it to begin mining right away."
         assertTrue(SingleLineWrapper.wrap(value, budgetUnits = 40.0).contains("\\n"))
-        assertEquals(value, SingleLineWrapper.wrap(value))
+        assertEquals(value, SingleLineWrapper.wrap(value, budgetUnits = 200.0))
     }
 
     @Test

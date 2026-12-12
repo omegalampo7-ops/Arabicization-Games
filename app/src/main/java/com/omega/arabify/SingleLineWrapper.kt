@@ -19,12 +19,18 @@ package com.omega.arabify
 internal object SingleLineWrapper {
 
     /**
-     * Calibrated on the screens we could measure, not guessed: two map-marker
-     * hints in the Mindustry Arabic build ran off a 1080x2400 screen at 60.95
-     * and 55.76 units, while the English original at 54.69 units fit. The
-     * budget sits about 5% under the last value that fit.
+     * Measured, not estimated. The Mindustry marker font ships in the APK
+     * (`assets/fonts/font.woff`, 1000 units/em); summing real advances for the
+     * 0.4.6 hint gives 30.26 em, and the screenshot's leftmost word measures
+     * 176 px for 2.832 em, so the draw size is 62.15 px/em: the hint needs
+     * 1,881 px on a 1,080 px screen, 801 px of it off-screen.
+     *
+     * One estimator unit is about 0.54 em, so a 1,080 px line holds about 32
+     * units at that draw size. The budget uses that smallest measured capacity,
+     * because one value can be drawn in more than one place and the tool cannot
+     * know which: a value that fits a label may still overflow a marker.
      */
-    const val DEFAULT_BUDGET_UNITS = 52.0
+    const val DEFAULT_BUDGET_UNITS = 32.0
 
     /** The properties-file newline escape the games decode into a real break. */
     const val NEWLINE_ESCAPE = "\\n"
