@@ -211,6 +211,8 @@ internal object MindustryGlossary {
             "mods.reloadexit" to ("To reload mods, the game will now exit." to "لإعادة تحميل الإضافات، ستُغلق اللعبة الآن."),
             "mods.update.all" to ("Update All Mods" to "تحديث جميع الإضافات"),
             "mods.downloading" to ("[accent]Downloading Mod: {0}" to "[accent]جارٍ تنزيل الإضافة: {0}"),
+            "frontier.tutorial1" to ("The :additive-reconstructor: [accent]Additive Reconstructor[]\\nupgrades tier 1 units to tier 2\\nusing :silicon: silicon and :graphite: graphite.\\n\\n[accent]Reconstruct a []:dagger:[accent] dagger\\nto a []:mace:[accent] mace." to
+                ":additive-reconstructor: [accent]مُعيد التركيب الإضافي[]\\nيرقّي وحدات المستوى ١ إلى ٢\\nبـ:silicon: [accent]السيليكون[] و:graphite: [accent]الجرافيت[].\\n\\nحوّل :dagger:[accent] الخنجر[] إلى :mace:[accent] الصولجان[]."),
             "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
                 "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),
