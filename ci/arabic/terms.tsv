@@ -25,3 +25,5 @@ generator	مولد|مولدات	15 keys
 ship	سفينة|سفن|السفن	9 keys
 weather	طقس|الطقس	9 keys
 campaign	حملة|الحملة	15 keys
+item	العنصر|عناصر	workshop item, not a crafting material	workshop.,publish.,missing,mod.item
+block	القطع|قطعة|قطع	block entries use القطع	block.

@@ -54,7 +54,8 @@ def load_terms(path):
         parts = line.split('\t')
         if len(parts) < 2:
             continue
-        rows.append((parts[0].strip(), [f.strip() for f in parts[1].split('|') if f.strip()]))
+        prefixes = [x.strip() for x in parts[3].split(',')] if len(parts) > 3 and parts[3].strip() else []
+        rows.append((parts[0].strip(), [f.strip() for f in parts[1].split('|') if f.strip()], prefixes))
     return rows
 
 
@@ -87,8 +88,16 @@ def check_glossary(en, ar, terms):
         if key not in ar:
             continue
         flat = unicodedata.normalize('NFKC', ar[key])
-        for term, accepted in terms:
+        for term in {t for t, _, _ in terms}:
             if not re.search(r'\b' + re.escape(term) + r's?\b', value, re.IGNORECASE):
+                continue
+            # A key domain can narrow the approved forms: workshop "item" is عنصر,
+            # a crafting "item" is مادة. A prefixed row wins over the general one.
+            rows = [r for r in terms if r[0] == term]
+            scoped = [r for r in rows if r[2] and any(key.startswith(p) for p in r[2])]
+            use = scoped if scoped else [r for r in rows if not r[2]]
+            accepted = [a for _, forms_, _ in use for a in forms_]
+            if not accepted:
                 continue
             checked += 1
             if any(any(f in flat for f in forms(a)) for a in accepted):
