@@ -193,8 +193,7 @@ internal object MindustryGlossary {
             t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
             t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
             // The engine turned "mod" into "وزارة الدفاع", "الدش", "مدير الجلسة" in sentences. Real-engine probe: "addon" (mod) and "plugins" (mods) came back stable in 4 of 4 test sentences. Draft, matches the menu's "إضافات".
-            t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins")
-        ),
+            t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins"),
             // Invented names: not English words, so a translator can only damage
             // them ("Plastanium" -> "Plast nium", "Cyanogen" -> "Cution"). They are
             // protected and handed back exactly as the game writes them.
@@ -245,6 +244,7 @@ internal object MindustryGlossary {
             t("Mindustry", "Mindustry", "Mindustry"),
             t("Blast", "Blast", "Blast"),
             t("Spore", "Spore", "Spore"),
+        ),
         verbs = mapOf(
             "launch" to "إطلاق", "research" to "بحث", "load" to "تحميل", "unload" to "تفريغ",
             "rename" to "إعادة تسمية", "resume" to "استئناف", "continue" to "متابعة"
