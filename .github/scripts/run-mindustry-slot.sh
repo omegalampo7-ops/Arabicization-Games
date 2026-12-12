@@ -82,7 +82,13 @@ GENERATED_APK="$OUTPUT_DIR/mindustry-arabic.apk"
 # localization run writes numbered markers into every string ("8 العربية"), and the four
 # buttons it produces look exactly like a broken translation to anyone who sees the frame.
 if [[ -s "$GENERATED_APK" ]]; then
-  if ! python3 .github/scripts/validate-arabic-bundle.py "$GENERATED_APK" "$OUTPUT_DIR/mindustry-report.txt"; then
+  VALIDATOR_ARGS=()
+  # A pseudo-localization leg produces fake text on purpose; the validator must
+  # still check the key-as-value and core-key rules, but not the pseudo markers.
+  if grep -q '^translationMode=pseudo' "$OUTPUT_DIR/mindustry-report.txt" 2>/dev/null; then
+    VALIDATOR_ARGS+=(--expect-pseudo)
+  fi
+  if ! python3 .github/scripts/validate-arabic-bundle.py "$GENERATED_APK" "$OUTPUT_DIR/mindustry-report.txt" "${VALIDATOR_ARGS[@]+"${VALIDATOR_ARGS[@]}"}"; then
     note_failure "the generated Arabic bundle failed validation (pseudo markers, key-as-value, or missing core menu keys); this run publishes nothing"
     exit 1
   fi

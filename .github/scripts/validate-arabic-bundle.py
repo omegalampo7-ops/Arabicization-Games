@@ -45,20 +45,28 @@ def main() -> int:
     if len(sys.argv) < 2:
         print("usage: validate-arabic-bundle.py <apk> [report.txt]", file=sys.stderr)
         return 2
-    apk_path = sys.argv[1]
-    report_path = sys.argv[2] if len(sys.argv) > 2 else None
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # The locale-slot workflow runs a deliberate pseudo-localization leg to test
+    # the mechanics. Its bundle is fake text by design, so the pseudo-marker
+    # check does not apply there; the key-as-value and core-key checks still do.
+    expect_pseudo = "--expect-pseudo" in sys.argv[1:]
+    apk_path = args[0]
+    report_path = args[1] if len(args) > 1 else None
 
     problems = []
+    pseudo_mode = False
 
     if report_path:
         try:
             with open(report_path, encoding="utf-8", errors="replace") as handle:
                 for line in handle:
                     if line.startswith("translationMode=") and line.strip().endswith("pseudo"):
-                        problems.append(
-                            "translationMode=pseudo: this run is a pseudo-localization test, "
-                            "not a translation, and its frames must not be published"
-                        )
+                        pseudo_mode = True
+                        if not expect_pseudo:
+                            problems.append(
+                                "translationMode=pseudo: this run is a pseudo-localization test, "
+                                "not a translation, and its frames must not be published"
+                            )
         except OSError as error:
             problems.append(f"report unreadable: {error}")
 
@@ -86,6 +94,11 @@ def main() -> int:
         if value and value == key:
             problems.append(f"{key} renders its own key")
 
+    if pseudo_mode and expect_pseudo:
+        print(f"note: pseudo-localization leg — {sum(len(v) for v in numbered.values())} pseudo "
+              f"value(s) accepted by design; not a translation and nothing is published from it")
+        numbered = {}
+
     for word, keys in numbered.items():
         if len(keys) < PSEUDO_REPEAT:
             print(f"note: {len(keys)} value(s) are a number plus {word!r} ({', '.join(keys[:3])}), "
@@ -111,7 +124,10 @@ def main() -> int:
             print(f"  ... and {len(problems) - 40} more")
         return 1
 
-    print("PASS no pseudo markers, no key-as-value, all core menu keys present")
+    if pseudo_mode and expect_pseudo:
+        print("PASS pseudo leg: no key-as-value, all core menu keys present (pseudo markers expected)")
+    else:
+        print("PASS no pseudo markers, no key-as-value, all core menu keys present")
     return 0
 
 

@@ -37,7 +37,9 @@ internal object ArabicShaper {
             lamAlef.values.flatMap { listOf(it, it + 1) }.toSet() + 0xFE80
     // ":ore-copper:"-style icon tokens are engine markup, not text: reversed or
     // shaped they stop being a sprite, so they are kept intact like {0} or %s.
-    private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|:[A-Za-z][A-Za-z0-9-]*:|\\n|\n""")
+    // Same documented list as the translator sees: a token that survives MT
+    // must not be reversed here either.
+    private val placeholder: Regex = TokenCatalog.regex
     private val mirror = mapOf('(' to ')', ')' to '(', '[' to ']', ']' to '[', '<' to '>', '>' to '<', '«' to '»', '»' to '«')
 
     private fun isMark(c: Int) = c in 0x064B..0x065F || c == 0x0670

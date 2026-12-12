@@ -260,6 +260,11 @@ internal object LocaleSlotLocalizer {
             } else {
                 AssetTextTransformer.transform(slotPath, source, Int.MAX_VALUE, quality) { value -> tx(value) }
             }
+            // A translation that loses or rewrites a token is not a translation:
+            // the game would render a sentence with the sprite or the argument
+            // missing. Stop here, with the keys named, instead of shipping it.
+            val violations = TokenParityGuard.check(tokenParityEntries(source, result.text))
+            if (violations.isNotEmpty()) error(TokenParityGuard.describe(violations))
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 
@@ -345,6 +350,22 @@ internal object LocaleSlotLocalizer {
                 out.closeEntry()
             }
             return SlotReport(base, slotPath, result.translated, result.skipped, outputApk, fontEntryName, listOfNotNull(fontReason, skinNote).joinToString(" ").ifEmpty { null }, result.skipReasons, result.repaired, result.repairReasons, result.fitWarnings, result.fitWarningSamples, quality)
+        }
+    }
+
+    /** key = value pairs of a properties text, for token parity. */
+    private fun parseProperties(text: String): Map<String, String> = text.split("\n").mapNotNull { line ->
+        val trimmed = line.trimStart()
+        if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("!")) return@mapNotNull null
+        val index = line.indexOf('=')
+        if (index <= 0) return@mapNotNull null
+        line.substring(0, index).trim() to line.substring(index + 1).trim()
+    }.toMap()
+
+    private fun tokenParityEntries(source: String, translated: String): List<Triple<String, String, String>> {
+        val sources = parseProperties(source)
+        return parseProperties(translated).mapNotNull { (key, value) ->
+            sources[key]?.let { Triple(key, it, value) }
         }
     }
 
