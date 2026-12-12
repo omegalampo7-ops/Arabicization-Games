@@ -77,4 +77,13 @@ class LatinWordGuardTest {
         assertEquals("افتح :menu: ثم :map:", LatinWordGuard.repair("Open the :menu: then :map:", "افتح :Menu: ثم :Map:"))
         assertNull(LatinWordGuard.compare("k", "Open the :menu:", LatinWordGuard.repair("Open the :menu:", "افتح :Menu:")))
     }
+
+    @Test
+    fun theRepairFollowsTheSourceCaseNotTheLowercase() {
+        // The source spelling is the truth: if it capitalises, the repair keeps
+        // the capital. Only the engine's own drift is corrected.
+        assertEquals("افتح :Menu: هنا", LatinWordGuard.repair("Open the :Menu: here", "افتح :menu: هنا"))
+        assertEquals("شغّل Mindustry", LatinWordGuard.repair("Run Mindustry", "شغّل mindustry"))
+        assertEquals("اقرأ EULA", LatinWordGuard.repair("Read the EULA", "اقرأ eula"))
+    }
 }
