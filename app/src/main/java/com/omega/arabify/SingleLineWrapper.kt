@@ -19,12 +19,12 @@ package com.omega.arabify
 internal object SingleLineWrapper {
 
     /**
-     * Calibrated on the screen we could measure: a map-marker hint in the
-     * Mindustry Arabic build measured 60.95 units and ran off a 1080x2400
-     * screen at the game's marker size, while the English original measured
-     * 54.69 units and fit. The budget sits just under the value that fit.
+     * Calibrated on the screens we could measure, not guessed: two map-marker
+     * hints in the Mindustry Arabic build ran off a 1080x2400 screen at 60.95
+     * and 55.76 units, while the English original at 54.69 units fit. The
+     * budget sits about 5% under the last value that fit.
      */
-    const val DEFAULT_BUDGET_UNITS = 56.0
+    const val DEFAULT_BUDGET_UNITS = 52.0
 
     /** The properties-file newline escape the games decode into a real break. */
     const val NEWLINE_ESCAPE = "\\n"
