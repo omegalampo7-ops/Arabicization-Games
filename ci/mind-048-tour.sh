@@ -87,6 +87,11 @@ shot 01-menu
 # about (335,673) in the half-size frame, so (670,1346) full size. The earlier tap at (1855,90) missed and
 # photographed the menu twice.
 tap gear 670 1346 12
+# The language list is the one screen that answers "is the Arabic bundle loaded
+# at all": if Arabic is listed, the game has the bundle and chose English; if
+# the list has no Arabic, the bundle is not being read.
+tap language 589 1264 10
+shot 02c-language
 shot 02-settings
 same 01-menu 02-settings && say "MISS settings: frame identical to the menu"
 # BACK leaves the game entirely (runs 48816346674 and 48818468183 both landed on the launcher here).
