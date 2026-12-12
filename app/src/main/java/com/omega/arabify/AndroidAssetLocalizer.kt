@@ -144,7 +144,7 @@ internal object AssetTextTransformer {
      if(quality.accepted)repair="marker_recovered"
     }
    }
-   if(!quality.accepted && (quality.reason=="placeholder_lost" || quality.reason=="placeholder_order_changed") && protected.markers.isNotEmpty()){
+   if(!quality.accepted && (quality.reason=="placeholder_lost" || quality.reason=="placeholder_order_changed") && protected.markers.size in 1..2){
     val rebuilt=translateSegmented(protected,translate)
     if(rebuilt!=null){
      val reQuality=TranslationQualityGate.review(value,rebuilt,protected.markers)
@@ -255,7 +255,13 @@ internal object AssetTextTransformer {
     val sendText=termProtection?.text ?: protected.text
     // Leading tags glued to a single phrase ("[accent]Closing server..."): the engine mangles the first word
     // ("closing", "WATING") or leaves it English. Translate the phrase on its own and put the tags back.
-    var result=if(startsWithTagsOnly(protected)) (translateSegmented(protected.copy(text=sendText),translate) ?: translate(sendText)) else translate(sendText)
+    // Translate the sentence as ONE string. The markers keep the tags and
+    // arguments safe, so splitting it is never needed for correctness — and
+    // splitting it is what produced Arabic like "Move the Mega units [accent]above[]
+    // ground units": every fragment translated on its own, then glued back in
+    // English word order. Segmented translation is now only a fallback for
+    // short values (a label with one or two markers), where gluing is harmless.
+    var result=translate(sendText)
     var effectiveTerms=termProtection
     if(termProtection!=null){
      // If the engine mangled a term marker, never ship the junk: translate again without term protection.
@@ -299,7 +305,7 @@ internal object AssetTextTransformer {
     // Tier 2: split the protected text at the markers, translate each segment
     // on its own, and reassemble with the markers back in their original
     // positions - placeholder preservation by construction.
-    if(!quality.accepted && (quality.reason=="placeholder_lost" || quality.reason=="placeholder_order_changed") && expectedTokens.isNotEmpty()){
+    if(!quality.accepted && (quality.reason=="placeholder_lost" || quality.reason=="placeholder_order_changed") && expectedTokens.size in 1..2){
      val rebuilt=translateSegmented(protected,translate)
      if(rebuilt!=null){
       val reQuality=TranslationQualityGate.review(value,rebuilt,expectedTokens)
@@ -307,7 +313,7 @@ internal object AssetTextTransformer {
      }
     }
     // Adjacent placeholders can make the engine echo a word ("المستوردة المستوردة"): re-translate by segments.
-    if(quality.accepted && expectedTokens.size>=2 && hasRepeatedWord(result) && !hasRepeatedWord(value)){
+    if(quality.accepted && expectedTokens.size == 2 && hasRepeatedWord(result) && !hasRepeatedWord(value)){
      val rebuilt=translateSegmented(protected,translate)
      if(rebuilt!=null && !hasRepeatedWord(rebuilt) && TranslationQualityGate.review(value,rebuilt,expectedTokens).accepted){result=rebuilt;repaired++;countRepair("repeat_resegmented")}
     }
