@@ -55,9 +55,27 @@ internal object ArabicShaper {
         return text.split("\n").joinToString("\n") { visualLine(it) }
     }
 
-    private fun visualLine(line: String): String {
-        // split into atomic segments: placeholders vs text
-        val segs = ArrayList<Pair<String, Boolean>>() // text, isPlaceholder
+    /**
+     * Inverse of [toVisual]: takes the visual-order presentation forms that are
+     * written into a bundle and gives back the logical Arabic a human reads.
+     * Needed by every report, review and comparison — reversing the whole line
+     * instead reorders the markup and makes Latin look mirrored, which is how a
+     * correct string gets reported as broken.
+     */
+    fun decode(visual: String): String {
+        if (visual.isEmpty()) return visual
+        return visual.split("\n").joinToString("\n") { line ->
+            val out = StringBuilder()
+            for ((text, isPlaceholder) in segments(line).asReversed()) {
+                out.append(if (isPlaceholder) text else reorder(text))
+            }
+            java.text.Normalizer.normalize(out.toString(), java.text.Normalizer.Form.NFKC)
+        }
+    }
+
+    /** Text and placeholder pieces of one line, in order. */
+    private fun segments(line: String): List<Pair<String, Boolean>> {
+        val segs = ArrayList<Pair<String, Boolean>>()
         var last = 0
         for (m in placeholder.findAll(line)) {
             if (m.range.first > last) segs.add(line.substring(last, m.range.first) to false)
@@ -65,6 +83,12 @@ internal object ArabicShaper {
             last = m.range.last + 1
         }
         if (last < line.length) segs.add(line.substring(last) to false)
+        return segs
+    }
+
+    private fun visualLine(line: String): String {
+        // split into atomic segments: placeholders vs text
+        val segs = segments(line)
         // shape text segments (joining does not cross placeholders)
         val shaped = segs.map { (t, ph) -> if (ph) t to true else shape(t) to false }
         // reverse overall order; inside each segment reverse RTL runs only
