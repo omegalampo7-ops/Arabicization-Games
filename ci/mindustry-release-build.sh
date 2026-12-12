@@ -25,13 +25,13 @@ OUT_APK="${1:-build/mindustry-ar-release.apk}"
 STOCK="build/test-game/mindustry.apk"
 STOCK_URL="https://f-droid.org/repo/io.anuke.mindustry_1115.apk"
 STOCK_SHA256="64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428064dcc58c2e9f44"
-BUNDLE="ci/bundle_ar-0.4.5.visual.properties"
+BUNDLE="ci/bundle_ar-0.4.7.visual.properties"
 # The reviewed bundle is pinned by content, not by path. A file at that path
 # whose bytes are not these bytes is not the reviewed bundle, and the build
 # stops. A successor bundle means a deliberate edit to this line in the same
 # commit that adds the file, so a release can never quietly ship a bundle
 # nobody reviewed.
-BUNDLE_SHA256="2f7572bb77be1d77580f589a313e4a0b63cdea4560ab5e3e972b120c563415c0"
+BUNDLE_SHA256="a7b43ecde4f13650ef1448328de140d6f5b68f9bdb21075d42c57258a72a7659"
 WORK="build/hand-build"
 ALIAS="${HAND_KEYSTORE_ALIAS:-mindustry}"
 TMPBASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
