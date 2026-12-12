@@ -1580,3 +1580,37 @@ Unit tests: GameQualityTest (fake translator). Not yet measured on the real MT: 
 - **One reported defect withdrawn.** `lst.getlink` shows a period before the digit in the logical file only; the shipped line renders as "…بيبدأ من 0." because the game draws it right to left, the same shape as `laccess.minex`, which is correct. Nothing was changed. A reader that reverses text can manufacture defects.
 - **Engine work started**: `GameGlossary` gained the game-sense terms measured on the 0.4.6 build, and `TranslationReview` gained `lost_keep_english` so a translated-away platform name is flagged instead of passing. Committed `0f1b973`, **not compiled** - there is no Gradle in this environment.
 - **Not done**: no APK built or published for 0.4.7; the bundle files were sent to the owner to hand to the factory. No device or emulator run of any build.
+
+## 0.5.0 — the two defects the emulator run found (2026-12-12 20:30)
+
+The bundle text did not change. `ci/bundle_ar-0.4.9.visual.properties` is still the shipped text,
+sha256 `ad24470ff0e9146a93b89ae7b6218e4092a30cc58dc9acf05ee7f96143bbaefa`, and it is the file
+inside 0.5.0 as both `bundle_ar.properties` and `bundle_العربية.properties`.
+
+**1. Tofu boxes on the campaign screen.** Measured: the shipped `assets/fonts/font.woff` is
+Noto Naskh Arabic (static instance, wght 400) with 1551 codepoints and **zero** icon glyphs.
+A scan of every value in the 0.4.9 bundle against that cmap found exactly one missing character:
+U+26A0 WARNING SIGN, in `campaign.rework.serpulo`, `save.export.needsload`,
+`save.assets.missing.info`, `asset.image.packfailed`. Stock Mindustry's font carried the icon
+glyphs; ours does not, so any icon character inside a text string renders as a box. The game
+loads the default font with `incremental = true`, so a glyph added to the cmap is generated on
+demand. `ci/fonts/font-arabic-icons.woff` is the same font with all 138 glyphs of the game's own
+`icon.ttf` (137 PUA + U+26A0) copied in; it was instanced to a static font because the variable
+original cannot be saved with a correct `gvar` glyph count once glyphs are appended.
+Proof: `fontcheck.png` — the old font draws ⚠ and U+E879 as empty boxes, the merged font draws a
+warning triangle and two arrow icons, and the Arabic line is unchanged.
+
+**2. The language list showed `ar`.** `LanguageDialog.getDisplayName` returns
+`displayNames.get(locale.toString(), locale.toString())` and `displayNames` is a hardcoded table
+in the game code with 36 entries and no Arabic one. It cannot be reached from assets, and we do
+not compile the game. The only asset-level lever is the locale code itself, because that is what
+the fallback prints: `assets/locales` now also carries the line `العربية`, and the bundle ships
+under that name as well. The `ar` line and `bundle_ar.properties` are kept so that a device which
+already saved `locale=ar` still loads Arabic. If Android refuses to open an asset whose name is
+not ASCII, the Arabic-named bundle will not load and that entry falls back to English — the `ar`
+entry is the fallback for that, and it is the entry to check first in the next emulator run.
+
+`ci/apply-font-and-locales.py BASE.apk BUNDLE OUT.apk` applies both. The signed build made from
+it: `mindustry-ar-0.5.0.apk`, 74,905,955 bytes, sha256
+`444823ff5bc2ce813a5eb34b376b14b76c5fcf8c924611240f121c8eb5556dc8`, signer
+`76:2E:D2:56:EF:5A:37:30:F3:92:B8:97:23:4E:68:00:DD:C8:56:50:E0:97:23:18:F5:46:B7:7D:0C:57:AA:1A`.
