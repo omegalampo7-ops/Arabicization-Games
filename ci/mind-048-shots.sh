@@ -86,6 +86,16 @@ ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen 
 
 # Two devices, one claim: the game must open in Arabic on a phone set to
 # English and on a phone set to Arabic. Both frames are kept.
+# System locale, not just the app locale: Mindustry is libGDX and reads the
+# process Locale.getDefault(), which follows the system language for an app
+# that does not declare per-app locale support.
+adb root >/dev/null 2>&1 || true
+adb shell "setprop persist.sys.locale ar-EG" >/dev/null 2>&1 || true
+adb shell "setprop ctl.restart zygote" >/dev/null 2>&1 || true
+sleep 25
+adb wait-for-device >/dev/null 2>&1 || true
+echo "::notice::SYS-LOCALE persist.sys.locale=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r') ro.product.locale=$(adb shell getprop ro.product.locale 2>/dev/null | tr -d '\r')"
+
 for loc in en-US ar-EG; do
   # The game keeps its own language setting in its data dir, so a previous run
   # can pin English no matter what the APK carries or what Android says. Clear
