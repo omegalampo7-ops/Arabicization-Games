@@ -18,7 +18,14 @@ mkdir -p "$WORK" "$OUT" "$(dirname "$STOCK")"
 printf '%s  %s\n' 64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428064dcc58c2e9f44 "$STOCK" | sha256sum --check - >/dev/null || fail "stock sha mismatch"
 [[ -s "$BUNDLE" ]] || fail "bundle missing"
 
-python3 - "$BUNDLE" "$WORK/bundle-zzz.properties" <<'PY'
+
+SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
+rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
+unzip -q "$STOCK" -d "$WORK/apk"
+# English base with exactly one value changed: isolates "is the file parsed and
+# rendered" from every question about Arabic text or fonts.
+python3 - "$WORK/apk/assets/bundles/bundle.properties" "$WORK/bundle-zzz.properties" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
 out = []
@@ -29,11 +36,6 @@ for line in open(src, encoding='utf-8'):
 open(dst, 'w', encoding='utf-8').write(''.join(out))
 PY
 grep -c '^play = ZZZTEST$' "$WORK/bundle-zzz.properties" | grep -qx 1 || fail "could not set play=ZZZTEST"
-
-SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
-rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
-unzip -q "$STOCK" -d "$WORK/apk"
 cp "$WORK/bundle-zzz.properties" "$WORK/apk/assets/bundles/bundle.properties"
 cp "$WORK/bundle-zzz.properties" "$WORK/apk/assets/bundles/bundle_ar.properties"
 find "$WORK/apk/assets/bundles" -maxdepth 1 -name 'bundle_*.properties' ! -name 'bundle_ar.properties' -delete
