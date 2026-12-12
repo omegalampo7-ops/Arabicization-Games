@@ -81,11 +81,16 @@ adb shell cmd locale get-app-locales io.anuke.mindustry >> "$OUT/device-locale.t
 adb shell "setprop persist.sys.locale ar-EG" >/dev/null 2>&1 || true
 echo "::notice::APP-LOCALE $(adb shell cmd locale get-app-locales io.anuke.mindustry 2>/dev/null | tr -d '\r' | head -1)"
 
+adb shell pm clear io.anuke.mindustry >/dev/null 2>&1 || true
 ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen tour reported a problem"
 
 # Two devices, one claim: the game must open in Arabic on a phone set to
 # English and on a phone set to Arabic. Both frames are kept.
 for loc in en-US ar-EG; do
+  # The game keeps its own language setting in its data dir, so a previous run
+  # can pin English no matter what the APK carries or what Android says. Clear
+  # the data first: every capture then starts from the same state.
+  adb shell pm clear io.anuke.mindustry >/dev/null 2>&1 || true
   adb shell cmd locale set-app-locales io.anuke.mindustry --locales "$loc" >/dev/null 2>&1 || true
   adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
   adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
