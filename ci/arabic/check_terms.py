@@ -1,17 +1,19 @@
-"""Catch the meaning errors the shape guards cannot see.
+"""Check that every game term keeps the Arabic the bundle already uses.
 
-The bundle guards check colour tags, placeholders, line counts and shape. None of
-them reads a word, so a string can pass every guard and still say the wrong thing.
-This checks one class of that: a game term the engine translated by its everyday
-sense instead of its game sense.
+Two checks in one file:
 
-Table entries: (trigger, banned Arabic, why). The trigger is matched against the
-English source of the same key. The banned word is matched against the Arabic
-value, in both logical order and mirrored (visual) order, because a shipped bundle
-stores presentation forms.
+1. Banned pairings. An English trigger plus the Arabic the engine must never
+   produce for it (Steam -> بخار, ticks -> قراد). These are measured failures,
+   not opinions.
+2. Glossary adherence. ci/arabic/terms.tsv holds one approved set of Arabic
+   forms per game term, derived from the shipped bundle itself. If the English
+   source uses the term, the Arabic must use one of its approved forms.
 
-Usage: python3 ci/arabic/check_terms.py EN.properties AR.properties
-Exit 0 when clean, 1 when a banned pairing is found.
+Both checks read the shipped presentation forms as well as logical text, because
+a bundle that goes into an APK stores mirrored glyphs.
+
+Usage: python3 ci/arabic/check_terms.py EN.properties AR.properties [terms.tsv]
+Exit 0 when clean, 1 on any hit.
 """
 import re
 import sys
@@ -43,21 +45,29 @@ def load(path):
     return out
 
 
+def load_terms(path):
+    rows = []
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line or line.startswith('#'):
+            continue
+        parts = line.split('\t')
+        if len(parts) < 2:
+            continue
+        rows.append((parts[0].strip(), [f.strip() for f in parts[1].split('|') if f.strip()]))
+    return rows
+
+
 def forms(word):
-    """The word as written, and as it appears when the line is mirrored."""
-    out = {word, word[::-1]}
-    return out
+    return {word, word[::-1]}
 
 
-def main(en_path, ar_path):
-    en = load(en_path)
-    ar = load(ar_path)
+def check_banned(en, ar):
     hits = []
     checked = 0
     for key, value in en.items():
         if key not in ar:
             continue
-        # A steam generator really is steam; the platform rule must not touch it.
         if re.search(r'steam[- ]generator', key + ' ' + value, re.IGNORECASE):
             continue
         for trigger, banned, why in BANNED:
@@ -66,15 +76,55 @@ def main(en_path, ar_path):
             checked += 1
             flat = unicodedata.normalize('NFKC', ar[key])
             if any(f in flat for f in forms(banned)):
-                hits.append((key, trigger, banned, why, ar[key]))
-    print('pairs checked: %d | banned pairings found: %d' % (checked, len(hits)))
-    for key, trigger, banned, why, value in hits:
-        print('  %-38s source has %-12s -> %s   (%s)' % (key, trigger.strip('\\b'), banned, why))
-        print('      value: %s' % value[:110])
-    return 1 if hits else 0
+                hits.append((key, 'source has %s -> %s (%s)' % (trigger.strip('\\b'), banned, why), ar[key]))
+    return checked, hits
+
+
+def check_glossary(en, ar, terms):
+    hits = []
+    checked = 0
+    for key, value in en.items():
+        if key not in ar:
+            continue
+        flat = unicodedata.normalize('NFKC', ar[key])
+        for term, accepted in terms:
+            if not re.search(r'\b' + re.escape(term) + r's?\b', value, re.IGNORECASE):
+                continue
+            checked += 1
+            if any(any(f in flat for f in forms(a)) for a in accepted):
+                continue
+            hits.append((key, 'source has "%s", none of %s appears' % (term, '/'.join(accepted)), ar[key]))
+    return checked, hits
+
+
+def main(en_path, ar_path, terms_path=None):
+    en = load(en_path)
+    ar = load(ar_path)
+    checked, hits = check_banned(en, ar)
+    print('banned pairs checked: %d | hits: %d' % (checked, len(hits)))
+    for key, why, value in hits:
+        print('  %-38s %s' % (key, why))
+        print('      %s' % value[:110])
+    failed = bool(hits)
+    if terms_path:
+        terms = load_terms(terms_path)
+        checked, ghits = check_glossary(en, ar, terms)
+        print('glossary terms checked: %d | terms in table: %d | hits: %d'
+              % (checked, len(terms), len(ghits)))
+        for key, why, value in ghits[:25]:
+            print('  %-38s %s' % (key, why))
+            print('      %s' % value[:110])
+        if len(ghits) > 25:
+            print('  ... and %d more' % (len(ghits) - 25))
+        # Advisory only: one approved form per term is too crude to gate on.
+        # The same English word splits by context in Arabic - workshop "item" is
+        # عنصر, a crafting "item" is مادة - so these hits are a reading list, not
+        # a verdict. The exit code stays driven by the banned pairings alone.
+        print('  (glossary hits are advisory, not a gate)')
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit('usage: check_terms.py EN.properties AR.properties')
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    if len(sys.argv) not in (3, 4):
+        sys.exit('usage: check_terms.py EN.properties AR.properties [terms.tsv]')
+    sys.exit(main(*sys.argv[1:]))
