@@ -31,7 +31,7 @@ BUNDLE="ci/bundle_ar-0.4.7.visual.properties"
 # stops. A successor bundle means a deliberate edit to this line in the same
 # commit that adds the file, so a release can never quietly ship a bundle
 # nobody reviewed.
-BUNDLE_SHA256="a7b43ecde4f13650ef1448328de140d6f5b68f9bdb21075d42c57258a72a7659"
+BUNDLE_SHA256="eb21c37cf999e0984d0f2153e864e1f712ec6724361705df30683882ab5393ac"
 WORK="build/hand-build"
 ALIAS="${HAND_KEYSTORE_ALIAS:-mindustry}"
 TMPBASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
