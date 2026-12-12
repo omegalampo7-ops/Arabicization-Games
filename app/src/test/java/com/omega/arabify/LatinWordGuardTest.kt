@@ -66,4 +66,9 @@ class LatinWordGuardTest {
         assertEquals("جدار PlastaNium", LatinWordGuard.repair("Plastanium Wall", "جدار PlastaNium"))
         assertNotNull(LatinWordGuard.compare("k", "Plastanium Wall", LatinWordGuard.repair("Plastanium Wall", "جدار PlastaNium")))
     }
+
+    @Test
+    fun anEscapeIsNotALatinWord() {
+        assertNull(LatinWordGuard.compare("k", "Mine ore", "استخرج الخام\\nثم تابع"))
+    }
 }

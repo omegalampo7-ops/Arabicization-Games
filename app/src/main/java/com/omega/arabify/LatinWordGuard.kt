@@ -26,7 +26,8 @@ internal object LatinWordGuard {
      * that differs by any other letter is left for [compare] to reject.
      */
     fun repair(source: String, translated: String): String {
-        val byLower = latinWord.findAll(source).map { it.value }.groupBy { it.lowercase() }
+        val sourceText = TokenCatalog.regex.replace(source, " ")
+        val byLower = latinWord.findAll(sourceText).map { it.value }.groupBy { it.lowercase() }
         return latinWord.replace(translated) { match ->
             val word = match.value
             val candidates = byLower[word.lowercase()] ?: return@replace word
@@ -38,8 +39,12 @@ internal object LatinWordGuard {
     }
 
     fun compare(key: String, source: String, translated: String): Violation? {
-        val allowed = latinWord.findAll(source).map { it.value }.toSet()
-        val bad = latinWord.findAll(translated)
+        // Tokens first: an escape like \n would otherwise be read as the Latin
+        // word "n" and every value that gained a line break would fail.
+        val sourceText = TokenCatalog.regex.replace(source, " ")
+        val translatedText = TokenCatalog.regex.replace(translated, " ")
+        val allowed = latinWord.findAll(sourceText).map { it.value }.toSet()
+        val bad = latinWord.findAll(translatedText)
             .map { it.value }
             .filter { it !in allowed }
             .distinct()
