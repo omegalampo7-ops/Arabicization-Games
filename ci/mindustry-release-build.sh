@@ -79,7 +79,13 @@ python3 ci/arabic/check_bundle_format.py "$BUNDLE" \
 
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
+# Arabic is the base bundle, not a locale bundle: the game picks its bundle
+# from the device locale, so an English phone showed English while the Arabic
+# bundle sat unused. The Arabic file becomes bundle.properties (the fallback
+# for every locale) and the other locale bundles are dropped.
+cp "$BUNDLE" "$WORK/apk/assets/bundles/bundle.properties"
 cp "$BUNDLE" "$WORK/apk/assets/bundles/bundle_ar.properties"
+find "$WORK/apk/assets/bundles" -maxdepth 1 -name 'bundle_*.properties' ! -name 'bundle_ar.properties' -delete
 ( cd "$WORK/apk" && zip -q -X -r ../unsigned.apk . -x resources.arsc )
 # Android 11+ refuses an APK whose resources.arsc is compressed or misaligned.
 ( cd "$WORK/apk" && zip -q -X -0 ../unsigned.apk resources.arsc )
