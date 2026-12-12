@@ -16,7 +16,7 @@ sleep 30
 set +e
 MODE=${MODE:-ar}
 if [ "$MODE" = "en" ]; then LOCALE=en-US; LANG_CODE=en; COUNTRY_CODE=US; else LOCALE=ar-EG; LANG_CODE=ar; COUNTRY_CODE=EG; fi
-OUT=/tmp/mind-$MODE; rm -rf $OUT; mkdir -p $OUT
+OUT="${OUT:-/tmp/mind-$MODE}"; rm -rf "$OUT"; mkdir -p "$OUT"
 ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 LOG=$OUT/mind.log
 say() { echo "$@" >> $LOG; echo "$@" >&3; }
