@@ -53,4 +53,17 @@ class LatinWordGuardTest {
         )
         assertEquals(listOf("bad1", "bad2"), violations.map { it.key })
     }
+
+    @Test
+    fun aCaseOnlyDifferenceIsRepairedNotFailed() {
+        assertEquals("جدار addon", LatinWordGuard.repair("addon wall", "جدار Addon"))
+        assertEquals("صفحة itch.io", LatinWordGuard.repair("itch.io page", "صفحة ITCH.IO"))
+        assertNull(LatinWordGuard.compare("k", "addon wall", LatinWordGuard.repair("addon wall", "جدار Addon")))
+    }
+
+    @Test
+    fun aRealLetterChangeIsNotRepaired() {
+        assertEquals("جدار PlastaNium", LatinWordGuard.repair("Plastanium Wall", "جدار PlastaNium"))
+        assertNotNull(LatinWordGuard.compare("k", "Plastanium Wall", LatinWordGuard.repair("Plastanium Wall", "جدار PlastaNium")))
+    }
 }

@@ -19,6 +19,24 @@ internal object LatinWordGuard {
 
     data class Violation(val key: String, val words: List<String>)
 
+    /**
+     * Puts a Latin word back to the source's exact spelling when the only
+     * difference is letter case ("Addon" -> "addon", "ITCH.IO" -> "itch.io").
+     * Case alone is not corruption, and a build should not stop on it; a word
+     * that differs by any other letter is left for [compare] to reject.
+     */
+    fun repair(source: String, translated: String): String {
+        val byLower = latinWord.findAll(source).map { it.value }.groupBy { it.lowercase() }
+        return latinWord.replace(translated) { match ->
+            val word = match.value
+            val candidates = byLower[word.lowercase()] ?: return@replace word
+            when {
+                word in candidates -> word
+                else -> candidates.first()
+            }
+        }
+    }
+
     fun compare(key: String, source: String, translated: String): Violation? {
         val allowed = latinWord.findAll(source).map { it.value }.toSet()
         val bad = latinWord.findAll(translated)

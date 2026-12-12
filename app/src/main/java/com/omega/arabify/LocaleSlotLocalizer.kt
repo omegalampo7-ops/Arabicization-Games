@@ -263,11 +263,14 @@ internal object LocaleSlotLocalizer {
             // A translation that loses or rewrites a token is not a translation:
             // the game would render a sentence with the sprite or the argument
             // missing. Stop here, with the keys named, instead of shipping it.
-            val violations = TokenParityGuard.check(tokenParityEntries(source, result.text))
+            // Case-only differences are repaired, not failed: "Addon" goes back to
+            // the source's "addon" without a human touching it.
+            val repairedSlot = repairLatinCase(source, result.text)
+            val violations = TokenParityGuard.check(tokenParityEntries(source, repairedSlot))
             if (violations.isNotEmpty()) error(TokenParityGuard.describe(violations))
-            val mangledNames = LatinWordGuard.check(tokenParityEntries(source, result.text))
+            val mangledNames = LatinWordGuard.check(tokenParityEntries(source, repairedSlot))
             if (mangledNames.isNotEmpty()) error(LatinWordGuard.describe(mangledNames))
-            val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
+            val slotText = if (shapeArabicSlot) shapeProperties(repairedSlot) else repairedSlot
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 
             // Skin-baked FreeType fonts (patched-file only, not device verified).
@@ -363,6 +366,18 @@ internal object LocaleSlotLocalizer {
         if (index <= 0) return@mapNotNull null
         line.substring(0, index).trim() to line.substring(index + 1).trim()
     }.toMap()
+
+    private fun repairLatinCase(source: String, translated: String): String {
+        val sources = parseProperties(source)
+        return translated.split("\n").joinToString("\n") { line ->
+            val index = line.indexOf('=')
+            if (index <= 0) return@joinToString line
+            val key = line.substring(0, index).trim()
+            val value = line.substring(index + 1)
+            val sourceValue = sources[key] ?: return@joinToString line
+            line.substring(0, index + 1) + LatinWordGuard.repair(sourceValue, value)
+        }
+    }
 
     private fun tokenParityEntries(source: String, translated: String): List<Triple<String, String, String>> {
         val sources = parseProperties(source)
