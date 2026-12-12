@@ -1,0 +1,19 @@
+bundle_ar-0.4.8.visual.properties
+sha256   86914e4b4809d4f79db525872c17288b1fe456977e54481f8590ac0c58e26cbe
+keys     3496
+logical  b77e9ecd376b5f59463663bf09b7e92a4fbcc7193e705266d0a5e3d9a27c6eea
+
+Shape    every key line is `key = value`; 0 without that separator, 0 blank, 0 comment
+         ci/arabic/check_bundle_format.py -> exit 0
+
+Register ci/arabic/check_register.py -> 0 MSA markers in colloquial keys, 0 Egyptian markers in MSA keys
+Terms    ci/arabic/check_terms.py -> 0 banned pairings
+Guards   ci/arabic/verify.py -> colour tags lost 0, added 0, placeholders 0, unshaped 0, double space 0
+
+Three fixes over 0.4.7, nothing else touched
+  map.delete.confirm          MSA in a confirmation key -> متأكد إنك عايز تحذف الخريطة؟ مفيش رجوع بعد كده!
+  rules.nomusic.info          MSA in a rules key -> بيقفل كل تشغيل موسيقى تلقائي.\nمفيد للخرائط اللي فيها موسيقى مخصصة شغالة بالمعالجات.
+  rules.randomwaveai.info     MSA in a rules key -> بيخلي الوحدات اللي بتظهر في الموجات تستهدف مباني عشوائية بدل ما تهاجم النواة أو مولدات الطاقة على طول.
+
+Build rule
+  refuse to inject any bundle whose sha256 is not 86914e4b4809d4f79db525872c17288b1fe456977e54481f8590ac0c58e26cbe
