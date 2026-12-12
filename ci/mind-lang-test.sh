@@ -24,7 +24,22 @@ adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 adb install "$WORK/g.apk" || fail install
 adb shell pm clear io.anuke.mindustry >/dev/null 2>&1 || true
 dump(){ adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1; adb shell cat /sdcard/w.xml 2>/dev/null; }
-launch(){ adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 35; }
+fg(){ adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r'; }
+launch(){
+  adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 30
+  local f; f="$(fg)"
+  echo "::notice::FOREGROUND-AFTER-LAUNCH $f"
+  case "$f" in
+    *io.anuke.mindustry*) return 0;;
+  esac
+  # The game left the foreground. Record why before touching anything.
+  adb logcat -d -b crash 2>/dev/null | tail -20 > "$OUT/crash-after-launch.txt" || true
+  adb logcat -d 2>/dev/null | grep -iE 'mindustry|FATAL|AndroidRuntime' | tail -40 >> "$OUT/crash-after-launch.txt" || true
+  adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 35
+  echo "::notice::FOREGROUND-AFTER-RETRY $(fg)"
+}
 launch
 dump > "$OUT/lang-00-menu.xml"
 adb exec-out screencap -p > "$OUT/lang-00-menu.png" 2>/dev/null || true
