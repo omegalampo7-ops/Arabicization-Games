@@ -265,6 +265,8 @@ internal object LocaleSlotLocalizer {
             // missing. Stop here, with the keys named, instead of shipping it.
             val violations = TokenParityGuard.check(tokenParityEntries(source, result.text))
             if (violations.isNotEmpty()) error(TokenParityGuard.describe(violations))
+            val mangledNames = LatinWordGuard.check(tokenParityEntries(source, result.text))
+            if (mangledNames.isNotEmpty()) error(LatinWordGuard.describe(mangledNames))
             val slotText = if (shapeArabicSlot) shapeProperties(result.text) else result.text
             require(result.translated > 0) { "لم يتم العثور على نصوص قابلة للترجمة في حزمة اللغة." }
 

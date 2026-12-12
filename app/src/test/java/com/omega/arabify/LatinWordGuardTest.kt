@@ -1,0 +1,56 @@
+package com.omega.arabify
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LatinWordGuardTest {
+
+    @Test
+    fun aMangledProperNounFails() {
+        val violation = LatinWordGuard.compare(
+            "block.plastanium-wall.name",
+            "Plastanium Wall",
+            "جدار PlastaNium"
+        )
+        assertNotNull(violation)
+        assertEquals(listOf("PlastaNium"), violation!!.words)
+    }
+
+    @Test
+    fun aPreservedNamePasses() {
+        assertNull(LatinWordGuard.compare("mods.initfailed", "Mindustry failed to start", "فشل تشغيل Mindustry"))
+    }
+
+    @Test
+    fun englishLeftInPlacePasses() {
+        assertNull(LatinWordGuard.compare("block.ice-wall.name", "Ice Wall", "جدار ICE"))
+    }
+
+    @Test
+    fun anInventedWordFails() {
+        val violation = LatinWordGuard.compare("k", "Take a screenshot", "خد Screenshots")
+        assertNotNull(violation)
+        assertEquals(listOf("Screenshots"), violation!!.words)
+    }
+
+    @Test
+    fun aTruncatedWordFails() {
+        val violation = LatinWordGuard.compare("gz.mine.mobile", "copper ore", "خام ore pper")
+        assertNotNull(violation)
+        assertEquals(listOf("pper"), violation!!.words)
+    }
+
+    @Test
+    fun everyOffendingKeyIsReported() {
+        val violations = LatinWordGuard.check(
+            listOf(
+                Triple("ok", "Serpulo", "سيربول"),
+                Triple("bad1", "Refabricators", "Refababatorcators"),
+                Triple("bad2", "SENSOR", "SONESOR"),
+            )
+        )
+        assertEquals(listOf("bad1", "bad2"), violations.map { it.key })
+    }
+}
