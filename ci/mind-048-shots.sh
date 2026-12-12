@@ -36,7 +36,9 @@ BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
 cp "$BUNDLE" "$WORK/apk/assets/bundles/bundle_ar.properties"
-( cd "$WORK/apk" && zip -q -X -r ../unsigned.apk . )
+( cd "$WORK/apk" && zip -q -X -r ../unsigned.apk . -x resources.arsc )
+# Android 11+ refuses an APK whose resources.arsc is compressed or misaligned.
+( cd "$WORK/apk" && zip -q -X -0 ../unsigned.apk resources.arsc )
 "$BT/zipalign" -p -f 4 "$WORK/unsigned.apk" "$WORK/aligned.apk" || fail "zipalign failed"
 
 DBG="$HOME/.android/debug.keystore"
