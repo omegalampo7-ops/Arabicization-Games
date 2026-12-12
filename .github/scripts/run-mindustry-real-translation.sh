@@ -320,5 +320,17 @@ sleep 3
 # Custom game map list: left column, second tile row.
 tour_step custom-game-maps 8 411 1105
 
+# Five-screen tour of the reviewed bundle (menu, settings, campaign, tech tree,
+# HUD), plus a 1:1 crop of the groundZero hint line so the wrap can be seen
+# without scaling. Coordinates measured on the pixel_5 layout in earlier tours.
+ADB=adb OUT=build/test-game/localized/real bash ci/mind-048-tour.sh || \
+  note_failure "five-screen tour of the reviewed bundle failed"
+if command -v ffmpeg >/dev/null 2>&1 && [[ -s build/test-game/localized/real/05-hud.png ]]; then
+  ffmpeg -y -loglevel error -i build/test-game/localized/real/05-hud.png \
+    -vf "crop=1080:360:0:240" build/test-game/localized/real/06-hint-crop.png 2>/dev/null || true
+  [[ -s build/test-game/localized/real/06-hint-crop.png ]] && \
+    retain_shot build/test-game/localized/real/06-hint-crop.png "mindustry-tour-hint-crop"
+fi
+
 [[ "$tour_status" -ne 0 ]] && exit "$tour_status"
 exit 0
