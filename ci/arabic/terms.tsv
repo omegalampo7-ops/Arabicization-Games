@@ -27,3 +27,10 @@ weather	طقس|الطقس	9 keys
 campaign	حملة|الحملة	15 keys
 item	العنصر|عناصر	workshop item, not a crafting material	workshop.,publish.,missing,mod.item
 block	القطع|قطعة|قطع	block entries use القطع	block.
+wall	جدار|الجدار|جدران	block walls, 96% of 58 keys	block.
+conveyor	سير	conveyors, 84% of 13 keys	block.
+generator	مولد|مولدات	generators, 100% of 6 keys	block.
+power	طاقة	power in block text, 79% of 48 keys	block.
+sector	القطاع|قطاع	sector names, 78% of 32 keys	sector.
+damage	ضرر	damage in bullets, 85% of 7 keys	bullet.
+player	اللاعب	player in rules, 100% of 6 keys	rules.
