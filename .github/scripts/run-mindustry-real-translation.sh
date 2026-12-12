@@ -141,6 +141,32 @@ if [[ ! -x "$APKSIGNER" ]] || ! "$APKSIGNER" verify --verbose "$GENERATED_APK"; 
   exit 1
 fi
 
+# --- ship the reviewed bundle, not the engine's output --------------------
+# The engine's output carried 67 keys written "key=value", 135 blank lines, 9
+# comment lines and 5 orphan lines, and its own translations ("whitelisted"
+# came out as "مبتهجة"). What goes on screen must be the bundle a human
+# reviewed. The sha256 is pinned: any other file stops the tour.
+BUNDLE="ci/bundle_ar-0.4.8.visual.properties"
+BUNDLE_SHA256="86914e4b4809d4f79db525872c17288b1fe456977e54481f8590ac0c58e26cbe"
+[[ -s "$BUNDLE" ]] || { note_failure "reviewed bundle missing at $BUNDLE"; exit 1; }
+python3 ci/arabic/check_bundle_format.py "$BUNDLE" || { note_failure "reviewed bundle is not in the one shipped shape"; exit 1; }
+GOT="$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
+[[ "$GOT" == "$BUNDLE_SHA256" ]] || { note_failure "reviewed bundle sha256 is $GOT, not $BUNDLE_SHA256"; exit 1; }
+SHOTWORK="$(mktemp -d)"
+unzip -q "$GENERATED_APK" -d "$SHOTWORK/apk"
+cp "$BUNDLE" "$SHOTWORK/apk/assets/bundles/bundle_ar.properties"
+( cd "$SHOTWORK/apk" && zip -q -X -r ../unsigned.apk . )
+ZIPALIGN="$(dirname "$APKSIGNER")/zipalign"
+"$ZIPALIGN" -p -f 4 "$SHOTWORK/unsigned.apk" "$SHOTWORK/aligned.apk" || { note_failure "zipalign failed"; exit 1; }
+DBG="$HOME/.android/debug.keystore"
+[[ -s "$DBG" ]] || keytool -genkeypair -keystore "$DBG" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+"$APKSIGNER" sign --ks "$DBG" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+  --out "$SHOTWORK/reviewed.apk" "$SHOTWORK/aligned.apk" || { note_failure "signing the reviewed bundle APK failed"; exit 1; }
+INJECTED="$(unzip -p "$SHOTWORK/reviewed.apk" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
+[[ "$INJECTED" == "$BUNDLE_SHA256" ]] || { note_failure "bundle inside the toured APK is $INJECTED, not $BUNDLE_SHA256"; exit 1; }
+echo "::notice::REVIEWED-BUNDLE-IN-APK sha256=$INJECTED keys=$(grep -c ' = ' "$BUNDLE") (debug-signed for screenshots only; not a release)"
+GENERATED_APK="$SHOTWORK/reviewed.apk"
+
 adb uninstall io.anuke.mindustry || true
 adb install "$GENERATED_APK" || { note_failure "install of real-translation Mindustry APK failed"; exit 1; }
 
