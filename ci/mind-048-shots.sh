@@ -70,8 +70,18 @@ adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 
 # Arabic. Without this the tour photographs the English UI, which is exactly
 # what the first run of this script produced (01-menu.png said "Campaign").
 adb shell cmd locale set-app-locales io.anuke.mindustry --locales ar-EG >/dev/null 2>&1 || true
+INSTALLED="$(adb shell pm path io.anuke.mindustry 2>/dev/null | head -1 | sed 's/^package://' | tr -d '\r')"
+if [[ -n "$INSTALLED" ]]; then
+  adb pull "$INSTALLED" "$WORK/installed.apk" >/dev/null 2>&1 || true
+  INST_SHA="$(unzip -p "$WORK/installed.apk" assets/bundles/bundle.properties 2>/dev/null | sha256sum | cut -d' ' -f1)"
+  echo "::notice::INSTALLED-APK bundle.properties sha256=${INST_SHA:-unreadable} (want $BUNDLE_SHA256)"
+fi
+adb shell getprop persist.sys.locale > "$OUT/device-locale.txt" 2>/dev/null || true
+adb shell cmd locale get-app-locales io.anuke.mindustry >> "$OUT/device-locale.txt" 2>/dev/null || true
 adb shell "setprop persist.sys.locale ar-EG" >/dev/null 2>&1 || true
 echo "::notice::APP-LOCALE $(adb shell cmd locale get-app-locales io.anuke.mindustry 2>/dev/null | tr -d '\r' | head -1)"
+
+ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen tour reported a problem"
 
 # Two devices, one claim: the game must open in Arabic on a phone set to
 # English and on a phone set to Arabic. Both frames are kept.
@@ -84,11 +94,10 @@ for loc in en-US ar-EG; do
   echo "::notice::MENU-${loc} bytes=$(stat -c%s "$OUT/00-menu-device-${loc}.png" 2>/dev/null || echo 0)"
 done
 
-ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen tour reported a problem"
-
 if command -v ffmpeg >/dev/null 2>&1 && [[ -s "$OUT/05-hud.png" ]]; then
   ffmpeg -y -loglevel error -i "$OUT/05-hud.png" -vf "crop=1080:360:0:240" "$OUT/06-hint-crop.png" 2>/dev/null || true
 fi
 
+adb logcat -d 2>/dev/null | grep -iE "bundle|locale" | tail -20 > "$OUT/logcat-bundle.txt" || true
 echo "::notice::SHOTS $(ls -1 "$OUT"/*.png 2>/dev/null | wc -l) frames in $OUT"
 ls -l "$OUT" || true
