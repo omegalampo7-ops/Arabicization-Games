@@ -193,7 +193,21 @@ internal object MindustryGlossary {
             t("enemy", "عدو", "العدو"), t("enemies", "أعداء", "الأعداء"),
             t("schematic", "مخطط", "المخطط"), t("schematics", "مخططات", "المخططات"),
             // The engine turned "mod" into "وزارة الدفاع", "الدش", "مدير الجلسة" in sentences. Real-engine probe: "addon" (mod) and "plugins" (mods) came back stable in 4 of 4 test sentences. Draft, matches the menu's "إضافات".
-            t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins")
+            t("mod", "إضافة", "الإضافة", surrogate = "addon"), t("mods", "إضافات", "الإضافات", surrogate = "plugins"),
+            // Words the engine translated by their everyday sense instead of the game sense.
+            // Measured on the 0.4.6 engine build: whitelisted -> "مبتهجة", ticks -> "القراد",
+            // Mine Speed -> "سرعة الألغام", sprite -> "العفريت", railgun -> "السكاكرة".
+            t("whitelist", "قائمة السماح", "قائمة السماح"), t("whitelisted", "مسموح", "مسموح"),
+            t("tick", "تكّة", "التكّة"), t("ticks", "تكات", "التكات"),
+            t("sprite", "صورة", "الصورة"), t("sprites", "صور", "الصور"),
+            t("respawn", "إعادة الظهور", "إعادة الظهور"), t("respawns", "إعادات الظهور", "إعادات الظهور"),
+            t("blurriness", "نعومة", "النعومة"),
+            t("railgun", "مدفع كهرومغناطيسي", "المدفع الكهرومغناطيسي"),
+            t("mass driver", "ماس درايفر", "ماس درايفر"), t("mass drivers", "مواسير درايفر", "مواسير درايفر"),
+            t("mine speed", "سرعة التنقيب", "سرعة التنقيب"),
+            t("drill speed", "سرعة الحفر", "سرعة الحفر"),
+            t("flak", "شظايا", "الشظايا"),
+            t("payload", "حمولة", "الحمولة"), t("payloads", "حمولات", "الحمولات")
         ),
         verbs = mapOf(
             "launch" to "إطلاق", "research" to "بحث", "load" to "تحميل", "unload" to "تفريغ",
@@ -214,6 +228,11 @@ internal object MindustryGlossary {
             "mod.warning" to ("\\u26a0 Mods can execute arbitrary code.\\n\\nNever download mods from sources you don't trust - they could steal data or compromise your computer." to
                 "\\u26a0 يمكن للإضافات تنفيذ أي شيفرة برمجية.\\n\\nلا تنزّل إضافات من مصادر لا تثق بها، فقد تسرق بياناتك أو تخترق جهازك.")
         ),
-        keepEnglish = setOf("serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam", "android", "ios")
+        // Names that must come back in Latin script. TranslationReview flags a keep word
+        // that the engine translated away, so "Steam" cannot silently become "ضغط البخار".
+        keepEnglish = setOf(
+            "serpulo", "erekir", "mindustry", "discord", "github", "anuke", "steam",
+            "android", "ios", "itch"
+        )
     )
 }

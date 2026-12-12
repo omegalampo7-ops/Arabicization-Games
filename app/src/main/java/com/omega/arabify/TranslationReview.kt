@@ -30,6 +30,16 @@ internal object TranslationReview {
         val leftovers = latinWord.findAll(cleaned).map { it.value.lowercase() }.filter { it !in keep }.toList()
         if (hasArabic && leftovers.isNotEmpty()) flags += "leftover_english"
         if (!hasArabic && source.trim().split(Regex("\\s+")).size >= 2 && leftovers.isNotEmpty()) flags += "untranslated"
+        // 3b. A keep-English name the engine translated away. "Steam" must come back as
+        // "Steam", not "ضغط البخار"; the leftover check alone cannot see that because the
+        // Latin word is simply gone.
+        if (glossary != null && keep.isNotEmpty()) {
+            val lost = keep.filter { word ->
+                val pattern = Regex("(?i)\\b" + Regex.escape(word) + "\\b")
+                pattern.containsMatchIn(source) && !pattern.containsMatchIn(output)
+            }
+            if (lost.isNotEmpty()) flags += "lost_keep_english"
+        }
         // 4. Mixed direction: Latin words between Arabic words, or a line that starts with Latin in Arabic text.
         if (hasArabic) {
             val forDirection = if (keep.isEmpty()) cleaned else Regex("(?i)\\b(?:" + keep.joinToString("|") { Regex.escape(it) } + ")\\b").replace(cleaned, " ")
