@@ -26,6 +26,12 @@ STOCK="build/test-game/mindustry.apk"
 STOCK_URL="https://f-droid.org/repo/io.anuke.mindustry_1115.apk"
 STOCK_SHA256="64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428064dcc58c2e9f44"
 BUNDLE="ci/bundle_ar-0.4.5.visual.properties"
+# The reviewed bundle is pinned by content, not by path. A file at that path
+# whose bytes are not these bytes is not the reviewed bundle, and the build
+# stops. A successor bundle means a deliberate edit to this line in the same
+# commit that adds the file, so a release can never quietly ship a bundle
+# nobody reviewed.
+BUNDLE_SHA256="2f7572bb77be1d77580f589a313e4a0b63cdea4560ab5e3e972b120c563415c0"
 WORK="build/hand-build"
 ALIAS="${HAND_KEYSTORE_ALIAS:-mindustry}"
 TMPBASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
@@ -61,6 +67,23 @@ fi
 printf '%s  %s\n' "$STOCK_SHA256" "$STOCK" | sha256sum --check - >/dev/null \
   || die "stock APK sha256 mismatch"
 [[ -s "$BUNDLE" ]] || die "bundle missing at $BUNDLE"
+ACTUAL="$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
+[[ "$ACTUAL" == "$BUNDLE_SHA256" ]] || die "BUNDLE GATE FAILED: $BUNDLE is $ACTUAL, not the reviewed $BUNDLE_SHA256. A bundle that is not the reviewed one is not published."
+# --- the shape: every key must be written "key = value" --------------------
+# The engine's output writes some keys as "key =value", and the game's own
+# file never does. We ship a file the game's own writer would have produced,
+# so the gate is exact: a line that is not "key = value" fails the build.
+BAD="$(awk '
+  /^[[:space:]]*#/ { next }
+  /^[[:space:]]*$/ { next }
+  { if ($0 !~ /^[^=]+ = /) { printf "%d:%s\n", NR, substr($0, 1, 60); n++ } }
+  END { if (n > 0) exit 1 }
+' "$BUNDLE" || true)"
+if [[ -n "$BAD" ]]; then
+  printf '::error::BUNDLE FORMAT GATE FAILED: %s line(s) are not "key = value"\n' "$(printf '%s\n' "$BAD" | wc -l)" >&2
+  printf '%s\n' "$BAD" | head -5 >&2
+  die "every key must be written \"key = value\"; the game's own bundle never writes it otherwise."
+fi
 
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
@@ -83,8 +106,7 @@ bash ci/check-signing-key.sh "$OUT_APK" || die "SIGNER GATE FAILED: this APK is 
 unzip -p "$OUT_APK" assets/bundles/bundle_ar.properties > "$WORK/bundle-in-apk.properties" 2>/dev/null || true
 if [[ -s "$WORK/bundle-in-apk.properties" ]]; then
   A="$(sha256sum < "$WORK/bundle-in-apk.properties" | cut -d' ' -f1)"
-  B="$(sha256sum < "$BUNDLE" | cut -d' ' -f1)"
-  [[ "$A" == "$B" ]] || die "the bundle inside the APK does not match the committed bundle"
+  [[ "$A" == "$BUNDLE_SHA256" ]] || die "the bundle inside the APK is $A, not the reviewed $BUNDLE_SHA256"
 fi
 
 echo "::notice::RELEASE-APK $(stat -c %s "$OUT_APK") bytes"
