@@ -15,6 +15,7 @@ internal object TokenParityGuard {
         val key: String,
         val missing: List<String>,
         val added: List<String>,
+        val splitAcrossLines: List<String> = emptyList(),
     )
 
     /**
@@ -35,8 +36,11 @@ internal object TokenParityGuard {
             .flatMap { (token, count) ->
                 List((count - (sourceCounts[token] ?: 0)).coerceAtLeast(0)) { token }
             }
-        if (missing.isEmpty() && added.isEmpty()) return null
-        return Violation(key, missing, added)
+        val split = TokenCatalog.tokens(source).filter { token ->
+            !translated.contains(token) && translated.replace("\\n", "").contains(token)
+        }
+        if (missing.isEmpty() && added.isEmpty() && split.isEmpty()) return null
+        return Violation(key, missing, added, split.distinct())
     }
 
     fun check(entries: List<Triple<String, String, String>>): List<Violation> =
@@ -49,6 +53,9 @@ internal object TokenParityGuard {
             append("\n  ").append(violation.key).append(": ")
             if (violation.missing.isNotEmpty()) append("ناقص ").append(violation.missing.joinToString(" "))
             if (violation.added.isNotEmpty()) append(" زايد ").append(violation.added.joinToString(" "))
+            if (violation.splitAcrossLines.isNotEmpty()) {
+                append(" مقطوع على سطرين ").append(violation.splitAcrossLines.joinToString(" "))
+            }
         }
         if (violations.size > 12) append("\n  ... و${violations.size - 12} غيرهم")
     }

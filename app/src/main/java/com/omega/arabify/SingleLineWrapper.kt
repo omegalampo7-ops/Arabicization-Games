@@ -62,6 +62,10 @@ internal object SingleLineWrapper {
      */
     private fun balancedSpace(value: String): Int? {
         val total = TextFitEstimator.widthUnits(value)
+        // A token is one word even when it is long or contains a space: a break
+        // inside ":ore-copper:" or "<color=#fff>" leaves two halves the engine
+        // does not recognise, and the sprite or the tag disappears.
+        val tokenSpans = TokenCatalog.regex.findAll(value).map { it.range }.toList()
         var depth = 0
         var best: Int? = null
         var bestDelta = Double.MAX_VALUE
@@ -71,6 +75,7 @@ internal object SingleLineWrapper {
                 ']', '}' -> if (depth > 0) depth--
                 ' ' -> {
                     if (depth != 0) continue
+                    if (tokenSpans.any { i in it }) continue
                     val left = value.substring(0, i)
                     val right = value.substring(i + 1)
                     if (left.isBlank() || right.isBlank()) continue

@@ -67,4 +67,26 @@ class TokenCatalogTest {
         )
         assertEquals(listOf("lost", "added"), violations.map { it.key })
     }
+
+    @Test
+    fun guardCatchesATokenSplitAcrossTwoLines() {
+        val violation = TokenParityGuard.compare("k", "Mine :ore-copper: now", "استخرج :ore-\\ncopper: الآن")
+        assertNotNull(violation)
+        assertEquals(listOf(":ore-copper:"), violation!!.splitAcrossLines)
+    }
+
+    @Test
+    fun wrapperNeverBreaksInsideAToken() {
+        // The only spaces sit inside a tag: there is no legal place to break, so
+        // the value must come back untouched even with an impossible budget.
+        val value = "[a b c]"
+        assertEquals(value, SingleLineWrapper.wrap(value, budgetUnits = 1.0))
+    }
+
+    @Test
+    fun wrapperKeepsALongTokenWhole() {
+        val value = "استخرج من :a-very-long-sprite-name-here: كل الخام الموجود في الأرض القريبة جدًا من النواة."
+        val out = SingleLineWrapper.wrap(value)
+        assertTrue(out.contains(":a-very-long-sprite-name-here:"))
+    }
 }
