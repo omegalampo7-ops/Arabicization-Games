@@ -5,7 +5,7 @@
 # ZZZTEST the file is read and the problem is the Arabic text; if it still reads
 # "Campaign" the file is not read at all.
 set -uo pipefail
-BUNDLE="ci/bundle_ar-0.4.8.visual.properties"
+BUNDLE="ci/bundle-logical-escaped.properties"
 STOCK_URL="https://f-droid.org/repo/io.anuke.mindustry_1115.apk"
 STOCK_SHA256="64bf33842d8f5495656c44868ea3d11ca5998bf6e36bbb428dcc58c2e9f44"
 STOCK="build/test-game/mindustry.apk"
@@ -23,19 +23,10 @@ SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
-# English base with exactly one value changed: isolates "is the file parsed and
-# rendered" from every question about Arabic text or fonts.
-python3 - "$WORK/apk/assets/bundles/bundle.properties" "$WORK/bundle-zzz.properties" <<'PY'
-import sys
-src, dst = sys.argv[1], sys.argv[2]
-out = []
-for line in open(src, encoding='utf-8'):
-    if line.startswith('play = '):
-        line = 'play = ZZZTEST\n'
-    out.append(line)
-open(dst, 'w', encoding='utf-8').write(''.join(out))
-PY
-grep -c '^play = ZZZTEST$' "$WORK/bundle-zzz.properties" | grep -qx 1 || fail "could not set play=ZZZTEST"
+# The bundle is the reviewed text in logical order, ASCII-escaped (\uXXXX), and
+# its `play` value is ZZZTEST. One variable: does an ASCII-only properties file
+# with Arabic escapes parse and render?
+cp "$BUNDLE" "$WORK/bundle-zzz.properties"
 cp "$WORK/bundle-zzz.properties" "$WORK/apk/assets/bundles/bundle.properties"
 cp "$WORK/bundle-zzz.properties" "$WORK/apk/assets/bundles/bundle_ar.properties"
 find "$WORK/apk/assets/bundles" -maxdepth 1 -name 'bundle_*.properties' ! -name 'bundle_ar.properties' -delete
