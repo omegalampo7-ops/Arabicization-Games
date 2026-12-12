@@ -364,7 +364,10 @@ internal object LocaleSlotLocalizer {
         if (index < 0) return@joinToString line
         val value = line.substring(index + 1).trim()
         if (!ArabicShaper.containsArabic(value)) line
-        else line.substring(0, index + 1) + " " + ArabicShaper.toVisual(value)
+        // One rule for every value: a single-line string wider than a screen line
+        // is broken into two balanced lines, then each line is shaped on its own
+        // so no segment straddles the break.
+        else line.substring(0, index + 1) + " " + SingleLineWrapper.wrapAndShape(value)
     }
 
     /**

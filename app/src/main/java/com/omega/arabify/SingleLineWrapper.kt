@@ -1,0 +1,85 @@
+package com.omega.arabify
+
+/**
+ * Splits one over-wide display string into at most two balanced lines.
+ *
+ * Games draw a lot of text on a single line with no wrapping of their own: a
+ * tutorial hint, a map marker, an objective banner. Arabic runs wider than
+ * English at the same size, so a value that fits in the source language can
+ * run off the screen once translated, and the player never sees the start or
+ * the end of the sentence. This is the one rule applied to every emitted
+ * value: if a single-line value is estimated wider than a typical screen line
+ * at UI size, break it at the space nearest the middle and join the halves
+ * with the properties newline escape.
+ *
+ * Width comes from [TextFitEstimator]'s per-script advance model, not from a
+ * character count: Arabic letters count wider than Latin ones, digits and
+ * spaces narrower. It is an estimate, and the report must call it that.
+ */
+internal object SingleLineWrapper {
+
+    /**
+     * Calibrated on the screen we could measure: a map-marker hint in the
+     * Mindustry Arabic build measured 60.95 units and ran off a 1080x2400
+     * screen at the game's marker size, while the English original measured
+     * 54.69 units and fit. The budget sits just under the value that fit.
+     */
+    const val DEFAULT_BUDGET_UNITS = 56.0
+
+    /** The properties-file newline escape the games decode into a real break. */
+    const val NEWLINE_ESCAPE = "\\n"
+
+    /**
+     * Returns [value] unchanged when it already has a break, is short enough,
+     * or has no space safe to break at; otherwise two lines joined by
+     * [NEWLINE_ESCAPE].
+     */
+    fun wrap(value: String, budgetUnits: Double = DEFAULT_BUDGET_UNITS): String {
+        if (value.isEmpty()) return value
+        if (value.contains('\n') || value.contains(NEWLINE_ESCAPE)) return value
+        if (TextFitEstimator.widthUnits(value) <= budgetUnits) return value
+        val split = balancedSpace(value) ?: return value
+        val left = value.substring(0, split).trimEnd()
+        val right = value.substring(split + 1).trimStart()
+        if (left.isEmpty() || right.isEmpty()) return value
+        return left + NEWLINE_ESCAPE + right
+    }
+
+    /** Shaped per line, so no segment crosses the break. */
+    fun wrapAndShape(value: String, budgetUnits: Double = DEFAULT_BUDGET_UNITS): String =
+        wrap(value, budgetUnits)
+            .split(NEWLINE_ESCAPE)
+            .joinToString(NEWLINE_ESCAPE) { ArabicShaper.toVisual(it) }
+
+    /**
+     * Index of the space whose left half is closest to half the total width.
+     * Spaces inside markup ([accent], {0}) or next to a token separator (":")
+     * are never chosen: a tag or a placeholder left alone on a line renders as
+     * nothing at best.
+     */
+    private fun balancedSpace(value: String): Int? {
+        val total = TextFitEstimator.widthUnits(value)
+        var depth = 0
+        var best: Int? = null
+        var bestDelta = Double.MAX_VALUE
+        for (i in value.indices) {
+            when (value[i]) {
+                '[', '{' -> depth++
+                ']', '}' -> if (depth > 0) depth--
+                ' ' -> {
+                    if (depth != 0) continue
+                    val left = value.substring(0, i)
+                    val right = value.substring(i + 1)
+                    if (left.isBlank() || right.isBlank()) continue
+                    if (left.trimEnd().endsWith(':') || right.trimStart().startsWith(':')) continue
+                    val delta = kotlin.math.abs(TextFitEstimator.widthUnits(left) - total / 2)
+                    if (delta < bestDelta) {
+                        bestDelta = delta
+                        best = i
+                    }
+                }
+            }
+        }
+        return best
+    }
+}
