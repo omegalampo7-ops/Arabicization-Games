@@ -55,6 +55,12 @@ adb uninstall io.anuke.mindustry >/dev/null 2>&1 || true
 adb install "$WORK/reviewed.apk" || fail "install of the reviewed-bundle APK failed"
 adb shell cmd package compile -m speed -f io.anuke.mindustry > "$OUT/dexopt.txt" 2>&1 || true
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+# The bundle is bundle_ar.properties: the game only reads it when its locale is
+# Arabic. Without this the tour photographs the English UI, which is exactly
+# what the first run of this script produced (01-menu.png said "Campaign").
+adb shell cmd locale set-app-locales io.anuke.mindustry --locales ar-EG >/dev/null 2>&1 || true
+adb shell "setprop persist.sys.locale ar-EG" >/dev/null 2>&1 || true
+echo "::notice::APP-LOCALE $(adb shell cmd locale get-app-locales io.anuke.mindustry 2>/dev/null | tr -d '\r' | head -1)"
 
 ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen tour reported a problem"
 
