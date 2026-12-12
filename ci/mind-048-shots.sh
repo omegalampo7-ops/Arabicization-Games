@@ -103,6 +103,8 @@ if command -v ffmpeg >/dev/null 2>&1 && [[ -s "$OUT/05-hud.png" ]]; then
   ffmpeg -y -loglevel error -i "$OUT/05-hud.png" -vf "crop=1080:360:0:240" "$OUT/06-hint-crop.png" 2>/dev/null || true
 fi
 
-adb logcat -d 2>/dev/null | grep -iE "bundle|locale" | tail -20 > "$OUT/logcat-bundle.txt" || true
+PID="$(adb shell pidof io.anuke.mindustry 2>/dev/null | tr -d '\r')"
+if [[ -n "$PID" ]]; then adb logcat -d --pid="$PID" 2>/dev/null | tail -120 > "$OUT/game-log.txt"; fi
+adb logcat -d 2>/dev/null | grep -iE "mindustry.*(bundle|locale)" | tail -20 >> "$OUT/game-log.txt" 2>/dev/null || true
 echo "::notice::SHOTS $(ls -1 "$OUT"/*.png 2>/dev/null | wc -l) frames in $OUT"
 ls -l "$OUT" || true

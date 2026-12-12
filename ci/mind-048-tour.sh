@@ -10,7 +10,7 @@ OUT="${OUT:-build/test-game/localized/real}"
 mkdir -p "$OUT"
 $ADB shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
 $ADB shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 30
+sleep 45
 # Mindustry Arabic 0.4.5 on a real screen: main menu, settings, campaign, tech tree, in-game HUD.
 # The device locale is switched to ar-EG first, because the game follows the device language.
 set +e
@@ -86,7 +86,7 @@ shot 01-menu
 # Coordinates come from the 01-menu frame of run 48816346674, not from the old script: the gear sits at
 # about (335,673) in the half-size frame, so (670,1346) full size. The earlier tap at (1855,90) missed and
 # photographed the menu twice.
-tap gear 670 1346 7
+tap gear 670 1346 12
 shot 02-settings
 same 01-menu 02-settings && say "MISS settings: frame identical to the menu"
 # BACK leaves the game entirely (runs 48816346674 and 48818468183 both landed on the launcher here).
