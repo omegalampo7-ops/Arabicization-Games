@@ -26,8 +26,10 @@ internal object LatinWordGuard {
      * that differs by any other letter is left for [compare] to reject.
      */
     fun repair(source: String, translated: String): String {
-        val sourceText = TokenCatalog.regex.replace(source, " ")
-        val byLower = latinWord.findAll(sourceText).map { it.value }.groupBy { it.lowercase() }
+        // The source keeps its tokens here on purpose: an icon token like
+        // ":menu:" is Latin too, and the engine capitalises it (":Menu:"), so
+        // its name has to be in the map for the repair to find it.
+        val byLower = latinWord.findAll(source).map { it.value }.groupBy { it.lowercase() }
         return latinWord.replace(translated) { match ->
             val word = match.value
             val candidates = byLower[word.lowercase()] ?: return@replace word

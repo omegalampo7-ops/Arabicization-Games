@@ -71,4 +71,10 @@ class LatinWordGuardTest {
     fun anEscapeIsNotALatinWord() {
         assertNull(LatinWordGuard.compare("k", "Mine ore", "استخرج الخام\\nثم تابع"))
     }
+
+    @Test
+    fun anIconTokenNameIsRepairedToo() {
+        assertEquals("افتح :menu: ثم :map:", LatinWordGuard.repair("Open the :menu: then :map:", "افتح :Menu: ثم :Map:"))
+        assertNull(LatinWordGuard.compare("k", "Open the :menu:", LatinWordGuard.repair("Open the :menu:", "افتح :Menu:")))
+    }
 }
