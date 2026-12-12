@@ -69,21 +69,13 @@ printf '%s  %s\n' "$STOCK_SHA256" "$STOCK" | sha256sum --check - >/dev/null \
 [[ -s "$BUNDLE" ]] || die "bundle missing at $BUNDLE"
 ACTUAL="$(sha256sum "$BUNDLE" | cut -d' ' -f1)"
 [[ "$ACTUAL" == "$BUNDLE_SHA256" ]] || die "BUNDLE GATE FAILED: $BUNDLE is $ACTUAL, not the reviewed $BUNDLE_SHA256. A bundle that is not the reviewed one is not published."
-# --- the shape: every key must be written "key = value" --------------------
-# The engine's output writes some keys as "key =value", and the game's own
-# file never does. We ship a file the game's own writer would have produced,
-# so the gate is exact: a line that is not "key = value" fails the build.
-BAD="$(awk '
-  /^[[:space:]]*#/ { next }
-  /^[[:space:]]*$/ { next }
-  { if ($0 !~ /^[^=]+ = /) { printf "%d:%s\n", NR, substr($0, 1, 60); n++ } }
-  END { if (n > 0) exit 1 }
-' "$BUNDLE" || true)"
-if [[ -n "$BAD" ]]; then
-  printf '::error::BUNDLE FORMAT GATE FAILED: %s line(s) are not "key = value"\n' "$(printf '%s\n' "$BAD" | wc -l)" >&2
-  printf '%s\n' "$BAD" | head -5 >&2
-  die "every key must be written \"key = value\"; the game's own bundle never writes it otherwise."
-fi
+# --- the shape: every line must be "key = value", nothing else -------------
+# The engine's writer emitted 67 keys as "key=value", 135 blank lines, 9 comment
+# lines and 5 orphan lines (a real newline instead of an escaped \n inside a
+# multi-line value). None of that may reach a release. The checker is shared
+# with the translation side, so both ends agree on one shape.
+python3 ci/arabic/check_bundle_format.py "$BUNDLE" \
+  || die "BUNDLE FORMAT GATE FAILED: the bundle is not in the one shipped shape (key = value, no blank/comment/orphan/duplicate lines)."
 
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
