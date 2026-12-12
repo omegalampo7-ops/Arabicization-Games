@@ -1,0 +1,17 @@
+bundle_ar-0.4.9.visual.properties
+sha256   ad24470ff0e9146a93b89ae7b6218e4092a30cc58dc9acf05ee7f96143bbaefa
+keys     3496
+logical  8c09d1d95468cc65c2a61d4710c1be2118f7e634fb354e0d02561d46bada6485
+
+Two fixes found by the fresh-eyes review, nothing else touched
+  lst.drawflush     the accent tag coloured المصفوفة (a word not in the source); now colours الرسم as in English
+  bundle.lines      "سطرا {0}" -> "{0} سطر"
+
+Guards
+  check_bundle_format.py  -> 3496/3496 `key = value`, 0 orphan lines
+  check_register.py       -> 0 MSA markers in colloquial keys, 0 Egyptian markers in MSA keys
+  check_terms.py          -> 0 banned pairings
+  verify.py               -> colour tags lost 0, added 0, placeholders 0, unshaped 0, double space 0
+
+Build rule
+  refuse to inject any bundle whose sha256 is not ad24470ff0e9146a93b89ae7b6218e4092a30cc58dc9acf05ee7f96143bbaefa
