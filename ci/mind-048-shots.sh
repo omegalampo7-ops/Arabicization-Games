@@ -35,7 +35,15 @@ BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1 || true)"
 
 rm -rf "$WORK/apk"; mkdir -p "$WORK/apk"
 unzip -q "$STOCK" -d "$WORK/apk"
+# Arabic has to be what the game opens with on ANY device, not only on an
+# Arabic phone: the game picks its bundle from the device locale, so a phone
+# set to English showed the English UI while the Arabic bundle sat unused in
+# the APK. The Arabic bundle therefore becomes the base bundle.properties
+# (the fallback for every locale), and the other locale bundles are dropped so
+# nothing else can win.
+cp "$BUNDLE" "$WORK/apk/assets/bundles/bundle.properties"
 cp "$BUNDLE" "$WORK/apk/assets/bundles/bundle_ar.properties"
+find "$WORK/apk/assets/bundles" -maxdepth 1 -name 'bundle_*.properties' ! -name 'bundle_ar.properties' -delete
 ( cd "$WORK/apk" && zip -q -X -r ../unsigned.apk . -x resources.arsc )
 # Android 11+ refuses an APK whose resources.arsc is compressed or misaligned.
 ( cd "$WORK/apk" && zip -q -X -0 ../unsigned.apk resources.arsc )
@@ -47,7 +55,10 @@ DBG="$HOME/.android/debug.keystore"
 "$BT/apksigner" sign --ks "$DBG" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
   --out "$WORK/reviewed.apk" "$WORK/aligned.apk" || fail "debug signing failed"
 
-INJECTED="$(unzip -p "$WORK/reviewed.apk" assets/bundles/bundle_ar.properties | sha256sum | cut -d' ' -f1)"
+INJECTED="$(unzip -p "$WORK/reviewed.apk" assets/bundles/bundle.properties | sha256sum | cut -d' ' -f1)"
+BASE_SHA="$(unzip -p "$WORK/reviewed.apk" assets/bundles/bundle.properties | sha256sum | cut -d' ' -f1)"
+OTHER_BUNDLES="$(unzip -l "$WORK/reviewed.apk" | grep -c 'assets/bundles/bundle_.*\.properties' || true)"
+echo "::notice::BUNDLES-IN-APK base=bundle.properties sha256=$BASE_SHA other_locale_bundles=$OTHER_BUNDLES"
 [[ "$INJECTED" == "$BUNDLE_SHA256" ]] || fail "bundle inside the APK is $INJECTED, not $BUNDLE_SHA256"
 echo "::notice::REVIEWED-BUNDLE-IN-APK sha256=$INJECTED keys=$(grep -c ' = ' "$BUNDLE") (debug-signed for screenshots only, not a release)"
 
@@ -61,6 +72,17 @@ adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 
 adb shell cmd locale set-app-locales io.anuke.mindustry --locales ar-EG >/dev/null 2>&1 || true
 adb shell "setprop persist.sys.locale ar-EG" >/dev/null 2>&1 || true
 echo "::notice::APP-LOCALE $(adb shell cmd locale get-app-locales io.anuke.mindustry 2>/dev/null | tr -d '\r' | head -1)"
+
+# Two devices, one claim: the game must open in Arabic on a phone set to
+# English and on a phone set to Arabic. Both frames are kept.
+for loc in en-US ar-EG; do
+  adb shell cmd locale set-app-locales io.anuke.mindustry --locales "$loc" >/dev/null 2>&1 || true
+  adb shell am force-stop io.anuke.mindustry >/dev/null 2>&1 || true
+  adb shell monkey -p io.anuke.mindustry -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 28
+  adb exec-out screencap -p > "$OUT/00-menu-device-${loc}.png" 2>/dev/null || true
+  echo "::notice::MENU-${loc} bytes=$(stat -c%s "$OUT/00-menu-device-${loc}.png" 2>/dev/null || echo 0)"
+done
 
 ADB=adb OUT="$OUT" bash ci/mind-048-tour.sh || echo "::warning::the five-screen tour reported a problem"
 
