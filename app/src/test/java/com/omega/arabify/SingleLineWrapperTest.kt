@@ -66,4 +66,21 @@ class SingleLineWrapperTest {
         assertTrue(out.contains("{1}"))
         assertFalse(out.contains("}0{"))
     }
+
+    @Test
+    fun wrappingNeverChangesATextCharacter() {
+        // The rule may add a line break and nothing else: same characters, same
+        // order, including icon tokens like :ore-copper: that the engine turns
+        // into sprites.
+        val samples = listOf(
+            "اقترب من خام النحاس على الأرض ودوس عليه بإيدك عشان تبدأ التعدين وتجمع الموارد من الحقول القريبة.",
+            "Move near the :ore-copper: [accent]copper ore[] on the ground and tap it to begin mining.",
+            "Additional :core-shard: [accent]Cores[] may be constructed on the :basalt: ground nearby.",
+            "احصل على :core-shard: من :ore-copper: في :basalt: القريب من النواة قبل الموجة الجاية.",
+        )
+        for (sample in samples) {
+            val wrapped = SingleLineWrapper.wrap(sample)
+            assertEquals(sample, wrapped.replace(SingleLineWrapper.NEWLINE_ESCAPE, ""))
+        }
+    }
 }

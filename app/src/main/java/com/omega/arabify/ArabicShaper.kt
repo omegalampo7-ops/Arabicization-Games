@@ -5,7 +5,7 @@ package com.omega.arabify
  * text and similar). Logical text -> contextual Presentation Forms-B glyphs
  * -> visual (left-to-right) order. Approximation only: no kerning, no mark
  * positioning, simplified bidi (RTL base, Latin/digit runs kept in order).
- * Placeholders ({0}, %s, %1$d, \n) are kept intact and never mirrored.
+ * Placeholders ({0}, %s, %1$d, \n, :icon-name:) are kept intact and never mirrored.
  */
 internal object ArabicShaper {
     // base -> [isolated, final, initial, medial]; right-joining letters have two forms.
@@ -35,7 +35,9 @@ internal object ArabicShaper {
     val emittedCodepoints: Set<Int> =
         forms.values.flatMap { it.asIterable() }.toSet() +
             lamAlef.values.flatMap { listOf(it, it + 1) }.toSet() + 0xFE80
-    private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|\\n|\n""")
+    // ":ore-copper:"-style icon tokens are engine markup, not text: reversed or
+    // shaped they stop being a sprite, so they are kept intact like {0} or %s.
+    private val placeholder = Regex("""\{[^}]*\}|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc%]|:[A-Za-z][A-Za-z0-9-]*:|\\n|\n""")
     private val mirror = mapOf('(' to ')', ')' to '(', '[' to ']', ']' to '[', '<' to '>', '>' to '<', '«' to '»', '»' to '«')
 
     private fun isMark(c: Int) = c in 0x064B..0x065F || c == 0x0670

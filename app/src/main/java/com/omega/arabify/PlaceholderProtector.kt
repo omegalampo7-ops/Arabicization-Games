@@ -15,8 +15,12 @@ internal object PlaceholderProtector {
     private const val LEGACY_MARKER_PREFIX = "__ARABIFY_TOKEN_"
     // Preserve common Java/C-style format strings (including width/precision),
     // literal percent escapes, named game tokens, markup tags and escaped newlines.
+    // Mindustry-style icon tokens (":ore-copper:", ":core-shard:") are named
+    // tokens the engine replaces with a sprite: an MT engine that sees one
+    // rewrites it as words ("ore pper"), so the sprite silently disappears from
+    // the string. They are protected like any other placeholder.
     private val tokenPattern = Regex(
-        "%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?(?:[bBhHsScCdioxXuUeEfgGaApP]|[tT][a-zA-Z])|%%|%n|%#|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|\\\\[nt]"
+        "%(?:[0-9]+\\$)?[-#+0,(<]*[0-9]*(?:\\.[0-9]+)?(?:[bBhHsScCdioxXuUeEfgGaApP]|[tT][a-zA-Z])|%%|%n|%#|\\$\\{[^}]+\\}|\\{[^{}]+\\}|<[^>]+>|\\[[^\\]\\[\\n]{0,64}\\]|:[A-Za-z][A-Za-z0-9-]*:|\\\\[nt]"
     )
 
     /**

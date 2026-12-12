@@ -39,9 +39,12 @@ internal object SingleLineWrapper {
         if (value.contains('\n') || value.contains(NEWLINE_ESCAPE)) return value
         if (TextFitEstimator.widthUnits(value) <= budgetUnits) return value
         val split = balancedSpace(value) ?: return value
-        val left = value.substring(0, split).trimEnd()
-        val right = value.substring(split + 1).trimStart()
-        if (left.isEmpty() || right.isEmpty()) return value
+        // The break goes in after the space and nothing is trimmed: removing
+        // the space (or anything else) would edit the game's text, and the
+        // rule is allowed to add a line break and nothing else.
+        val left = value.substring(0, split + 1)
+        val right = value.substring(split + 1)
+        if (right.isBlank()) return value
         return left + NEWLINE_ESCAPE + right
     }
 
