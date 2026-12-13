@@ -1629,3 +1629,35 @@ variant matching the Android attributes AGP 8.13 asks for. Neither is a code cha
 Signed 0.5.0: 74,836,230 bytes, sha256
 `875f583071bc218fb91e4bc073b67c1d65502352bebd56210345956ea34360e8`, draft release
 `mindustry-ar-0.5.0` (release id 479739140), asset `mindustry-ar-0.5.0.apk`.
+
+### 0.6.0 text stage: twelve lines
+
+Twelve keys changed in `ci/bundle_ar-0.4.9.logical.properties`, and the presentation-form bundle
+regenerated for exactly those keys. No other line moved: 3484 of 3496 keys are byte-identical to
+0.4.9. The visual file is a transform of the logical one; the transform reproduces 3462 of 3496
+lines exactly, and the 34 that differ are pre-existing retags, none of them touched here.
+
+Threat family (lines 904-907): the adjectives were feminine while `sectors.threat` is «التهديد»,
+a masculine noun, so the sector screen read «منخفضة التهديد:». `threat.low/medium/high/extreme` are
+now منخفض / متوسط / عالٍ / أقصى. The same four words appear in six other places where the feminine
+is correct («جبال عالية», «أراضي منخفضة», «القيم العالية», «سعة عالية», «سرعة قصوى», «وحدات أرضية
+متوسطة»); a find-and-replace would have broken all six, so the fix is line by line.
+
+`hint.presetDifficulty`: «مستوى تهديد عالي من العدو» -> «مستوى تهديد عدو عالٍ».
+
+UI labels, each read against its English source: `unabletoclog` (Unable to clog, printed as an
+item-capacity stat) «تعذر الانسداد» -> «المواد بتعدي من غير ما تتكدس»; `selectslot` «اختر حفظا.» ->
+«اختر لعبة محفوظة»; `modded` «من إضافة» -> «بإضافة»; `ping` «البينج» -> «زمن الاستجابة»; `loadout`
+«التجهيزة» -> «العتاد», with `configure` «ضبط التجهيزة» -> «ضبط العتاد» so the pair stays one term.
+
+Spelling: `rules.coreunloaders.info` said «سيربيلو» while five other keys say «سيربول». Unified on
+«سيربول», which is what the shipped campaign tab already shows.
+
+Checks after the edit: placeholder check CLEAN on both logical and visual (3496 keys, 0 missing, 0
+extra); bundle format 3496 spaced keys, 0 blank, 0 comment; register check 0 markers in either
+direction; `verify.py` on the shipped visual against English is identical to the pre-edit run (0
+colour tags lost, 0 placeholder differences, 0 unshaped letters, 0 double spaces, and the same
+pre-existing 276 tag-position and 10 line-count notes). `review_batches` holds 59 batches over 3496
+keys with 0 reviewed, so its verify step reports INCOMPLETE, which is the true state.
+
+Nothing is released. 0.6.0 waits for the wider review; 0.5.0 stays as it is.
