@@ -34,3 +34,4 @@ power	طاقة	power in block text, 79% of 48 keys	block.
 sector	القطاع|قطاع	sector names, 78% of 32 keys	sector.
 damage	ضرر	damage in bullets, 85% of 7 keys	bullet.
 player	اللاعب	player in rules, 100% of 6 keys	rules.
+server	الخادم|خادم|الخوادم|خوادم	approved (owner decision, 0.6.0)

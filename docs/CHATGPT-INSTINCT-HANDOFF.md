@@ -1729,3 +1729,16 @@ Twenty-seven keys in 0.6.0. Six of 59 review batches closed. Nothing released.
 
 Note for the next stage: the bundle says «الخادم» 15 times and «السيرفر» 11 times for the same thing.
 That is a term split across 24 keys, larger than this stage, and it was left alone.
+
+### 0.6.0 one word for server
+
+The bundle called the same thing «الخادم» 15 times and «سيرفر» 15 times. All fifteen «سيرفر» lines now
+say «الخادم», rewritten one by one rather than replaced: the masculine pronouns stay («الخادم ده»),
+the idafa stays («نسخة الخادم»), and the plurals become «خوادم» / «الخوادم» («خوادم المجتمع», «اتصل
+بخوادم بتثق فيها بس», «مفيش خوادم مايندستري تانية»). Zero «سيرفر» left in the bundle.
+
+`ci/arabic/terms.tsv` now carries `server -> الخادم|خادم|الخوادم|خوادم`, marked approved, so the
+glossary check enforces it from here: it reports zero hits for server across the 1481 keys it reads.
+
+Forty-three keys in 0.6.0. Stage closed on the owner's instruction; anything else found goes on a
+separate list and is not fixed here.
