@@ -69,7 +69,23 @@ def is_rtl(ch):
 def in_ltr_span(ch):
     return (not is_rtl(ch)) and (ch.isalnum() or ch in CONNECTORS)
 
+# A backslash escape (\u26A0, \\, \n) is one unit. Reversing a line used to split
+# it: \u26A0 came out as u26A0\ because the alnum part is re-reversed as an LTR
+# span and the backslash is not part of it. Protect the escape before the
+# reversal and put it back afterwards, so it survives as one unit and only its
+# position in the line changes.
+ESCAPE_RE = re.compile(r'\\u[0-9A-Fa-f]{4}|\\\\')
+PROTECT_BASE = 0xE000
+
 def reorder(t):
+    protected = []
+
+    def _protect(m):
+        protected.append(m.group(0))
+        return chr(PROTECT_BASE + len(protected) - 1)
+
+    if protected is not None:
+        t = ESCAPE_RE.sub(_protect, t)
     rev = t[::-1]
     out = []
     i = 0
@@ -88,7 +104,10 @@ def reorder(t):
             s[k], s[k + 1] = s[k + 1], s[k]; k += 2
         else:
             k += 1
-    return "".join(s)
+    result = "".join(s)
+    for i, esc in enumerate(protected):
+        result = result.replace(chr(PROTECT_BASE + i), esc)
+    return result
 
 def to_visual(text):
     if not any(0x0600 <= ord(ch) <= 0x06FF for ch in text):

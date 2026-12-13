@@ -1661,3 +1661,39 @@ pre-existing 276 tag-position and 10 line-count notes). `review_batches` holds 5
 keys with 0 reviewed, so its verify step reports INCOMPLETE, which is the true state.
 
 Nothing is released. 0.6.0 waits for the wider review; 0.5.0 stays as it is.
+
+### 0.6.0 builder fix: backslash escapes survive the reversal
+
+The presentation-form bundle reverses each Arabic run, and a backslash escape is not part of an
+alphanumeric span, so `\u26A0` came out as `u26A0\` and `\u00B2` as `u00B2\`. Four lines shipped
+that way in 0.5.0: `mods.initfailed`, `mod.warning`, `objective.nuclearlaunch` and
+`unit.blockssquared`, where the player saw `u26A0\` instead of ⚠ and `u00B2\` instead of ².
+
+`ci/arabic/arabic_shaper.py` now protects `\uXXXX` (and `\\`) with a private-use sentinel before
+`reorder()` and restores it afterwards, so the escape survives as one unit and only its position in
+the line changes. Eight lines in the logical source carried the old hand-written workaround (the
+backslash typed on the wrong side of the code); all eight are back to a normal `\uXXXX`.
+
+Also in this stage: `campaign.rework.serpulo`, `item.copper.details` and `block.cultivator.details`
+said «سيربولو», a third spelling of Serpulo next to «سيربول» (6 keys) and «سيربيلو» (1 key, fixed in
+the previous stage). All three now say «سيربول».
+
+Proof on the file that ships: zero broken escapes, eleven lines carrying a valid `\uXXXX`, and the
+four lines decode to ⚠ / ⚠ / ⚠ / ² under a properties-style decode. `verify.py` against English is
+identical to the pre-change run in every metric.
+
+Eleven keys changed in this stage, twenty-three in 0.6.0 so far.
+
+### Review sample: six batches, 316 keys
+
+Six random batches of the 59 were read against the five criteria (meaning, placeholders and tags,
+terminology, register, length). 316 keys, 5 player-visible defects (1.6%), 2 source-only:
+
+1. `campaign.rework.serpulo` — «سيربولو», third spelling (fixed).
+2. `ping.text` — Ping: rendered «تأشير:», which is "aiming", not a map ping (open).
+3. `setting.chatopacity.description` — name says «الدردشة», description says «الشات» (open).
+4. `block.shielded-wall.name` — Shielded Wall rendered «جدار مدرع», and «مصفح» is already armored (open).
+5. `server.delete` — «أتريد حذف الخادم؟» is MSA where the other confirmations are colloquial (open).
+6. `server.outdated`, `server.outdated.client` — the reversed escape, source only (fixed).
+
+Batches 4, 6, 25, 33, 36 and 59 are closed with these notes. Nothing was fixed inside the sample.
