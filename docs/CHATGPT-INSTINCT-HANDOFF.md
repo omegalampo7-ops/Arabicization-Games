@@ -1742,3 +1742,20 @@ glossary check enforces it from here: it reports zero hits for server across the
 
 Forty-three keys in 0.6.0. Stage closed on the owner's instruction; anything else found goes on a
 separate list and is not fixed here.
+
+### Two screenshots, both closed with no change
+
+**Objective counter (`objective.item`).** `MapObjectives.java:377` fills it with the team's current
+amount, the target, the item icon and the item name. The shipped line carries the placeholders in the
+same order as English, and the screenshot reads «٠/١٠», not «١٠/٠». Nothing to fix. Five other keys
+share the `{0}/{1}` shape (`objective.coreitem`, `wave.cap`, `bar.powerbuffer`, `bar.powerstored`,
+`bar.powerlines`) and none of them need touching either.
+
+**Mobile hint (`gz.mine.mobile`).** Measured with the shipped font (font.woff from the APK, converted
+and measured with PIL at 18px): the Arabic is 475px against 574px for the English, 17% narrower. So
+length is not the cause. The cut is on the right edge, which means the text box is left-aligned and the
+Arabic run extends past the screen. That is a widget alignment matter inside the engine, not a text
+matter, and it is not worth a change in a published game. Recorded as a known issue: one word clipped
+in one hint, the sentence still readable.
+
+Nothing in the bundle changed for either. Forty-three keys in 0.6.0.
