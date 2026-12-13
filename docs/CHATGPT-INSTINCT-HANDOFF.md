@@ -1716,3 +1716,16 @@ rule in the register document grows a line for confirmation keys that are not na
 one key stays MSA. Nothing was changed there.
 
 Twenty-six keys in 0.6.0 so far.
+
+### 0.6.0 register rule and the last line
+
+`docs/TRANSLATION-REGISTER.md` grew one row: a confirmation whose key is not named `*.confirm` takes
+the confirmation register anyway, and `server.delete` follows it: «أتريد حذف الخادم؟» -> «متأكد إنك عايز
+تحذف الخادم؟». The 279 colloquial keys were not touched, because rewriting them to fix one outlier buys
+nothing. The document also records the open question the owner still has to answer: does he want the
+whole interface in MSA?
+
+Twenty-seven keys in 0.6.0. Six of 59 review batches closed. Nothing released.
+
+Note for the next stage: the bundle says «الخادم» 15 times and «السيرفر» 11 times for the same thing.
+That is a term split across 24 keys, larger than this stage, and it was left alone.
