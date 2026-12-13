@@ -1697,3 +1697,22 @@ terminology, register, length). 316 keys, 5 player-visible defects (1.6%), 2 sou
 6. `server.outdated`, `server.outdated.client` — the reversed escape, source only (fixed).
 
 Batches 4, 6, 25, 33, 36 and 59 are closed with these notes. Nothing was fixed inside the sample.
+
+### 0.6.0 register measurement and three more lines
+
+Three keys from the review sample: `ping.text` «تأشير:» -> «علامة:» (a map ping is not an aim),
+`setting.chatopacity.description` «الشات» -> «الدردشة» so it matches its own name, and
+`block.shielded-wall.name` «جدار مدرع» -> «جدار محمي», leaving «مصفح» for armored.
+
+Register measured over the 3496 keys with word-boundary markers, because the first pass counted
+substrings and «إليه» matched «ليه»: 279 keys (8.0%) carry an Egyptian marker, 34 (1.0%) carry an MSA
+marker, and 91% carry neither. The Egyptian ones sit inside the domains `docs/TRANSLATION-REGISTER.md`
+assigns to colloquial (344 keys), with zero MSA-marker keys inside those domains. Only `locales.info`
+mixes both registers in one sentence.
+
+So the file is not split down the middle: colloquial is a small deliberate minority, and `server.delete`
+is the outlier because it is a confirmation by meaning whose key does not end in `.confirm`. Either the
+rule in the register document grows a line for confirmation keys that are not named `*.confirm`, or that
+one key stays MSA. Nothing was changed there.
+
+Twenty-six keys in 0.6.0 so far.
