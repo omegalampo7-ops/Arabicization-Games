@@ -1,36 +1,35 @@
-"""0.5.0: put the icon glyphs back into the Arabic font, and give the locale a readable name.
+"""Put the game's icon glyphs into the shipped font.
 
-Two defects the emulator run found, neither of them in the bundle text:
+The shipped font.woff is Noto Naskh Arabic only: 1551 codepoints, no icon glyphs. Mindustry draws
+icon characters that appear inside text strings with the default font, so every one of them renders
+as a tofu box. A scan of all 3496 values in the 0.4.9 bundle against that cmap found exactly one
+missing character, U+26A0 WARNING SIGN, in campaign.rework.serpulo, save.export.needsload,
+save.assets.missing.info and asset.image.packfailed; the icon characters that appear in code-built
+labels are missing for the same reason.
 
-1. Three tofu boxes on the campaign screen. The shipped font.woff is Noto Naskh Arabic only;
-   it carries no icon glyphs, so every icon character inside a text string renders as a box.
-   U+26A0 in campaign.rework.serpulo / save.export.needsload / save.assets.missing.info /
-   asset.image.packfailed is one of them. icon.ttf (the game's own icon font) has the glyphs;
-   this script copies all 138 of them into font.woff. The font is also instanced to its default
-   weight, because a static font cannot be left with a stale gvar glyph count.
+icon.ttf is the game's own icon font and has 138 glyphs (137 PUA + U+26A0). This copies all of them
+into font.woff. The font is also instanced to its default weight, because the variable original
+cannot be saved with a correct gvar glyph count once glyphs are appended.
 
-2. The language list showed "ar". LanguageDialog.displayNames is a hardcoded table in the game
-   code with no Arabic entry, and getDisplayName falls back to the locale code. We cannot
-   recompile the game, so the code itself becomes the label: assets/locales gets the line
-   العربية, and the bundle is shipped under that name too. bundle_ar.properties stays in place
-   so a device that already saved locale=ar keeps working.
+The game loads the default font with incremental = true, so a glyph added to the cmap is generated
+on demand and needs no code change.
 
-Usage: python3 ci/apply-font-and-locales.py BASE.apk BUNDLE.visual.properties OUT.apk
+Usage: python3 ci/apply-icon-font.py BASE.apk BUNDLE.visual.properties OUT.apk
+The bundle is only copied in unchanged; this script does not touch the locale list.
 """
 import sys
 import zipfile
 
 ICON_FONT = 'assets/fonts/icon.ttf'
 MAIN_FONT = 'assets/fonts/font.woff'
-ARABIC_LOCALE = '\u0627\u0644\u0639\u0631\u0628\u064a\u0629'
-ARABIC_BUNDLE = 'assets/bundles/bundle_%s.properties' % ARABIC_LOCALE
 
 
 def merged_font(icon_bytes, font_bytes):
+    import io
+
     from fontTools.ttLib import TTFont
     from fontTools.pens.ttGlyphPen import TTGlyphPen
     from fontTools.varLib.instancer import instantiateVariableFont
-    import io
 
     dst = TTFont(io.BytesIO(font_bytes))
     if 'fvar' in dst:
@@ -63,11 +62,6 @@ def main(base, bundle_path, out_path):
     bundle = open(bundle_path, 'rb').read()
     zin = zipfile.ZipFile(base)
     font, added = merged_font(zin.read(ICON_FONT), zin.read(MAIN_FONT))
-    locales = zin.read('assets/locales').decode('utf-8')
-    if not locales.endswith('\n'):
-        locales += '\n'
-    if ARABIC_LOCALE not in locales.split('\n'):
-        locales += ARABIC_LOCALE + '\n'
     zout = zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED)
     for it in zin.infolist():
         data = zin.read(it.filename)
@@ -75,16 +69,10 @@ def main(base, bundle_path, out_path):
             data = bundle
         elif it.filename == MAIN_FONT:
             data = font
-        elif it.filename == 'assets/locales':
-            data = locales.encode('utf-8')
         zi = zipfile.ZipInfo(it.filename, date_time=it.date_time)
         zi.compress_type = it.compress_type
         zi.external_attr = it.external_attr
         zout.writestr(zi, data)
-    zi = zipfile.ZipInfo(ARABIC_BUNDLE, date_time=(1981, 1, 1, 1, 1, 2))
-    zi.compress_type = zipfile.ZIP_DEFLATED
-    zi.external_attr = 0o644 << 16
-    zout.writestr(zi, bundle)
     zout.close()
     print('icon glyphs added: %d' % added)
     print('font bytes: %d' % len(font))

@@ -1614,3 +1614,18 @@ entry is the fallback for that, and it is the entry to check first in the next e
 it: `mindustry-ar-0.5.0.apk`, 74,905,955 bytes, sha256
 `444823ff5bc2ce813a5eb34b376b14b76c5fcf8c924611240f121c8eb5556dc8`, signer
 `76:2E:D2:56:EF:5A:37:30:F3:92:B8:97:23:4E:68:00:DD:C8:56:50:E0:97:23:18:F5:46:B7:7D:0C:57:AA:1A`.
+
+### 0.5.0 as shipped: font only
+
+The locale-name idea was dropped on the owner's decision: one entry, one name, no trick. The shipped
+0.5.0 carries the merged font and the 0.4.9 bundle, and the language list still shows `ar`, which the
+release notes say out loud. A source build of Mindustry (which is where the `ar -> العربية` line
+belongs, in `LanguageDialog.displayNames`) was attempted and stopped: with AGP 8.2.2 and Gradle 8.7
+everything compiles and `minifyReleaseWithR8` fails because
+`build/intermediates/merged_java_res/release/base.jar` is never written (same with compileSdk 35);
+with AGP 8.13.0 the build stops earlier, because module `:core` is a plain JVM module and has no
+variant matching the Android attributes AGP 8.13 asks for. Neither is a code change in our work.
+
+Signed 0.5.0: 74,836,230 bytes, sha256
+`875f583071bc218fb91e4bc073b67c1d65502352bebd56210345956ea34360e8`, draft release
+`mindustry-ar-0.5.0` (release id 479739140), asset `mindustry-ar-0.5.0.apk`.
